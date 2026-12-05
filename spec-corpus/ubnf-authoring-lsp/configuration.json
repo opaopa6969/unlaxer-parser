@@ -169,6 +169,33 @@
                 }
               }
             }
+          },
+          "codeActionProvider": true,
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenTypes": [
+                "keyword",
+                "type",
+                "property",
+                "macro",
+                "string",
+                "number",
+                "operator",
+                "comment",
+                "function",
+                "namespace"
+              ],
+              "tokenModifiers": [
+                "declaration"
+              ]
+            }
           }
         }
       }
@@ -343,7 +370,33 @@
           },
           "codeActionProvider": false,
           "documentFormattingProvider": false,
-          "documentRangeFormattingProvider": false
+          "documentRangeFormattingProvider": false,
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenTypes": [
+                "keyword",
+                "type",
+                "property",
+                "macro",
+                "string",
+                "number",
+                "operator",
+                "comment",
+                "function",
+                "namespace"
+              ],
+              "tokenModifiers": [
+                "declaration"
+              ]
+            }
+          }
         }
       }
     },
@@ -533,7 +586,33 @@
           },
           "codeActionProvider": false,
           "documentFormattingProvider": false,
-          "documentRangeFormattingProvider": false
+          "documentRangeFormattingProvider": false,
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenTypes": [
+                "keyword",
+                "type",
+                "property",
+                "macro",
+                "string",
+                "number",
+                "operator",
+                "comment",
+                "function",
+                "namespace"
+              ],
+              "tokenModifiers": [
+                "declaration"
+              ]
+            }
+          }
         }
       }
     },
@@ -717,6 +796,33 @@
               "language": "ubnf",
               "package": "team/ubnf",
               "version": "1.2.3"
+            }
+          },
+          "codeActionProvider": true,
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenTypes": [
+                "keyword",
+                "type",
+                "property",
+                "macro",
+                "string",
+                "number",
+                "operator",
+                "comment",
+                "function",
+                "namespace"
+              ],
+              "tokenModifiers": [
+                "declaration"
+              ]
             }
           }
         }

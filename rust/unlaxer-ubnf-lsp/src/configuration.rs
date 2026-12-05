@@ -40,6 +40,9 @@ impl Configuration {
     }
     pub(crate) fn capabilities(&self) -> Value {
         let mut caps = json!({"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"foldingRangeProvider":true,"linkedEditingRangeProvider":true,"completionProvider":{"resolveProvider":false,"triggerCharacters":["@","=","."]}});
+        caps["codeActionProvider"] = json!(true);
+        caps["signatureHelpProvider"] = json!({"triggerCharacters":["(",","]});
+        caps["semanticTokensProvider"] = crate::editing::semantic_tokens_provider();
         let mut operations = serde_json::Map::new();
         for name in [
             "VALIDATE",
