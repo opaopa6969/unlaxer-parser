@@ -30,6 +30,10 @@ public class ClassicLspCancellationConformanceTest {
                 static java.nio.file.Path marker;
                 public static class Server extends EmojiLanguageServer {
                     int calls;
+                    @org.eclipse.lsp4j.jsonrpc.services.JsonRequest("fixture/pending")
+                    public java.util.concurrent.CompletableFuture<Object> pending(Object params) {
+                        return new java.util.concurrent.CompletableFuture<>();
+                    }
                     @Override protected int[] additionalSemanticTokenData(String uri, String content) {
                         if (calls++ == 0) {
                             try { java.nio.file.Files.writeString(marker, "started"); }
@@ -164,6 +168,15 @@ public class ClassicLspCancellationConformanceTest {
                 else assertEquals(fixture.get("tokens"),response.getAsJsonObject("result").get("data"));
             }
             assertEquals(fixture.get("tokens"),wire.request("textDocument/semanticTokens/full",params).get("data"));
+            if (java) {
+                // The Java extension API also accepts genuinely asynchronous futures.
+                wire.send("fixture/pending",Map.of(),300);
+                assertEquals(fixture.get("tokens"),wire.request("textDocument/semanticTokens/full",params).get("data"));
+                wire.notify("$/cancelRequest",Map.of("id",300));
+                var cancelled=wire.read();
+                assertEquals(300,cancelled.get("id").getAsInt());
+                assertEquals(fixture.get("cancelCode"),cancelled.getAsJsonObject("error").get("code"));
+            }
             wire.notify("textDocument/didChange",Map.of("textDocument",Map.of("uri",uri,"version",2),"contentChanges",List.of(Map.of("text","😀b"))));
             var diagnostics=wire.notification("textDocument/publishDiagnostics");
             assertEquals(2,diagnostics.get("version").getAsInt());

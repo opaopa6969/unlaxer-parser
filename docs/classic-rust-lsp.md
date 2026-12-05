@@ -178,7 +178,8 @@ EOF/exit では実行中と実行待ちの通常要求を中断し、worker を�
 Rust の借用ストリーム用 `serve` は従来の同期 API であり、同時受信が必要なら `serve_cancellable` を使う。
 任意の利用者コードの強制停止は行わない。解析境界へ戻らない provider は Java `ParseCancellation.check()`、
 Rust `cancellation::is_cancelled()` で協調し、外部 I/O には利用者が期限を設ける。
-Java の非同期 provider future にはキャンセルを伝播するが、他スレッドへの解析トークンの自動伝播は行わない。
+Java の拡張 API が返す非同期 provider future は、次の要求の dispatch を塞がず、キャンセルを伝播する。
+他スレッドへの解析トークンの自動伝播は行わない。Rust の Backend hook は同期 API のままである。
 [共通キャンセル fixture](fixtures/classic-lsp/cancellation.json) と `ClassicLspCancellationConformanceTest` が、
 両生成ホストの生成物一致、実 Java/Rust stdio、実行中・開始前・完了競合・未知 ID・EOF/exit、
 後続要求・文書版・絵文字を含む UTF-16 診断位置を有限期限で検証する。

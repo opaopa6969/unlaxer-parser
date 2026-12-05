@@ -73,7 +73,10 @@ public class LSPLauncherGenerator implements CodeGenerator {
                                             try (var scope = new org.unlaxer.context.ParseCancellation(result::isCancelled)) {
                                                 var operation = delegate.request(method, params);
                                                 result.whenComplete((value, error) -> { if (result.isCancelled()) operation.cancel(true); });
-                                                result.complete(operation.join());
+                                                operation.whenComplete((value, error) -> {
+                                                    if (error == null) result.complete(value);
+                                                    else result.completeExceptionally(error);
+                                                });
                                             } catch (Throwable failure) { result.completeExceptionally(failure); }
                                         });
                                         return result;
