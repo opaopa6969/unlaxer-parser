@@ -1,4 +1,4 @@
-# disk reader の native 境界（#911、実装中）
+# disk reader の native 境界（#911）
 
 Java の disk reader は POSIX `open(O_RDONLY | O_NONBLOCK | O_CLOEXEC)` と
 同じ fd の `fstat` を小さな JNI 境界で呼ぶ。Rust の既存 reader と同じ順に、
@@ -25,12 +25,13 @@ native library は jar 内の OS・CPU 別 resource に入り、初回 disk acce
 専用の一時ファイルへ展開し System.load した後、ファイルを削除する。
 実行時の compiler、Python、外部 helper process は不要。
 
-現実装は POSIX の Linux/macOS、x86_64/ARM64 をビルド対象とする。
-ローカルで検証した対象は Linux x86_64。macOS/ARM64 の検証・配布証跡はまだない。
-各 jar にはビルド host 用の library だけが入るため、別 OS・CPU へそのまま配布できない。
-全 target の bundle または platform 別配布の契約は、merge 前に確定する必要がある。
-resource がない環境では停止し得る旧 reader へ fallback せず、disk access を失敗させる。
-これは未確認の platform の受理集合を維持したという主張ではない。
+検証・配布対象は Linux x86_64、JDK17/21 とビルド環境と互換な libc。
+各 jar は host 用 library を含むため、OS/CPU/ABI を越えてそのまま配布しない。
+Linux/macOS・x86_64/ARM64 の build 分岐はあるが、Linux x86_64 以外は未検証。
+Windows と非default filesystem provider はこの disk 経路のサポート対象外。
+resource がない環境では旧 reader へ fallback せず disk access を失敗させる。
+通常parserとSourceReader/FileSystemPortへの注入はnative libraryを必要としない。
+公開済み3.3.0を再配布・上書きしない。将来の配布では対象ABIごとにビルドしたjarを用意する。
 
 ## 検証
 
@@ -44,6 +45,8 @@ Javaの NativeDiskReaderTest は writerなしFIFOの繰返し拒否、後続正�
 descriptor数が増えないことも検査する。O_NONBLOCKを外したmutationはdeadline後に
 writerを接続してworkerを回収してから失敗させる。
 
-実stdio/CLIの決定的差替え21件、Java17/21の18単体テスト（mutation含む）は成功。
-未完了: 既存corpusの回帰検証、追加ファイル名/キャンセル試験、CI skip 0契約、配布範囲の確定、
-台帳と既存packages文書の更新。これらが揃うまで #911 を完了扱いにしない。
+実stdio/CLIの決定的差替え21件は `DiskReaderProtocolConformanceTest` が駆動する。
+元の local import 17件、package document 27件、artifact 39件の fixture は変更しない。
+CI の cross-language-cli・jdk17-parity で NativeDiskReaderTest の全7メソッド、
+ubnf-authoring で実stdio/CLI比較を必須とし、opt-in契約で skip 0 を検査する。
+Rust は `cargo test -p unlaxer-generator --lib reader_` で共通fixtureと既存reader試験を実行する。

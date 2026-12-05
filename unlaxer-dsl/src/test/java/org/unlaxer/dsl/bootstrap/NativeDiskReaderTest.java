@@ -84,6 +84,8 @@ public class NativeDiskReaderTest {
                 ignored -> UBNFPackageResolver.openSource(Path.of("/dev/null"))));
             assertThrows(java.io.InterruptedIOException.class, () -> NativeDiskReader.openSource(source,
                 () -> { throw new java.io.InterruptedIOException("cancelled after open"); }));
+            assertThrows(SecurityException.class, () -> NativeDiskReader.openSource(source, () -> {},
+                descriptor -> { throw new SecurityException("stream ownership rejected"); }));
         }
         assertEquals("after", UBNFPackageResolver.readLocalSource(source));
         assertEquals(before, descriptors());

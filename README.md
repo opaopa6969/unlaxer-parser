@@ -161,6 +161,11 @@ The evidence includes [CI](.github/workflows/maven.yml) on Rust 1.85 with Cargo 
 
 The development branch targets **Java 21 and Rust 1.85**. The additions below are **not included in published 3.3.0 artifacts**. Feature-specific contracts and shared conformance tests are linked in the table; the ongoing [full-spec work](https://github.com/opaopa6969/unlaxer-parser/issues/111) is not a declaration of complete parity.
 
+開発版の Java disk reader は、FIFO 等への差替えで停止しないため JNI を同梱します。
+検証・配布対象は Linux x86_64、JDK17/21 とビルド環境に互換な libc です。ビルドには C compiler と JDK headers が必要で、jar は OS/CPU/ABI に依存します。
+通常 parser・SourceReader 注入・公開済み3.3.0はこの変更の対象外です。詳細は [disk reader の配布契約](./docs/ubnf-disk-reader.md) を参照してください。
+
+
 | Development area | Java / Rust behavior and contract |
 |---|---|
 | Grammar abstraction | [First-order parameterized rules](docs/parameterized-rules.md) such as `Token(p) ::= p Spacing ;` expand before validation into ordinary transparent rules with deterministic, shared names and original code-point spans. Arity, cycles in the parameterized call graph, expansion size (including arguments) and the nesting of the expansion across calls are rejected with positions; calls are recognized per grammar block, and existing checks such as `E-LEFT-RECURSION` apply to the expanded grammar. Grammars without such definitions parse unchanged. |

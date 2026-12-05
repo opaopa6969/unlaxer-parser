@@ -9,7 +9,6 @@ import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 
 /** POSIX の nonblocking open と同じ handle の fstat を提供する小さな JNI 境界。 */
@@ -30,7 +29,8 @@ final class NativeDiskReader {
                 if (input == null) return new IOException("native disk reader is unavailable for " + platform + "-" + arch);
                 Path library = Files.createTempFile("unlaxer-disk-reader-", suffix);
                 try {
-                    Files.copy(input, library, StandardCopyOption.REPLACE_EXISTING);
+                    // createTempFile の所有者専用 permission を置換copyで失わない。
+                    try (var output = Files.newOutputStream(library)) { input.transferTo(output); }
                     System.load(library.toAbsolutePath().toString());
                 } finally {
                     Files.deleteIfExists(library);
@@ -43,12 +43,19 @@ final class NativeDiskReader {
     }
 
     @FunctionalInterface interface AfterOpen { void run() throws IOException; }
+    @FunctionalInterface interface StreamFactory { FileInputStream open(FileDescriptor descriptor); }
 
     static UBNFPackageResolver.OpenedSource openSource(Path path) throws IOException {
         return openSource(path, () -> {});
     }
 
     static UBNFPackageResolver.OpenedSource openSource(Path path, AfterOpen afterOpen) throws IOException {
+        return openSource(path, afterOpen, FileInputStream::new);
+    }
+
+    static UBNFPackageResolver.OpenedSource openSource(Path path, AfterOpen afterOpen, StreamFactory factory) throws IOException {
+        if (path.getFileSystem() != java.nio.file.FileSystems.getDefault())
+            throw new IOException("native disk reader requires the default filesystem");
         if (Library.FAILURE != null) throw new IOException(Library.FAILURE.getMessage(), Library.FAILURE);
         // UnixPath.toUri は filesystem の生バイトを percent escape として保持する。
         // toString の再encodeでは不正UTF-8のファイル名が置換されてしまう。
@@ -72,7 +79,13 @@ final class NativeDiskReader {
             if (failure.kind == 2) throw new AccessDeniedException(path.toString());
             throw new FileSystemException(path.toString(), null, failure.getMessage());
         }
-        var stream = new FileInputStream(descriptor);
+        FileInputStream stream;
+        try { stream = factory.open(descriptor); }
+        catch (RuntimeException | Error failure) {
+            // FileInputStream に所有権が渡る前の SecurityException/OOM でも fd を残さない。
+            closeUnowned(descriptor);
+            throw failure;
+        }
         try {
             afterOpen.run();
             long size = regularSize(descriptor);
@@ -90,5 +103,6 @@ final class NativeDiskReader {
     }
 
     private static native FileDescriptor open(byte[] path) throws IOException;
+    private static native void closeUnowned(FileDescriptor descriptor);
     private static native long regularSize(FileDescriptor descriptor) throws IOException;
 }

@@ -57,3 +57,15 @@ Java_org_unlaxer_dsl_bootstrap_NativeDiskReader_regularSize(JNIEnv *env, jclass 
     if (status < 0) { io_error(env); return -1; }
     return S_ISREG(attributes.st_mode) ? (jlong) attributes.st_size : -1;
 }
+
+JNIEXPORT void JNICALL
+Java_org_unlaxer_dsl_bootstrap_NativeDiskReader_closeUnowned(JNIEnv *env, jclass type, jobject descriptor) {
+    (void) type;
+    jclass cls = (*env)->GetObjectClass(env, descriptor);
+    jfieldID field = cls ? (*env)->GetFieldID(env, cls, "fd", "I") : NULL;
+    if (!field) return;
+    int fd = (*env)->GetIntField(env, descriptor, field);
+    (*env)->SetIntField(env, descriptor, field, -1);
+    /* close の EINTR 再試行は、他 thread が再利用した番号を閉じ得るため行わない。 */
+    if (fd >= 0) close(fd);
+}
