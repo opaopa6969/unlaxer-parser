@@ -51,7 +51,7 @@ public class LSPLauncherGeneratorTest {
     public void testContainsLifecycleAwareBuilderAndStdioEntryPoint() {
         String source = result.source();
         assertTrue(source.contains("new LSPLauncher.Builder<LanguageClient>()"));
-        assertTrue(source.contains("new RemoteEndpoint(writer, server.lifecycleEndpoint())"));
+        assertTrue(source.contains("new RemoteEndpoint(writer, dispatch)"));
         assertTrue(source.contains("public int launchStdio() throws IOException"));
     }
 

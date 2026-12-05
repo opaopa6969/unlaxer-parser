@@ -60,7 +60,7 @@ public class ClassicLspCancellationConformanceTest {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         exercise(List.of(java, "-cp", classes + File.pathSeparator + System.getProperty("java.class.path"), "cancel.fixture.Main"), true);
         if (!Boolean.getBoolean("rustConformance")) {
-            System.out.println("[assumption] Rust lifecycle oracle requires -DrustConformance=true; Java oracle ran"); return;
+            System.out.println("[assumption] Rust cancellation oracle requires -DrustConformance=true; Java oracle ran"); return;
         }
         Path project = temporary.newFolder("rust").toPath(), modules = project.resolve("src/generated"); Files.createDirectories(modules);
         Path grammarFile = project.resolve("fixture.ubnf"); Files.writeString(grammarFile, GRAMMAR);

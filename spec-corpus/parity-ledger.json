@@ -746,6 +746,10 @@
     "1052": {
       "state": "OPEN",
       "title": "UBNF authoring LSP: params-before-method の通常 Integer DTO 変換を Java に揃える"
+    },
+    "1057": {
+      "state": "OPEN",
+      "title": "Classic LSP: 実行中の parse を request ID でキャンセルする"
     }
   },
   "entries": [
@@ -1793,17 +1797,20 @@
     },
     {
       "id": "lsp-interrupt",
-      "category": "unresolved",
-      "title": "Rust LSP parse中のcancellation",
+      "category": "contract",
+      "title": "Classic LSP の要求単位の協調キャンセル",
       "hosts": "Java LSP / Rust LSP・両生成host",
       "issues": [
         111,
-        451
+        451,
+        1057
       ],
-      "observation": "Rust stdio transportはserialでparse中のcancel notificationを読んで割り込めない。#451 CLOSED の基本transport実装だけでJavaの非同期cancelと同等とはしない。",
+      "observation": "Java/Rust の生成 stdio は入力受信と順序付き要求実行を分離し、要求 ID のトークンを解析境界で確認する。実行前・実行中は -32800、完了との競合は通常結果かエラーを1回だけ返す。未知IDは無視し、後続要求・文書版・UTF-16診断位置を維持する。EOF/exitで通常要求を中断しworkerを終了する。任意の利用者コードは協調が必要で、Rust借用streamのserveは従来どおり同期。",
       "evidence": [
         "docs/classic-rust-lsp.md",
-        "docs/lsp-dap-ide-gap-inventory.md"
+        "docs/lsp-dap-ide-gap-inventory.md",
+        "docs/fixtures/classic-lsp/cancellation.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicLspCancellationConformanceTest.java"
       ]
     },
     {
