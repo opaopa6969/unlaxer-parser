@@ -32,8 +32,8 @@ line は現行ソースから表示し、宣言の移動だけでは API 変更�
 
 | 状態 | API 行数 |
 |---|---:|
-| 対応済み（記載した共通契約） | 139 |
-| 対応あり・全API共通検証なし | 227 |
+| 対応済み（記載した共通契約） | 141 |
+| 対応あり・全API共通検証なし | 225 |
 | 未対応（記載した動作） | 44 |
 | 言語固有（移植境界あり） | 43 |
 
@@ -215,15 +215,15 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### line-composition
 
-**対応あり・全API共通検証なし**。EmptyLineParser / WildCardLineParser は任意terminator付き反復に依存し未完了（#846）。guard付きRepeatは通常の受理/cursorを再現するがbodyごとのChainが原CSTへ増える。terminator-first ChoiceのRepeatはmatchOnlyで終端成功後も反復し、Javaと成否/cursorが異なる。CR/LFを外した文字クラスのRepeatはconsumed/matchOnlyの受理・cursor・原CSTまで揃うが、virtualTokenConsumedでJavaが成功したmatch-only terminatorをcommitしてmatched cursorを進める観測（WildCardLineの CR LF をC=0/M=0のEOFで受理など）と、terminator試行が残す失敗診断を再現しない。3つの反例corpusを両言語で実行した。4型の完了でこの2型や#848をcloseしない。
+**対応済み（記載した共通契約）**。固定Java 21の544行を、4種類のtoken kind、invert、reset、memo 2種、診断3種で照合。受理・両cursor・原CST/縮約CST・診断位置・状態/metadataのrollbackに加え、Choice敗者・先読み・外側失敗後の再試行を共通検証する。
 
-利用経路: BOL + Repeat(not_ahead(line_end); body) + line_end、Repeat(Choice(match_only(line_end), body))、CR/LFを除く文字クラスのRepeat + line_end を実際に比較したが全観測は再現できない。#846で任意terminatorの成功停止・親kind別commit/rollbackと原CSTを揃えた後、この2型の全kind/invertを検証する。
+利用経路: conformance/line-boundary/probe.rs の composed_line。BOL、ASCII空白または任意1CPを読むbodyの repeat_java_until(line_end().match_only(), 0, None)、行終端を連結する。#846のterminator停止・親kind別commit/rollbackを利用する。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67)、[conformance/line-boundary/probe.rs#L400](../conformance/line-boundary/probe.rs#L400)、[conformance/line-boundary/probe.rs#L454](../conformance/line-boundary/probe.rs#L454)、[conformance/line-boundary/probe.rs#L491](../conformance/line-boundary/probe.rs#L491)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67)、[conformance/line-boundary/probe.rs#L66](../conformance/line-boundary/probe.rs#L66)、[conformance/line-boundary/probe.rs#L310](../conformance/line-boundary/probe.rs#L310)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java)、[rust/unlaxer-runtime/tests/line_boundary.rs](../rust/unlaxer-runtime/tests/line_boundary.rs)
 
-共通 fixture: [conformance/line-boundary/compositions.tsv](../conformance/line-boundary/compositions.tsv)、[conformance/line-boundary/repeat-choice.tsv](../conformance/line-boundary/repeat-choice.tsv)、[conformance/line-boundary/char-class.tsv](../conformance/line-boundary/char-class.tsv)、[conformance/line-boundary/README.md](../conformance/line-boundary/README.md)
+共通 fixture: [conformance/line-boundary/composed-lines.tsv](../conformance/line-boundary/composed-lines.tsv)、[conformance/line-boundary/transactions.tsv](../conformance/line-boundary/transactions.tsv)、[conformance/line-boundary/compositions.tsv](../conformance/line-boundary/compositions.tsv)、[conformance/line-boundary/repeat-choice.tsv](../conformance/line-boundary/repeat-choice.tsv)、[conformance/line-boundary/char-class.tsv](../conformance/line-boundary/char-class.tsv)、[conformance/line-boundary/README.md](../conformance/line-boundary/README.md)
 
 追跡: [#848](https://github.com/opaopa6969/unlaxer-parser/issues/848)、[#846](https://github.com/opaopa6969/unlaxer-parser/issues/846)
 
@@ -759,7 +759,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::choice([Literal("\r\n"), Literal("\r"), Literal("\n"), Eof])`。`probe.rs::line_end` をそのまま使い、診断モードで分岐するadapterは置かない。既存の語彙EOLは非消費の別契約としてlexical.tsvで比較する。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3)、[rust/unlaxer-runtime/src/lib.rs#L378](../rust/unlaxer-runtime/src/lib.rs#L378)、[conformance/line-boundary/probe.rs#L58](../conformance/line-boundary/probe.rs#L58)、[conformance/line-boundary/probe.rs#L66](../conformance/line-boundary/probe.rs#L66)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3)、[rust/unlaxer-runtime/src/lib.rs#L378](../rust/unlaxer-runtime/src/lib.rs#L378)、[conformance/line-boundary/probe.rs#L58](../conformance/line-boundary/probe.rs#L58)、[conformance/line-boundary/probe.rs#L79](../conformance/line-boundary/probe.rs#L79)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java)、[rust/unlaxer-runtime/tests/line_boundary.rs](../rust/unlaxer-runtime/tests/line_boundary.rs)
 
@@ -1155,7 +1155,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`parser.elementary.AbstractTokenParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/AbstractTokenParser.java#L15) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.elementary.DoubleQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/DoubleQuotedParser.java#L6) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
 | [`parser.elementary.EParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.EmptyLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12) | type | 対応あり・全API共通検証なし | [line-composition](#line-composition) |
+| [`parser.elementary.EmptyLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12) | type | 対応済み（記載した共通契約） | [line-composition](#line-composition) |
 | [`parser.elementary.EmptyParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12) | type | 対応あり・全API共通検証なし | [empty-eof](#empty-eof) |
 | [`parser.elementary.EndOfLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3) | type | 対応済み（記載した共通契約） | [line-terminator](#line-terminator) |
 | [`parser.elementary.EndOfSourceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11) | type | 対応あり・全API共通検証なし | [empty-eof](#empty-eof) |
@@ -1187,7 +1187,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`parser.elementary.UnicodeIgnoreCaseWordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParser.java#L15) | type | 対応済み（記載した共通契約） | [unicode-ci](#unicode-ci) |
 | [`parser.elementary.WildCardCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardCharacterParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
 | [`parser.elementary.WildCardInterleaveParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20) | type | 対応あり・全API共通検証なし | [wildcard-interleave](#wildcard-interleave) |
-| [`parser.elementary.WildCardLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7) | type | 対応あり・全API共通検証なし | [line-composition](#line-composition) |
+| [`parser.elementary.WildCardLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7) | type | 対応済み（記載した共通契約） | [line-composition](#line-composition) |
 | [`parser.elementary.WildCardStringParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
 | [`parser.elementary.WildCardStringTerminatorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17) | type | 対応済み（記載した共通契約） | [until-variants](#until-variants) |
 | [`parser.elementary.WordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |

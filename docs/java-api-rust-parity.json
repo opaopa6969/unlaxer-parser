@@ -258,22 +258,23 @@
       "followup_group": "line"
     },
     "line-composition": {
-      "status": "uncorroborated",
-      "reason": "EmptyLineParser / WildCardLineParser は任意terminator付き反復に依存し未完了（#846）。guard付きRepeatは通常の受理/cursorを再現するがbodyごとのChainが原CSTへ増える。terminator-first ChoiceのRepeatはmatchOnlyで終端成功後も反復し、Javaと成否/cursorが異なる。CR/LFを外した文字クラスのRepeatはconsumed/matchOnlyの受理・cursor・原CSTまで揃うが、virtualTokenConsumedでJavaが成功したmatch-only terminatorをcommitしてmatched cursorを進める観測（WildCardLineの CR LF をC=0/M=0のEOFで受理など）と、terminator試行が残す失敗診断を再現しない。3つの反例corpusを両言語で実行した。4型の完了でこの2型や#848をcloseしない。",
-      "route": "BOL + Repeat(not_ahead(line_end); body) + line_end、Repeat(Choice(match_only(line_end), body))、CR/LFを除く文字クラスのRepeat + line_end を実際に比較したが全観測は再現できない。#846で任意terminatorの成功停止・親kind別commit/rollbackと原CSTを揃えた後、この2型の全kind/invertを検証する。",
+      "status": "verified",
+      "reason": "固定Java 21の544行を、4種類のtoken kind、invert、reset、memo 2種、診断3種で照合。受理・両cursor・原CST/縮約CST・診断位置・状態/metadataのrollbackに加え、Choice敗者・先読み・外側失敗後の再試行を共通検証する。",
+      "route": "conformance/line-boundary/probe.rs の composed_line。BOL、ASCII空白または任意1CPを読むbodyの repeat_java_until(line_end().match_only(), 0, None)、行終端を連結する。#846のterminator停止・親kind別commit/rollbackを利用する。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12", "anchor": "public class EmptyLineParser extends LazyChain"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7", "anchor": "public class WildCardLineParser extends LazyChain"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67", "anchor": "if(terminator.isPresent())"},
-        {"location": "conformance/line-boundary/probe.rs#L400", "anchor": "fn composition(name: &str) -> Expr {"},
-        {"location": "conformance/line-boundary/probe.rs#L454", "anchor": "pub fn verify_repeat_choice() {"},
-        {"location": "conformance/line-boundary/probe.rs#L491", "anchor": "fn char_class_line(name: &str) -> Expr {"}
+        {"location": "conformance/line-boundary/probe.rs#L66", "anchor": "pub fn composed_line(empty: bool) -> Expr {"},
+        {"location": "conformance/line-boundary/probe.rs#L310", "anchor": "pub fn verify_transactions() {"}
       ],
       "tests": [
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java",
         "rust/unlaxer-runtime/tests/line_boundary.rs"
       ],
       "fixtures": [
+        "conformance/line-boundary/composed-lines.tsv",
+        "conformance/line-boundary/transactions.tsv",
         "conformance/line-boundary/compositions.tsv",
         "conformance/line-boundary/repeat-choice.tsv",
         "conformance/line-boundary/char-class.tsv",
@@ -1106,7 +1107,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3", "anchor": "public class EndOfLineParser extends LineTerminatorParser{"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L378", "anchor": "pub fn choice(alternatives: impl IntoIterator<Item = Self>) -> Self"},
         {"location": "conformance/line-boundary/probe.rs#L58", "anchor": "pub fn line_end() -> Expr {"},
-        {"location": "conformance/line-boundary/probe.rs#L66", "anchor": "fn parser(name: &str) -> Expr {"},
+        {"location": "conformance/line-boundary/probe.rs#L79", "anchor": "fn parser(name: &str) -> Expr {"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39", "anchor": "boolean excludeCandidates = false == invertMatch && parseContext.isCandidateExclusionEnabled();"}
       ],
       "tests": [

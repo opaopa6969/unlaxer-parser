@@ -63,12 +63,26 @@ pub fn line_end() -> Expr {
         Expr::Eof,
     ])
 }
+pub fn composed_line(empty: bool) -> Expr {
+    let body = if empty {
+        Expr::character("SpaceParser", |cp| " \t\r\n\u{b}\u{c}".contains(cp))
+    } else {
+        Expr::character("WildCardStringParser", |_| true)
+    };
+    Expr::sequence([
+        Expr::Custom(bol),
+        body.repeat_java_until(line_end().match_only(), 0, None),
+        line_end(),
+    ])
+}
+
 fn parser(name: &str) -> Expr {
     match name {
         "bol" => Expr::Custom(bol),
         "bof" => Expr::Custom(bof),
-        // Java の DETAILED_ON_FAILURE だけに出る FIRST 除外の欠陥（#861）は移植しない。
         "terminator" | "eol" => line_end(),
+        "empty" => composed_line(true),
+        "wild" => composed_line(false),
         _ => panic!("unknown parser {name}"),
     }
 }
@@ -115,40 +129,72 @@ fn encode(value: &str) -> String {
             })
     }
 }
-fn tree(context: &mut ParseContext<'_>, index: usize, reduced: bool) -> String {
+fn tree(
+    context: &mut ParseContext<'_>,
+    index: usize,
+    reduced: bool,
+    outer: bool,
+    line_parser: &str,
+) -> String {
     let node = context.node(index).unwrap().clone();
     let id = context.token_node_id(index).unwrap();
     let info = context.token_info(id).unwrap();
-    let label = match info.parser_label().unwrap() {
-        "Choice" => "Line",
-        other => other,
-    };
+    let parser = info.parser_label().unwrap();
     let (start, end) = match &info.source {
         TokenSource::Input(span) | TokenSource::Projected { span, .. } => (span.start, span.end),
         TokenSource::Generated { anchor, text } => (*anchor, *anchor + text.chars().count()),
     };
     let text = context.token_text(id).unwrap();
-    let head = format!(
-        "{label}/{}@{start}:{end}={}",
-        kind_name(info.kind),
-        encode(text)
-    );
-    if reduced && text.is_empty() {
+    let kind = info.kind;
+    if reduced && outer && text.is_empty() {
         return String::new();
     }
+    let encoded = encode(text);
+    let line_root = parser == "Chain"
+        && matches!(line_parser, "empty" | "wild")
+        && node.children.first().is_some_and(|child| {
+            let id = context.token_node_id(*child).unwrap();
+            context.token_info(id).unwrap().parser_label() == Some("ZeroOrMore")
+        });
+    let label = match (parser, line_root, line_parser) {
+        ("Choice", _, _) => "Line",
+        (_, true, "empty") => "EmptyLineParser",
+        (_, true, "wild") => "WildCardLineParser",
+        ("ZeroOrMore", _, "wild") => "WildCardStringTerminatorParser",
+        _ => parser,
+    };
     let children = node
         .children
         .iter()
-        .map(|child| tree(context, *child, reduced))
+        .map(|child| tree(context, *child, reduced, false, line_parser))
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>()
         .join(",");
-    format!("{head}[{children}]")
+    // The line repetitions stand for Java's MetaFunctionParser. The reducer removes
+    // the wrapper and keeps its children, including zero-width descendants under
+    // a nonempty root (for example the line's EOF token).
+    if reduced && parser == "ZeroOrMore" {
+        children
+    } else {
+        format!(
+            "{label}/{}@{start}:{end}={encoded}[{children}]",
+            kind_name(kind)
+        )
+    }
 }
 fn forest(context: &mut ParseContext<'_>, nodes: &[usize], reduced: bool) -> String {
+    line_forest(context, nodes, reduced, "")
+}
+
+fn line_forest(
+    context: &mut ParseContext<'_>,
+    nodes: &[usize],
+    reduced: bool,
+    line_parser: &str,
+) -> String {
     let result = nodes
         .iter()
-        .map(|node| tree(context, *node, reduced))
+        .map(|node| tree(context, *node, reduced, true, line_parser))
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>()
         .join(";");
@@ -162,9 +208,10 @@ fn forest(context: &mut ParseContext<'_>, nodes: &[usize], reduced: bool) -> Str
 pub fn verify() -> usize {
     let rows: Vec<_> = include_str!("cases.tsv")
         .lines()
+        .chain(include_str!("composed-lines.tsv").lines())
         .filter(|line| !line.starts_with('#') && !line.is_empty())
         .collect();
-    assert_eq!(rows.len(), 1088);
+    assert_eq!(rows.len(), 1088 + 544);
     let mut count = 0;
     let mut failures = Vec::new();
     for row in rows {
@@ -231,9 +278,8 @@ pub fn verify() -> usize {
                 assert_eq!(context.scopes().all_declarations()[0].name, "before");
                 let actual = vec![result.is_ok().to_string(), context.position().to_string(), context.matched_position().to_string(),
                     context.failure().offset.to_string(), (!context.failure().expected.is_empty()).to_string(),
-                    forest(context, &nodes, false), forest(context, &nodes, true)];
+                    line_forest(context, &nodes, false, c[2]), line_forest(context, &nodes, true, c[2])];
                 let mut expected = c[9..16].iter().map(|s| s.to_string()).collect::<Vec<_>>();
-                // 末尾列は Java の既知欠陥 #861 の現状値。Rust は主の期待値に照合する。
                 if diagnostics == Diagnostics::DetailedOnFailure { expected[3] = "0".into(); expected[4] = "false".into(); }
                 if actual != expected { failures.push(format!("{} {memo:?} {diagnostics:?}\nexpected {expected:?}\nactual   {actual:?}", c[0])); }
                 count += 1;
@@ -326,7 +372,7 @@ pub fn verify_transactions() {
                     "{row}"
                 );
                 let nodes = result.as_ref().map(|r| r.nodes.clone()).unwrap_or_default();
-                let mut raw = forest(&mut context, &nodes, false);
+                let mut raw = line_forest(&mut context, &nodes, false, c[0]);
                 if c[3] == "choice" {
                     raw = raw.replacen("Line/", "Choice/", 1);
                 }
@@ -339,7 +385,11 @@ pub fn verify_transactions() {
                         .flat_map(|n| context.node(*n).unwrap().children.clone())
                         .collect()
                 };
-                assert_eq!(forest(&mut context, &reduced_nodes, true), c[9], "{row}");
+                assert_eq!(
+                    line_forest(&mut context, &reduced_nodes, true, c[0]),
+                    c[9],
+                    "{row}"
+                );
             }
         }
     }
