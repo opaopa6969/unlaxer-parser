@@ -14,6 +14,15 @@ def assert_result(client, method, params, expected):
     assert actual == oracle, (client.backend, client.fixture, method, oracle, actual)
 
 
+def assert_internal_error(client, method, params, exception):
+    actual = client.request(method, params)
+    error = {'code': -32603, 'message': 'Internal error.'}
+    if client.backend == 'java':
+        error['data'] = actual['error']['data']
+        assert error['data'].startswith(f'{exception}\n') or error['data'].startswith(f'{exception}:')
+    assert actual == {'jsonrpc': '2.0', 'id': client.serial, 'error': error}
+
+
 def token_data(source, tokens):
     """Encode hand-selected lexemes and types at their source positions."""
     data = []
@@ -120,6 +129,9 @@ def run_editing(clients, directory):
         echoed = {'code': wire['code'], 'message': wire['message'], 'source': 'false', 'range': span([0, 4, 0, 7])}
         assert_result(client, 'codeAction', {**base, 'range': echoed['range'], 'context': {'diagnostics': wire}},
                       [action(main, echoed, 'org.Parser')])
+        assert_internal_error(client, 'textDocument/codeAction',
+                              {**base, 'range': echoed['range'], 'context': {'diagnostics': {**wire, 'range': None}}},
+                              'java.lang.NullPointerException')
 
         client.fixture = names[8]
         client.send('textDocument/didChange', {**base, 'contentChanges': [{'text': ''}]})
@@ -132,9 +144,5 @@ def run_editing(clients, directory):
 
         client.fixture = names[9]
         for method in ('textDocument/semanticTokens/range', 'textDocument/semanticTokens/full/delta', 'codeAction/resolve'):
-            actual = client.request(method, {})
-            error = actual['error']
-            assert error['code'] == -32603 and error['message'] == 'Internal error.', (client.backend, method, actual)
-            if client.backend == 'java':
-                assert error['data'].startswith('java.lang.UnsupportedOperationException\n')
+            assert_internal_error(client, method, {}, 'java.lang.UnsupportedOperationException')
     return [{'case': name, 'contract': 'editing-full-json-independent-oracle'} for name in names]

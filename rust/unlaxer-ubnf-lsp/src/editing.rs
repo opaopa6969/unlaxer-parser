@@ -155,10 +155,10 @@ pub(crate) fn code_actions(params: &Value) -> Result<Value, Error> {
             rest = &tail[end + 1..];
             let uri = uri.as_ref().ok_or_else(rpc::internal)?;
             let diagnostic = diagnostic_json(diagnostic, &message);
-            let edit = fields([
-                ("range", diagnostic["range"].clone()),
-                ("newText", json!(candidate)),
-            ]);
+            if diagnostic["range"].is_null() {
+                return Err(rpc::internal());
+            }
+            let edit = json!({"range":diagnostic["range"],"newText":candidate});
             actions.push(json!({
                 "title": format!("Replace with '{candidate}'"),
                 "kind": "quickfix",
