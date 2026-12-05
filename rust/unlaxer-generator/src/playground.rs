@@ -175,6 +175,7 @@ fn generate_resolved(
     runtime!("semantic_query_cache.rs");
     runtime!("type_system.rs");
     runtime!("call_inference.rs");
+    runtime!("cancellation.rs");
     runtime!("semantic_rename.rs");
     runtime!("source_edits.rs");
     runtime!("source.rs");
