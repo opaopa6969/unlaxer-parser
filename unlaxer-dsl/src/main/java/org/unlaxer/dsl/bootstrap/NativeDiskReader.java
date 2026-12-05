@@ -1,0 +1,78 @@
+package org.unlaxer.dsl.bootstrap;
+
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
+
+/** POSIX の nonblocking open と同じ handle の fstat を提供する小さな JNI 境界。 */
+final class NativeDiskReader {
+    private NativeDiskReader() {}
+
+    private static final class Library {
+        static final IOException FAILURE = load();
+        private static IOException load() {
+            String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+            String platform = os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported";
+            String arch = System.getProperty("os.arch");
+            if (arch.equals("x86_64")) arch = "amd64";
+            if (arch.equals("arm64")) arch = "aarch64";
+            String suffix = platform.equals("darwin") ? ".dylib" : ".so";
+            String resource = "native/" + platform + "-" + arch + "/libunlaxer_disk_reader" + suffix;
+            try (var input = NativeDiskReader.class.getResourceAsStream(resource)) {
+                if (input == null) return new IOException("native disk reader is unavailable for " + platform + "-" + arch);
+                Path library = Files.createTempFile("unlaxer-disk-reader-", suffix);
+                try {
+                    Files.copy(input, library, StandardCopyOption.REPLACE_EXISTING);
+                    System.load(library.toAbsolutePath().toString());
+                } finally {
+                    Files.deleteIfExists(library);
+                }
+                return null;
+            } catch (IOException | UnsatisfiedLinkError | SecurityException failure) {
+                return new IOException("cannot load native disk reader", failure);
+            }
+        }
+    }
+
+    @FunctionalInterface interface AfterOpen { void run() throws IOException; }
+
+    static UBNFPackageResolver.OpenedSource openSource(Path path) throws IOException {
+        return openSource(path, () -> {});
+    }
+
+    static UBNFPackageResolver.OpenedSource openSource(Path path, AfterOpen afterOpen) throws IOException {
+        if (Library.FAILURE != null) throw new IOException(Library.FAILURE.getMessage(), Library.FAILURE);
+        // UnixPath.toUri は filesystem の生バイトを percent escape として保持する。
+        // toString の再encodeでは不正UTF-8のファイル名が置換されてしまう。
+        String raw = path.toAbsolutePath().toUri().getRawPath();
+        var encoded = new ByteArrayOutputStream(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '%') {
+                encoded.write(Integer.parseInt(raw.substring(i + 1, i + 3), 16));
+                i += 2;
+            } else {
+                encoded.write(c);
+            }
+        }
+        byte[] bytes = encoded.toByteArray();
+        FileDescriptor descriptor = open(bytes);
+        var stream = new FileInputStream(descriptor);
+        try {
+            afterOpen.run();
+            long size = regularSize(descriptor);
+            return new UBNFPackageResolver.OpenedSource(stream, size >= 0, Math.max(size, 0));
+        } catch (IOException | RuntimeException | Error failure) {
+            stream.close();
+            throw failure;
+        }
+    }
+
+    private static native FileDescriptor open(byte[] path) throws IOException;
+    private static native long regularSize(FileDescriptor descriptor) throws IOException;
+}

@@ -30,20 +30,9 @@ public final class UBNFPackageResolver {
         @Override public void close() throws IOException { stream.close(); }
     }
 
-    // JDK17 exposes handle size/seekability, but not fstat's file type or O_NONBLOCK.
-    // In particular open itself can still block after a FIFO replacement: see #907.
+    // FileInputStream owns the exact descriptor opened with O_NONBLOCK and checked by fstat.
     static OpenedSource openSource(Path path) throws IOException {
-        var channel = java.nio.channels.FileChannel.open(path, StandardOpenOption.READ);
-        try {
-            boolean seekable;
-            try { channel.position(); seekable = true; }
-            catch (IOException exception) { seekable = false; }
-            return new OpenedSource(java.nio.channels.Channels.newInputStream(channel),
-                seekable, seekable ? channel.size() : 0);
-        } catch (IOException | RuntimeException exception) {
-            channel.close();
-            throw exception;
-        }
+        return NativeDiskReader.openSource(path);
     }
 
     // The opener seam lets tests replace/grow the file after stat, without a timing race.
