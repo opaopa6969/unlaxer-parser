@@ -31,6 +31,14 @@
     "2026-10-31 #1014: supplier で作る lazy 子の list が supplier の失敗後に途中までの子を公開する欠陥を直し、失敗後の再構築・Error・空・null・再入・同一性・並行 first-use を conformance/parser-construction で Java/Rust 共通に固定した。台帳全体の再監査ではない。"
   ],
   "issues": {
+    "1064": {
+      "state": "OPEN",
+      "title": "Classic DAP: live evaluator と高度なデバッグ操作を対称にする（本PR merge待ち）"
+    },
+    "1076": {
+      "state": "OPEN",
+      "title": "Classic DAP: #866 修正後の custom trace 予算境界を最終統合検証する"
+    },
     "111": {
       "state": "OPEN",
       "title": "Rust full-spec: UBNF・context/combinatorからtinyexpression native toolchainまで"
@@ -2056,18 +2064,23 @@
     },
     {
       "id": "advanced-dap",
-      "category": "unsupported",
+      "category": "contract",
       "title": "live evaluator debugger と advanced DAP",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        462,
-        463
+        1064,
+        1076
       ],
-      "observation": "AST/token inspectionのstepと変数hookは対応済み。live evaluatorの実行制御、未対応複合atom/未宣言customのtrace、advanced DAPは別範囲。",
+      "observation": "Java/Rust の明示 live evaluator は停止・再開・step/pause、行 breakpoint、evaluate・変数変更・source の capability/hook を提供する。生成 Java と両 Rust host の実 stdio で同じ原文 CP/UTF-16・失敗後の状態を比較。既存 AST/token inspection と VSIX 起動は維持。対象言語の意味・scope/AOT は明示実装、conditional/function/data breakpoint・複数 frame は両版未提供。未宣言 custom trace は拒否。#866 後の trace 予算残差の最終統合だけは #1076 で未完了として追う。",
       "evidence": [
         "docs/classic-rust-dap.md",
-        "docs/token-trace.md"
+        "docs/token-trace.md",
+        "docs/fixtures/live-dap/README.md",
+        "docs/fixtures/live-dap/session.json",
+        "rust/unlaxer-dap/src/live.rs",
+        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/debug/LiveDebugSession.java",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LiveDapProtocolConformanceTest.java"
       ]
     },
     {
