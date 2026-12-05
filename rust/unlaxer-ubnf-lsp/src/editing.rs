@@ -220,7 +220,7 @@ fn diagnostic_json(input: &Value, message: &str) -> Value {
         ("range", range(&input["range"])),
         ("source", string(&input["source"])),
         ("severity", known_enum(&input["severity"], 4)),
-        ("data", input["data"].clone()),
+        ("data", diagnostic_data(&input["data"])),
         (
             "codeDescription",
             if description.is_null() {
@@ -270,4 +270,20 @@ fn diagnostic_json(input: &Value, message: &str) -> Value {
             },
         ),
     ])
+}
+
+fn diagnostic_data(value: &Value) -> Value {
+    // Gson omits null object members even inside Diagnostic.data, while
+    // retaining null array slots and the original number values.
+    match value {
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .filter(|(_, value)| !value.is_null())
+                .map(|(key, value)| (key.clone(), diagnostic_data(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(diagnostic_data).collect()),
+        value => value.clone(),
+    }
 }

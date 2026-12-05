@@ -125,8 +125,10 @@ def run_editing(clients, directory):
 
         client.fixture = names[7]
         wire = {'code': warning['code'], 'message': "Use 'org.Parser'.", 'source': False,
-                'range': {'start': {'character': '4'}, 'end': {'character': 7}}, 'unknown': True}
-        echoed = {'code': wire['code'], 'message': wire['message'], 'source': 'false', 'range': span([0, 4, 0, 7])}
+                'range': {'start': {'character': '4'}, 'end': {'character': 7}}, 'unknown': True,
+                'data': {'number': 9007199254740993, 'items': [None, {'absent': None, 'text': '😀'}]}}
+        echoed = {'code': wire['code'], 'message': wire['message'], 'source': 'false', 'range': span([0, 4, 0, 7]),
+                  'data': {'number': 9007199254740993, 'items': [None, {'text': '😀'}]}}
         assert_result(client, 'codeAction', {**base, 'range': echoed['range'], 'context': {'diagnostics': wire}},
                       [action(main, echoed, 'org.Parser')])
         assert_internal_error(client, 'textDocument/codeAction',
