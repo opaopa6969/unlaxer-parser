@@ -1,0 +1,118 @@
+package org.unlaxer.parser.combinator;
+
+import static org.junit.Assert.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.Test;
+import org.unlaxer.Name;
+import org.unlaxer.StringSource;
+import org.unlaxer.Token;
+import org.unlaxer.TokenKind;
+import org.unlaxer.TokenList;
+import org.unlaxer.context.Memoization;
+import org.unlaxer.context.ParseContext;
+import org.unlaxer.context.ParseLimitException;
+import org.unlaxer.context.ParseOptions;
+import org.unlaxer.listener.OutputLevel;
+import org.unlaxer.listener.TransactionListener;
+import org.unlaxer.parser.Parser;
+import org.unlaxer.parser.elementary.WordParser;
+
+public class NestedLongestChoiceTest {
+    @Test(timeout = 30_000)
+    public void sharedCasesHaveBoundedWorkAndPreserveTheDepthLimit() throws Exception {
+        for (String row : Files.readAllLines(Path.of("../conformance/nested-longest-choice/cases.tsv"))) {
+            if (row.startsWith("#")) continue;
+            String[] column = row.split("\t");
+            String shape = column[0];
+            int depth = Integer.parseInt(column[1]);
+            WordParser terminal = new WordParser(shape.equals("fallback") ? "x" : "😀文");
+            WordParser sibling = new WordParser(shape.equals("fallback") ? "x" : "😀");
+            WordParser rootSibling = shape.equals("winner") ? sibling : new WordParser("😀文");
+            Parser child = terminal;
+            for (int level = 1; level < depth; level++) child = new LongestChoice(child, sibling);
+            LongestChoice root = new LongestChoice(child, rootSibling);
+            for (var diagnostics : ParseOptions.Diagnostics.values()) {
+                var options = ParseOptions.DEFAULT.withDiagnostics(diagnostics);
+                AtomicInteger attempts = new AtomicInteger();
+                try (var context = ParseContext.withOptions(StringSource.createRootSource(column[2]), options)) {
+                    context.addTransactionListener(Name.of("attempts"), new TransactionListener() {
+                        public void setLevel(OutputLevel level) {}
+                        public void onOpen(ParseContext ctx) {}
+                        public void onClose(ParseContext ctx) {}
+                        public void onBegin(ParseContext ctx, Parser owner) {
+                            if (owner instanceof LongestChoice) attempts.incrementAndGet();
+                        }
+                        public void onCommit(ParseContext ctx, Parser owner, TokenList tokens) {}
+                        public void onRollback(ParseContext ctx, Parser owner, TokenList tokens) {}
+                    });
+                    if (column[3].equals("ok")) {
+                        var parsed = root.parse(context);
+                        assertTrue(row, parsed.isSucceeded());
+                        Token token = parsed.getConsumed();
+                        assertSame(row, shape.equals("fallback") ? rootSibling : terminal, token.parser);
+                        assertEquals(row, column[7], token.source.toString());
+                        assertEquals(row, Integer.parseInt(column[5]), context.position());
+                        assertEquals(row, Integer.parseInt(column[6]), context.getMatchedPosition().value());
+                    } else {
+                        var failure = assertThrows(row, ParseLimitException.class, () -> root.parse(context));
+                        boolean work = column[3].equals("work");
+                        assertEquals(row, work ? ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE
+                            : ParseLimitException.CODE, failure.code());
+                        assertEquals(row, 0, failure.offset());
+                        assertEquals(row, 0, context.position());
+                        assertEquals(row, 0, context.getMatchedPosition().value());
+                        assertTrue(row, context.getCurrent().getTokens().isEmpty());
+                        assertFalse(row, context.getChosen(root).isPresent());
+                        if (work) assertEquals(row, options.longestChoiceAttemptLimit(), attempts.get());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void chargesWinnerReplayBeforeCallbackAndRestoresRegisteredState() {
+        for (var memo : Memoization.values()) {
+            for (int limit : new int[]{2, 3}) {
+                var options = ParseOptions.DEFAULT.withLongestChoiceAttemptLimit(limit)
+                    .withMemoizationPolicy(memo).withDiagnostics(ParseOptions.Diagnostics.DETAILED);
+                int[] state = {7};
+                AtomicInteger callbacks = new AtomicInteger();
+                Parser candidate = new WordParser("😀文") {
+                    @Override
+                    public Token getToken(ParseContext context, TokenKind kind, boolean invert) {
+                        state[0]++;
+                        callbacks.incrementAndGet();
+                        return super.getToken(context, kind, invert);
+                    }
+                };
+                var root = new LongestChoice(candidate, new WordParser("😀"));
+                try (var context = ParseContext.withOptions(StringSource.createRootSource("😀文😀文"), options)) {
+                    context.registerTransactionalState(() -> {
+                        int saved = state[0];
+                        return () -> state[0] = saved;
+                    });
+                    if (limit == 2) {
+                        var failure = assertThrows(ParseLimitException.class, () -> root.parse(context));
+                        assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE, failure.code());
+                        assertEquals(2, failure.limit());
+                        assertEquals(1, callbacks.get());
+                        assertEquals(7, state[0]);
+                        assertEquals(0, context.position());
+                        assertTrue(context.getCurrent().getTokens().isEmpty());
+                        assertSame(failure, assertThrows(ParseLimitException.class, () -> root.parse(context)));
+                    } else {
+                        assertTrue(root.parse(context).isSucceeded());
+                        assertTrue(root.parse(context).isSucceeded());
+                        assertEquals(4, callbacks.get());
+                        assertEquals(9, state[0]);
+                        assertEquals(4, context.position());
+                    }
+                }
+            }
+        }
+    }
+}

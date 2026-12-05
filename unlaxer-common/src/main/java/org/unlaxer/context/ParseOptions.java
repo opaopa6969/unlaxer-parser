@@ -22,18 +22,22 @@ public final class ParseOptions {
     DETAILED_ON_FAILURE
   }
 
+  /** Candidate trials and winner replays allowed in one outermost parser call. */
+  public static final int DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT = 65_536;
   public static final ParseOptions DEFAULT = new ParseOptions(Memoization.OFF);
 
   private final Memoization memoization;
   private final Diagnostics diagnostics;
+  private final int longestChoiceAttemptLimit;
 
   public ParseOptions(Memoization memoization) {
-    this(memoization, Diagnostics.AUTO);
+    this(memoization, Diagnostics.AUTO, DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT);
   }
 
-  private ParseOptions(Memoization memoization, Diagnostics diagnostics) {
+  private ParseOptions(Memoization memoization, Diagnostics diagnostics, int longestChoiceAttemptLimit) {
     this.memoization = Objects.requireNonNull(memoization, "memoization");
     this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
+    this.longestChoiceAttemptLimit = longestChoiceAttemptLimit;
   }
 
   public static ParseOptions defaults() {
@@ -52,13 +56,23 @@ public final class ParseOptions {
     return diagnostics;
   }
 
+  public int longestChoiceAttemptLimit() {
+    return longestChoiceAttemptLimit;
+  }
+
+  /** Sets a positive limit on actual longest-choice child invocations, including winner replays. */
+  public ParseOptions withLongestChoiceAttemptLimit(int limit) {
+    if (limit <= 0) throw new IllegalArgumentException("longest choice attempt limit must be positive");
+    return limit == longestChoiceAttemptLimit ? this : new ParseOptions(memoization, diagnostics, limit);
+  }
+
   public ParseOptions withMemoizationPolicy(Memoization policy) {
-    return policy == memoization ? this : new ParseOptions(policy, diagnostics);
+    return policy == memoization ? this : new ParseOptions(policy, diagnostics, longestChoiceAttemptLimit);
   }
 
   /** Selects syntax diagnostics without changing the memoization policy. */
   public ParseOptions withDiagnostics(Diagnostics policy) {
-    return policy == diagnostics ? this : new ParseOptions(memoization, policy);
+    return policy == diagnostics ? this : new ParseOptions(memoization, policy, longestChoiceAttemptLimit);
   }
 
   /**
@@ -74,16 +88,18 @@ public final class ParseOptions {
   @Override
   public boolean equals(Object other) {
     return other instanceof ParseOptions that
-        && memoization == that.memoization && diagnostics == that.diagnostics;
+        && memoization == that.memoization && diagnostics == that.diagnostics
+        && longestChoiceAttemptLimit == that.longestChoiceAttemptLimit;
   }
 
   @Override
   public int hashCode() {
-    return 31 * memoization.hashCode() + diagnostics.hashCode();
+    return 31 * (31 * memoization.hashCode() + diagnostics.hashCode()) + longestChoiceAttemptLimit;
   }
 
   @Override
   public String toString() {
-    return "ParseOptions[memoization=" + memoization + ", diagnostics=" + diagnostics + "]";
+    return "ParseOptions[memoization=" + memoization + ", diagnostics=" + diagnostics
+        + ", longestChoiceAttemptLimit=" + longestChoiceAttemptLimit + "]";
   }
 }
