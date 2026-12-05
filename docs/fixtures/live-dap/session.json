@@ -1,0 +1,23 @@
+{
+  "source": "😀a\r\nbc",
+  "capabilities": {"supportsConfigurationDoneRequest":true,"supportsEvaluateForHovers":true,"supportsSetVariable":true},
+  "positions": [
+    {"cpStart":1,"cpEnd":2,"line":0,"column":2,"endLine":0,"endColumn":3},
+    {"cpStart":4,"cpEnd":5,"line":1,"column":0,"endLine":1,"endColumn":1},
+    {"cpStart":5,"cpEnd":6,"line":1,"column":1,"endLine":1,"endColumn":2}
+  ],
+  "failures": [
+    {"command":"evaluate","arguments":{"expression":"missing","frameId":0},"message":"unknown expression"},
+    {"command":"evaluate","arguments":{"expression":"value","frameId":1},"message":"unavailable request"},
+    {"command":"setVariable","arguments":{"name":"value","value":"bad","variablesReference":1},"message":"invalid value"},
+    {"command":"setVariable","arguments":{"name":"missing","value":"1","variablesReference":1},"message":"unknown variable"},
+    {"command":"variables","arguments":{"variablesReference":2},"message":"unavailable request"},
+    {"command":"scopes","arguments":{"frameId":1},"message":"unavailable request"},
+    {"command":"next","arguments":{"threadId":2},"message":"unavailable request"},
+    {"command":"stepBack","arguments":{"threadId":1},"message":"unsupported request"},
+    {"command":"setFunctionBreakpoints","arguments":{"breakpoints":[]},"message":"unsupported request"},
+    {"command":"setDataBreakpoints","arguments":{"breakpoints":[]},"message":"unsupported request"},
+    {"command":"setBreakpoints","arguments":{"breakpoints":[{"line":1,"condition":"true"}]},"message":"unsupported request"},
+    {"command":"pause","arguments":{"threadId":1},"message":"unavailable request"}
+  ]
+}

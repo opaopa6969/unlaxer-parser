@@ -19,6 +19,11 @@ import org.unlaxer.parser.Parser;
 @javax.annotation.processing.Generated("org.unlaxer.dsl.codegen.DAPGenerator")
 public abstract class SnapshotDebugAdapter implements IDebugProtocolServer {
 
+    /** Explicit live evaluator entry; ordinary adapters remain structural inspection. */
+    public static org.unlaxer.dsl.debug.LiveDebugSession liveSession(org.unlaxer.dsl.debug.LiveDebugSession.Evaluator evaluator) {
+        return new org.unlaxer.dsl.debug.LiveDebugSession(evaluator);
+    }
+
     protected IDebugProtocolClient client;
     protected String pendingProgram;
     protected String runtimeMode = "token";

@@ -1,0 +1,41 @@
+use std::collections::{BTreeMap, BTreeSet};
+use unlaxer_dap::live::{Evaluator, Stop, Tick};
+use unlaxer_runtime::Span;
+#[derive(Default)]
+struct Counter { value: i32, index: usize, hold: bool, fail: bool, limited: bool }
+impl Counter {
+    fn stop(&self) -> Stop {
+        let start = [1, 4, 5][self.index.min(2)];
+        Stop { label: "counter".into(), span: Span { start, end: start+1 },
+            variables: BTreeMap::from([("value".into(),self.value.to_string())]) }
+    }
+}
+impl Evaluator for Counter {
+    fn capabilities(&self) -> BTreeSet<String> {
+        if self.limited { return BTreeSet::new(); }
+        ["next","stepIn","stepOut","pause","evaluate","setVariable","source"].into_iter().map(str::to_owned).collect()
+    }
+    fn start(&mut self, _: &str, args: &serde_json::Value) -> Result<Stop,String> {
+        self.value=0; self.index=0; self.hold=args["hold"]==true; self.fail=args["fail"]==true;
+        if args["invalidSpan"]==true { return Ok(Stop { label:"invalid".into(),span:Span{start:3,end:3},variables:BTreeMap::new() }); }
+        Ok(self.stop())
+    }
+    fn source(&mut self, original: &str) -> Result<String,String> { Ok(original.into()) }
+    fn resume(&mut self,_:&str)->Result<(),String> { Ok(()) }
+    fn tick(&mut self)->Result<Tick,String> {
+        if self.fail { return Err("evaluator failed".into()); }
+        if self.hold { return Ok(Tick::Running); }
+        self.value+=1; self.index+=1;
+        Ok(if self.index>=3 { Tick::Exited } else { Tick::Stopped(self.stop()) })
+    }
+    fn pause(&mut self)->Result<Stop,String> { Ok(self.stop()) }
+    fn evaluate(&mut self,expression:&str)->Result<String,String> {
+        if expression!="value" { return Err("unknown expression".into()); } Ok(self.value.to_string())
+    }
+    fn set_variable(&mut self,name:&str,value:&str)->Result<String,String> {
+        if name!="value" { return Err("unknown variable".into()); }
+        let proposed=value.parse::<i32>().map_err(|_| "invalid value")?;
+        self.value=proposed; Ok(self.value.to_string())
+    }
+}
+fn main() { generated::dap::serve_live_stdio(Counter { limited: std::env::args().len()>1, ..Counter::default() }).unwrap(); }

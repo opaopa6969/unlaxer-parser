@@ -1,58 +1,56 @@
-# Live evaluator DAP — #1064 の実装・受け入れ計画
+# Live evaluator DAP（#1064）
 
-このファイルは実装前の調査記録であり、対応済みの機能を表すものではない。
-`advanced-dap` は未対応のまま維持する。
+構造巡回と独立した、明示 evaluator の協調実行契約。
+Java は生成 adapter の `liveSession(Evaluator).serveStdio()`、Rust は生成
+`dap::serve_live_stdio(Evaluator)` を入口にする。Java-host/native Rust の生成物は同一。
+Java の入口には同じ revision の `unlaxer-dsl` runtime が必要である。
+既存 `serve_stdio` / DAPLauncher は AST/token inspection のまま。
 
-## 確認済みの基盤
+## 段階と hook
 
-- Classic AST/token の共通 wire、失敗後の状態、UTF-16 座標は
-  `ClassicDapProtocolConformanceTest`、`ClassicTokenDapProtocolConformanceTest`、
-  `DapFailureConformance`、`DapLaunchStateConformance`、`DapWireConformance` を再利用する。
-- Java の `runtimeVariables` は準備時の観測、`onBeforeStep` / `onAfterStep` は
-  構造巡回 hook である。Rust の対応 hook も同じ境界にある。
-  `continue` に評価器の停止・再開を担わせる実装はまだない。
-- `tinycalc-vscode` は Java/Rust の backend 設定と Rust DAP executable 設定を持ち、
-  `scripts/vsix-smoke.mjs` はパッケージ内の実 DAP 起動を検証する。
-  現在の設定は明示的に構造巡回と記述されている。
-- `token_trace.rs` の残差は列1の #866 が所有する。2026-12-06 の調査時点で OPEN。
-  #1064 の trace 統合完了は、その修正の merge と共通 corpus の再検証を待つ。
+| 段階 | Java / Rust の契約 |
+| --- | --- |
+| 起動・停止 | `start(source, arguments)` が原文 CP span、label、文字列変数を持つ Stop を返す。`stopOnEntry`、同一 source の行 breakpoint を使用する。 |
+| 実行 | `resume(command)` と有限時間の `tick()`。tick は Running / Stopped / Exited。continue は停止候補を進めて breakpoint 行まで走り、next / stepIn / stepOut の意味は評価器が command から決める。 |
+| 協調 pause | reader と状態所有者を分け、実行中も要求を処理する。pause は有限時間で現在の Stop を返す。非協調の無限実行を強制停止する API ではない。 |
+| capabilities | continue と起動は必須。next / stepIn / stepOut / pause / evaluate / setVariable / source は capability 集合への明示登録が必要。initialize は evaluate hover と変数変更を登録時だけ広告する。標準 DAP に個別広告欄のない要求は未登録なら failure。 |
+| 観測 | 停止時だけ frame 0 / thread 1 / variablesReference 1 を提供。変数は名前順。source は明示登録時だけ launch snapshot を source hook に渡す（sourceReference 0、同じ正規化 path）。 |
+| 失敗 | hook の要求失敗は評価器自身も状態を維持する契約。query / 不正 ID / 未サポート要求は停止位置・変数を保持する。tick 失敗は stderr → terminated → exited(1)、古い frame を消す。 |
+| 順序・再起動 | response の後に event。実行と要求は1所有者が直列処理し、relaunch/disconnect は旧評価器を解放する。旧 worker の event は存在しない。失敗した file 読取は旧 session を保持する。 |
+| 位置 | 既存 DocumentSnapshot / Snapshot の CP→UTF-16 変換。0/1-based、CRLF・非BMP。逆転・範囲外・CRLF 内部の Stop は拒否する。 |
 
-## 実装する契約
+hook は有限時間で戻り、失敗時に状態を変更してはならない。副作用・call stack・stepIn/out の
+対象言語の意味はアプリケーションが所有する。scope / AOT はこの明示 interface に接続し、
+生成器が自動で評価器を発見するとは扱わない。conditional/function/data breakpoint、
+stepBack、setExpression、loadedSources、複数 frame はこの段階では明示拒否する。
 
-1. 構造巡回と live session の入口を分ける。明示 evaluator のない起動で
-   live capability を広告しない。生成 Java、Java-host Rust、native Rust の入口を揃える。
-2. evaluator は原文 CP span、停止 frame、現在の変数、実行を進める操作を提供する。
-   AST の index を進めただけで評価が進んだ扱いにしない。
-3. continue は protocol reader を塞がず、pause / disconnect を受理できる。
-   pause は evaluator の有限の協調停止点で停止する。実行中に古い frame を表示しない。
-   relaunch / disconnect 後に旧 evaluator の停止通知を流さない。
-4. next / stepIn / stepOut は明示 hook の対応 capability と一致させる。
-   breakpoint は既存 source path 契約を使い、停止位置は原文 snapshot から UTF-16 に変換する。
-5. evaluate / setVariable / source は明示 hook のみを使う。失敗した要求は停止位置・変数を
-   保持し、未実装要求は成功に見せない。scope と AOT の自動接続は仮定しない。
-6. 同一 fixture で Java/Rust の応答・event 順序、変数、CP→UTF-16、0/1 基底、
-   CRLF・非BMP、誤った thread/frame/reference、失敗後の状態、再起動を比較する。
-   両 Rust 生成 host の byte parity と実 stdio を検証する。
-7. 複合 atom と明示 custom trace の実 leaf を比較し、未宣言 custom を拒否する。
-   #866 の予算・不完全 trace の契約を再実装せず、その共通 oracle を利用する。
-8. VSIX の Java/Rust 実 backend 起動を再検証し、共有台帳・CI は最新 master の取込み後に更新する。
+## 共通の独立期待値と実 protocol
 
-## 完了の根拠
+`session.json` は入力 `😀a\r\nbc` の原文 CP と UTF-16 位置、capability、失敗 message を固定する。
+`evaluator.java.txt` / `evaluator.rs.txt` は counter を実行する評価器で、tick ごとに変数が変わる。
+AST node の index を live 評価と見なす実装ではない。
 
-実装・共通 fixture・両版の実 protocol・両 Rust 生成 host・VSIX・CI の結果が揃うまで
-#1064 は close しない。#866 の未完了を成功した構造巡回テストで代用しない。
+`LiveDapProtocolConformanceTest` は生成 Java、Java-host 生成 Rust、native 生成 Rust の
+実 stdio へ同じ fixture を流す。0/1-based、entry/next/stepIn/stepOut、breakpoint/continue、
+pause、実行中の frame/変数拒否、evaluate、変数変更、source、12種類の失敗後の状態、
+再起動、評価失敗、disconnect、hook 未登録時の capability と拒否を比較する。
+response/event の順序と seq の単調増加も固定し、証跡は `target/live-dap-protocol.tsv` に出す。
 
-## 変更前の基準検証（2026-12-06）
-
-基準 master は `721a4b1f0f6318429391645245398e53d265fb65`。
-次の実行は BUILD SUCCESS、57 tests / failures 0 / errors 0 / skipped 0。
-Java/Rust の実 stdio、Rust の Java-host/native 生成比較を含む。
-新しい live evaluator の実装・検証結果ではない。
+既存の複合 Number / Identifier / quoted と明示 custom trace は
+`ClassicTokenDapProtocolConformanceTest`、`GeneratedTokenDapProtocolConformanceTest`、
+`ProjectedTokenDapProtocolConformanceTest`、`TokenTraceConformanceTest` の共通 oracle を使う。
+Rust DAP の `token_protocol_shows_exact_budget_trace_and_never_a_partial_limit_or_unsupported`
+は未宣言 custom の Unsupported と真の Limit に部分表示しないことを検証する。
+Java の任意 Token collector と Rust の明示 complete 宣言の差は host 契約のまま維持する。
+共有 `token_trace.rs` は変更しない。#866 の残差修正後の最終統合だけは依存付き #1076 で追う。
 
 ```sh
 RUSTUP_TOOLCHAIN=stable mvn -B -pl unlaxer-common,unlaxer-dsl -am test \
-  -Dtest=ClassicDapProtocolConformanceTest,ClassicTokenDapProtocolConformanceTest,GeneratedTokenDapProtocolConformanceTest,ProjectedTokenDapProtocolConformanceTest,DAPCompileVerificationTest,DAPNonBmpLineMappingTest,DAPGeneratorTest \
+  -Dtest=LiveDapProtocolConformanceTest,ClassicDapProtocolConformanceTest,ClassicTokenDapProtocolConformanceTest,GeneratedTokenDapProtocolConformanceTest,ProjectedTokenDapProtocolConformanceTest,TokenTraceConformanceTest,DAPCompileVerificationTest,DAPNonBmpLineMappingTest,DAPGeneratorTest,CodegenSnapshotTest,SnapshotFixtureGoldenConsistencyTest \
   -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
+RUSTUP_TOOLCHAIN=stable cargo test --locked --manifest-path rust/Cargo.toml -p unlaxer-dap
 ```
 
-#462/#463/#899/#900/#905/#938/#945 は GitHub でも CLOSED を確認した。
+既存 VSIX の対象 backend 起動は `classic-ide` CI の Java/Rust packaged editor session で検証する。
+IDE は既存の構造巡回 backend を起動する。live evaluator は対象アプリケーションの明示入口で
+選ぶもので、TinyCalc の算術意味論を暗黙に追加するものではない。
