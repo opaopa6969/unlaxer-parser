@@ -532,6 +532,7 @@ jobs:
           unlaxer-dsl/target/incremental-cache.tsv
           unlaxer-dsl/target/classic-semantic-tokens.tsv
           unlaxer-dsl/target/classic-lsp-diagnostics.tsv
+          unlaxer-dsl/target/live-dap-protocol.tsv
           unlaxer-dsl/target/generated-token-dap-protocol.tsv
           unlaxer-dsl/target/projected-token-dap-protocol.tsv
           unlaxer-dsl/target/projected-token-dap-overflow.tsv
