@@ -82,9 +82,118 @@ public class NativeDiskReaderTest {
         for (int i = 0; i < 256; i++) {
             assertThrows(IOException.class, () -> UBNFPackageResolver.readLocalSource(source,
                 ignored -> UBNFPackageResolver.openSource(Path.of("/dev/null"))));
+            assertThrows(java.io.InterruptedIOException.class, () -> NativeDiskReader.openSource(source,
+                () -> { throw new java.io.InterruptedIOException("cancelled after open"); }));
         }
         assertEquals("after", UBNFPackageResolver.readLocalSource(source));
         assertEquals(before, descriptors());
+    }
+
+    @Test(timeout = 60000) public void sharedReplacementCorpusMatchesBeforeAndAfterOpen() throws Exception {
+        var rows = Files.readAllLines(Path.of("../spec-corpus/disk-reader-replacements.tsv"));
+        int observed = 0;
+        for (String row : rows) {
+            if (row.startsWith("#") || row.isBlank()) continue;
+            String[] fields = row.split("\t");
+            for (boolean afterOpen : new boolean[] {false, true}) {
+                // socket は open 自体で拒否され、handle を返さない。
+                if (afterOpen && fields[1].equals("socket")) continue;
+                Path folder = temporary.newFolder().toPath();
+                Path source = folder.resolve("source");
+                Files.writeString(source, "original");
+                Path replacement = folder.resolve("replacement");
+                FileChannel writer = null;
+                java.nio.channels.ServerSocketChannel socket = null;
+                try {
+                    switch (fields[1]) {
+                        case "regular" -> Files.writeString(replacement, "original");
+                        case "zero", "null" -> replacement = Path.of("/dev/" + fields[1]);
+                        case "directory" -> Files.createDirectory(replacement);
+                        case "oversized" -> {
+                            try (var file = new java.io.RandomAccessFile(replacement.toFile(), "rw")) {
+                                file.setLength((fields[0].equals("local import") ? 64L : 8L) * 1024 * 1024 + 1);
+                            }
+                        }
+                        case "fifo", "fifo-writer" -> {
+                            Process make = new ProcessBuilder("mkfifo", replacement.toString()).start();
+                            try {
+                                assertTrue(make.waitFor(5, TimeUnit.SECONDS));
+                                assertEquals(0, make.exitValue());
+                            } finally { make.destroyForcibly(); }
+                            if (fields[1].equals("fifo-writer"))
+                                writer = FileChannel.open(replacement, StandardOpenOption.READ, StandardOpenOption.WRITE);
+                        }
+                        case "socket" -> {
+                            socket = java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.UNIX);
+                            socket.bind(java.net.UnixDomainSocketAddress.of(replacement));
+                        }
+                        default -> throw new AssertionError(fields[1]);
+                    }
+                    Path target = replacement;
+                    String prefix = fields[0].equals("local import") ? "E-MODULE: " : "E-PACKAGE: ";
+                    int mib = fields[0].equals("local import") ? 64 : 8;
+                    String actual;
+                    try {
+                        actual = UBNFPackageResolver.readSource(source, mib * 1024 * 1024,
+                            prefix + fields[0] + " is not a regular file", prefix + fields[0] + " exceeds " + mib + " MiB",
+                            path -> {
+                                Files.delete(path);
+                                Files.createSymbolicLink(path, target);
+                                return NativeDiskReader.openSource(path, () -> {
+                                    if (afterOpen) {
+                                        // path は通常ファイルへ戻るが、開いた対象の型・sizeが優先される。
+                                        Files.delete(path);
+                                        Files.writeString(path, "unrelated");
+                                    }
+                                });
+                            });
+                    } catch (IOException failure) { actual = failure.getMessage(); }
+                    assertEquals(row + " afterOpen=" + afterOpen, fields[2], actual);
+                    observed++;
+                } finally {
+                    if (writer != null) writer.close();
+                    if (socket != null) socket.close();
+                }
+            }
+        }
+        assertEquals(45, observed);
+    }
+
+    @Test(timeout = 60000) public void mutationsFailWithinDeadlineAndReapWorkers() throws Exception {
+        Path log = temporary.getRoot().toPath().resolve("mutation.log");
+        Process process = new ProcessBuilder("python3", "../scripts/check-disk-reader-mutations.py",
+            "--java-home", System.getProperty("java.home"),
+            "--classpath", System.getProperty("java.class.path"),
+            "--directory", temporary.getRoot().getAbsolutePath()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            assertTrue("mutation deadline", process.waitFor(50, TimeUnit.SECONDS));
+            System.out.print(Files.readString(log));
+            assertEquals("mutations must fail their selected tests", 0, process.exitValue());
+        } finally {
+            process.descendants().forEach(child -> child.destroyForcibly());
+            process.destroyForcibly();
+            assertTrue(process.waitFor(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test public void fileNamesRetainRawBytesPercentAndNonBmp() throws Exception {
+        Path folder = temporary.newFolder().toPath();
+        Path unicode = folder.resolve("space 😀 %.ubnf");
+        Files.writeString(unicode, "unicode");
+        assertEquals("unicode", UBNFPackageResolver.readLocalSource(unicode));
+        Process create = new ProcessBuilder("python3", "-c",
+            "import os,sys; open(os.fsencode(sys.argv[1])+b'/raw-\\xff.ubnf','wb').write(b'raw')",
+            folder.toString()).start();
+        try {
+            assertTrue(create.waitFor(5, TimeUnit.SECONDS));
+            assertEquals(0, create.exitValue());
+        } finally { create.destroyForcibly(); }
+        // 再encodeで同名になり得る別ファイルを置き、誤読も検出する。
+        Files.writeString(folder.resolve("raw-�.ubnf"), "wrong");
+        try (var paths = Files.list(folder)) {
+            Path raw = paths.filter(path -> path.toUri().getRawPath().endsWith("raw-%FF.ubnf")).findFirst().orElseThrow();
+            assertEquals("raw", UBNFPackageResolver.readLocalSource(raw));
+        }
     }
 
     private static long descriptors() throws IOException {

@@ -26,7 +26,7 @@ public final class UBNFPackageResolver {
         OpenedSource open(Path path) throws IOException;
     }
 
-    record OpenedSource(java.io.InputStream stream, boolean seekable, long size) implements AutoCloseable {
+    record OpenedSource(java.io.InputStream stream, boolean regular, long size) implements AutoCloseable {
         @Override public void close() throws IOException { stream.close(); }
     }
 
@@ -63,7 +63,7 @@ public final class UBNFPackageResolver {
             throw exception;
         }
         try (var opened = source) {
-            if (!opened.seekable()) throw new IOException(notRegular);
+            if (!opened.regular()) throw new IOException(notRegular);
             if (opened.size() > limit) throw new IOException(tooLarge);
             byte[] bytes = opened.stream().readNBytes(limit + 1);
             if (bytes.length > limit) throw new IOException(tooLarge);
