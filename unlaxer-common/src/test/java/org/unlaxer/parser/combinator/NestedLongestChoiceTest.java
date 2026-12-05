@@ -27,12 +27,14 @@ public class NestedLongestChoiceTest {
             if (row.startsWith("#")) continue;
             String[] column = row.split("\t");
             String shape = column[0];
+            boolean fallback = shape.startsWith("fallback");
             int depth = Integer.parseInt(column[1]);
-            WordParser terminal = new WordParser(shape.equals("fallback") ? "x" : "😀文");
-            WordParser sibling = new WordParser(shape.equals("fallback") ? "x" : "😀");
+            WordParser terminal = new WordParser(fallback ? "x" : "😀文");
+            WordParser sibling = new WordParser(fallback ? "x" : "😀");
             WordParser rootSibling = shape.equals("winner") ? sibling : new WordParser("😀文");
-            Parser child = terminal;
-            for (int level = 1; level < depth; level++) child = new LongestChoice(child, sibling);
+            boolean empty = shape.equals("fallback-empty");
+            Parser child = empty ? new LongestChoice(new Parser[0]) : terminal;
+            for (int level = empty ? 2 : 1; level < depth; level++) child = new LongestChoice(child, sibling);
             LongestChoice root = new LongestChoice(child, rootSibling);
             for (var diagnostics : ParseOptions.Diagnostics.values()) {
                 var options = ParseOptions.DEFAULT.withDiagnostics(diagnostics);
@@ -52,7 +54,10 @@ public class NestedLongestChoiceTest {
                         var parsed = root.parse(context);
                         assertTrue(row, parsed.isSucceeded());
                         Token token = parsed.getConsumed();
-                        assertSame(row, shape.equals("fallback") ? rootSibling : terminal, token.parser);
+                        assertSame(row, fallback ? rootSibling : terminal, token.parser);
+                        int expectedAttempts = fallback ? 2 * (depth - (empty ? 1 : 0)) + 1
+                            : 3 * ((1 << depth) - 1);
+                        assertEquals(row, expectedAttempts, attempts.get());
                         assertEquals(row, column[7], token.source.toString());
                         assertEquals(row, Integer.parseInt(column[5]), context.position());
                         assertEquals(row, Integer.parseInt(column[6]), context.getMatchedPosition().value());
