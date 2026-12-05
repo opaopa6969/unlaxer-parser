@@ -7,14 +7,17 @@
 #include <string.h>
 #include <unistd.h>
 
-/* テスト専用: 指定した path の最初の open の直前にのみ差し替える。 */
+/* テスト専用: 指定した path の open 直前に差し替える。arm file で各requestを同期する。 */
 static atomic_int swapped;
 static void replace(const char *path) {
     const char *target = getenv("UNLAXER_TEST_SWAP_PATH");
     const char *replacement = getenv("UNLAXER_TEST_SWAP_WITH");
-    if (target && replacement && strcmp(path, target) == 0 && !atomic_exchange(&swapped, 1)) {
-        if (unlink(target) != 0 || symlink(replacement, target) != 0) _exit(91);
-    }
+    if (!target || !replacement || strcmp(path, target) != 0) return;
+    const char *arm = getenv("UNLAXER_TEST_SWAP_ARM");
+    if (arm) {
+        if (unlink(arm) != 0) return;
+    } else if (atomic_exchange(&swapped, 1)) return;
+    if (unlink(target) != 0 || symlink(replacement, target) != 0) _exit(91);
 }
 
 int open(const char *path, int flags, ...) {

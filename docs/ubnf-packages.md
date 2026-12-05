@@ -600,7 +600,7 @@ Maven の process-resources で C compiler と JDK headers を使い、host 用 
 
 共通 `spec-corpus/disk-reader-replacements.tsv` は各版45観測で stat/open 間と open/fstat 間の
 差替えを比較する。実CLI・stdioではテスト専用LD_PRELOAD shimを使い、21種の差替えについて
-message/code/severity/UTF-16 range、部分出力なし、同じsessionでの正常importと後続completionを検証する。
+message/code/severity/UTF-16 range、部分出力なし、同じsessionで3回攻撃した後の正常importと後続completionを検証する。
 JNIのO_NONBLOCKまたは型検査を外したmutationが有限時間で失敗し、workerが回収されることも検証する。
 詳細は [disk reader の native 境界](ubnf-disk-reader.md)。
 

@@ -16,18 +16,18 @@ public class DiskReaderProtocolConformanceTest {
         Path target = configured == null ? root.resolve("rust/target") : Path.of(configured).toAbsolutePath();
         Path buildLog = Path.of("target/disk-reader-build.log");
         Path wireLog = Path.of("target/disk-reader-wire.log");
-        Process build = new ProcessBuilder("cargo", "build", "--locked", "--manifest-path", root.resolve("rust/Cargo.toml").toString(),
+        Process build = org.unlaxer.dsl.TestProcesses.builder("cargo", "build", "--locked", "--manifest-path", root.resolve("rust/Cargo.toml").toString(),
             "-p", "unlaxer-generator", "-p", "unlaxer-ubnf-lsp").redirectErrorStream(true).redirectOutput(buildLog.toFile()).start();
         try {
             assertTrue(build.waitFor(180, TimeUnit.SECONDS));
             System.out.print(Files.readString(buildLog));
             assertEquals(0, build.exitValue());
         } finally { build.descendants().forEach(child -> child.destroyForcibly()); build.destroyForcibly(); }
-        Process process = new ProcessBuilder("python3", root.resolve("scripts/check-disk-reader-protocol.py").toString(),
+        Process process = org.unlaxer.dsl.TestProcesses.builder("python3", root.resolve("scripts/check-disk-reader-protocol.py").toString(),
             "--java", Path.of(System.getProperty("java.home"), "bin/java").toString(),
             "--classpath", System.getProperty("java.class.path"),
             "--rust", target.resolve("debug/ubnf-language-server").toString(),
-            "--directory", Path.of("target").toAbsolutePath().toString(),
+            "--directory", System.getProperty("java.io.tmpdir"),
             "--output", Path.of("target/disk-reader-protocol.json").toAbsolutePath().toString()).redirectErrorStream(true).redirectOutput(wireLog.toFile()).start();
         try {
             assertTrue(process.waitFor(360, TimeUnit.SECONDS));

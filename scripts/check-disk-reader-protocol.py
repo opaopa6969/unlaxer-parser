@@ -23,7 +23,7 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
-    java = [args.java, '--enable-preview', '-Xmx1g', '-cp', args.classpath]
+    java = protocol.java_with_tmpdir(args.java) + ['--enable-preview', '-Xmx1g', '-cp', args.classpath]
     evidence = []
     artifact = (ROOT / 'unlaxer-dsl/src/main/resources/ubnf-packages/std-layout-1.0.0.json').read_bytes()
     digest = hashlib.sha256(artifact).hexdigest()
@@ -85,14 +85,20 @@ def main():
                 else:
                     raise AssertionError(kind)
 
-                def reset():
+                arm = folder / 'arm'
+
+                def reset(armed=True):
                     target.unlink(missing_ok=True)
                     target.write_text(original)
+                    arm.unlink(missing_ok=True)
+                    if armed:
+                        arm.write_text('1')
 
                 def wrapped(command):
                     return ['/usr/bin/env', 'LD_PRELOAD=' + str(shim),
                             'UNLAXER_TEST_SWAP_PATH=' + str(target),
-                            'UNLAXER_TEST_SWAP_WITH=' + str(replacement)] + command
+                            'UNLAXER_TEST_SWAP_WITH=' + str(replacement),
+                            'UNLAXER_TEST_SWAP_ARM=' + str(arm)] + command
 
                 for host, command in [('java', java + ['org.unlaxer.dsl.lsp.ubnf.UBNFLspLauncherExt']),
                                       ('rust', [str(args.rust)])]:
@@ -102,14 +108,20 @@ def main():
                         client.result('initialize', {'processId': None, 'rootUri': folder.as_uri(), 'capabilities': {}})
                         client.send('initialized', {})
                         uri = main_path.as_uri()
-                        client.send('textDocument/didOpen', {'textDocument': {
-                            'uri': uri, 'languageId': 'ubnf', 'version': 1, 'text': source}})
-                        actual = client.diagnostics(uri)
-                        assert target.is_symlink(), (row, host, '差替えが実行されていない')
-                        assert actual == expected, (row, host, actual, expected)
-                        reset()
-                        client.send('textDocument/didChange', {'textDocument': {'uri': uri, 'version': 2},
-                                                             'contentChanges': [{'text': source + '\n'}]})
+                        for attack in range(3):
+                            reset()
+                            if attack == 0:
+                                client.send('textDocument/didOpen', {'textDocument': {
+                                    'uri': uri, 'languageId': 'ubnf', 'version': 1, 'text': source}})
+                            else:
+                                client.send('textDocument/didChange', {'textDocument': {'uri': uri, 'version': attack + 1},
+                                                                     'contentChanges': [{'text': source + '\n' * attack}]})
+                            actual = client.diagnostics(uri)
+                            assert target.is_symlink() and not arm.exists(), (row, host, '差替えが実行されていない')
+                            assert actual == expected, (row, host, actual, expected)
+                        reset(armed=False)
+                        client.send('textDocument/didChange', {'textDocument': {'uri': uri, 'version': 4},
+                                                             'contentChanges': [{'text': source + '\n' * 3}]})
                         assert client.diagnostics(uri) == [], (row, host, '正常importを再開できない')
                         params = {'textDocument': {'uri': uri}, 'position': {'line': 3, 'character': 1}}
                         completion = client.result('textDocument/completion', params)
@@ -136,7 +148,7 @@ def main():
                     assert not output.exists(), (row, host, '部分出力')
                     exits[host] = result.returncode
                 evidence.append({'subject': subject, 'replacement': kind, 'diagnostics': expected,
-                                 'cliExits': exits, 'followup': '正常importとcompletion'})
+                                 'cliExits': exits, 'repeatedAttacksPerSession': 3, 'followup': '正常importとcompletion'})
             finally:
                 if writer is not None:
                     os.close(writer)

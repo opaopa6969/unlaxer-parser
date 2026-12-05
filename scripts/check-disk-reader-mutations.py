@@ -42,7 +42,7 @@ public class ReaderMutationRunner {
   }
 }
 ''')
-        run([str(args.java_home / 'bin/javac'), '-cp', args.classpath, str(runner)])
+        run([str(args.java_home / 'bin/javac'), '-J-Djava.io.tmpdir=' + str(work), '-cp', args.classpath, str(runner)])
         for name, old, new, method in mutations:
             assert source.count(old) == 1, name
             variant = work / name
@@ -54,7 +54,7 @@ public class ReaderMutationRunner {
                  '-dynamiclib' if platform == 'darwin' else '-shared',
                  '-I' + str(args.java_home / 'include'), '-I' + str(args.java_home / 'include' / platform),
                  str(cfile), '-o', str(library)])
-            command = [str(args.java_home / 'bin/java'), '--enable-preview', '-cp',
+            command = [str(args.java_home / 'bin/java'), '-Djava.io.tmpdir=' + str(work), '--enable-preview', '-cp',
                        os.pathsep.join([str(variant), str(work), args.classpath]),
                        'ReaderMutationRunner', method]
             # subprocess.run は timeout 時にこの JVM を kill して wait する。

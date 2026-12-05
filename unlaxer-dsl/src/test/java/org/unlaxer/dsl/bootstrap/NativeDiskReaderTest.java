@@ -16,7 +16,7 @@ public class NativeDiskReaderTest {
     @Test(timeout = 20000) public void fifoWithoutWriterIsRejectedAndWorkerIsReaped() throws Exception {
         Path source = temporary.newFile().toPath();
         Path pipe = temporary.getRoot().toPath().resolve("fifo");
-        Process make = new ProcessBuilder("mkfifo", pipe.toString()).start();
+        Process make = org.unlaxer.dsl.TestProcesses.builder("mkfifo", pipe.toString()).start();
         try {
             assertTrue(make.waitFor(5, TimeUnit.SECONDS));
             assertEquals(0, make.exitValue());
@@ -117,7 +117,7 @@ public class NativeDiskReaderTest {
                             }
                         }
                         case "fifo", "fifo-writer" -> {
-                            Process make = new ProcessBuilder("mkfifo", replacement.toString()).start();
+                            Process make = org.unlaxer.dsl.TestProcesses.builder("mkfifo", replacement.toString()).start();
                             try {
                                 assertTrue(make.waitFor(5, TimeUnit.SECONDS));
                                 assertEquals(0, make.exitValue());
@@ -163,7 +163,7 @@ public class NativeDiskReaderTest {
 
     @Test(timeout = 60000) public void mutationsFailWithinDeadlineAndReapWorkers() throws Exception {
         Path log = temporary.getRoot().toPath().resolve("mutation.log");
-        Process process = new ProcessBuilder("python3", "../scripts/check-disk-reader-mutations.py",
+        Process process = org.unlaxer.dsl.TestProcesses.builder("python3", "../scripts/check-disk-reader-mutations.py",
             "--java-home", System.getProperty("java.home"),
             "--classpath", System.getProperty("java.class.path"),
             "--directory", temporary.getRoot().getAbsolutePath()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
@@ -183,7 +183,7 @@ public class NativeDiskReaderTest {
         Path unicode = folder.resolve("space 😀 %.ubnf");
         Files.writeString(unicode, "unicode");
         assertEquals("unicode", UBNFPackageResolver.readLocalSource(unicode));
-        Process create = new ProcessBuilder("python3", "-c",
+        Process create = org.unlaxer.dsl.TestProcesses.builder("python3", "-c",
             "import os,sys; open(os.fsencode(sys.argv[1])+b'/raw-\\xff.ubnf','wb').write(b'raw')",
             folder.toString()).start();
         try {
