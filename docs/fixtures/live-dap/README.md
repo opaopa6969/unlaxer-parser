@@ -41,3 +41,18 @@
 
 実装・共通 fixture・両版の実 protocol・両 Rust 生成 host・VSIX・CI の結果が揃うまで
 #1064 は close しない。#866 の未完了を成功した構造巡回テストで代用しない。
+
+## 変更前の基準検証（2026-12-06）
+
+基準 master は `721a4b1f0f6318429391645245398e53d265fb65`。
+次の実行は BUILD SUCCESS、57 tests / failures 0 / errors 0 / skipped 0。
+Java/Rust の実 stdio、Rust の Java-host/native 生成比較を含む。
+新しい live evaluator の実装・検証結果ではない。
+
+```sh
+RUSTUP_TOOLCHAIN=stable mvn -B -pl unlaxer-common,unlaxer-dsl -am test \
+  -Dtest=ClassicDapProtocolConformanceTest,ClassicTokenDapProtocolConformanceTest,GeneratedTokenDapProtocolConformanceTest,ProjectedTokenDapProtocolConformanceTest,DAPCompileVerificationTest,DAPNonBmpLineMappingTest,DAPGeneratorTest \
+  -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+#462/#463/#899/#900/#905/#938/#945 は GitHub でも CLOSED を確認した。
