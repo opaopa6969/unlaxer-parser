@@ -1,0 +1,7 @@
+{
+  "uri": "file:///cancel-test",
+  "text": "😀a",
+  "cancelCode": -32800,
+  "tokens": [0, 0, 2, 0, 0],
+  "errorRange": {"start": {"line": 0, "character": 2}, "end": {"line": 0, "character": 3}}
+}

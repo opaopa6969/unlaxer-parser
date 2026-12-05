@@ -22,7 +22,7 @@ IntelliJ IDEA と Eclipse JDT の編集・ナビゲーション・リファク�
 | VS CodeとDAP終了（#548/#555） | [両backend起動](rust-vscode-launch.md)を実VSIXで検証。TinyCalc/新規生成拡張を対象とし、全下流拡張の互換性は主張しない |
 
 Java LSP4Jのcancellation機構があることと、利用者の同期providerやparserが途中で停止できることは別である。
-Rust transportのparse中interruptは未実装。rename/format/code-action transportとlive evaluator debuggerも、この追補で対応した機能には含めない。
+開発版の生成 Classic LSP は Java/Rust とも要求 ID ごとの協調キャンセルを提供する（`docs/classic-rust-lsp.md`）。rename/format/code-action transportとlive evaluator debuggerは、この追補で対応した機能には含めない。
 
 ## 1. 読み方
 
@@ -155,7 +155,7 @@ Rust transportのparse中interruptは未実装。rename/format/code-action trans
 |---|---|---|---|---|---|---|---|---|
 | B1 | 増分同期 | IDE 内部（利用者に名前は見えない） | `TextDocumentSyncKind.Incremental` | Full のみ（LSE:94）。`IncrementalParseCache` を持っているが毎回全体を再解析（LSE:224-246）。UBNF は先頭の change を全文として扱う（UBX:372） | Full のみ。範囲つき edit は拒否（RL:178, 260） | ◎（runtime の増分解析しだい） | P2 | 1 |
 | B2 | 位置エンコーディングの交渉 | IDE 内部（利用者に名前は見えない） | `positionEncoding`（3.17、utf-8 / utf-16 / utf-32） | 設定していない（既定の utf-16） | utf-16 固定（RL:178） | ◎ 内部の span は code point（= utf-32） | P3 | 1 |
-| B3 | キャンセル | IDE 内部（利用者に名前は見えない） | `$/cancelRequest` | LSP4J が処理 | 受け取るだけで、処理中の割込みはない（RL:224、`docs/classic-rust-lsp.md`） | — | P2 | 1 |
+| B3 | キャンセル | IDE 内部（利用者に名前は見えない） | `$/cancelRequest` | LSP4J と要求ごとの解析トークンで処理 | 入力受信を分離し、要求 ID ごとの解析トークンで処理（`docs/classic-rust-lsp.md`） | — | P2 | 1 |
 | B4 | 進捗表示 | IDE 内部（利用者に名前は見えない） | `$/progress`、`window/workDoneProgress/create` | なし | なし | — | P3 | 1 |
 | B5 | 設定の受け渡し | IDE 内部（利用者に名前は見えない） | `workspace/configuration`、`workspace/didChangeConfiguration` | 空の実装（LSE:788） | notification として無視（RL:409） | — | P3 | 1 |
 | B6 | ファイル監視 | IDE 内部（利用者に名前は見えない） | `workspace/didChangeWatchedFiles` | 空の実装（LSE:791） | 無視（RL:409） | — | P2（import や project の更新） | 1 |

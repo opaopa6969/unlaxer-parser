@@ -168,9 +168,20 @@ mvn -pl unlaxer-common,unlaxer-dsl -am test \
   -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-Rust transport は serial 実行で、parse 中の cancel notification を読み取って割り込む仕組みは未実装。
-`$/cancelRequest` は未処理 request を捏造せず、すでに完了した同期 request に対して結果を再送しない。
-Java の LSP4J の非同期 cancellation と同等とはしない。
+開発版の Java 生成 launcher と Rust `serve_stdio` / `serve_cancellable` は入力受信と要求実行を分離する。
+要求・文書通知は順に実行し、`$/cancelRequest` だけは受信側で要求 ID に対応するトークンを設定する。
+実行待ちの要求は provider を呼ばずに中断し、実行中の組み込み／生成 parser は次の解析境界で中断する。
+キャンセル応答は元の ID と `-32800`。完了との競合では通常結果かキャンセルエラーのいずれか1回だけを返す。
+未知 ID・完了後のキャンセルは無視し、別要求や後続要求へトークンを引き継がない。
+通知自体には要求 ID がないため、didOpen/didChange の解析を要求キャンセルで取り消すことはない。
+EOF/exit では実行中と実行待ちの通常要求を中断し、worker を終了する。initialize/configure/shutdown は終了順序を維持する。
+Rust の借用ストリーム用 `serve` は従来の同期 API であり、同時受信が必要なら `serve_cancellable` を使う。
+任意の利用者コードの強制停止は行わない。解析境界へ戻らない provider は Java `ParseCancellation.check()`、
+Rust `cancellation::is_cancelled()` で協調し、外部 I/O には利用者が期限を設ける。
+Java の非同期 provider future にはキャンセルを伝播するが、他スレッドへの解析トークンの自動伝播は行わない。
+[共通キャンセル fixture](fixtures/classic-lsp/cancellation.json) と `ClassicLspCancellationConformanceTest` が、
+両生成ホストの生成物一致、実 Java/Rust stdio、実行中・開始前・完了競合・未知 ID・EOF/exit、
+後続要求・文書版・絵文字を含む UTF-16 診断位置を有限期限で検証する。
 開発版では[同一snapshotの構文cache](incremental-cache.md)をJava/Rustで提供し、編集後は全文解析する。部分CSTの編集再接合、incremental sync、rename/format/code-action の transport は未対応で、能力を広告しない。DAP は [AST / token inspection](classic-rust-dap.md) に対応する。
 provider runtime の対応と protocol method の実装は別であり、親 issue は残す。
 TinyExpression/ubnfc の LSP や Java サーバー起動で Classic Rust LSP の完了を代用しない。

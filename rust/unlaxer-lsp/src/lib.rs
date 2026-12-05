@@ -1,5 +1,6 @@
 //! Classic LSP stdio transport. Parsing remains in unlaxer-runtime.
-//! Full document sync is explicit; backend calls execute serially on immutable snapshots.
+//! Backend calls execute serially on immutable snapshots; stdio receives cancellation concurrently.
+mod cancellation;
 mod semantic_tokens;
 pub use semantic_tokens::SemanticTokensLegend;
 
@@ -829,7 +830,7 @@ impl<B: Backend> Server<B> {
         output.flush()
     }
     pub fn serve_stdio(&mut self) -> io::Result<()> {
-        self.serve(&mut io::stdin().lock(), &mut io::stdout().lock())
+        self.serve_cancellable(io::BufReader::new(io::stdin()), &mut io::stdout().lock())
     }
 }
 fn invalid(message: impl ToString) -> (i64, String) {

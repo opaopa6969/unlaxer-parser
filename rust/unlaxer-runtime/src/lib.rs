@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub mod call_inference;
+pub mod cancellation;
 pub mod capture_tree;
 pub mod editor;
 pub mod editor_cst;
@@ -2125,7 +2126,11 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
     }
     if let Some(error) = parser.resource_failure.take() {
         return Err(unstacked(ParseDiagnostic {
-            kind: "resource_limit",
+            kind: if cancellation::is_cancelled() {
+                "cancelled"
+            } else {
+                "resource_limit"
+            },
             offset: error.offset,
             expected: error.expected.clone(),
             farthest: error,
@@ -3159,6 +3164,10 @@ impl<'a> ParseContext<'a> {
     }
 
     fn rule(&mut self, id: usize, depth: usize) -> Option<usize> {
+        if cancellation::is_cancelled() {
+            self.resource_error("request cancelled");
+            return None;
+        }
         if self.resource_failure.is_some() {
             return None;
         }
@@ -3748,6 +3757,10 @@ impl<'a> ParseContext<'a> {
     }
 
     fn expression(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
+        if cancellation::is_cancelled() {
+            self.resource_error("request cancelled");
+            return None;
+        }
         // Wrappers do not increase rule depth. Bound their active frames separately,
         // including frames retained across a custom callback or child grammar entry.
         if self.resource_failure.is_some() {
