@@ -1012,6 +1012,7 @@
         "rust/unlaxer-ubnf-lsp/src/failure.rs",
         "docs/ubnf-disk-reader.md",
         "spec-corpus/disk-reader-replacements.tsv",
+        "spec-corpus/disk-reader-open-errors.tsv",
         "scripts/check-disk-reader-protocol.py",
         "scripts/check-disk-reader-mutations.py",
         "unlaxer-dsl/src/main/native/disk_reader.c"
@@ -2849,7 +2850,8 @@
         "docs/ubnf-disk-reader.md",
         "scripts/build-disk-reader.sh",
         "unlaxer-dsl/src/main/java/org/unlaxer/dsl/bootstrap/NativeDiskReader.java",
-        "spec-corpus/disk-reader-replacements.tsv"
+        "spec-corpus/disk-reader-replacements.tsv",
+        "spec-corpus/disk-reader-open-errors.tsv"
       ]
     }
   ],

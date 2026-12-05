@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """JNI の安全境界を外すと、有限時間でテストが失敗することを確認する。"""
 import argparse
+import errno
 import os
 from pathlib import Path
 import subprocess
@@ -24,6 +25,7 @@ def main():
     extension = 'dylib' if platform == 'darwin' else 'so'
     mutations = [
         ('blocking-open', ' | O_NONBLOCK', '', 'fifoWithoutWriterIsRejectedAndWorkerIsReaped'),
+        ('blocking-shared-open', ' | O_NONBLOCK', '', 'sharedReplacementCorpusMatchesBeforeAndAfterOpen'),
         ('missing-type-check', 'S_ISREG(attributes.st_mode) ? (jlong) attributes.st_size : -1',
          '(jlong) attributes.st_size', 'exactHandleRejectsDevicesAndDirectoryForEverySubject'),
     ]
@@ -42,7 +44,51 @@ public class ReaderMutationRunner {
   }
 }
 ''')
-        run([str(args.java_home / 'bin/javac'), '-J-Djava.io.tmpdir=' + str(work), '-cp', args.classpath, str(runner)])
+        oracle = work / 'ReaderNioOracle.java'
+        oracle.write_text('''import java.io.*;
+import java.nio.channels.*;
+import java.nio.file.*;
+public class ReaderNioOracle {
+  public static void main(String[] args) throws Exception {
+    Path path = Path.of(args[0]);
+    IOException nio;
+    try (var channel = FileChannel.open(path, StandardOpenOption.READ)) {
+      throw new AssertionError("NIO open must fail");
+    } catch (IOException failure) { nio = failure; }
+    IOException reader;
+    try {
+      org.unlaxer.dsl.bootstrap.UBNFPackageResolver.readLocalSource(path);
+      throw new AssertionError("reader open must fail");
+    } catch (IOException failure) { reader = failure; }
+    for (IOException failure : new IOException[] {nio, reader}) {
+      if (!failure.getClass().getName().equals(args[1]) || !failure.getMessage().equals(args[2]))
+        throw new AssertionError(failure.getClass().getName() + ": " + failure.getMessage());
+    }
+  }
+}
+''')
+        run([str(args.java_home / 'bin/javac'), '-J-Djava.io.tmpdir=' + str(work), '-cp', args.classpath,
+             str(runner), str(oracle)])
+        shim = work / 'errors.so'
+        run([os.environ.get('CC', 'cc'), '-std=c11', '-fPIC', '-shared',
+             str(root / 'scripts/fixtures/disk-reader-swap.c'), '-ldl', '-o', str(shim)])
+        target = work / 'errors-😀 %.ubnf'
+        target.write_text('original')
+        observed = 0
+        for row in (root / 'spec-corpus/disk-reader-open-errors.tsv').read_text().splitlines():
+            if not row or row.startswith('#'):
+                continue
+            name, exception, message = row.split('\t')
+            environment = dict(os.environ, LD_PRELOAD=str(shim), UNLAXER_TEST_SWAP_PATH=str(target),
+                               UNLAXER_TEST_OPEN_ERRNO=str(getattr(errno, name)))
+            result = subprocess.run([str(args.java_home / 'bin/java'), '-Djava.io.tmpdir=' + str(work),
+                                     '--enable-preview', '-cp', str(work) + os.pathsep + args.classpath,
+                                     'ReaderNioOracle', str(target), exception, message.replace('{path}', str(target))],
+                                    env=environment, capture_output=True, text=True, timeout=20)
+            assert result.returncode == 0, (name, result.stdout, result.stderr)
+            print('NIO例外契約:', name, '成功', flush=True)
+            observed += 1
+        assert observed == 6
         for name, old, new, method in mutations:
             assert source.count(old) == 1, name
             variant = work / name
@@ -62,10 +108,10 @@ public class ReaderMutationRunner {
             print(name, 'exit=', result.returncode, result.stdout, result.stderr, flush=True)
             assert result.returncode == 1, f'{name}: テストによる検出が必要（timeoutやload失敗を成功扱いにしない）'
             assert 'UnsatisfiedLinkError' not in result.stdout + result.stderr
-            if name == 'blocking-open':
+            if name.startswith('blocking'):
                 assert 'TimeoutException' in result.stdout, result.stdout
             else:
-                assert 'expected:' in result.stdout or 'expected java.io.IOException' in result.stdout, result.stdout
+                assert 'too large' in result.stdout.replace('[', '').replace(']', ''), result.stdout
 
 
 if __name__ == '__main__':

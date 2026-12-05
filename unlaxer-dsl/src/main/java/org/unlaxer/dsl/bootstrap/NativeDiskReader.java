@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Path;
@@ -77,6 +78,9 @@ final class NativeDiskReader {
             // 従来の NIO 例外分類と path を保ち、呼出側の診断を変えない。
             if (failure.kind == 1) throw new NoSuchFileException(path.toString());
             if (failure.kind == 2) throw new AccessDeniedException(path.toString());
+            if (failure.kind == 3) throw new FileSystemException(path.toString(), null,
+                failure.getMessage() + " or unable to access attributes of symbolic link");
+            if (failure.kind == 4) throw new FileAlreadyExistsException(path.toString());
             throw new FileSystemException(path.toString(), null, failure.getMessage());
         }
         FileInputStream stream;

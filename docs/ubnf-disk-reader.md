@@ -50,3 +50,8 @@ writerを接続してworkerを回収してから失敗させる。
 CI の cross-language-cli・jdk17-parity で NativeDiskReaderTest の全7メソッド、
 ubnf-authoring で実stdio/CLI比較を必須とし、opt-in契約で skip 0 を検査する。
 Rust は `cargo test -p unlaxer-generator --lib reader_` で共通fixtureと既存reader試験を実行する。
+
+open の OS エラーは `spec-corpus/disk-reader-open-errors.tsv` の6条件で検証する。
+同じエラーを実 NIO と JNI に返し、例外型と message を独立期待値に照合する。
+Rust の local reader も同じ errno と期待 message を使う。EPERM の理由、EACCES/ENOENT/EEXIST の
+path 表示、ELOOP の補足文を保ち、package の対象別診断へ渡す前に情報を失わない。

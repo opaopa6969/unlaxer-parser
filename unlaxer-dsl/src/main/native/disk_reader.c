@@ -11,7 +11,7 @@
 /* fd の所有権は成功時だけ Java FileInputStream に渡す。 */
 static void io_error(JNIEnv *env) {
     int saved = errno;
-    int kind = saved == ENOENT ? 1 : (saved == EACCES || saved == EPERM) ? 2 : 0;
+    int kind = saved == ENOENT ? 1 : saved == EACCES ? 2 : saved == ELOOP ? 3 : saved == EEXIST ? 4 : 0;
     jclass type = (*env)->FindClass(env, "org/unlaxer/dsl/bootstrap/NativeDiskReader$OpenFailure");
     jmethodID constructor = type ? (*env)->GetMethodID(env, type, "<init>", "(ILjava/lang/String;)V") : NULL;
     jstring message = constructor ? (*env)->NewStringUTF(env, strerror(saved)) : NULL;

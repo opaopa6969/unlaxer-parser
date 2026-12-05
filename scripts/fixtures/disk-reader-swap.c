@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -20,10 +21,21 @@ static void replace(const char *path) {
     if (unlink(target) != 0 || symlink(replacement, target) != 0) _exit(91);
 }
 
+static int fail_open(const char *path) {
+    const char *target = getenv("UNLAXER_TEST_SWAP_PATH");
+    const char *code = getenv("UNLAXER_TEST_OPEN_ERRNO");
+    if (target && code && strcmp(path, target) == 0) {
+        errno = atoi(code);
+        return 1;
+    }
+    return 0;
+}
+
 int open(const char *path, int flags, ...) {
     mode_t mode = 0;
     if (flags & O_CREAT) { va_list args; va_start(args, flags); mode = va_arg(args, mode_t); va_end(args); }
     int (*original)(const char *, int, ...) = dlsym(RTLD_NEXT, "open");
+    if (fail_open(path)) return -1;
     replace(path);
     return original(path, flags, mode);
 }
@@ -32,6 +44,7 @@ int open64(const char *path, int flags, ...) {
     mode_t mode = 0;
     if (flags & O_CREAT) { va_list args; va_start(args, flags); mode = va_arg(args, mode_t); va_end(args); }
     int (*original)(const char *, int, ...) = dlsym(RTLD_NEXT, "open64");
+    if (fail_open(path)) return -1;
     replace(path);
     return original(path, flags, mode);
 }

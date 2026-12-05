@@ -78,8 +78,10 @@ public class NativeDiskReaderTest {
         Files.writeString(source, "after");
         // 初回 library loading・provider 初期化を測定から除く。
         assertEquals("after", UBNFPackageResolver.readLocalSource(source));
+        cancelAfterOpen(source);
         long before = descriptors();
         for (int i = 0; i < 256; i++) {
+            if (i < 8) cancelAfterOpen(source);
             assertThrows(IOException.class, () -> UBNFPackageResolver.readLocalSource(source,
                 ignored -> UBNFPackageResolver.openSource(Path.of("/dev/null"))));
             assertThrows(java.io.InterruptedIOException.class, () -> NativeDiskReader.openSource(source,
@@ -136,7 +138,7 @@ public class NativeDiskReaderTest {
                     int mib = fields[0].equals("local import") ? 64 : 8;
                     String actual;
                     try {
-                        actual = UBNFPackageResolver.readSource(source, mib * 1024 * 1024,
+                        actual = boundedRead(() -> UBNFPackageResolver.readSource(source, mib * 1024 * 1024,
                             prefix + fields[0] + " is not a regular file", prefix + fields[0] + " exceeds " + mib + " MiB",
                             path -> {
                                 Files.delete(path);
@@ -148,7 +150,7 @@ public class NativeDiskReaderTest {
                                         Files.writeString(path, "unrelated");
                                     }
                                 });
-                            });
+                            }), target, fields[1].startsWith("fifo"), writer);
                     } catch (IOException failure) { actual = failure.getMessage(); }
                     assertEquals(row + " afterOpen=" + afterOpen, fields[2], actual);
                     observed++;
@@ -195,6 +197,57 @@ public class NativeDiskReaderTest {
         try (var paths = Files.list(folder)) {
             Path raw = paths.filter(path -> path.toUri().getRawPath().endsWith("raw-%FF.ubnf")).findFirst().orElseThrow();
             assertEquals("raw", UBNFPackageResolver.readLocalSource(raw));
+        }
+    }
+
+    private static void cancelAfterOpen(Path source) throws Exception {
+        var opened = new CountDownLatch(1);
+        var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        var executor = Executors.newSingleThreadExecutor();
+        Future<?> task = executor.submit(() -> {
+            try (var stream = NativeDiskReader.openSource(source, () -> {
+                opened.countDown();
+                try { new CountDownLatch(1).await(); }
+                catch (InterruptedException cancelled) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.InterruptedIOException("cancelled after open");
+                }
+            })) { failure.set(new AssertionError("cancelled open returned a stream")); }
+            catch (java.io.InterruptedIOException expected) { /* キャンセルの後にhandleを閉じる。 */ }
+            catch (Throwable problem) { failure.set(problem); }
+        });
+        try {
+            assertTrue("open deadline", opened.await(5, TimeUnit.SECONDS));
+            assertTrue(task.cancel(true));
+        } finally {
+            executor.shutdownNow();
+            assertTrue("cancelled worker must be reaped", executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
+
+    private static String boundedRead(Callable<String> read, Path target, boolean fifo, FileChannel writer) throws Exception {
+        var executor = Executors.newSingleThreadExecutor();
+        Future<String> future = executor.submit(read);
+        try {
+            return future.get(5, TimeUnit.SECONDS);
+        } catch (TimeoutException failure) {
+            if (writer != null) writer.close();
+            if (fifo) {
+                // 共通corpusを単独でmutation実行しても、ブロックしたopenを解放する。
+                try (var release = FileChannel.open(target, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+                    assertTrue(release.isOpen());
+                }
+            }
+            try { future.get(5, TimeUnit.SECONDS); }
+            catch (ExecutionException expected) { /* 解放後の読取り拒否は元のdeadline失敗を置換しない。 */ }
+            throw failure;
+        } catch (ExecutionException failure) {
+            if (failure.getCause() instanceof Exception cause) throw cause;
+            throw new AssertionError(failure.getCause());
+        } finally {
+            executor.shutdownNow();
+            assertTrue("reader worker must be reaped", executor.awaitTermination(5, TimeUnit.SECONDS));
         }
     }
 
