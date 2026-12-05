@@ -1741,7 +1741,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃い、対応済み47・対応あり全API共通検証なし227。",
+      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃った。全宣言の現在の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",

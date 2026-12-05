@@ -12,7 +12,7 @@
 - JDK 21+ の javac parse-only AST を使用し、依存解決・ビルド・annotation processor・外部取得を行わない。追加ファイルは実ソースの再走査で検出する。判定は名前検索ではなくJava parse/構築処理とRust Expr/実行処理を読み、共通corpusと実行testの対応範囲を区別した。
 - 初期機能群表は `79975781` 時点の `rust/FULL-SPEC.md`。これは機能単位の記録であり、この全宣言表による個別監査へ接続する。
 - [機能群表](../rust/FULL-SPEC.md)・[既知差台帳](parity-ledger.md)の既存契約と未解決差も併読する。言語固有は検証不要という意味ではない。
-- #848: master `6bc349c1`（#855 merge）を基準に行境界4型の共通契約を検証。EmptyLine / WildCardLine の2型は #846 依存のまま残し、#848 は未完了。詳細は conformance/line-boundary/README.md。宣言の棚卸し基準revisionは据え置く。
+- #848: 行境界4型の共通検証に続き、#846 の任意 terminator 付き反復で EmptyLine / WildCardLine の2型を検証。詳細は conformance/line-boundary/README.md。
 
 ```sh
 python3 scripts/check-java-api-parity.py --list
