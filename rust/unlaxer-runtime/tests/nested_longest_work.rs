@@ -10,15 +10,20 @@ fn full_input_uses_the_same_nested_choice_cases_as_java() {
         let shape = columns[0];
         let depth: usize = columns[1].parse().unwrap();
         let input = columns[2];
-        let terminal = if shape == "fallback" { "x" } else { "😀文" };
-        let sibling = if shape == "fallback" { "x" } else { "😀" };
+        let fallback = shape.starts_with("fallback");
+        let terminal = if fallback { "x" } else { "😀文" };
+        let sibling = if fallback { "x" } else { "😀" };
         let root_sibling = if shape == "winner" {
             sibling
         } else {
             "😀文"
         };
-        let mut child = Expr::Literal(terminal);
-        for _ in 1..depth {
+        let (mut child, level) = if shape == "fallback-empty" {
+            (Expr::longest_choice([]), 2)
+        } else {
+            (Expr::Literal(terminal), 1)
+        };
+        for _ in level..depth {
             child = Expr::longest_choice([child, Expr::Literal(sibling)]);
         }
         let rules = [Rule {
