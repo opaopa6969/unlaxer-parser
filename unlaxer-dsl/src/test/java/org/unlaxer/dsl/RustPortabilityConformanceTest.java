@@ -339,24 +339,30 @@ public class RustPortabilityConformanceTest {
             "spec-corpus/feature-diagnostics/ubnf-version.json"))).getAsJsonArray();
         assertEquals("all ubnf version cases execute", 109, versions.size());
         cases.addAll(versions);
+        var priority = JsonParser.parseString(Files.readString(repo.resolve(
+            "spec-corpus/feature-diagnostics/generate-priority.json"))).getAsJsonArray();
+        assertEquals("all mixed-error generate cases execute", 84, priority.size());
+        cases.addAll(priority);
         List<String> report = new ArrayList<>(List.of("case\tline_endings\tcheck_exit\tgenerate_exit\tresult"));
         for (var entry : cases) {
             var fixture = entry.getAsJsonObject();
             for (String ending : List.of("LF", "CRLF")) {
                 String label = fixture.get("name").getAsString() + " / " + ending;
                 String source = fixture.get("source").getAsString().replace("\n", ending.equals("LF") ? "\n" : "\r\n");
-                var grammar = org.unlaxer.dsl.bootstrap.UBNFMapper.parse(source).grammars().get(0);
-                var features = org.unlaxer.dsl.bootstrap.UBNFFeatures.validate(grammar).stream()
-                    .map(d -> d.code() + ": " + d.subject()).toList();
-                assertEquals(label, fixture.get("features"), new Gson().toJsonTree(features));
-                if (fixture.has("ubnf")) {
-                    var versionIssues = org.unlaxer.dsl.codegen.GrammarValidator.validate(grammar).stream()
-                        .filter(d -> d.code().startsWith("E-UBNF-VERSION"))
-                        .map(d -> d.code() + ": " + d.message()).toList();
-                    assertEquals(label, fixture.get("ubnf"), new Gson().toJsonTree(versionIssues));
+                if (!fixture.has("javaFirstByEnding")) {
+                    var grammar = org.unlaxer.dsl.bootstrap.UBNFMapper.parse(source).grammars().get(0);
+                    var features = org.unlaxer.dsl.bootstrap.UBNFFeatures.validate(grammar).stream()
+                        .map(d -> d.code() + ": " + d.subject()).toList();
+                    assertEquals(label, fixture.get("features"), new Gson().toJsonTree(features));
+                    if (fixture.has("ubnf")) {
+                        var versionIssues = org.unlaxer.dsl.codegen.GrammarValidator.validate(grammar).stream()
+                            .filter(d -> d.code().startsWith("E-UBNF-VERSION"))
+                            .map(d -> d.code() + ": " + d.message()).toList();
+                        assertEquals(label, fixture.get("ubnf"), new Gson().toJsonTree(versionIssues));
+                    }
+                    assertEquals(label, features, org.unlaxer.dsl.codegen.GrammarValidator.validate(grammar).stream()
+                        .filter(d -> d.code().startsWith("E-FEATURE-")).map(d -> d.message()).toList());
                 }
-                assertEquals(label, features, org.unlaxer.dsl.codegen.GrammarValidator.validate(grammar).stream()
-                    .filter(d -> d.code().startsWith("E-FEATURE-")).map(d -> d.message()).toList());
                 Path directory = temporary.newFolder().toPath(), input = directory.resolve("main.ubnf");
                 Files.writeString(input, source);
                 var expected = fixture.getAsJsonObject("expected").getAsJsonObject(ending);
@@ -372,14 +378,23 @@ public class RustPortabilityConformanceTest {
                     for (String file : List.of("ast.rs", "parser.rs", "mapper.rs", "evaluator.rs", "mod.rs"))
                         assertArrayEquals(label + file, Files.readAllBytes(javaOutput.resolve(file)), Files.readAllBytes(rustOutput.resolve(file)));
                 } else {
-                    String first = fixture.get("first").getAsString();
+                    String first = fixture.has("firstByEnding")
+                        ? fixture.getAsJsonObject("firstByEnding").get(ending).getAsString()
+                        : fixture.get("first").getAsString();
                     assertEquals(label, first, rust.err().strip());
-                    // Java renders some diagnostic codes separately from their messages.
-                    String javaFirst = fixture.has("javaFirst") ? fixture.get("javaFirst").getAsString() : first + " [code:";
-                    assertTrue(label + java.err(), java.err().startsWith("Grammar validation failed:\n - " + javaFirst));
-                    if (fixture.has("firstCode"))
-                        assertTrue(label + java.err(), java.err().lines().skip(1).findFirst().orElseThrow()
-                            .contains("[code: " + fixture.get("firstCode").getAsString() + "]"));
+                    if (fixture.has("javaFirstByEnding")) {
+                        assertEquals(label, fixture.getAsJsonObject("javaFirstByEnding").get(ending).getAsString(),
+                            java.err().strip());
+                    } else {
+                        // Java renders some diagnostic codes separately from their messages.
+                        String javaFirst = fixture.has("javaFirst") ? fixture.get("javaFirst").getAsString() : first + " [code:";
+                        assertTrue(label + java.err(), java.err().startsWith("Grammar validation failed:\n - " + javaFirst));
+                        if (fixture.has("firstCode"))
+                            assertTrue(label + java.err(), java.err().lines().skip(1).findFirst().orElseThrow()
+                                .contains("[code: " + fixture.get("firstCode").getAsString() + "]"));
+                    }
+                    assertEquals(label, "", java.out());
+                    assertEquals(label, "", rust.out());
                     assertFalse(label, Files.exists(javaOutput));
                     assertFalse(label, Files.exists(rustOutput));
                 }
