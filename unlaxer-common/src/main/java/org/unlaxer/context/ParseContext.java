@@ -47,6 +47,7 @@ public class ParseContext implements
   private Throwable observerFailure;
   private Throwable parserCallFailure;
   private int parserCallDepth;
+  private int longestChoiceAttempts;
   private TransactionElement parserCallEntry;
   private boolean parserCallResetMatched;
 
@@ -60,6 +61,7 @@ public class ParseContext implements
     ParseCancellation.check();
     requireParseHealthy();
     if (parserCallDepth == 0) {
+      longestChoiceAttempts = 0;
       parserCallEntry = getCurrent();
       parserCallResetMatched = parserCallEntry.isResetMatchedWithConsumed();
       // A new outermost parse starts; a failure raised by an earlier one is history.
@@ -1964,6 +1966,23 @@ public class ParseContext implements
     return deferredDiagnostics ? deferredFrameDepth : parseFrames.size();
   }
 
+  /** Charges a trial or replay before its transaction starts. Rollback does not refund work. */
+  public void countLongestChoiceAttempt(TokenKind tokenKind) {
+    requireParseHealthy();
+    int limit = options.longestChoiceAttemptLimit();
+    if (longestChoiceAttempts == limit) {
+      abortForParseLimit(ParseLimitException.longestChoiceAttempts(limit, getPosition(tokenKind).value()));
+    }
+    longestChoiceAttempts++;
+  }
+
+  private void abortForParseLimit(ParseLimitException failure) {
+    parseLimitFailure = failure;
+    disableMemoizationPermanently();
+    abortPublication();
+    throw failure;
+  }
+
   @Override
   public void startParse(Parser parser, ParseContext parseContext, TokenKind tokenKind, boolean invertMatch) {
     ParseCancellation.check();
@@ -1974,10 +1993,7 @@ public class ParseContext implements
     int activeDepth = activeParseDepth();
     if (activeDepth == 0 && (!observerBoundaryActive || observerExplicitTransaction)) beginObserverBoundary(false);
     if (activeDepth >= MAX_PARSE_DEPTH) {
-      parseLimitFailure = new ParseLimitException(MAX_PARSE_DEPTH, getPosition(tokenKind).value());
-      disableMemoizationPermanently();
-      abortPublication();
-      throw parseLimitFailure;
+      abortForParseLimit(new ParseLimitException(MAX_PARSE_DEPTH, getPosition(tokenKind).value()));
     }
     int consumed = Transaction.super.getConsumedPosition().value();
     int matched = Transaction.super.getMatchedPosition().value();
