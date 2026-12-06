@@ -107,6 +107,7 @@ impl Transport for TargetTransport {
                 Duration::Exact(after) => Duration::Exact(after.saturating_sub(started.elapsed())),
                 Duration::NotHappening => Duration::NotHappening,
             },
+            // ureq の互換な版で欄が増えても（3.6.0 の NextTimeout など）、残りの欄はそのまま引き継ぐ。
             ..timeout
         };
         if timeout.after.is_zero() {

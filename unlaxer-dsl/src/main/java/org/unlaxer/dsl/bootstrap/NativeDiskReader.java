@@ -1,0 +1,112 @@
+package org.unlaxer.dsl.bootstrap;
+
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.FileSystemException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/** POSIX の nonblocking open と同じ handle の fstat を提供する小さな JNI 境界。 */
+final class NativeDiskReader {
+    private NativeDiskReader() {}
+
+    private static final class Library {
+        static final IOException FAILURE = load();
+        private static IOException load() {
+            String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+            String platform = os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported";
+            String arch = System.getProperty("os.arch");
+            if (arch.equals("x86_64")) arch = "amd64";
+            if (arch.equals("arm64")) arch = "aarch64";
+            String suffix = platform.equals("darwin") ? ".dylib" : ".so";
+            String resource = "native/" + platform + "-" + arch + "/libunlaxer_disk_reader" + suffix;
+            try (var input = NativeDiskReader.class.getResourceAsStream(resource)) {
+                if (input == null) return new IOException("native disk reader is unavailable for " + platform + "-" + arch);
+                Path library = Files.createTempFile("unlaxer-disk-reader-", suffix);
+                try {
+                    // createTempFile の所有者専用 permission を置換copyで失わない。
+                    try (var output = Files.newOutputStream(library)) { input.transferTo(output); }
+                    System.load(library.toAbsolutePath().toString());
+                } finally {
+                    Files.deleteIfExists(library);
+                }
+                return null;
+            } catch (IOException | UnsatisfiedLinkError | SecurityException failure) {
+                return new IOException("cannot load native disk reader", failure);
+            }
+        }
+    }
+
+    @FunctionalInterface interface AfterOpen { void run() throws IOException; }
+    @FunctionalInterface interface StreamFactory { FileInputStream open(FileDescriptor descriptor); }
+
+    static UBNFPackageResolver.OpenedSource openSource(Path path) throws IOException {
+        return openSource(path, () -> {});
+    }
+
+    static UBNFPackageResolver.OpenedSource openSource(Path path, AfterOpen afterOpen) throws IOException {
+        return openSource(path, afterOpen, FileInputStream::new);
+    }
+
+    static UBNFPackageResolver.OpenedSource openSource(Path path, AfterOpen afterOpen, StreamFactory factory) throws IOException {
+        if (path.getFileSystem() != java.nio.file.FileSystems.getDefault())
+            throw new IOException("native disk reader requires the default filesystem");
+        if (Library.FAILURE != null) throw new IOException(Library.FAILURE.getMessage(), Library.FAILURE);
+        // UnixPath.toUri は filesystem の生バイトを percent escape として保持する。
+        // toString の再encodeでは不正UTF-8のファイル名が置換されてしまう。
+        String raw = path.toAbsolutePath().toUri().getRawPath();
+        var encoded = new ByteArrayOutputStream(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '%') {
+                encoded.write(Integer.parseInt(raw.substring(i + 1, i + 3), 16));
+                i += 2;
+            } else {
+                encoded.write(c);
+            }
+        }
+        byte[] bytes = encoded.toByteArray();
+        FileDescriptor descriptor;
+        try { descriptor = open(bytes); }
+        catch (OpenFailure failure) {
+            // 従来の NIO 例外分類と path を保ち、呼出側の診断を変えない。
+            if (failure.kind == 1) throw new NoSuchFileException(path.toString());
+            if (failure.kind == 2) throw new AccessDeniedException(path.toString());
+            if (failure.kind == 3) throw new FileSystemException(path.toString(), null,
+                failure.getMessage() + " or unable to access attributes of symbolic link");
+            if (failure.kind == 4) throw new FileAlreadyExistsException(path.toString());
+            throw new FileSystemException(path.toString(), null, failure.getMessage());
+        }
+        FileInputStream stream;
+        try { stream = factory.open(descriptor); }
+        catch (RuntimeException | Error failure) {
+            // FileInputStream に所有権が渡る前の SecurityException/OOM でも fd を残さない。
+            closeUnowned(descriptor);
+            throw failure;
+        }
+        try {
+            afterOpen.run();
+            long size = regularSize(descriptor);
+            return new UBNFPackageResolver.OpenedSource(stream, size >= 0, Math.max(size, 0));
+        } catch (IOException | RuntimeException | Error failure) {
+            stream.close();
+            throw failure;
+        }
+    }
+
+    private static final class OpenFailure extends IOException {
+        private static final long serialVersionUID = 1L;
+        final int kind;
+        OpenFailure(int kind, String message) { super(message); this.kind = kind; }
+    }
+
+    private static native FileDescriptor open(byte[] path) throws IOException;
+    private static native void closeUnowned(FileDescriptor descriptor);
+    private static native long regularSize(FileDescriptor descriptor) throws IOException;
+}

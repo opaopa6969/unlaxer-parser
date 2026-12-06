@@ -1,0 +1,7 @@
+# errno	Java例外型	message
+EPERM	java.nio.file.FileSystemException	{path}: Operation not permitted
+EACCES	java.nio.file.AccessDeniedException	{path}
+ENOENT	java.nio.file.NoSuchFileException	{path}
+ELOOP	java.nio.file.FileSystemException	{path}: Too many levels of symbolic links or unable to access attributes of symbolic link
+EEXIST	java.nio.file.FileAlreadyExistsException	{path}
+EIO	java.nio.file.FileSystemException	{path}: Input/output error

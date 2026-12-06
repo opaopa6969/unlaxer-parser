@@ -60,6 +60,12 @@ public class DAPGenerator implements CodeGenerator {
 
         w.indent();
 
+        w.line("/** Explicit live evaluator entry; ordinary adapters remain structural inspection. */");
+        w.line("public static org.unlaxer.dsl.debug.LiveDebugSession liveSession(org.unlaxer.dsl.debug.LiveDebugSession.Evaluator evaluator) {");
+        w.line("    return new org.unlaxer.dsl.debug.LiveDebugSession(evaluator);");
+        w.line("}");
+        w.blankLine();
+
         // ----- Fields & connect -----
         DAPProtocolEmitter.emitFieldsAndConnect(w);
 
