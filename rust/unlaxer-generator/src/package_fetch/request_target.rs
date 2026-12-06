@@ -107,7 +107,7 @@ impl Transport for TargetTransport {
                 Duration::Exact(after) => Duration::Exact(after.saturating_sub(started.elapsed())),
                 Duration::NotHappening => Duration::NotHappening,
             },
-            reason: timeout.reason,
+            ..timeout
         };
         if timeout.after.is_zero() {
             return Err(ureq::Error::Timeout(timeout.reason));
