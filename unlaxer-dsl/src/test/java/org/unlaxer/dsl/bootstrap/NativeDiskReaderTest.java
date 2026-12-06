@@ -108,6 +108,7 @@ public class NativeDiskReaderTest {
                 Path replacement = folder.resolve("replacement");
                 FileChannel writer = null;
                 java.nio.channels.ServerSocketChannel socket = null;
+                Path socketDirectory = null;
                 try {
                     switch (fields[1]) {
                         case "regular" -> Files.writeString(replacement, "original");
@@ -128,6 +129,10 @@ public class NativeDiskReaderTest {
                                 writer = FileChannel.open(replacement, StandardOpenOption.READ, StandardOpenOption.WRITE);
                         }
                         case "socket" -> {
+                            // CI の runner.temp 配下は Unix domain socket の path 上限（約 108 byte）を超えるため、
+                            // socket だけ短い /tmp 直下の一時ディレクトリに作る。
+                            socketDirectory = Files.createTempDirectory(Path.of("/tmp"), "udr");
+                            replacement = socketDirectory.resolve("s");
                             socket = java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.UNIX);
                             socket.bind(java.net.UnixDomainSocketAddress.of(replacement));
                         }
@@ -157,6 +162,10 @@ public class NativeDiskReaderTest {
                 } finally {
                     if (writer != null) writer.close();
                     if (socket != null) socket.close();
+                    if (socketDirectory != null) {
+                        Files.deleteIfExists(socketDirectory.resolve("s"));
+                        Files.deleteIfExists(socketDirectory);
+                    }
                 }
             }
         }
