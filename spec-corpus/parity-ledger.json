@@ -1763,7 +1763,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界4型を共通検証し、現在は対応済み45・対応あり全API共通検証なし229。EmptyLine/WildCardLineの2型は#846依存のまま残る。",
+      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃った。全宣言の現在の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",
@@ -2326,15 +2326,17 @@
     },
     {
       "id": "line-boundary-composition",
-      "category": "unresolved",
+      "category": "contract",
       "title": "EmptyLine / WildCardLine の任意terminator付き反復",
       "hosts": "Java Classic / Rust public API composition",
       "issues": [
         848,
         846
       ],
-      "observation": "#848の4型（StartOfLine/StartOfSource/LineTerminator/EndOfLine）は独立corpusで検証。残る2型ではguard付きRepeatにbodyごとのChain CSTが増え、terminator-first ChoiceのRepeatはmatchOnlyで終端後も進む。入力LF LF xでWildCardLineのJava matched=1に対して候補式は3、EmptyLineはJava成功に対して候補式失敗。CR/LFを除く文字クラスのRepeatはconsumed/matchOnlyの受理・cursor・原CSTまで揃うが、virtualTokenConsumedでJavaが成功したmatch-only terminatorをcommitしmatched cursorを進める観測（WildCardLineはCR LFをC=0/M=0のEOFで受理、候補式はC=2/M=2）と、terminator試行の最遠診断位置を再現しない。3案の反例を両言語で実行し、#846の停止/commit/rollback契約に依存する2型だけを未完了とする。runtime変更なし。",
+      "observation": "EmptyLine/WildCardLineをBOL・repeat_java_until(line_end().match_only(), 0, None)・行終端で移植。#846の任意terminator停止・親kind別commit/rollbackを使用する。Java 21の固定観測544行で、4 kind・invert・reset・memo 2・診断3の受理・両cursor・原/縮約CST・CP診断・所有状態/metadataのrollbackを照合する。共通手書き8行で外側Chain、Choice、先読み、外側失敗後の再試行も検証。guard付き反復・Choice内終端・CR/LFを除く文字クラスのみの反復は代替にならないことを既存の反例で検証する。",
       "evidence": [
+        "conformance/line-boundary/composed-lines.tsv",
+        "conformance/line-boundary/transactions.tsv",
         "conformance/line-boundary/README.md",
         "conformance/line-boundary/compositions.tsv",
         "conformance/line-boundary/repeat-choice.tsv",
