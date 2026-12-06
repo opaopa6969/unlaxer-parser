@@ -12,14 +12,14 @@ UBNFMapper.parseWithSource は全入力と mapper 値検査も要求するため
 | 欄 | 固定 Java の情報源・変換 | native frontend の現状 / 今回の扱い |
 |---|---|---|
 | code / severity / source | ULX-PARSE-001 / Error / unlaxer | 既存値は同じ。これだけで完全一致とはしない |
-| schemaVersion / kind / data.code | publishDiagnostics が 1 / syntax / ULX-PARSE-001 を組立てる | 根のkeyword失敗は同じdataを組立てる。深い失敗はnative Diagnosticにdataがなく#1024 |
-| offset / range / line / character | failed frame の最遠 CP、部分成功なら consumed との最大。UTF-16 へ変換し、range は1 CP、CRLFを分断しない | native span は最初のエラーの byte/CP 範囲。根のkeyword失敗は専用経路で一致。深い失敗を最遠へ位置置換せず#1024 |
-| consumedLength / totalLength | root の成功 token 全文の UTF-16 長。root 失敗は0、複数 grammar の部分成功は成功 prefix。total は String.length | native は全入力成功か最初のエラーのみ。LSP失敗時だけ完了 grammar prefix を再認識し hover の消費長を得る。根のsyntax dataは同じ。深い失敗のdataは#1024 |
-| expectedTokens / expectedHints / expectedParsers | 最遠で失敗した各 frame の子を深さ2まで展開し TerminalSymbol の hint を収集。innermost terminal も追加。各配列を distinct/sorted/limit(20) | 予測型再帰下降の Diagnostic.message は単一の期待で、代替候補・試行失敗を保持しない。文字列からの推測はしない。後続 |
-| deepestMatchedRule | trial recording がなければ最遠失敗 stack の最深 parser class 名 | native は当該 stack を持たない。ubnf.ubnf の Annotation / RuleBody / GrammarDecl 等の rule に対応づける失敗専用 recognizer が必要。後続 |
+| schemaVersion / kind / data.code | publishDiagnostics が 1 / syntax / ULX-PARSE-001 を組立てる | 根とgrammarヘッダーは同じdataを組立てる。本文のdataは#1048 |
+| offset / range / line / character | failed frame の最遠 CP、部分成功なら consumed との最大。UTF-16 へ変換し、range は1 CP、CRLFを分断しない | native span は最初のエラーの byte/CP 範囲。根とgrammarヘッダーは専用経路で一致。本文を最遠へ位置置換せず#1048 |
+| consumedLength / totalLength | root の成功 token 全文の UTF-16 長。root 失敗は0、複数 grammar の部分成功は成功 prefix。total は String.length | native は全入力成功か最初のエラーのみ。LSP失敗時だけ完了 grammar prefix を再認識し hover の消費長を得る。根とgrammarヘッダーのsyntax dataは同じ。本文のdataは#1048、hoverの一般化は#1050 |
+| expectedTokens / expectedHints / expectedParsers | 最遠で失敗した各 frame の子を深さ2まで展開し TerminalSymbol の hint を収集。innermost terminal も追加。各配列を distinct/sorted/limit(20) | 通常frontendは単一期待のみ。ヘッダーは専用recognizerで試行を再現し、本文は#1048。文字列から推測しない |
+| deepestMatchedRule | trial recording がなければ最遠失敗 stack の最深 parser class 名 | ヘッダーはUBNFFile/GrammarDecl/Identifierに写像し、最遠frameのclass名を再現する。Annotation/RuleBody等は#1048 |
 | ruleStack / ruleStackOmitted / relatedInformation | GrammarRule の失敗で最遠に達した stack（frame数最大、同数は先着）。成功 prefix の残入力 stack は別 API。offset一致時だけ公開し frame 開始を CP→UTF16 変換 | bootstrap UBNF parser は GrammarRule 非実装のため参照の通常syntaxでは欄自体が不在。存在しない stack を空配列として捏造しない。native 一般 runtime の stack はこの frontend とは別 |
 | fallback hover | Ext は base DocumentState の consumedLength を表示。editor snapshot の成功/失敗とは別 | 最初の frontend error offset を表示していた。失敗時の prefix 再認識へ分離 |
-| module/package | 個別 import の失敗は宣言 range で順に集約。URI変換/最終link失敗は文書先頭で説明prefix付き。既存 resolver が lock/hash/依存/境界を検証 | 個別解決は既存 Resolver を継続使用。最終link/URIのLSP envelopeを合わせる。import先のsyntax本文は上記provenanceと一緒に後続 |
+| module/package | 個別 import の失敗は宣言 range で順に集約。URI変換/最終link失敗は文書先頭で説明prefix付き。既存 resolver が lock/hash/依存/境界を検証 | 個別解決は既存 Resolver を継続使用。最終link/URIのLSP envelopeを合わせる。import先のsyntax本文は#1049で継続 |
 
 rule の写像は `UBNFFileParser → UBNFFile`、`GrammarDeclParser → GrammarDecl`、
 `AnnotationParser → Annotation`、`RuleBodyParser → RuleBody` として ubnf.ubnf に合わせる。
@@ -58,18 +58,26 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 | `documentSymbolProvider`: `textDocument/documentSymbol` | grammar に token/rule を入れ子表示、不完全入力の回復 | #886 第一単位、共通実 stdio / packaged VSIX |
 | `foldingRangeProvider`: `textDocument/foldingRange` | grammar block と複数行 rule | #886 第一単位、共通実 stdio / packaged VSIX |
 | `linkedEditingRangeProvider`: `textDocument/linkedEditingRange` | rename と同じ安全な binding の ranges | #886 第一単位、共通実 stdio / packaged VSIX |
-| `codeActionProvider`: `textDocument/codeAction` | `W-TOKEN-UNRESOLVED` の FQN quick fix | 未対応 #901 |
-| `signatureHelpProvider`: `textDocument/signatureHelp` | trigger `(`, `,`、annotation signature | 未対応 #901 |
-| `semanticTokensProvider`: `textDocument/semanticTokens/full` | full=true、10 token types、modifier declaration。不完全入力でも動く | 未対応 #901（range/delta は Java も広告しない） |
+| `codeActionProvider`: `textDocument/codeAction` | `W-TOKEN-UNRESOLVED` の FQN quick fix | #901 共通実 stdio / packaged VSIX |
+| `signatureHelpProvider`: `textDocument/signatureHelp` | trigger `(`, `,`、annotation signature | #901 共通実 stdio / packaged VSIX |
+| `semanticTokensProvider`: `textDocument/semanticTokens/full` | full=true、10 token types、modifier declaration。不完全入力でも動く | #901 共通実 stdio / packaged VSIX。full のみ広告 |
 | `ubnf/packageSource` | 検証済み index にある package source だけを返す | #886 第一単位、元位置/hash/cache寿命/任意URI拒否と packaged VSIX |
 | `unlaxer/configure`（継承） | profile / client capability を再設定し cache 無効化 | #895：同じ options と experimental metadata、成功/失敗・全置換・文書保持を共通62件で検証 |
 
 将来機能の formatting、workspace 全体索引、completion resolve、semantic delta は今回の parity 条件に混ぜない。
 未知 request は `-32601 Unsupported request method: <method>`、lsp4j 宣言済み未実装 request は `-32603 Internal error.`（#994）。全診断/profile は [#885](https://github.com/opaopa6969/unlaxer-parser/issues/885)、
 navigation/編集支援/packageSource/native 配布の親は [#886](https://github.com/opaopa6969/unlaxer-parser/issues/886)。
-AST navigation の第一単位を追加し、残る編集支援は [#901](https://github.com/opaopa6969/unlaxer-parser/issues/901)、
-入力域/platform/起動失敗は [#902](https://github.com/opaopa6969/unlaxer-parser/issues/902) で継続する。
-両子 issue の merge と #864 の全受け入れ条件確認まで、第一段の成功を #864 全体の完了とはしない。
+AST navigation と編集支援を検証し、入力域/platform/起動失敗は [#902](https://github.com/opaopa6969/unlaxer-parser/issues/902) で継続する。
+
+## FQN 修正候補・署名ヘルプ・セマンティックトークン（#901）
+
+Java の編集支援は `465b434eb7b1321bc5450600401869fde7a18e13` を参照した。現行 Java の注釈データは既存の共通契約で確認する。
+
+- FQN quick fix はクライアントから渡された `W-TOKEN-UNRESOLVED` 診断を順に処理する。メッセージ内の単引用符付き FQN それぞれに、元の診断と range を含む edit を返す。閉じた文書でも同じ入力から同じ edit を返す。
+- signature help はカーソルまでの行から開いている注釈呼び出しを探し、署名、Markdown の説明、パラメーターを返す。Java と同様に行の prefix 全体のコンマ数を activeParameter にする。
+- semantic tokens は現行の文書を行単位で字句走査する。文法が不完全でも UTF-16 の差分位置と長さを返し、10 種のトークン型を full provider で広告する。
+
+[共通実 stdio 10ケース](../scripts/ubnf_authoring_editing.py) は手書き入力と独立期待値で、順序とキーの有無、LF/CRLF、非BMP、不完全入力、複数文書、診断 DTO の返却内容を比較する。同じ VSIX の Java と JVM 不在を指定した Rust で、修正候補の置換範囲、署名、セマンティックトークンを確認する。
 
 ## 実行と境界
 
@@ -369,7 +377,7 @@ Java 参照は `384fcf3eb1c0ce3e207ac580cec5fcac4b478b34`（origin/master、2026
 | TSV が不正 / grammar が UBNF 以外 / entry をローカル parse 不可 | LanguageProfile.parse/select の -32602（失敗時は設定復元） | 共通 profile validator を再利用 |
 | 有効な profile | canonical TSV・language/package/version/grammar/entry を experimental.languageProfile に保存 | 同じ metadata。ファイル・provider の読込みなし |
 | experimental.languageQueryConsumer | schemaVersion=1、PARSE 以外の7操作。transport は VALIDATE/COMPLETION/HOVER/DEFINITION、providerRegistered/available は全 false。profileAllowed は既定 true、profile 指定時は SUPPORTED/PARTIAL のみ true | 同じ全 JSON |
-| profile による広告 | COMPLETION はキー削除、HOVER/DEFINITION/RENAME/CODE_ACTION は false、FORMAT 不可なら documentFormattingProvider/documentRangeFormattingProvider=false。他は拡張の capability を保持 | native が実装済みの capability と metadata に適用。#901 の未実装機能を広告しない |
+| profile による広告 | COMPLETION はキー削除、HOVER/DEFINITION/RENAME/CODE_ACTION は false、FORMAT 不可なら documentFormattingProvider/documentRangeFormattingProvider=false。他は拡張の capability を保持 | native も同じ capability と metadata を返す |
 | configure | initialize と同形の params/result。設定全置換（省略で既定へ）。成功時 parse cache 無効化、失敗時旧設定保持。文書を保持し自動再診断しない | 同じ。native の解析/query は毎回再構築し profile に依存した古い結果を再利用しない |
 | 再設定後の document query | Ext の hover/completion/navigation は基底の profile gate を通らず応答する。診断は基底 VALIDATE gate を通る | この実挙動を維持 |
 | packageSource snapshot | configure は Ext.indexByUri を消さない。document notification は refreshImporters で消す | 同じ寿命 |
@@ -380,7 +388,7 @@ Java 参照は `384fcf3eb1c0ce3e207ac580cec5fcac4b478b34`（origin/master、2026
 | 未オープン URI への didChange、document version の型 | Ext の parseDocument が未オープン URI も開いて診断する。version は lsp4j の Integer として読むだけで値は使わない（省略/null/32bit 整数は受理、範囲外・非整数の小数・真偽値・object は通知ごと破棄） | 同じ。#994 で Gson の数値文字列・整数値の小数の型変換と診断 version を追加（後述） |
 
 Java の semanticTokens/codeAction/signatureHelp の実装と広告は維持する。
-これらの native 移植は #901 のままとし、共通 fixture はホスト別の既存 capability も独立全 JSON 期待値で固定する。
+Rust の同じ広告と編集支援の応答は #901 の共通 fixture で検証する。
 
 棚卸しに対する検証は [configuration.json](../spec-corpus/ubnf-authoring-lsp/configuration.json) と
 [既存 stdio checker の configuration suite](../scripts/ubnf_authoring_configuration.py) で行う。
@@ -388,14 +396,12 @@ Java の semanticTokens/codeAction/signatureHelp の実装と広告は維持す�
 複数文書の診断・同一/減少 version・range/空/複数 change、import buffer の変更後の全 hover/completion JSON、
 package snapshot の保持と次の query の再検証、未オープン URI の Full change と document version の型、初期化前/重複/通知誤用/終了境界を含む62ケースである。
 profile の source URL や未知の catalogPath を読み込まず、providerRegistered/available は false を維持する。
-両ホストの InitializeResult は既存未実装 capability の差も含めて別々の独立期待値を持ち、
-実測応答から期待値を生成しない。既存 UbnfAuthoringProtocolConformanceTest の必須メソッドに登録している。
+両ホストの InitializeResult は独立した全 JSON 期待値で検証する。既存 UbnfAuthoringProtocolConformanceTest の必須メソッドに登録している。
 
 native は query と parse を現 buffer から毎回構築し、構成に依存した結果を再設定後に再利用しない。
 Java の基底 snapshot parse cache は設定成功時に無効化されるが、Ext の index はその対象ではない。VALIDATE 無効時は診断から index を作らない。
 そのため configure では既に検証した package source snapshot を消さず、次の query で import を再検証する。
-client の semantic-token multiline/overlap flags は Java の設定に含まれるが、native の token 提供は #901 の範囲であり、
-この PR はその機能を広告せず、flags が付いた initialize/configure の受理を検証する。
+semantic-token multiline/overlap flags を含む initialize/configure の受理も検証する。行単位の full provider 契約は #901 に記録する。
 
 ## JSON-RPC 層の固定契約（#994）
 
@@ -432,7 +438,7 @@ null/省略/空配列/false/0/空文字を勝手に `{}` へ変換しない。
 `UbnfAuthoringProtocolConformanceTest.nativeAndJavaServersShareJsonRpcFixtures` を既存
 self-hosted CI の必須契約へ追加する。Java driver の `-Xmx8g`、runs-on、重い local-imports suite は維持する。
 
-#901 の codeAction/signatureHelp/semanticTokens full は範囲外で、既存のホスト別 capability oracle を維持する。
+codeAction/signatureHelp/semanticTokens full の応答は #901 の共通 fixture で検証する。
 #1001 で reader / DTO 境界を追補した。#994 の168件を残し、新たな390件を加えた計558件を
 同じ `nativeAndJavaServersShareJsonRpcFixtures` で実行する。新しい test class/job は追加しない。
 この成功を全 DTO・全 raw frame の同等性や親 #885/#864/#111 の完了とは扱わない。
@@ -571,8 +577,8 @@ didOpen text変換・通知uri変換・text原表記・uri原表記・wrapping�
 ### syntax / module 診断の限定対応（#894）
 
 #894 の限定対応は共通 [syntax-status.json](../spec-corpus/ubnf-authoring-lsp/syntax-status.json) /
-[stdio runner](../scripts/ubnf_authoring_syntax_status.py) の69ケースで検証する。
-10根失敗は空文書・無効入力・非BMP・trivia・LF/CRLF・成功prefix・複数grammarを全JSONで照合する。
+[stdio runner](../scripts/ubnf_authoring_syntax_status.py) の114ケースで検証する（全JSON105件、hoverのみ9件）。
+14根失敗は空文書・無効入力・非BMP・trivia・LF/CRLF・成功prefix・複数grammarを全JSONで照合する。
 JavaのChainはrollback後の自身のcursorで失敗候補を登録するため、根の前にtriviaがあると
 parentのbrace候補は最遠へ届かず、期待集合は空文書の5候補ではなく3候補になる。
 通常のbootstrap UBNFにはGrammarRuleがないためstack関連欄・relatedInformationは不在が正しい。
@@ -581,7 +587,7 @@ parentのbrace候補は最遠へ届かず、期待集合は空文書の5候補�
 そのsyntax診断のcode存在は確認するが、message/range/dataの一致は未完了と証跡へ明示する。
 この9ケースをsyntax完全一致として数えない。第一段のincomplete-annotationのhost別hover期待値は削除した。
 
-24 module/package形をLF/CRLFの48ケースで検証する。欠落・複数失敗・循環、alias衝突、未解決token、
+30 module/package形をLF/CRLFの60ケースで検証する。欠落・複数失敗・循環、alias衝突、未解決token、
 network拒否、非file/相対/opaque/authority/query/fragment/escape/space URI、
 missing/stale lock・raw hash・依存未宣言・artifact依存/identity不一致を含む。
 URI失敗はimportごとの推測位置へ変換せず、Javaの外側catchの全文と文書先頭rangeにする。
@@ -597,6 +603,36 @@ Javaのkeyword prefix受理、parameterized syntax state、mapper値エラー時
 prefix再認識でも一般には同じにならない。この変更で全入力域のhover一致を主張しない。
 URIの任意Unicode/percent-decoding/platformと特殊非file bufferの既存差は#902、DTO受理域は#1005。
 #893のvalidator意味解析・#901のcapabilityには手を入れず、#894/#885/#864/#111は閉じない。
+
+### grammar ヘッダーの失敗 provenance（#1024 の段階実装）
+
+固定 Java `d8af6d9be6ad45cdad5eddf0a040cd5ce80d0602` の
+`UBNFFileParser → GrammarDeclParser → IdentifierParser` を、ubnf.ubnf の
+`UBNFFile → GrammarDecl → Identifier` へ対応付けた失敗時専用 recognizer を追加した。
+対象は `grammar` / identifier / 開き brace より前の失敗。本文へ進んだ場合と
+ヘッダー内の改行なし `//` コメントは認識を中断し、従来の native 診断を維持する。
+未対応を最遠位置の置換や期待文面の推測で埋めない。
+
+各 terminal の失敗だけでなく、identifier の成功末尾で失敗した反復の子、trivia の Choice / CPPComment、
+rollback 後の Chain と root の失敗を記録する。ParseContext と同じく失敗 parser の子を深さ2まで展開し、
+表示hintがないときはparser class名へfallbackし、innermost terminal のhintも追加する。
+最遠位置が進むと期待集合を捨て、同位置では集合を併合し、最も深いframe（同数は先着）のclass名を選ぶ。
+LSPの各候補配列はdistinct/sorted/limit20。全data欄とキー有無、message/rangeを独立期待値で照合し、
+bootstrapにはGrammarRuleがないため `ruleStack` / `ruleStackOmitted` / `relatedInformation` は付けない。
+
+手書き29件を既存syntax-status runnerと必須JUnitメソッドへ追加した。EOF、不正identifier/brace、
+Javaがword境界を要求しないkeyword prefix、identifier末尾の失敗（非ASCII文字を含む）、終端ありコメント（CR単独終端を含む）、単独の `/`、NBSP、
+LF/CR/CRLF/VT/FF/非BMPと成功prefix後の2個目・3個目のgrammarを含む。
+期待値は固定ソースから記し、実server応答から生成しない。追加29件は診断params全JSONだけを契約とし、
+語彙hoverとfallbackの一般化をここで合格扱いにしない。
+20件を超える候補の切捨てとinnermost terminalはsynthetic graphのunit testで検証し、
+この入力域で20件を超える候補を実stdioで検査したとは主張しない。
+
+未完了は [#1048](https://github.com/opaopa6969/unlaxer-parser/issues/1048)（本文診断・EOF comment）、
+[#1049](https://github.com/opaopa6969/unlaxer-parser/issues/1049)（import先parse本文）、
+[#1050](https://github.com/opaopa6969/unlaxer-parser/issues/1050)（hover構文認識）。
+#1024/#894/#885/#864/#111 は閉じない。Java製品、通常parser、公開3.3.0、新crate、
+resolverのネットワーク/lock/実行境界に変更はない。
 
 ### ClientCapabilities enum reader の追補（#1031）
 
@@ -667,7 +703,7 @@ stream で無応答・遅延で受理、1024字は両経路で受理）。
 | params が先、Gson NumberLimits を超える数値 | 無応答 | 決定的 `-32700` の恒久差 |
 | method が先、double で厳密な整数になる `1e-10000` / `0e10000` | 受理 | 受理（遅延変換の scale 検査を stream 経路へ掛けない） |
 | 1024字以上の数値 token（両経路） | 受理（unquoted STRING） | 受理 |
-| request DTO の整数 enum（completion の `context.triggerKind` 等） | 上と同じ stream / 遅延の規則 | 同じ経路判定で揃える。codeAction / signatureHelp の native 未対応は #901 |
+| request DTO の整数 enum（completion の `context.triggerKind` 等） | 上と同じ stream / 遅延の規則 | 同じ経路判定で揃える。codeAction / signatureHelp の応答は #901 の共通 fixture で検証 |
 | token 型違い、id を読取り済み / 遅延変換 | id付き `-32700` | code/message/id が同じ |
 | token 型違い、method→params→id | 無応答 | id 回復不能を移植しない恒久差 |
 
@@ -688,9 +724,7 @@ completion の `context.triggerKind` の18入力×全6キー順、scalar/空配�
 Java server の `-Xmx8g`、runner の既定timeout20秒、self-hosted runs-on を維持する。
 子プロセスは #1046 の TestProcesses.builder を使い、同じ helper source を test source の symlink で共有する。
 
-通常の position 等の **enum 以外の Integer** の遅延変換にも差を実測したが、今回の受理域は広げない
-（Gson Integer adapter は NumberFormatException を決定的エラーにするため、遅延の scale 外は Java が `-32700`、native は受理する差も含む）。
-受け入れ条件付き [#1052](https://github.com/opaopa6969/unlaxer-parser/issues/1052) に分離した。
+通常の Integer DTO の遅延変換は下記の #1052 を参照。
 全raw frame・全DTO adapterのparity完了、親 #885/#864/#111 の完了とはしない。
 
 PR初版の直接stdio 3851件は JDK21 **85.819秒** / JDK17 **68.816秒**。
@@ -705,3 +739,37 @@ Pythonは222件＋585 subtestsが成功した。遅延enumの検査を従来の�
 レビューで追加した mutation（stream 経路に遅延検査を戻す・1024字規則を外す・request DTO を常に stream 扱い）は
 それぞれ `accepted-initialize/1e-10000/0`、`configure/limits/CompletionItemKind/1.5/len1024/0`、
 `request/CompletionTriggerKind/1.5/1` で検出された。
+
+
+### 通常 Integer DTO の遅延変換（#1052）
+
+LSP4J 0.23.1 / Gson 2.13.2、固定 Java `384fcf3eb1c0ce3e207ac580cec5fcac4b478b34` の
+実 stdio を参照する。#1031 の最終 params の経路判定を Position、didOpen/didChange の version、
+contentChanges の range/rangeLength、initialize/configure の processId と ClientCapabilities、
+生成型表にある request DTO の Integer 欄で共有する。読み取りと dispatch が同じ変換を使い、
+hover と navigation は実際に変換された line/character で位置を解決する。
+
+| 入力・境界 | method が先（JsonReader） | params が先（JsonTreeReader） |
+| --- | --- | --- |
+| `1.5` / `-1.5` | `-32700` | 0 に向けて切り捨て、1 / -1 |
+| `4294967297` / `4294967297.9` / `18446744073709551617` | `-32700` | 下位32 bitを符号付き int として保持し、すべて1 |
+| `"1"` / `"١"` | 1 | 1 |
+| `"1.0"` / `"1e0"` / `" 1"` / `"0x1p0"` | double fallback で1 | Integer.parseInt で `-32700` |
+| `1e-9999` / `1e-10000` / `0e10000` | double で0 | `1e-9999` は0。後二者は Gson NumberLimits の scale 制限で `-32700` |
+| `1e9999` / `1e10000` | `-32700` | 前者は32 bitで0。後者は scale 制限で `-32700` |
+| 1023字 / 1024字の `1.000…e0` | 両方1 | 1023字なら1、1024字なら unquoted STRING が Integer.parseInt で `-32700` |
+| `null` / 省略、配列・オブジェクト・真偽値 | primitive Position 欄は既定値0、nullable Integer は null。配列・オブジェクト・真偽値は `-32700` | 同じ |
+| workDoneToken、partialResultToken | 数値分岐は Integer。文字列分岐と1024字以上の unquoted STRING は String | 同じ分岐で数値だけ遅延 Integer 変換 |
+
+Java が応答する場合は id/code/message/result を一致させる。method→params→id で Integer の
+変換が失敗すると Java reader は id を回復できず無応答となる。#1001 と同じ恒久差として、
+クライアントが応答を待ち続けないよう native は元id付き `-32700 Message could not be parsed.` を返す。
+型不正の通知は適用されず、診断を発行せずに直前の文書を保持する。version は DTO の変換後に
+サービスが捨てる値なので、文書が開くか更新されるかと診断の `version: 0` で観測する。
+range/rangeLength も Full sync では使わないが、後続 change を含め DTO 全体の変換を先に確認する。
+
+既存必須 jsonrpc suite を **4104→4231ケース**へ拡張する。手書き raw frame と、文法上の
+参照・定義位置および変換規則に基づく独立 oracle を使う。代表値の全6キー順、符号や指数原表記を
+含む1023 / 1024字境界、変換後の定義位置と負の hover 位置、未初期化の維持と initialize 再試行、
+configure 失敗後の旧 profile の VALIDATE gate と旧文書、後続 request を確認する。Java の無応答は
+後続 barrier と1秒 deadline で照合する。#901 は codeAction / signatureHelp の製品機能を追跡する。

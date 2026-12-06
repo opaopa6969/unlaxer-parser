@@ -5,7 +5,7 @@
     "properties": {"rustConformance": "true"},
     "required": {
       "org.unlaxer.dsl.lsp.ubnf.DiskReaderProtocolConformanceTest": ["replacementsPreserveDiagnosticsAndSubsequentRequests"],
-      "org.unlaxer.dsl.lsp.ubnf.UbnfAuthoringProtocolConformanceTest": ["authoringDataMatchesTheJavaReference", "bundledParserCandidatesMatchJavaClasspath", "nativeAndJavaServersShareAuthoringFixtures", "nativeAndJavaServersShareNavigationFixtures", "nativeAndJavaServersShareConfigurationFixtures", "nativeAndJavaServersShareJsonRpcFixtures", "nativeAndJavaServersShareSyntaxStatusAndModuleFixtures", "localImportsRejectUnsafeFilesWithoutBlockingServersOrClis", "packageDocumentsRejectUnsafeFilesWithoutBlockingServersOrClis", "packageArtifactsRejectUnsafeFilesWithoutBlockingServersOrClis", "packageArtifactUtf8DiagnosticsAndHashOrderMatchAcrossHosts", "packageGrammarBasesMatchAcrossServers", "packageJsonAcceptanceMatchesAcrossServers"]
+      "org.unlaxer.dsl.lsp.ubnf.UbnfAuthoringProtocolConformanceTest": ["authoringDataMatchesTheJavaReference", "bundledParserCandidatesMatchJavaClasspath", "nativeAndJavaServersShareAuthoringFixtures", "nativeAndJavaServersShareNavigationFixtures", "nativeAndJavaServersShareEditingFixtures", "nativeAndJavaServersShareConfigurationFixtures", "nativeAndJavaServersShareJsonRpcFixtures", "nativeAndJavaServersShareSyntaxStatusAndModuleFixtures", "localImportsRejectUnsafeFilesWithoutBlockingServersOrClis", "packageDocumentsRejectUnsafeFilesWithoutBlockingServersOrClis", "packageArtifactsRejectUnsafeFilesWithoutBlockingServersOrClis", "packageArtifactUtf8DiagnosticsAndHashOrderMatchAcrossHosts", "packageGrammarBasesMatchAcrossServers", "packageJsonAcceptanceMatchesAcrossServers"]
     }
   },
   "cross-language": {
@@ -104,6 +104,7 @@
         "org.unlaxer.context.MemoResetPolicyTest",
         "org.unlaxer.context.MemoEvictionTest",
         "org.unlaxer.context.MemoResourceDepthTest",
+        "org.unlaxer.context.DeepGrammarParityTest",
         "org.unlaxer.dsl.codegen.TypedNestedSchemaTest",
         "org.unlaxer.dsl.codegen.TypedNestedCaptureConformanceTest",
         "org.unlaxer.context.PureSuccessRollbackTest",
@@ -308,6 +309,7 @@
       "org.unlaxer.dsl.codegen.NullableSeparationConformanceTest": ["javaGeneratedNullableSeparationsMatchIndependentOracle", "bothRustHostsGenerateAndRunTheSameNullableSeparationOracle"],
       "org.unlaxer.context.MemoResetPolicyTest": ["legacyPositionKeyConstructorKeepsTheDefaultPolicy", "javaFailureCacheSeparatesResetPolicies", "javaSuccessCacheSeparatesResetPolicies", "rustExistingResetKeyAndIndependentSessionsAgreeWithTheOracle"],
       "org.unlaxer.context.MemoEvictionTest": ["sharedJavaRustRetentionCorpus", "evictionKeepsEveryHitWhileTheEntryCountPlateaus", "aProbeBelowTheWatermarkWidensTheWindowInsteadOfLosingTheRest", "anInputShorterThanTheWindowIsNeverEvicted"],
+      "org.unlaxer.context.DeepGrammarParityTest": ["sharedDeepGraphsReachResourceFailureOnTwoMiBStack"],
       "org.unlaxer.context.MemoResourceDepthTest": ["warmResultsNeverSkipResourceGuardsAndShallowerRetriesStillHit"],
       "org.unlaxer.dsl.codegen.TypedNestedSchemaTest": ["recursiveSchemaIsImmutableAndRejectsUnsupportedPublicShapes"],
       "org.unlaxer.dsl.codegen.TypedNestedCaptureConformanceTest": ["nestedCapturesKeepCompletionOrderAndSemanticCardinality", "apiImpactReportsActualRecursiveTypesOnBothHosts", "mappingFailuresAndParseRollbackKeepLaterConsumersUsable", "preparatoryDepthCountsLogicalChoiceBodiesOnBothHosts", "unsupportedShapesFailBeforeEmissionWithSourceOrigins"],
