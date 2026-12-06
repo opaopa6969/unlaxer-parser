@@ -913,7 +913,11 @@ mod tests {
     struct LocalFixture(std::path::PathBuf);
     impl LocalFixture {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!(
+            Self::new_in(&std::env::temp_dir())
+        }
+
+        fn new_in(base: &Path) -> Self {
+            let path = base.join(format!(
                 "ubnf-local-{}-{}",
                 std::process::id(),
                 std::time::SystemTime::now()
@@ -982,7 +986,14 @@ mod tests {
                         }
                     }
                     "socket" => {
-                        socket = Some(std::os::unix::net::UnixListener::bind(&replacement).unwrap())
+                        // CI の runner.temp 配下は Unix domain socket の path 上限（約 108 byte）を超えるため、
+                        // socket だけ短い /tmp 直下の一時ディレクトリに作る（Java の NativeDiskReaderTest と同じ）。
+                        let directory = LocalFixture::new_in(Path::new("/tmp"));
+                        replacement = directory.0.join("s");
+                        socket = Some((
+                            std::os::unix::net::UnixListener::bind(&replacement).unwrap(),
+                            directory,
+                        ))
                     }
                     other => panic!("unknown replacement {other}"),
                 }
