@@ -245,7 +245,7 @@ impl Server {
                         Value::Null
                     })
                 }
-                "textDocument/codeAction" if request => editing::code_actions(params),
+                "textDocument/codeAction" if request => editing::code_actions(params, stream),
                 "textDocument/signatureHelp" | "textDocument/semanticTokens/full" if request => {
                     if params["textDocument"].is_null() {
                         return Err(rpc::internal());
@@ -256,7 +256,7 @@ impl Server {
                         .and_then(|uri| self.documents.get(uri))
                         .map(|doc| doc.source.as_str());
                     if method.ends_with("signatureHelp") {
-                        features::signature_help(source, &params["position"])
+                        features::signature_help(source, &params["position"], stream)
                     } else {
                         Ok(editing::semantic_tokens(source.unwrap_or_default()))
                     }

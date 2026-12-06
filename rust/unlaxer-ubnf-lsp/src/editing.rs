@@ -122,7 +122,7 @@ fn java_line_ending(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
 
-pub(crate) fn code_actions(params: &Value) -> Result<Value, Error> {
+pub(crate) fn code_actions(params: &Value, stream: bool) -> Result<Value, Error> {
     let document = &params["textDocument"];
     let diagnostics = &params["context"]["diagnostics"];
     if document.is_null() || diagnostics.is_null() {
@@ -154,7 +154,7 @@ pub(crate) fn code_actions(params: &Value) -> Result<Value, Error> {
             }
             rest = &tail[end + 1..];
             let uri = uri.as_ref().ok_or_else(rpc::internal)?;
-            let diagnostic = diagnostic_json(diagnostic, &message);
+            let diagnostic = diagnostic_json(diagnostic, &message, stream);
             if diagnostic["range"].is_null() {
                 return Err(rpc::internal());
             }
@@ -189,7 +189,7 @@ fn string(value: &Value) -> Value {
     json!(rpc::gson_string(value))
 }
 
-fn range(value: &Value) -> Value {
+fn range(value: &Value, stream: bool) -> Value {
     if value.is_null() {
         return Value::Null;
     }
@@ -197,8 +197,8 @@ fn range(value: &Value) -> Value {
         if value.is_null() {
             Value::Null
         } else {
-            json!({"line":rpc::gson_integer(&value["line"]).unwrap_or(0),
-                   "character":rpc::gson_integer(&value["character"]).unwrap_or(0)})
+            json!({"line":rpc::gson_integer(&value["line"], stream).unwrap_or(0),
+                   "character":rpc::gson_integer(&value["character"], stream).unwrap_or(0)})
         }
     };
     fields([
@@ -207,17 +207,17 @@ fn range(value: &Value) -> Value {
     ])
 }
 
-fn diagnostic_json(input: &Value, message: &str) -> Value {
+fn diagnostic_json(input: &Value, message: &str, stream: bool) -> Value {
     let description = &input["codeDescription"];
     let related = &input["relatedInformation"];
     let tags = &input["tags"];
     let known_enum = |value: &Value, last| {
-        json!(rpc::gson_integer(value).filter(|code| (1..=last).contains(code)))
+        json!(rpc::gson_integer(value, stream).filter(|code| (1..=last).contains(code)))
     };
     fields([
         ("code", input["code"].clone()),
         ("message", json!(message)),
-        ("range", range(&input["range"])),
+        ("range", range(&input["range"], stream)),
         ("source", string(&input["source"])),
         ("severity", known_enum(&input["severity"], 4)),
         ("data", diagnostic_data(&input["data"])),
@@ -259,7 +259,7 @@ fn diagnostic_json(input: &Value, message: &str) -> Value {
                                     } else {
                                         fields([
                                             ("uri", string(&location["uri"])),
-                                            ("range", range(&location["range"])),
+                                            ("range", range(&location["range"], stream)),
                                         ])
                                     },
                                 ),
