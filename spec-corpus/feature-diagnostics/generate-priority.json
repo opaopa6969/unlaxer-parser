@@ -1,0 +1,776 @@
+[
+  {
+    "name": "lexical-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 139}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 145}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-lexical-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@lexicalContext(tokens=['Nope'])\nOther ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 156}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 163}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 128}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 134}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 153}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 159}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 48, "end": 81}, "subject": "commonField schema"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 52, "end": 85}, "subject": "commonField schema"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 133}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 139}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 168}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 174}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-embedded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@embedded: { rule: 'Other' }\ntoken A ::= Missing;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 137}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 143}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "adapter-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-lexical-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@lexicalContext(tokens=['Nope'])\nOther ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 46, "end": 78}, "subject": "Nope"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 50, "end": 82}, "subject": "Nope"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "adapter-before-embedded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@embedded: { rule: 'Other' }\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "contract-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-lexical-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@lexicalContext(tokens=['Nope'])\nOther ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 47, "end": 79}, "subject": "Nope"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 51, "end": 83}, "subject": "Nope"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "contract-before-embedded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@embedded: { rule: 'Other' }\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "feature-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 133}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 139}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-lexical-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@lexicalContext(tokens=['Nope'])\nOther ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 42, "end": 74}, "subject": "Nope"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 46, "end": 78}, "subject": "Nope"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 122}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 128}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 147}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 153}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 42, "end": 75}, "subject": "commonField schema"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 46, "end": 79}, "subject": "commonField schema"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 127}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 133}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 162}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 168}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "feature-before-embedded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@embedded: { rule: 'Other' }\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 131}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 137}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "token-stream-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-lexical-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@lexicalContext(tokens=['Nope'])\nOther ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 45, "end": 77}, "subject": "Nope"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 49, "end": 81}, "subject": "Nope"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "token-stream-before-embedded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@embedded: { rule: 'Other' }\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "comment-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-lexical-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@lexicalContext(tokens=['Nope'])\nOther ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 51, "end": 83}, "subject": "Nope"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}, {"code": "E-LEXICAL-CONTEXT-TOKEN", "severity": "error", "span": {"start": 55, "end": 87}, "subject": "Nope"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "comment-before-embedded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@embedded: { rule: 'Other' }\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "ubnf-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 118}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 123}, "subject": "Rust structural constraints"}]}},
+    "first": "@ubnf must be format version v1 or v2",
+    "javaFirst": "@ubnf must be format version v1 or v2 [code:",
+    "firstCode": "E-UBNF-VERSION"
+  },
+  {
+    "name": "ubnf-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 107}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 112}, "subject": "Rust structural constraints"}]}},
+    "first": "@ubnf must be format version v1 or v2",
+    "javaFirst": "@ubnf must be format version v1 or v2 [code:",
+    "firstCode": "E-UBNF-VERSION"
+  },
+  {
+    "name": "ubnf-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 132}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 137}, "subject": "Rust structural constraints"}]}},
+    "first": "@ubnf must be format version v1 or v2",
+    "javaFirst": "@ubnf must be format version v1 or v2 [code:",
+    "firstCode": "E-UBNF-VERSION"
+  },
+  {
+    "name": "ubnf-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 27, "end": 60}, "subject": "commonField schema"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 30, "end": 63}, "subject": "commonField schema"}]}},
+    "first": "@ubnf must be format version v1 or v2",
+    "javaFirst": "@ubnf must be format version v1 or v2 [code:",
+    "firstCode": "E-UBNF-VERSION"
+  },
+  {
+    "name": "ubnf-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 112}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 117}, "subject": "Rust structural constraints"}]}},
+    "first": "@ubnf must be format version v1 or v2",
+    "javaFirst": "@ubnf must be format version v1 or v2 [code:",
+    "firstCode": "E-UBNF-VERSION"
+  },
+  {
+    "name": "ubnf-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 147}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 152}, "subject": "Rust structural constraints"}]}},
+    "first": "@ubnf must be format version v1 or v2",
+    "javaFirst": "@ubnf must be format version v1 or v2 [code:",
+    "firstCode": "E-UBNF-VERSION"
+  },
+  {
+    "name": "ubnf-duplicate-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v2\nOther ::= @typeof(absent) 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 128}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 134}, "subject": "Rust structural constraints"}]}},
+    "first": "duplicate global @ubnf setting",
+    "javaFirst": "duplicate global @ubnf setting [code:",
+    "firstCode": "E-UBNF-VERSION-DUPLICATE"
+  },
+  {
+    "name": "ubnf-duplicate-before-bounded",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v2\nOther ::= 'x'{3,2};\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 117}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 123}, "subject": "Rust structural constraints"}]}},
+    "first": "duplicate global @ubnf setting",
+    "javaFirst": "duplicate global @ubnf setting [code:",
+    "firstCode": "E-UBNF-VERSION-DUPLICATE"
+  },
+  {
+    "name": "ubnf-duplicate-before-precedence",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v2\n@precedence(level=2147483648) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 142}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 148}, "subject": "Rust structural constraints"}]}},
+    "first": "duplicate global @ubnf setting",
+    "javaFirst": "duplicate global @ubnf setting [code:",
+    "firstCode": "E-UBNF-VERSION-DUPLICATE"
+  },
+  {
+    "name": "ubnf-duplicate-before-common-field",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v2\n@commonField(left) Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 37, "end": 70}, "subject": "commonField schema"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 41, "end": 74}, "subject": "commonField schema"}]}},
+    "first": "duplicate global @ubnf setting",
+    "javaFirst": "duplicate global @ubnf setting [code:",
+    "firstCode": "E-UBNF-VERSION-DUPLICATE"
+  },
+  {
+    "name": "ubnf-duplicate-before-enum",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v2\n@enum Other ::= 'x' 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 122}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 128}, "subject": "Rust structural constraints"}]}},
+    "first": "duplicate global @ubnf setting",
+    "javaFirst": "duplicate global @ubnf setting [code:",
+    "firstCode": "E-UBNF-VERSION-DUPLICATE"
+  },
+  {
+    "name": "ubnf-duplicate-before-eval",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v2\n@eval(kind='variable_ref', strip_prefix='$') Other ::= 'x';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 157}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 163}, "subject": "Rust structural constraints"}]}},
+    "first": "duplicate global @ubnf setting",
+    "javaFirst": "duplicate global @ubnf setting [code:",
+    "firstCode": "E-UBNF-VERSION-DUPLICATE"
+  },
+  {
+    "name": "lexical-before-duplicate-context",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\ntoken OK ::= 'y';\n@lexicalContext(tokens=['OK'])\n@lexicalContext(tokens=['OK']) // second\nOther ::= OK;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-DUPLICATE", "severity": "error", "span": {"start": 97, "end": 127}, "subject": "Other"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-DUPLICATE", "severity": "error", "span": {"start": 103, "end": 133}, "subject": "Other"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-context-version-absent",
+    "source": "// 😀\ngrammar G {\ntoken OK ::= 'y';\n@lexicalContext(tokens=['OK'])\nOther ::= OK;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-VERSION", "severity": "error", "span": {"start": 5, "end": 140}, "subject": "requires v2"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-VERSION", "severity": "error", "span": {"start": 6, "end": 146}, "subject": "requires v2"}]}},
+    "first": "E-LEXICAL: declarative tokens require @ubnf: v2",
+    "javaFirst": "E-LEXICAL: declarative tokens require @ubnf: v2 [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "lexical-before-context-version-invalid",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\ntoken OK ::= 'y';\n@lexicalContext(tokens=['OK'])\nOther ::= OK;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-VERSION", "severity": "error", "span": {"start": 5, "end": 150}, "subject": "requires v2"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-LEXICAL-CONTEXT-VERSION", "severity": "error", "span": {"start": 6, "end": 157}, "subject": "requires v2"}]}},
+    "first": "E-LEXICAL: declarative tokens require @ubnf: v2",
+    "javaFirst": "E-LEXICAL: declarative tokens require @ubnf: v2 [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "nested-before-lexical",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@nestedCaptures Other ::= 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 48, "end": 78}, "subject": "nested capture schema"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 52, "end": 82}, "subject": "nested capture schema"}]}},
+    "first": "E-NESTED-SHAPE: Other: @mapping required at CP ",
+    "javaFirst": "E-NESTED-SHAPE: Other: @mapping required",
+    "firstCode": "E-NESTED-SHAPE",
+    "firstByEnding": {"LF": "E-NESTED-SHAPE: Other: @mapping required at CP 48..78", "CRLF": "E-NESTED-SHAPE: Other: @mapping required at CP 52..82"}
+  },
+  {
+    "name": "lexical-before-raising",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\nOther ::= CATCH('x','y',missing);\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 58, "end": 80}, "subject": "CATCH label missing is not raised by any LABEL"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 62, "end": 84}, "subject": "CATCH label missing is not raised by any LABEL"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "nested-before-adapter",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\n@nestedCaptures Other ::= 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}]}},
+    "first": "E-NESTED-SHAPE: Other: @mapping required at CP ",
+    "javaFirst": "E-NESTED-SHAPE: Other: @mapping required",
+    "firstCode": "E-NESTED-SHAPE",
+    "firstByEnding": {"LF": "E-NESTED-SHAPE: Other: @mapping required at CP 46..76", "CRLF": "E-NESTED-SHAPE: Other: @mapping required at CP 50..80"}
+  },
+  {
+    "name": "adapter-before-raising",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\nOther ::= CATCH('x','y',missing);\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 27, "end": 45}, "subject": "tokenAdapter"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 56, "end": 78}, "subject": "CATCH label missing is not raised by any LABEL"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-ADAPTER-DEFINITION", "severity": "error", "span": {"start": 30, "end": 48}, "subject": "tokenAdapter"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 60, "end": 82}, "subject": "CATCH label missing is not raised by any LABEL"}]}},
+    "first": "P-ADAPTER-DEFINITION: tokenAdapter",
+    "javaFirst": "P-ADAPTER-DEFINITION: tokenAdapter [code:",
+    "firstCode": "P-ADAPTER-DEFINITION"
+  },
+  {
+    "name": "nested-before-contract",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\n@nestedCaptures Other ::= 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}]}},
+    "first": "E-NESTED-SHAPE: Other: @mapping required at CP ",
+    "javaFirst": "E-NESTED-SHAPE: Other: @mapping required",
+    "firstCode": "E-NESTED-SHAPE",
+    "firstByEnding": {"LF": "E-NESTED-SHAPE: Other: @mapping required at CP 47..77", "CRLF": "E-NESTED-SHAPE: Other: @mapping required at CP 51..81"}
+  },
+  {
+    "name": "contract-before-raising",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\nOther ::= CATCH('x','y',missing);\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 27, "end": 46}, "subject": "tokenContract"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 57, "end": 79}, "subject": "CATCH label missing is not raised by any LABEL"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "P-TOKEN-CONTRACT-DEFINITION", "severity": "error", "span": {"start": 30, "end": 49}, "subject": "tokenContract"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 61, "end": 83}, "subject": "CATCH label missing is not raised by any LABEL"}]}},
+    "first": "P-TOKEN-CONTRACT-DEFINITION: tokenContract",
+    "javaFirst": "P-TOKEN-CONTRACT-DEFINITION: tokenContract [code:",
+    "firstCode": "P-TOKEN-CONTRACT-DEFINITION"
+  },
+  {
+    "name": "nested-before-feature",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@nestedCaptures Other ::= 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 42, "end": 72}, "subject": "nested capture schema"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 46, "end": 76}, "subject": "nested capture schema"}]}},
+    "first": "E-NESTED-SHAPE: Other: @mapping required at CP ",
+    "javaFirst": "E-NESTED-SHAPE: Other: @mapping required",
+    "firstCode": "E-NESTED-SHAPE",
+    "firstByEnding": {"LF": "E-NESTED-SHAPE: Other: @mapping required at CP 42..72", "CRLF": "E-NESTED-SHAPE: Other: @mapping required at CP 46..76"}
+  },
+  {
+    "name": "feature-before-raising",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\nOther ::= CATCH('x','y',missing);\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 52, "end": 74}, "subject": "CATCH label missing is not raised by any LABEL"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 56, "end": 78}, "subject": "CATCH label missing is not raised by any LABEL"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "nested-before-token-stream",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\n@nestedCaptures Other ::= 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}]}},
+    "first": "E-NESTED-SHAPE: Other: @mapping required at CP ",
+    "javaFirst": "E-NESTED-SHAPE: Other: @mapping required",
+    "firstCode": "E-NESTED-SHAPE",
+    "firstByEnding": {"LF": "E-NESTED-SHAPE: Other: @mapping required at CP 45..75", "CRLF": "E-NESTED-SHAPE: Other: @mapping required at CP 49..79"}
+  },
+  {
+    "name": "token-stream-before-raising",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\nOther ::= CATCH('x','y',missing);\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 27, "end": 44}, "subject": "tokenStream"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 55, "end": 77}, "subject": "CATCH label missing is not raised by any LABEL"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-TOKEN-STREAM-SETTING", "severity": "error", "span": {"start": 30, "end": 47}, "subject": "tokenStream"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 59, "end": 81}, "subject": "CATCH label missing is not raised by any LABEL"}]}},
+    "first": "E-TOKEN-STREAM-SETTING: tokenStream",
+    "javaFirst": "tokenStream [code:",
+    "firstCode": "E-TOKEN-STREAM-SETTING"
+  },
+  {
+    "name": "nested-before-comment",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\n@nestedCaptures Other ::= 'y';\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}]}},
+    "first": "E-NESTED-SHAPE: Other: @mapping required at CP ",
+    "javaFirst": "E-NESTED-SHAPE: Other: @mapping required",
+    "firstCode": "E-NESTED-SHAPE",
+    "firstByEnding": {"LF": "E-NESTED-SHAPE: Other: @mapping required at CP 51..81", "CRLF": "E-NESTED-SHAPE: Other: @mapping required at CP 55..85"}
+  },
+  {
+    "name": "comment-before-raising",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\nOther ::= CATCH('x','y',missing);\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 27, "end": 50}, "subject": "comment"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 61, "end": 83}, "subject": "CATCH label missing is not raised by any LABEL"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "blocked", "diagnostics": [{"code": "E-COMMENT-SETTING", "severity": "error", "span": {"start": 30, "end": 53}, "subject": "comment"}, {"code": "E-CATCH-UNKNOWN-LABEL", "severity": "error", "span": {"start": 65, "end": 87}, "subject": "CATCH label missing is not raised by any LABEL"}]}},
+    "first": "E-COMMENT-SETTING: comment",
+    "javaFirst": "comment [code:",
+    "firstCode": "E-COMMENT-SETTING"
+  },
+  {
+    "name": "feature-before-conflicting-predicates",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\n@namePredicate(snapshot='snap',version='v1',name='name',kind='value') Other ::= 'y' @name;\n@root @predicate('enabled') @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 215}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 221}, "subject": "Rust structural constraints"}]}},
+    "first": "E-FEATURE-UNKNOWN: feature",
+    "javaFirst": "E-FEATURE-UNKNOWN: feature [code:",
+    "firstCode": "E-FEATURE-UNKNOWN"
+  },
+  {
+    "name": "lexical-before-conflicting-predicates",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@namePredicate(snapshot='snap',version='v1',name='name',kind='value') Other ::= 'y' @name;\n@root @predicate('enabled') @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 221}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 227}, "subject": "Rust structural constraints"}]}},
+    "first": "E-LEXICAL: undefined declarative token Missing",
+    "javaFirst": "E-LEXICAL: undefined declarative token Missing [code:",
+    "firstCode": "E-LEXICAL"
+  },
+  {
+    "name": "predicates-before-typeof",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@namePredicate(snapshot='snap',version='v1',name='name',kind='value') Other ::= 'y' @name;\nBad ::= @typeof(absent) 'x';\n@root @predicate('enabled') @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 229}, "subject": "Rust structural constraints"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 235}, "subject": "Rust structural constraints"}]}},
+    "first": "E-PREDICATE-COMBINATION: @namePredicate",
+    "javaFirst": "E-PREDICATE-COMBINATION: @namePredicate [code:",
+    "firstCode": "E-PREDICATE-COMBINATION"
+  },
+  {
+    "name": "scalar-range-before-lexical",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken BAD = CHAR_RANGE('a','')\ntoken A ::= Missing;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}},
+    "first": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates",
+    "javaFirst": "range must not contain surrogates [code:",
+    "firstCode": "E-TOKEN-RANGE-SURROGATE",
+    "firstByEnding": {"LF": "4:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates", "CRLF": "4:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates"},
+    "javaFirstByEnding": {"LF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [50,53), line 4, column 24", "CRLF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [53,56), line 4, column 24"}
+  },
+  {
+    "name": "scalar-range-before-adapter",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenAdapter: bad\ntoken BAD = CHAR_RANGE('a','')\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}},
+    "first": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates",
+    "javaFirst": "range must not contain surrogates [code:",
+    "firstCode": "E-TOKEN-RANGE-SURROGATE",
+    "firstByEnding": {"LF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates", "CRLF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates"},
+    "javaFirstByEnding": {"LF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [69,72), line 5, column 24", "CRLF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [73,76), line 5, column 24"}
+  },
+  {
+    "name": "scalar-range-before-contract",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenContract: bad\ntoken BAD = CHAR_RANGE('a','')\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}},
+    "first": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates",
+    "javaFirst": "range must not contain surrogates [code:",
+    "firstCode": "E-TOKEN-RANGE-SURROGATE",
+    "firstByEnding": {"LF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates", "CRLF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates"},
+    "javaFirstByEnding": {"LF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [70,73), line 5, column 24", "CRLF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [74,77), line 5, column 24"}
+  },
+  {
+    "name": "scalar-range-before-feature",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@feature: nope\ntoken BAD = CHAR_RANGE('a','')\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": ["E-FEATURE-UNKNOWN: feature"],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}},
+    "first": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates",
+    "javaFirst": "range must not contain surrogates [code:",
+    "firstCode": "E-TOKEN-RANGE-SURROGATE",
+    "firstByEnding": {"LF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates", "CRLF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates"},
+    "javaFirstByEnding": {"LF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [65,68), line 5, column 24", "CRLF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [69,72), line 5, column 24"}
+  },
+  {
+    "name": "scalar-range-before-token-stream",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@tokenStream: bad\ntoken BAD = CHAR_RANGE('a','')\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}},
+    "first": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates",
+    "javaFirst": "range must not contain surrogates [code:",
+    "firstCode": "E-TOKEN-RANGE-SURROGATE",
+    "firstByEnding": {"LF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates", "CRLF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates"},
+    "javaFirstByEnding": {"LF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [68,71), line 5, column 24", "CRLF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [72,75), line 5, column 24"}
+  },
+  {
+    "name": "scalar-range-before-comment",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@comment: { line: '#' }\ntoken BAD = CHAR_RANGE('a','')\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}",
+    "features": [],
+    "expected": {"LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}, "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}},
+    "first": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates",
+    "javaFirst": "range must not contain surrogates [code:",
+    "firstCode": "E-TOKEN-RANGE-SURROGATE",
+    "firstByEnding": {"LF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates", "CRLF": "5:24: E-TOKEN-RANGE-SURROGATE: range must not contain surrogates"},
+    "javaFirstByEnding": {"LF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [74,77), line 5, column 24", "CRLF": "E-TOKEN-RANGE-SURROGATE: range must not contain surrogates at code points [78,81), line 5, column 24"}
+  }
+]

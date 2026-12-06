@@ -11,11 +11,11 @@ Java/Rust の runtime と frontend は変更しない。`probe.rs` は公開 API
 | StartOfLineParser | `Expr::Custom(bol)` → `LexicalExpression::match_at(Op::BOL)` | 以下の共通契約を検証 |
 | StartOfSourceParser | `Expr::Custom(bof)` → `LexicalExpression::match_at(Op::BOF)` | 以下の共通契約を検証 |
 | LineTerminatorParser / EndOfLineParser | `Choice([Literal(CRLF), Literal(CR), Literal(LF), Eof])`（`probe.rs::line_end`） | 以下の共通契約を検証。Java の既知欠陥 #861 の30行だけ Java 側の期待値を分ける |
-| EmptyLineParser / WildCardLineParser | BOL + 文字クラス反復 + 行終端、guard付き反復、terminator-first Choice の反復 | **未完了、#846 依存**。3案の反例を実行 |
+| EmptyLineParser / WildCardLineParser | `composed_line` で BOL、`body.repeat_java_until(line_end().match_only(), 0, None)`、行終端を連結 | 4種類の token kind・invert・開始位置・CST・診断を共通検証 |
 
 6型自身に公開 static method の宣言はない（全API inventoryでも型の6行）。
 関連する `Parser.get(Class)`、`getSupplier(Class)`、`get(Supplier)`、`newInstance(Class)`
-を4型の全ケースで実行する。Class/Supplier cache の同一性、独立 instance、
+を6型の全ケースで実行する。Class/Supplier cache の同一性、独立 instance、
 `isTokenParsedBySpecifiedParser` / `checkTokenParsedBySpecifiedParser` と
 `LineTerminatorParser.isEndOfSource` も観測する。
 Rust は factory が構築する Expr と安定したラベルを使い、同一 Expr の再試行を実行する。
@@ -48,7 +48,7 @@ cursor、reset flag、token 数、capture の非漏出、scope 深さ/宣言、�
 登録した所有値を外側で変更し、target 成功後にも失敗後にも元へ戻ることを検査する。
 未登録の任意外部 Object の副作用は契約に含まれない。
 
-`transactions.tsv` の32行では通常の Chain、choice敗者、PEG先読み、
+`transactions.tsv` の40行では通常の Chain、choice敗者、PEG先読み、
 `Chain(subject, NUL)` の実際の外側失敗後の同一 subject 再試行を比較する。
 `lexical.tsv` は非BMP・CR/LF/CRLF途中・EOFを含む全CP位置で、
 Java `LexicalTokenParser` と Rust `Expr::Lexical` の BOL / BOF / EOL を実行する。
@@ -74,9 +74,22 @@ Java Choice / PredictiveChoice は、候補の transaction を `begin` した後
   Occurs は終端がなく consumed=matched のときだけ除外する。LongestChoice / UniqueLongestChoice / NonOrdered は
   この FIRST 除外をしない。TinyExpression 内の旧 ChoiceInterface コピーには FIRST 除外がなく、本修正の対象外である。
 
-## EmptyLine / WildCardLine の未完了範囲
+## EmptyLine / WildCardLine
 
-3案を両言語で実行し、全観測の同等性を主張しない。
+#846 の公開 API で、match-only の終端が成功すると反復を止め、呼出し側の
+token kind に応じて terminator の試行を commit または rollback する。
+その後の行終端は、そのときの cursor から改めて解析する。
+EmptyLine は Java と同じ ASCII 空白6文字を body で読み、WildCardLine は任意の1文字を読む。
+
+`composed-lines.tsv` の544行は、当初の独立 corpus と同じ17組の入力・始点を
+Java 21 の固定 revision `721a4b1f` で実行して記録した Classic の観測値。
+Rust は同じ観測値に照合し、Java の4 factory と両言語の memo 2種・診断3種で実行する。
+原 CST は Chain、反復、行終端の名前を対応付け、位置・テキスト・子の順序を比較する。
+縮約の移植例は、外側の空 token を除き、反復の子を親に移す。
+空でない根の下に残る EOF token の零幅位置も照合する。
+外側 Chain・Choice・先読み・失敗後の再試行は、各2型の手書き8行を同じ契約で実行する。
+
+`repeat_java_until` を使わない3案の反例も、両言語で継続して実行する。
 
 1. `BOL; repeat_java(not_ahead(line_end); body); line_end` は通常 consumed の受理と両cursorが揃う。
    しかし反復 body ごとに追加の Chain node が原 CST に残る。`compositions.tsv` は
@@ -93,14 +106,9 @@ Java Choice / PredictiveChoice は、候補の transaction を `begin` した後
    `"😀x\r\n?"` を拒否する。候補式はそれぞれ C=2/M=2、C=4/M=4 で受理する。
    terminator の試行は失敗診断の最遠位置にも残る（例: EmptyLine `"\n"` は Java 1、候補式 0）。
 
-任意 terminator の「成功時に反復を止め、親kindに応じてその試行をcommit/rollbackする」契約を
-Repeat の body 成功/失敗へ単純置換できない。独自の反復 runtime をこの issue で重複追加せず、
-#846 の実装でこれら2型の原CST・返却値・診断・全token kind/invertを共通検証する。
-対応表では2型だけを未完了のまま残し、PR は `Refs #848`。#848 / #716 を close しない。
-
 ## 実行
 
 - Java: `LineBoundaryConformanceTest` の全7メソッド（Rust連携には `-DrustConformance=true`）。
 - Rust: `cargo test -p unlaxer-runtime --test line_boundary`。JUnit からも同じ `probe.rs` を rustc で実コンパイル/実行する。
 - CI の Cross-language fixtures と `.github/optin-test-contracts.json` の両方に登録。
-- 原CSTの縮約はこの4型とテストの外側 Chain/Choice に限定した移植例。一般の tag/reducer 契約は #851 で追跡する。
+- 原CSTの縮約は対象の6型とテストの外側 Chain/Choice に限定した移植例。一般の tag/reducer 契約は #851 で追跡する。

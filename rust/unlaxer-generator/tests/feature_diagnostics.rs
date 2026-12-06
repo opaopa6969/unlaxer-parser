@@ -20,33 +20,41 @@ fn feature_and_lexical_diagnostics_match_independent_oracle() {
     .unwrap();
     assert_eq!(109, versions.len(), "all ubnf version cases execute");
     cases.extend(versions);
+    let priority: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../spec-corpus/feature-diagnostics/generate-priority.json"
+    ))
+    .unwrap();
+    assert_eq!(84, priority.len(), "all mixed-error generate cases execute");
+    cases.extend(priority);
     for case in cases {
         for (ending, separator) in [("LF", "\n"), ("CRLF", "\r\n")] {
             let source = case["source"].as_str().unwrap().replace('\n', separator);
-            let grammar = &unlaxer_ubnf::parse(&source).unwrap().grammars[0];
-            let features: Vec<_> = feature_diagnostics(grammar)
-                .into_iter()
-                .map(|d| format!("{}: {}", d.code, d.subject))
-                .collect();
-            assert_eq!(
-                case["features"],
-                serde_json::json!(features),
-                "{}",
-                case["name"]
-            );
-            let authoring: Vec<_> = validation::collect(grammar)
-                .into_iter()
-                .filter(|d| d.code.starts_with("E-FEATURE-"))
-                .map(|d| d.message)
-                .collect();
-            assert_eq!(features, authoring, "{}", case["name"]);
-            if let Some(expected) = case.get("ubnf") {
-                let versions: Vec<_> = validation::collect(grammar)
+            if case.get("javaFirstByEnding").is_none() {
+                let grammar = &unlaxer_ubnf::parse(&source).unwrap().grammars[0];
+                let features: Vec<_> = feature_diagnostics(grammar)
                     .into_iter()
-                    .filter(|d| d.code.starts_with("E-UBNF-VERSION"))
-                    .map(|d| format!("{}: {}", d.code, d.message))
+                    .map(|d| format!("{}: {}", d.code, d.subject))
                     .collect();
-                assert_eq!(*expected, serde_json::json!(versions), "{}", case["name"]);
+                assert_eq!(
+                    case["features"],
+                    serde_json::json!(features),
+                    "{}",
+                    case["name"]
+                );
+                let authoring: Vec<_> = validation::collect(grammar)
+                    .into_iter()
+                    .filter(|d| d.code.starts_with("E-FEATURE-"))
+                    .map(|d| d.message)
+                    .collect();
+                assert_eq!(features, authoring, "{}", case["name"]);
+                if let Some(expected) = case.get("ubnf") {
+                    let versions: Vec<_> = validation::collect(grammar)
+                        .into_iter()
+                        .filter(|d| d.code.starts_with("E-UBNF-VERSION"))
+                        .map(|d| format!("{}: {}", d.code, d.message))
+                        .collect();
+                    assert_eq!(*expected, serde_json::json!(versions), "{}", case["name"]);
+                }
             }
             assert_eq!(
                 case["expected"][ending],
@@ -54,7 +62,10 @@ fn feature_and_lexical_diagnostics_match_independent_oracle() {
                 "{} {ending}",
                 case["name"]
             );
-            if let Some(first) = case["first"].as_str() {
+            let first = case["firstByEnding"][ending]
+                .as_str()
+                .or(case["first"].as_str());
+            if let Some(first) = first {
                 assert_eq!(first, generate(&source).unwrap_err(), "{}", case["name"]);
             } else {
                 assert_eq!(5, generate(&source).unwrap().len(), "{}", case["name"]);
