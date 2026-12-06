@@ -18,7 +18,7 @@ public class ClassicLspProtocolConformanceTest {
     @Rule public org.junit.rules.TemporaryFolder temporary = new org.junit.rules.TemporaryFolder();
     private static final Gson JSON = new GsonBuilder().serializeNulls().create();
     private static final String GRAMMAR = "grammar Emoji { @package: wire.fixture token INNER = NEGATION('>') @root @mapping(EmojiAst) Root ::= '<' { INNER } '>' '!'; }";
-    private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
+    static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
     @Test public void generatedServersShareIndependentPositionsAndVersionTransactions() throws Exception {
         var grammar = UBNFMapper.parse(GRAMMAR).grammars().get(0);
         var sources = new ArrayList<JavaFileObject>();
@@ -207,7 +207,7 @@ public class ClassicLspProtocolConformanceTest {
         Path log=temporary.newFile().toPath();builder.redirectOutput(log.toFile());var process=builder.start();
         try { assertTrue("command timeout: "+command,process.waitFor(120,TimeUnit.SECONDS));assertEquals(command+"\n"+Files.readString(log),0,process.exitValue()); } finally { if (process.isAlive()) process.destroyForcibly(); }
     }
-    private static JavaFileObject source(String name,String body){return new SimpleJavaFileObject(URI.create("string:///"+name.replace('.','/')+".java"),JavaFileObject.Kind.SOURCE){@Override public CharSequence getCharContent(boolean ignore){return body;}};}
+    static JavaFileObject source(String name,String body){return new SimpleJavaFileObject(URI.create("string:///"+name.replace('.','/')+".java"),JavaFileObject.Kind.SOURCE){@Override public CharSequence getCharContent(boolean ignore){return body;}};}
     static final class Wire implements AutoCloseable {
         final Process process;final BufferedInputStream input;final OutputStream output;final ExecutorService reader=Executors.newSingleThreadExecutor();final List<JsonObject> pending=new ArrayList<>();int next=0;
         Wire(Process process){this.process=process;input=new BufferedInputStream(process.getInputStream());output=process.getOutputStream();}

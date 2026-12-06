@@ -1,0 +1,8 @@
+tinyexpression-catalog-v1
+variable|alpha|first variable|variable
+variable|alpha|shadowed variable|variable
+variable|alphabet|long variable|variable
+variable|beta|other variable|variable
+field|alpha|other context|field
+field|alpine|long field|field
+global|alpha|wrong context|other
