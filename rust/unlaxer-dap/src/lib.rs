@@ -5,6 +5,7 @@ use std::io::{self, BufRead, Write};
 use unlaxer_runtime::{source::Snapshot, Span};
 
 mod arguments;
+pub mod live;
 
 #[derive(Clone, Debug)]
 pub struct Step {

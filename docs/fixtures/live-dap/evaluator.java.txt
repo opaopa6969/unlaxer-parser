@@ -1,0 +1,37 @@
+package wire.dap;
+import java.util.*;
+import com.google.gson.JsonObject;
+import org.unlaxer.dsl.debug.LiveDebugSession;
+public final class LiveMain {
+    static final class Counter implements LiveDebugSession.Evaluator {
+        int value, index; boolean hold, fail; final boolean limited;
+        Counter(boolean limited) { this.limited = limited; }
+        LiveDebugSession.Stop stop() {
+            int start = new int[]{1,4,5}[Math.min(index,2)];
+            return new LiveDebugSession.Stop("counter",start,start+1,Map.of("value",String.valueOf(value)));
+        }
+        public Set<String> capabilities() { return limited ? Set.of() : Set.of("next","stepIn","stepOut","pause","evaluate","setVariable","source"); }
+        public LiveDebugSession.Stop start(String source, JsonObject args) {
+            value=0; index=0; hold=args.has("hold") && args.get("hold").getAsBoolean(); fail=args.has("fail") && args.get("fail").getAsBoolean(); if(args.has("invalidSpan")) return new LiveDebugSession.Stop("invalid",3,3,Map.of());
+            return stop();
+        }
+        public String source(String original) { return original; }
+        public void resume(String command) {}
+        public LiveDebugSession.Tick tick() {
+            if(fail) throw new IllegalArgumentException("evaluator failed");
+            if(hold) return LiveDebugSession.Tick.running();
+            value++; index++;
+            return index>=3 ? LiveDebugSession.Tick.finished() : LiveDebugSession.Tick.stopped(stop());
+        }
+        public LiveDebugSession.Stop pause() { return stop(); }
+        public String evaluate(String expression) {
+            if(!expression.equals("value")) throw new IllegalArgumentException("unknown expression"); return String.valueOf(value);
+        }
+        public String setVariable(String name,String proposed) {
+            if(!name.equals("value")) throw new IllegalArgumentException("unknown variable");
+            int parsed; try { parsed=Integer.parseInt(proposed); } catch(NumberFormatException error) { throw new IllegalArgumentException("invalid value"); }
+            value=parsed; return String.valueOf(value);
+        }
+    }
+    public static void main(String[] args) throws Exception { InspectionDebugAdapter.liveSession(new Counter(args.length > 0)).serveStdio(); }
+}
