@@ -47,6 +47,7 @@ mod unicode_grapheme_data;
 mod unicode_xid;
 #[doc(hidden)]
 pub use first::{set_candidate_exclusion_for_current_thread, CandidateExclusion};
+pub use first::{FirstSet, FirstSets};
 pub use rule_names::{RuleNameError, RuleNames};
 pub use rule_stack::{RuleFrame, RuleStack, RuleStackDiagnostic, RULE_STACK_LIMIT};
 pub use scope::{
