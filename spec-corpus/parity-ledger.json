@@ -31,14 +31,6 @@
     "2026-10-31 #1014: supplier で作る lazy 子の list が supplier の失敗後に途中までの子を公開する欠陥を直し、失敗後の再構築・Error・空・null・再入・同一性・並行 first-use を conformance/parser-construction で Java/Rust 共通に固定した。台帳全体の再監査ではない。"
   ],
   "issues": {
-    "1064": {
-      "state": "OPEN",
-      "title": "Classic DAP: live evaluator と高度なデバッグ操作を対称にする（本PR merge待ち）"
-    },
-    "1076": {
-      "state": "OPEN",
-      "title": "Classic DAP: #866 修正後の custom trace 予算境界を最終統合検証する"
-    },
     "111": {
       "state": "OPEN",
       "title": "Rust full-spec: UBNF・context/combinatorからtinyexpression native toolchainまで"
@@ -754,6 +746,18 @@
     "1052": {
       "state": "OPEN",
       "title": "UBNF authoring LSP: params-before-method の通常 Integer DTO 変換を Java に揃える"
+    },
+    "1057": {
+      "state": "OPEN",
+      "title": "Classic LSP: 実行中の parse を request ID でキャンセルする"
+    },
+    "1064": {
+      "state": "OPEN",
+      "title": "Classic DAP: live evaluator と高度なデバッグ操作を対称にする（本PR merge待ち）"
+    },
+    "1076": {
+      "state": "OPEN",
+      "title": "Classic DAP: #866 修正後の custom trace 予算境界を最終統合検証する"
     },
     "1048": {
       "state": "OPEN",
@@ -1831,17 +1835,20 @@
     },
     {
       "id": "lsp-interrupt",
-      "category": "unresolved",
-      "title": "Rust LSP parse中のcancellation",
+      "category": "contract",
+      "title": "Classic LSP の要求単位の協調キャンセル",
       "hosts": "Java LSP / Rust LSP・両生成host",
       "issues": [
         111,
-        451
+        451,
+        1057
       ],
-      "observation": "Rust stdio transportはserialでparse中のcancel notificationを読んで割り込めない。#451 CLOSED の基本transport実装だけでJavaの非同期cancelと同等とはしない。",
+      "observation": "Java/Rust の生成 stdio は入力受信と順序付き要求実行を分離し、要求 ID のトークンを解析境界で確認する。実行前・実行中は -32800、完了との競合は通常結果かエラーを1回だけ返す。未知IDは無視し、後続要求・文書版・UTF-16診断位置を維持する。EOF/exitで通常要求を中断しworkerを終了する。任意の利用者コードは協調が必要で、Rust借用streamのserveは従来どおり同期。",
       "evidence": [
         "docs/classic-rust-lsp.md",
-        "docs/lsp-dap-ide-gap-inventory.md"
+        "docs/lsp-dap-ide-gap-inventory.md",
+        "docs/fixtures/classic-lsp/cancellation.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicLspCancellationConformanceTest.java"
       ]
     },
     {
@@ -2387,24 +2394,6 @@
       ]
     },
     {
-      "id": "first-set-query",
-      "category": "contract",
-      "title": "公開FIRST照会（FirstSets.of / FirstSets::of）の精度差",
-      "hosts": "Java FirstSets・FirstSet / Rust runtime FirstSets・FirstSet（公開照会）",
-      "issues": [
-        853,
-        716
-      ],
-      "observation": "Java FirstSets.of(Parser) と Rust FirstSets::of(&grammar).rule(id)/expression(&expr) は同じ保守的契約（may_start が false なら成功しない、unknown/nullable は全位置で true、ASCII は正確・非 ASCII は1 flag、unknown を含む union は UNKNOWN、照会は parse/callback を実行しない）を共有し、first-sets corpus の Java実測 toString・flag・全ASCII/入力末尾/非BMPを含む非ASCIIの may_start で照合する。各行の Java parser と Rust 式は生成器の対応か同じ意味の公開 API の組で、accepts.tsv の21 id について両版が root parse の受理・消費 code point 数を8入力で実測照合する（EOF assertion の EndOfSourceParser↔Eof と残りを消費する ZeroOrMore(WildCard)↔Any.repeat_java を分け、Classic Not↔JavaLookahead{positive:false}、PegLookahead↔not_ahead、WordParser(\"\")↔JavaEmptyWord、生成形の文字範囲 SingleCharacterParser↔CharRange、UnicodeIgnoreCaseWordParser↔CaseInsensitive）。意図した差は同じ primitive の精度だけで、両方とも健全（may_start が false の位置でその primitive は成功しない）: Java は EOF assertion（zero-match check）の body 集合を nullable の下に残し後続へ流す（Rust Eof は EPSILON）、Java WordParser(\"\") は EPSILON（Rust JavaEmptyWord は EMPTY、どちらも常に失敗）、Java SingleCharacterParser は isMatch を ASCII で読み非ASCIIを常に可能とし（Rust CharRange は上限で判定、Rust Character の predicate は呼ばず unknown）、Java Not・PegLookahead・UnicodeIgnoreCaseWordParser・子のない Chain/Choice は unknown（Rust は否定先読み2種が EPSILON、CaseInsensitive は非nullableの全 code point、空 Sequence は EPSILON、空 Choice は EMPTY）。幅0成功の空 literal（Java Lexing.LiteralParser(\"\")）は unlaxer-dsl にあり共通行はない。Rust の Eq/Hash は trivia も比べる。Rust の sequence は trivia 方針を skips_trivia で別に報告し、共通照合は Java と同じ trivia なし。照会の資源上限は超えた側を UNKNOWN にする: Java は 100,000 parser 超と 1,000 round 超、Rust は入れ子の深さ 1,024（parser の expression nesting 上限）超・式 node 100,000 超・1,000 round 超で全 rule を UNKNOWN（rule 数と None の境界は不変、Java は深さ上限なし）。数え方が違うので境界の位置は一致しない。Serializable は Rust になく Copy 値。",
-      "evidence": [
-        "conformance/first-sets/README.md",
-        "conformance/first-sets/cases.tsv",
-        "conformance/first-sets/accepts.tsv",
-        "unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetParityTest.java",
-        "rust/unlaxer-runtime/tests/first_sets.rs"
-      ]
-    },
-    {
       "id": "line-boundary-classic-adapters",
       "category": "contract",
       "title": "Classic行境界と語彙BOL/BOF/EOLの移植境界",
@@ -2892,6 +2881,24 @@
         "unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java",
         "rust/unlaxer-runtime/tests/parser_construction.rs",
         "docs/java-api-rust-parity.md"
+      ]
+    },
+    {
+      "id": "first-set-query",
+      "category": "contract",
+      "title": "公開FIRST照会（FirstSets.of / FirstSets::of）の精度差",
+      "hosts": "Java FirstSets・FirstSet / Rust runtime FirstSets・FirstSet（公開照会）",
+      "issues": [
+        853,
+        716
+      ],
+      "observation": "Java FirstSets.of(Parser) と Rust FirstSets::of(&grammar).rule(id)/expression(&expr) は同じ保守的契約（may_start が false なら成功しない、unknown/nullable は全位置で true、ASCII は正確・非 ASCII は1 flag、unknown を含む union は UNKNOWN、照会は parse/callback を実行しない）を共有し、first-sets corpus の Java実測 toString・flag・全ASCII/入力末尾/非BMPを含む非ASCIIの may_start で照合する。各行の Java parser と Rust 式は生成器の対応か同じ意味の公開 API の組で、accepts.tsv の21 id について両版が root parse の受理・消費 code point 数を8入力で実測照合する（EOF assertion の EndOfSourceParser↔Eof と残りを消費する ZeroOrMore(WildCard)↔Any.repeat_java を分け、Classic Not↔JavaLookahead{positive:false}、PegLookahead↔not_ahead、WordParser(\"\")↔JavaEmptyWord、生成形の文字範囲 SingleCharacterParser↔CharRange、UnicodeIgnoreCaseWordParser↔CaseInsensitive）。意図した差は同じ primitive の精度だけで、両方とも健全（may_start が false の位置でその primitive は成功しない）: Java は EOF assertion（zero-match check）の body 集合を nullable の下に残し後続へ流す（Rust Eof は EPSILON）、Java WordParser(\"\") は EPSILON（Rust JavaEmptyWord は EMPTY、どちらも常に失敗）、Java SingleCharacterParser は isMatch を ASCII で読み非ASCIIを常に可能とし（Rust CharRange は上限で判定、Rust Character の predicate は呼ばず unknown）、Java Not・PegLookahead・UnicodeIgnoreCaseWordParser・子のない Chain/Choice は unknown（Rust は否定先読み2種が EPSILON、CaseInsensitive は非nullableの全 code point、空 Sequence は EPSILON、空 Choice は EMPTY）。幅0成功の空 literal（Java Lexing.LiteralParser(\"\")）は unlaxer-dsl にあり共通行はない。Rust の Eq/Hash は trivia も比べる。Rust の sequence は trivia 方針を skips_trivia で別に報告し、共通照合は Java と同じ trivia なし。照会の資源上限は超えた側を UNKNOWN にする: Java は 100,000 parser 超と 1,000 round 超、Rust は入れ子の深さ 1,024（parser の expression nesting 上限）超・式 node 100,000 超・1,000 round 超で全 rule を UNKNOWN（rule 数と None の境界は不変、Java は深さ上限なし）。数え方が違うので境界の位置は一致しない。Serializable は Rust になく Copy 値。",
+      "evidence": [
+        "conformance/first-sets/README.md",
+        "conformance/first-sets/cases.tsv",
+        "conformance/first-sets/accepts.tsv",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetParityTest.java",
+        "rust/unlaxer-runtime/tests/first_sets.rs"
       ]
     },
     {

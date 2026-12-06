@@ -56,11 +56,41 @@ public class LSPLauncherGenerator implements CodeGenerator {
                 public CompletableFuture<Integer> launch(InputStream input, OutputStream output) throws IOException {
                     var server = createServer();
                     var executor = Executors.newCachedThreadPool();
+                    var requests = Executors.newSingleThreadExecutor();
+                    var pending = java.util.concurrent.ConcurrentHashMap.<CompletableFuture<?>>newKeySet();
                     try {
                         var builder = new LSPLauncher.Builder<LanguageClient>() {
                             @Override protected RemoteEndpoint createRemoteEndpoint(MessageJsonHandler handler) {
                                 var writer = wrapMessageConsumer(new StreamMessageConsumer(output, handler));
-                                var endpoint = new RemoteEndpoint(writer, server.lifecycleEndpoint());
+                                var delegate = server.lifecycleEndpoint();
+                                var dispatch = new org.eclipse.lsp4j.jsonrpc.Endpoint() {
+                                    @Override public CompletableFuture<?> request(String method, Object params) {
+                                        var result = new CompletableFuture<Object>();
+                                        if (!java.util.Set.of("initialize", "shutdown", "unlaxer/configure").contains(method)) pending.add(result);
+                                        result.whenComplete((value, error) -> pending.remove(result));
+                                        requests.execute(() -> {
+                                            if (result.isCancelled()) return;
+                                            try (var scope = new org.unlaxer.context.ParseCancellation(result::isCancelled)) {
+                                                var operation = delegate.request(method, params);
+                                                result.whenComplete((value, error) -> { if (result.isCancelled()) operation.cancel(true); });
+                                                operation.whenComplete((value, error) -> {
+                                                    if (error == null) result.complete(value);
+                                                    else result.completeExceptionally(error);
+                                                });
+                                            } catch (Throwable failure) { result.completeExceptionally(failure); }
+                                        });
+                                        return result;
+                                    }
+                                    @Override public void notify(String method, Object params) {
+                                        if ("exit".equals(method)) {
+                                            pending.forEach(future -> future.cancel(true));
+                                            try { requests.submit(() -> delegate.notify(method, params)).get(); }
+                                            catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+                                            catch (ExecutionException error) { throw new java.util.concurrent.CompletionException(error.getCause()); }
+                                        } else requests.execute(() -> delegate.notify(method, params));
+                                    }
+                                };
+                                var endpoint = new RemoteEndpoint(writer, dispatch);
                                 handler.setMethodProvider(endpoint);
                                 endpoint.setJsonHandler(handler);
                                 return endpoint;
@@ -74,19 +104,30 @@ public class LSPLauncherGenerator implements CodeGenerator {
                         var listening = launcher.startListening();
                         var completion = new CompletableFuture<Integer>();
                         executor.execute(() -> {
+                            int status = 1;
+                            Throwable failure = null;
                             try {
                                 listening.get();
-                                completion.complete(exit.getNow(1));
+                                status = exit.getNow(1);
                             } catch (InterruptedException error) {
                                 Thread.currentThread().interrupt();
-                                completion.completeExceptionally(error);
+                                failure = error;
                             } catch (ExecutionException error) {
-                                if (exit.isDone()) completion.complete(exit.join());
-                                else completion.completeExceptionally(error.getCause());
-                            } finally { executor.shutdown(); }
+                                if (exit.isDone()) status = exit.join();
+                                else failure = error.getCause();
+                            } finally {
+                                pending.forEach(future -> future.cancel(true));
+                                requests.shutdown();
+                                try { if (!requests.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS)) requests.shutdownNow(); }
+                                catch (InterruptedException error) { requests.shutdownNow(); Thread.currentThread().interrupt(); }
+                                executor.shutdown();
+                            }
+                            if (failure == null) completion.complete(status);
+                            else completion.completeExceptionally(failure);
                         });
                         return completion;
                     } catch (RuntimeException | Error error) {
+                        requests.shutdownNow();
                         executor.shutdownNow();
                         throw error;
                     }

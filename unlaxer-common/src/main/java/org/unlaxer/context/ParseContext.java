@@ -57,6 +57,7 @@ public class ParseContext implements
 
   /** Transparent entries checkpoint before a child that may omit parse notifications. */
   public void enterParserCall(boolean immediateCallback) {
+    ParseCancellation.check();
     requireParseHealthy();
     if (parserCallDepth == 0) {
       parserCallEntry = getCurrent();
@@ -1965,6 +1966,7 @@ public class ParseContext implements
 
   @Override
   public void startParse(Parser parser, ParseContext parseContext, TokenKind tokenKind, boolean invertMatch) {
+    ParseCancellation.check();
     requireParseHealthy();
     // Every parser attempt starts here, terminals included (they begin no transaction).
     // A raised failure still pending was ignored by its caller and must not leak (#700).
