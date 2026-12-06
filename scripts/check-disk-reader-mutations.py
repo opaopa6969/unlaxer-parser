@@ -79,7 +79,9 @@ public class ReaderNioOracle {
             if not row or row.startswith('#'):
                 continue
             name, exception, message = row.split('\t')
-            environment = dict(os.environ, LD_PRELOAD=str(shim), UNLAXER_TEST_SWAP_PATH=str(target),
+            # NIO の例外文は strerror(3) をロケールで訳すため、期待値（英語）と比べる子の JVM だけ
+            # C.UTF-8 に固定する（C だと非 ASCII のパスを JVM が表せない）。runner の LANG=ja_JP.UTF-8 でも同じ結果にする。
+            environment = dict(os.environ, LC_ALL='C.UTF-8', LD_PRELOAD=str(shim), UNLAXER_TEST_SWAP_PATH=str(target),
                                UNLAXER_TEST_OPEN_ERRNO=str(getattr(errno, name)))
             result = subprocess.run([str(args.java_home / 'bin/java'), '-Djava.io.tmpdir=' + str(work),
                                      '--enable-preview', '-cp', str(work) + os.pathsep + args.classpath,
