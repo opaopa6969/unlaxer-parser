@@ -14,7 +14,11 @@ pub fn markdown(value: impl Into<String>) -> Value {
     json!({"kind":"markdown","value":value.into()})
 }
 
-pub(crate) fn signature_help(source: Option<&str>, position: &Value) -> Result<Value, Error> {
+pub(crate) fn signature_help(
+    source: Option<&str>,
+    position: &Value,
+    stream: bool,
+) -> Result<Value, Error> {
     let empty = || json!({"signatures":[],"activeSignature":0,"activeParameter":0});
     let Some(source) = source else {
         return Ok(empty());
@@ -22,8 +26,8 @@ pub(crate) fn signature_help(source: Option<&str>, position: &Value) -> Result<V
     if position.is_null() {
         return Err(rpc::internal());
     }
-    let line = rpc::gson_integer(&position["line"]).unwrap_or(0);
-    let character = rpc::gson_integer(&position["character"]).unwrap_or(0);
+    let line = rpc::gson_integer(&position["line"], stream).unwrap_or(0);
+    let character = rpc::gson_integer(&position["character"], stream).unwrap_or(0);
     let end = usize::try_from(character).map_err(|_| rpc::internal())?;
     let line = source.split('\n').nth(line as usize).unwrap_or_default();
     let prefix = String::from_utf16_lossy(&line.encode_utf16().take(end).collect::<Vec<_>>());
