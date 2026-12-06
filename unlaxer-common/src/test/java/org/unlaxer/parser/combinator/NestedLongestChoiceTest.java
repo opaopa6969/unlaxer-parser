@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 import org.unlaxer.Name;
@@ -95,7 +96,10 @@ public class NestedLongestChoiceTest {
                     }
                 };
                 var root = new LongestChoice(candidate, new WordParser("😀"));
-                try (var context = ParseContext.withOptions(StringSource.createRootSource("😀文😀文"), options)) {
+                try (var context = ParseContext.withOptions(StringSource.createRootSource("!😀文😀文"), options)) {
+                    var prefix = new WordParser("!").parse(context);
+                    assertTrue(prefix.isSucceeded());
+                    var published = List.copyOf(context.getCurrent().getTokens());
                     context.registerTransactionalState(() -> {
                         int saved = state[0];
                         return () -> state[0] = saved;
@@ -104,17 +108,19 @@ public class NestedLongestChoiceTest {
                         var failure = assertThrows(ParseLimitException.class, () -> root.parse(context));
                         assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE, failure.code());
                         assertEquals(2, failure.limit());
+                        assertEquals(1, failure.offset());
                         assertEquals(1, callbacks.get());
                         assertEquals(7, state[0]);
-                        assertEquals(0, context.position());
-                        assertTrue(context.getCurrent().getTokens().isEmpty());
+                        assertEquals(1, context.position());
+                        assertEquals(1, context.getMatchedPosition().value());
+                        assertEquals(published, List.copyOf(context.getCurrent().getTokens()));
                         assertSame(failure, assertThrows(ParseLimitException.class, () -> root.parse(context)));
                     } else {
                         assertTrue(root.parse(context).isSucceeded());
                         assertTrue(root.parse(context).isSucceeded());
                         assertEquals(4, callbacks.get());
                         assertEquals(9, state[0]);
-                        assertEquals(4, context.position());
+                        assertEquals(5, context.position());
                     }
                 }
             }
