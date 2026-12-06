@@ -38,7 +38,7 @@ fn string(value: &Value) -> bool {
     value.is_null() || gson_string(value).is_some()
 }
 
-fn gson_integer(value: &Value, stream: bool) -> Option<i32> {
+pub(crate) fn gson_integer(value: &Value, stream: bool) -> Option<i32> {
     match value {
         Value::Number(n) => {
             let raw = n.to_string();
