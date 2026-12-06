@@ -1,6 +1,7 @@
 //! JVM-free UBNF authoring server. Capability scope is recorded in
 //! docs/ubnf-authoring-lsp.md; generated-language LSPs keep their own backend.
 mod configuration;
+mod editing;
 mod failure;
 mod features;
 mod index;
@@ -243,6 +244,22 @@ impl Server {
                     } else {
                         Value::Null
                     })
+                }
+                "textDocument/codeAction" if request => editing::code_actions(params, stream),
+                "textDocument/signatureHelp" | "textDocument/semanticTokens/full" if request => {
+                    if params["textDocument"].is_null() {
+                        return Err(rpc::internal());
+                    }
+                    let uri = rpc::gson_string(&params["textDocument"]["uri"]);
+                    let source = uri
+                        .as_ref()
+                        .and_then(|uri| self.documents.get(uri))
+                        .map(|doc| doc.source.as_str());
+                    if method.ends_with("signatureHelp") {
+                        features::signature_help(source, &params["position"], stream)
+                    } else {
+                        Ok(editing::semantic_tokens(source.unwrap_or_default()))
+                    }
                 }
                 "textDocument/definition"
                 | "textDocument/references"

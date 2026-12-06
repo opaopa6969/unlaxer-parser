@@ -52,6 +52,10 @@ public class UbnfAuthoringProtocolConformanceTest {
         runProtocol("navigation", 39);
     }
 
+    @Test(timeout=240000) public void nativeAndJavaServersShareEditingFixtures() throws Exception {
+        runProtocol("editing", 10);
+    }
+
     @Test(timeout=1080000) public void localImportsRejectUnsafeFilesWithoutBlockingServersOrClis() throws Exception {
         runProtocol("local-imports", 17);
     }

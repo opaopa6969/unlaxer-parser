@@ -59,5 +59,6 @@ exports.run = async function () {
   assert.ok(importedCompletion.items.some(item => item.label === 'num.NUMBER' || item.label?.label === 'num.NUMBER'));
   await require('./vsix-diagnostics.cjs').verify();
   await require('./vsix-navigation.cjs').verify();
+  await require('./vsix-editing.cjs').verify();
   console.log('Packaged VSIX: activation, catalog, LSP imports, generation, WASM build and live playground webview passed');
 };

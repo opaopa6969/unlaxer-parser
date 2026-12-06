@@ -58,18 +58,26 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 | `documentSymbolProvider`: `textDocument/documentSymbol` | grammar に token/rule を入れ子表示、不完全入力の回復 | #886 第一単位、共通実 stdio / packaged VSIX |
 | `foldingRangeProvider`: `textDocument/foldingRange` | grammar block と複数行 rule | #886 第一単位、共通実 stdio / packaged VSIX |
 | `linkedEditingRangeProvider`: `textDocument/linkedEditingRange` | rename と同じ安全な binding の ranges | #886 第一単位、共通実 stdio / packaged VSIX |
-| `codeActionProvider`: `textDocument/codeAction` | `W-TOKEN-UNRESOLVED` の FQN quick fix | 未対応 #901 |
-| `signatureHelpProvider`: `textDocument/signatureHelp` | trigger `(`, `,`、annotation signature | 未対応 #901 |
-| `semanticTokensProvider`: `textDocument/semanticTokens/full` | full=true、10 token types、modifier declaration。不完全入力でも動く | 未対応 #901（range/delta は Java も広告しない） |
+| `codeActionProvider`: `textDocument/codeAction` | `W-TOKEN-UNRESOLVED` の FQN quick fix | #901 共通実 stdio / packaged VSIX |
+| `signatureHelpProvider`: `textDocument/signatureHelp` | trigger `(`, `,`、annotation signature | #901 共通実 stdio / packaged VSIX |
+| `semanticTokensProvider`: `textDocument/semanticTokens/full` | full=true、10 token types、modifier declaration。不完全入力でも動く | #901 共通実 stdio / packaged VSIX。full のみ広告 |
 | `ubnf/packageSource` | 検証済み index にある package source だけを返す | #886 第一単位、元位置/hash/cache寿命/任意URI拒否と packaged VSIX |
 | `unlaxer/configure`（継承） | profile / client capability を再設定し cache 無効化 | #895：同じ options と experimental metadata、成功/失敗・全置換・文書保持を共通62件で検証 |
 
 将来機能の formatting、workspace 全体索引、completion resolve、semantic delta は今回の parity 条件に混ぜない。
 未知 request は `-32601 Unsupported request method: <method>`、lsp4j 宣言済み未実装 request は `-32603 Internal error.`（#994）。全診断/profile は [#885](https://github.com/opaopa6969/unlaxer-parser/issues/885)、
 navigation/編集支援/packageSource/native 配布の親は [#886](https://github.com/opaopa6969/unlaxer-parser/issues/886)。
-AST navigation の第一単位を追加し、残る編集支援は [#901](https://github.com/opaopa6969/unlaxer-parser/issues/901)、
-入力域/platform/起動失敗は [#902](https://github.com/opaopa6969/unlaxer-parser/issues/902) で継続する。
-両子 issue の merge と #864 の全受け入れ条件確認まで、第一段の成功を #864 全体の完了とはしない。
+AST navigation と編集支援を検証し、入力域/platform/起動失敗は [#902](https://github.com/opaopa6969/unlaxer-parser/issues/902) で継続する。
+
+## FQN 修正候補・署名ヘルプ・セマンティックトークン（#901）
+
+Java の編集支援は `465b434eb7b1321bc5450600401869fde7a18e13` を参照した。現行 Java の注釈データは既存の共通契約で確認する。
+
+- FQN quick fix はクライアントから渡された `W-TOKEN-UNRESOLVED` 診断を順に処理する。メッセージ内の単引用符付き FQN それぞれに、元の診断と range を含む edit を返す。閉じた文書でも同じ入力から同じ edit を返す。
+- signature help はカーソルまでの行から開いている注釈呼び出しを探し、署名、Markdown の説明、パラメーターを返す。Java と同様に行の prefix 全体のコンマ数を activeParameter にする。
+- semantic tokens は現行の文書を行単位で字句走査する。文法が不完全でも UTF-16 の差分位置と長さを返し、10 種のトークン型を full provider で広告する。
+
+[共通実 stdio 10ケース](../scripts/ubnf_authoring_editing.py) は手書き入力と独立期待値で、順序とキーの有無、LF/CRLF、非BMP、不完全入力、複数文書、診断 DTO の返却内容を比較する。同じ VSIX の Java と JVM 不在を指定した Rust で、修正候補の置換範囲、署名、セマンティックトークンを確認する。
 
 ## 実行と境界
 
@@ -369,7 +377,7 @@ Java 参照は `384fcf3eb1c0ce3e207ac580cec5fcac4b478b34`（origin/master、2026
 | TSV が不正 / grammar が UBNF 以外 / entry をローカル parse 不可 | LanguageProfile.parse/select の -32602（失敗時は設定復元） | 共通 profile validator を再利用 |
 | 有効な profile | canonical TSV・language/package/version/grammar/entry を experimental.languageProfile に保存 | 同じ metadata。ファイル・provider の読込みなし |
 | experimental.languageQueryConsumer | schemaVersion=1、PARSE 以外の7操作。transport は VALIDATE/COMPLETION/HOVER/DEFINITION、providerRegistered/available は全 false。profileAllowed は既定 true、profile 指定時は SUPPORTED/PARTIAL のみ true | 同じ全 JSON |
-| profile による広告 | COMPLETION はキー削除、HOVER/DEFINITION/RENAME/CODE_ACTION は false、FORMAT 不可なら documentFormattingProvider/documentRangeFormattingProvider=false。他は拡張の capability を保持 | native が実装済みの capability と metadata に適用。#901 の未実装機能を広告しない |
+| profile による広告 | COMPLETION はキー削除、HOVER/DEFINITION/RENAME/CODE_ACTION は false、FORMAT 不可なら documentFormattingProvider/documentRangeFormattingProvider=false。他は拡張の capability を保持 | native も同じ capability と metadata を返す |
 | configure | initialize と同形の params/result。設定全置換（省略で既定へ）。成功時 parse cache 無効化、失敗時旧設定保持。文書を保持し自動再診断しない | 同じ。native の解析/query は毎回再構築し profile に依存した古い結果を再利用しない |
 | 再設定後の document query | Ext の hover/completion/navigation は基底の profile gate を通らず応答する。診断は基底 VALIDATE gate を通る | この実挙動を維持 |
 | packageSource snapshot | configure は Ext.indexByUri を消さない。document notification は refreshImporters で消す | 同じ寿命 |
@@ -380,7 +388,7 @@ Java 参照は `384fcf3eb1c0ce3e207ac580cec5fcac4b478b34`（origin/master、2026
 | 未オープン URI への didChange、document version の型 | Ext の parseDocument が未オープン URI も開いて診断する。version は lsp4j の Integer として読むだけで値は使わない（省略/null/32bit 整数は受理、範囲外・非整数の小数・真偽値・object は通知ごと破棄） | 同じ。#994 で Gson の数値文字列・整数値の小数の型変換と診断 version を追加（後述） |
 
 Java の semanticTokens/codeAction/signatureHelp の実装と広告は維持する。
-これらの native 移植は #901 のままとし、共通 fixture はホスト別の既存 capability も独立全 JSON 期待値で固定する。
+Rust の同じ広告と編集支援の応答は #901 の共通 fixture で検証する。
 
 棚卸しに対する検証は [configuration.json](../spec-corpus/ubnf-authoring-lsp/configuration.json) と
 [既存 stdio checker の configuration suite](../scripts/ubnf_authoring_configuration.py) で行う。
@@ -388,14 +396,12 @@ Java の semanticTokens/codeAction/signatureHelp の実装と広告は維持す�
 複数文書の診断・同一/減少 version・range/空/複数 change、import buffer の変更後の全 hover/completion JSON、
 package snapshot の保持と次の query の再検証、未オープン URI の Full change と document version の型、初期化前/重複/通知誤用/終了境界を含む62ケースである。
 profile の source URL や未知の catalogPath を読み込まず、providerRegistered/available は false を維持する。
-両ホストの InitializeResult は既存未実装 capability の差も含めて別々の独立期待値を持ち、
-実測応答から期待値を生成しない。既存 UbnfAuthoringProtocolConformanceTest の必須メソッドに登録している。
+両ホストの InitializeResult は独立した全 JSON 期待値で検証する。既存 UbnfAuthoringProtocolConformanceTest の必須メソッドに登録している。
 
 native は query と parse を現 buffer から毎回構築し、構成に依存した結果を再設定後に再利用しない。
 Java の基底 snapshot parse cache は設定成功時に無効化されるが、Ext の index はその対象ではない。VALIDATE 無効時は診断から index を作らない。
 そのため configure では既に検証した package source snapshot を消さず、次の query で import を再検証する。
-client の semantic-token multiline/overlap flags は Java の設定に含まれるが、native の token 提供は #901 の範囲であり、
-この PR はその機能を広告せず、flags が付いた initialize/configure の受理を検証する。
+semantic-token multiline/overlap flags を含む initialize/configure の受理も検証する。行単位の full provider 契約は #901 に記録する。
 
 ## JSON-RPC 層の固定契約（#994）
 
@@ -432,7 +438,7 @@ null/省略/空配列/false/0/空文字を勝手に `{}` へ変換しない。
 `UbnfAuthoringProtocolConformanceTest.nativeAndJavaServersShareJsonRpcFixtures` を既存
 self-hosted CI の必須契約へ追加する。Java driver の `-Xmx8g`、runs-on、重い local-imports suite は維持する。
 
-#901 の codeAction/signatureHelp/semanticTokens full は範囲外で、既存のホスト別 capability oracle を維持する。
+codeAction/signatureHelp/semanticTokens full の応答は #901 の共通 fixture で検証する。
 #1001 で reader / DTO 境界を追補した。#994 の168件を残し、新たな390件を加えた計558件を
 同じ `nativeAndJavaServersShareJsonRpcFixtures` で実行する。新しい test class/job は追加しない。
 この成功を全 DTO・全 raw frame の同等性や親 #885/#864/#111 の完了とは扱わない。
@@ -697,7 +703,7 @@ stream で無応答・遅延で受理、1024字は両経路で受理）。
 | params が先、Gson NumberLimits を超える数値 | 無応答 | 決定的 `-32700` の恒久差 |
 | method が先、double で厳密な整数になる `1e-10000` / `0e10000` | 受理 | 受理（遅延変換の scale 検査を stream 経路へ掛けない） |
 | 1024字以上の数値 token（両経路） | 受理（unquoted STRING） | 受理 |
-| request DTO の整数 enum（completion の `context.triggerKind` 等） | 上と同じ stream / 遅延の規則 | 同じ経路判定で揃える。codeAction / signatureHelp の native 未対応は #901 |
+| request DTO の整数 enum（completion の `context.triggerKind` 等） | 上と同じ stream / 遅延の規則 | 同じ経路判定で揃える。codeAction / signatureHelp の応答は #901 の共通 fixture で検証 |
 | token 型違い、id を読取り済み / 遅延変換 | id付き `-32700` | code/message/id が同じ |
 | token 型違い、method→params→id | 無応答 | id 回復不能を移植しない恒久差 |
 

@@ -57,6 +57,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。
+
 - Rust runtime に構築時の名前解決 `RuleNames` / `RuleNameError` を追加し、Java の Class/Supplier factory・lazy children・`ReferenceByNameParser`・`ReferenceParser` の移植経路を Java 6 経路・Rust 5 経路の共通 corpus（`conformance/parser-construction`）で固定した (#845)。[移植の契約](docs/rust-shared-grammar.md#java-parser構築からの移植845)。
 - Rust の `RuleNames::share` は、規則本体の `Expr::Rule(index)` が rules の範囲外なら `RuleNameError::OutOfRange` で拒否する。別の table で作った参照が、parse 時に黙って choice の次の候補へ進むことがなくなる。共通 corpus に RootParserIndicator の範囲、名前参照の hit と root の cache、kind が null の key、入れ子の Chain/Choice の filter、LazyInstance の meta token を追加した (#845)。
 - UBNF に名前付き汎用 semantic predicate `@predicate('name')` を追加 (issue #1006)。規則本体の成功候補の原文と code point 範囲に、呼出し側が登録した純粋条件を適用する。`false` は rollback して次の候補へ進み、未登録・callback 例外/`Err`/unwind panic・投影 source は `predicate_missing` / `predicate_error` / `predicate_source` の明示診断になる。Java は `SemanticPredicateBindings` と生成 mapper の `parseWithPredicates` / `diagnoseWithPredicates`、Rust は `semantic_predicates::Bindings` と生成 `parse_tree_detailed_with_semantic_predicates`。`@root` / `@mapping` / `@doc` 以外の規則注釈や `@namePredicate` との併用は `E-PREDICATE-COMBINATION` で拒否する。述語を使わない grammar の生成物は変わらない。Rust の低水準 Classic 入口では、virtual 種別で何も収集しなかった collector の内部 source を公開 token と同じ生成 `""` として扱い、token 種別だけから由来を推定しない（入力由来の空 virtual token は候補になる）。これに伴い同じ入口の `@f` / `capture_owned` の一部の判定が Java に揃う。残る owned capture の差は #1023。性能は未測定。[契約・制限](docs/semantic-predicates.md)。

@@ -55,6 +55,7 @@ exports.run = async function () {
   await waitFor(() => vscode.languages.getDiagnostics(file), ds => ds.length === 0, 'diagnostics after repair');
   await require('./vsix-diagnostics.cjs').verify();
   await require('./vsix-navigation.cjs').verify();
+  await require('./vsix-editing.cjs').verify();
   // Same cleanup bar as tinycalc-vscode (#874/#880): deactivate stops the owned process.
   await require(path.join(extension.extensionPath, 'out/extension.js')).deactivate();
   await waitFor(() => dead(server), Boolean, 'native server exit after deactivate');
