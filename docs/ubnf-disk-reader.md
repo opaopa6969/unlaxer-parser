@@ -23,6 +23,10 @@ Path.toString を UTF-8 へ再encodeすると、非UTF-8の名前が別の名前
 
 native library は jar 内の OS・CPU 別 resource に入り、初回 disk access 時に
 専用の一時ファイルへ展開し System.load した後、ファイルを削除する。
+展開済みの classpath（`target/classes` など、resource が `file:` の URL）では展開せず、
+その場所から System.load する。このため書込みを `RLIMIT_FSIZE` で制限した process でも
+読み込みは失敗しない（CLI の `fileSizeLimit` の場合）。jar から起動して書込みが 0 byte に
+制限されている場合は、展開できず `cannot load native disk reader` で disk access が失敗する。
 実行時の compiler、Python、外部 helper process は不要。
 
 検証・配布対象は Linux x86_64、JDK17/21 とビルド環境と互換な libc。

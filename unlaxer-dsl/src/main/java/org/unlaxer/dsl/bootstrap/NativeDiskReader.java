@@ -26,18 +26,29 @@ final class NativeDiskReader {
             if (arch.equals("arm64")) arch = "aarch64";
             String suffix = platform.equals("darwin") ? ".dylib" : ".so";
             String resource = "native/" + platform + "-" + arch + "/libunlaxer_disk_reader" + suffix;
-            try (var input = NativeDiskReader.class.getResourceAsStream(resource)) {
-                if (input == null) return new IOException("native disk reader is unavailable for " + platform + "-" + arch);
-                Path library = Files.createTempFile("unlaxer-disk-reader-", suffix);
-                try {
-                    // createTempFile の所有者専用 permission を置換copyで失わない。
-                    try (var output = Files.newOutputStream(library)) { input.transferTo(output); }
-                    System.load(library.toAbsolutePath().toString());
-                } finally {
-                    Files.deleteIfExists(library);
+            var location = NativeDiskReader.class.getResource(resource);
+            if (location == null) return new IOException("native disk reader is unavailable for " + platform + "-" + arch);
+            try {
+                if (location.getProtocol().equals("file")) {
+                    // 展開済みの classpath（target/classes など）は、その場所から読み込む。
+                    // 一時ファイルへ書かないので、RLIMIT_FSIZE で書込みを制限した process でも
+                    // disk access の前に失敗しない。jar の中の resource だけを下で展開する。
+                    System.load(Path.of(location.toURI()).toAbsolutePath().toString());
+                    return null;
+                }
+                try (var input = location.openStream()) {
+                    Path library = Files.createTempFile("unlaxer-disk-reader-", suffix);
+                    try {
+                        // createTempFile の所有者専用 permission を置換copyで失わない。
+                        try (var output = Files.newOutputStream(library)) { input.transferTo(output); }
+                        System.load(library.toAbsolutePath().toString());
+                    } finally {
+                        Files.deleteIfExists(library);
+                    }
                 }
                 return null;
-            } catch (IOException | UnsatisfiedLinkError | SecurityException failure) {
+            } catch (IOException | UnsatisfiedLinkError | SecurityException | java.net.URISyntaxException
+                     | IllegalArgumentException | java.nio.file.FileSystemNotFoundException failure) {
                 return new IOException("cannot load native disk reader", failure);
             }
         }
