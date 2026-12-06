@@ -18,8 +18,12 @@ def assert_internal_error(client, method, params, exception):
     actual = client.request(method, params)
     error = {'code': -32603, 'message': 'Internal error.'}
     if client.backend == 'java':
-        error['data'] = actual['error']['data']
-        assert error['data'].startswith(f'{exception}\n') or error['data'].startswith(f'{exception}:')
+        error['data'] = data = actual['error']['data']
+        # lsp4j 0.23 は request method が同期に投げた例外も CompletableFuture の後段で受けるため、
+        # stack trace の先頭は `java.util.concurrent.CompletionException: <元の例外>` になる。
+        wrapper = 'java.util.concurrent.CompletionException: '
+        head = data[len(wrapper):] if data.startswith(wrapper) else data
+        assert head.startswith(f'{exception}\n') or head.startswith(f'{exception}:'), (method, data[:300])
     assert actual == {'jsonrpc': '2.0', 'id': client.serial, 'error': error}
 
 
