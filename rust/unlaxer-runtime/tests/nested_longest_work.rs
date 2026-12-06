@@ -1,5 +1,6 @@
 use unlaxer_runtime::{
-    parse_detailed_with_options, Diagnostics, Expr, ParseContext, ParseOptions, Rule, Span,
+    parse_detailed_shared_with_options, share_grammar, Diagnostics, Expr, ParseContext,
+    ParseOptions, Rule, Span,
 };
 
 #[test]
@@ -71,11 +72,11 @@ fn check_full_input_cases(includes_depth: impl Fn(usize) -> bool) {
                 "{row}"
             );
         }
-        let rules = [Rule {
+        let grammar = share_grammar(vec![Rule {
             name: "Root",
             expression,
-        }];
-        let result = parse_detailed_with_options(&rules, 0, false, input, options);
+        }]);
+        let result = parse_detailed_shared_with_options(&grammar, 0, false, input, options);
         match columns[4] {
             "ok" => {
                 let tree = result.unwrap_or_else(|error| panic!("{row}: {error:?}"));
