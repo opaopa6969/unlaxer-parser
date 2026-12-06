@@ -1,0 +1,6 @@
+# ケース	入力	UTF-16 cursor	候補（順序付き）	hover	UTF-16 start	UTF-16 end
+variable	😀alpha:alpha/alpha	4	alpha,alphabet	first variable	2	7
+field	😀alpha:alpha/alpha	10	alpha,alpine	other context	8	13
+plain	😀alpha:alpha/alpha	16		Valid CatalogWire	-	-
+unregistered	😀z:alpha/alpha	3		Valid CatalogWire	-	-
+completion-end	😀alpha:alpha/alpha	7	alpha,alphabet	Valid CatalogWire	2	7
