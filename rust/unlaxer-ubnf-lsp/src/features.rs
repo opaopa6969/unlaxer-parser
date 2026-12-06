@@ -1,4 +1,4 @@
-use crate::{index::Index, text};
+use crate::{index::Index, rpc, text, Error};
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 use unlaxer_ubnf::*;
@@ -12,6 +12,59 @@ fn string<'a>(value: &'a Value, key: &str) -> &'a str {
 }
 pub fn markdown(value: impl Into<String>) -> Value {
     json!({"kind":"markdown","value":value.into()})
+}
+
+pub(crate) fn signature_help(source: Option<&str>, position: &Value) -> Result<Value, Error> {
+    let empty = || json!({"signatures":[],"activeSignature":0,"activeParameter":0});
+    let Some(source) = source else {
+        return Ok(empty());
+    };
+    if position.is_null() {
+        return Err(rpc::internal());
+    }
+    let line = rpc::gson_integer(&position["line"]).unwrap_or(0);
+    let character = rpc::gson_integer(&position["character"]).unwrap_or(0);
+    let end = usize::try_from(character).map_err(|_| rpc::internal())?;
+    let line = source.split('\n').nth(line as usize).unwrap_or_default();
+    let prefix = String::from_utf16_lossy(&line.encode_utf16().take(end).collect::<Vec<_>>());
+    // The Java pattern searches left to right for an annotation call after the
+    // last close paren, using ASCII word and whitespace classes.
+    let tail = prefix.rsplit(')').next().unwrap();
+    let name = tail.match_indices('@').find_map(|(start, suffix)| {
+        let word = &tail[start + suffix.len()..];
+        let end = word.find(|c| !text::word(c)).unwrap_or(word.len());
+        (end != 0
+            && word[end..]
+                .trim_start_matches(java_regex_space)
+                .starts_with('('))
+        .then_some(&tail[start..start + 1 + end])
+    });
+    let Some(annotation) = data()["annotations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| Some(string(a, "label")) == name)
+    else {
+        return Ok(empty());
+    };
+    let label = string(annotation, "signature");
+    let mut signature = json!({"label":label,"documentation":markdown(string(annotation,"doc"))});
+    if let Some((_, args)) = label
+        .split_once('(')
+        .and_then(|(before, rest)| rest.split_once(')').map(|(args, _)| (before, args)))
+    {
+        signature["parameters"] = Value::Array(
+            args.split(',')
+                .map(|arg| json!({"label":arg.trim()}))
+                .collect(),
+        );
+    }
+    let commas = prefix.bytes().filter(|&b| b == b',').count();
+    Ok(json!({"signatures":[signature],"activeSignature":0,"activeParameter":commas}))
+}
+
+fn java_regex_space(c: char) -> bool {
+    matches!(c, ' ' | '\t'..='\r')
 }
 fn help(id: &str) -> Option<String> {
     static CATALOG: OnceLock<Value> = OnceLock::new();

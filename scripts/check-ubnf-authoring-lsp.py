@@ -208,22 +208,15 @@ def initialize(java, native):
         cap = client.result('initialize', {'capabilities': {}})['capabilities']
         assert cap['textDocumentSync'] == 1 and cap['hoverProvider'] is True, cap
         assert cap['completionProvider'] == {'resolveProvider': False, 'triggerCharacters': ['@', '=', '.']}, cap
-        if client is native:
-            assert set(cap) == {'textDocumentSync', 'hoverProvider', 'completionProvider', 'definitionProvider', 'referencesProvider', 'renameProvider', 'documentSymbolProvider', 'foldingRangeProvider', 'linkedEditingRangeProvider', 'experimental'}, cap
-            for key in ['definitionProvider', 'referencesProvider', 'renameProvider', 'documentSymbolProvider', 'foldingRangeProvider', 'linkedEditingRangeProvider']:
-                assert cap[key] is True, cap
-        else:
-            for key in ['definitionProvider', 'referencesProvider', 'renameProvider', 'documentSymbolProvider', 'codeActionProvider', 'foldingRangeProvider', 'linkedEditingRangeProvider']:
-                assert cap[key] is True, cap
-            assert cap['signatureHelpProvider']['triggerCharacters'] == ['(', ',']
-            assert cap['semanticTokensProvider'] == {'full': True, 'legend': {'tokenTypes': ['keyword', 'type', 'property', 'macro', 'string', 'number', 'operator', 'comment', 'function', 'namespace'], 'tokenModifiers': ['declaration']}}, cap
-            assert set(cap) == {'textDocumentSync', 'hoverProvider', 'completionProvider', 'definitionProvider', 'referencesProvider', 'renameProvider', 'documentSymbolProvider', 'codeActionProvider', 'foldingRangeProvider', 'linkedEditingRangeProvider', 'signatureHelpProvider', 'semanticTokensProvider', 'experimental'}, cap
+        for key in ['definitionProvider', 'referencesProvider', 'renameProvider', 'documentSymbolProvider', 'codeActionProvider', 'foldingRangeProvider', 'linkedEditingRangeProvider']:
+            assert cap[key] is True, cap
+        assert cap['signatureHelpProvider'] == {'triggerCharacters': ['(', ',']}, cap
+        assert cap['semanticTokensProvider'] == {'full': True, 'legend': {'tokenTypes': ['keyword', 'type', 'property', 'macro', 'string', 'number', 'operator', 'comment', 'function', 'namespace'], 'tokenModifiers': ['declaration']}}, cap
+        assert set(cap) == {'textDocumentSync', 'hoverProvider', 'completionProvider', 'definitionProvider', 'referencesProvider', 'renameProvider', 'documentSymbolProvider', 'codeActionProvider', 'foldingRangeProvider', 'linkedEditingRangeProvider', 'signatureHelpProvider', 'semanticTokensProvider', 'experimental'}, cap
         assert client.request('initialize')['error']['code'] == -32600
         client.send('initialized')
     assert native.result('unlaxer/configure')['capabilities']['experimental'] == java.result('unlaxer/configure')['capabilities']['experimental']
     assert native.result('ubnf/packageSource', {'uri': 'ubnf-package:/unknown'}) is None
-    for method in ['codeAction', 'signatureHelp', 'semanticTokens/full']:
-        assert native.request('textDocument/' + method)['error']['code'] == -32601
 
 
 def run(java, native, directory):
@@ -467,7 +460,7 @@ def main():
     parser.add_argument('--classpath', required=True)
     parser.add_argument('--rust', required=True)
     parser.add_argument('--output', required=True)
-    parser.add_argument('--suite', choices=['baseline', 'navigation', 'local-imports', 'package-documents', 'package-artifacts', 'package-artifact-utf8', 'package-grammar-paths', 'package-json', 'configuration', 'jsonrpc', 'syntax-status'], default='baseline')
+    parser.add_argument('--suite', choices=['baseline', 'navigation', 'editing', 'local-imports', 'package-documents', 'package-artifacts', 'package-artifact-utf8', 'package-grammar-paths', 'package-json', 'configuration', 'jsonrpc', 'syntax-status'], default='baseline')
     args = parser.parse_args()
     # The 64 MiB boundary needs more than 4 GiB; bound each test JVM instead of
     # letting host-wide ergonomics reserve ~22 GiB per concurrently live JVM.
@@ -527,10 +520,12 @@ def main():
                 evidence = run_local_imports([java, native], Path(directory),
                     java_command + ['org.unlaxer.dsl.CodegenMain'],
                     [str(Path(args.rust).with_name('unlaxer'))], ROOT)
-            elif args.suite == 'navigation':
+            elif args.suite in ('navigation', 'editing'):
+                from ubnf_authoring_editing import run_editing
                 from ubnf_authoring_navigation import run_navigation
                 initialize(java, native)
-                evidence = run_navigation([java, native], Path(directory))
+                suite = run_editing if args.suite == 'editing' else run_navigation
+                evidence = suite([java, native], Path(directory))
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')

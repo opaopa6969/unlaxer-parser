@@ -1,0 +1,25 @@
+# subject	replacement	expected
+local import	regular	original
+local import	fifo	E-MODULE: local import is not a regular file
+local import	fifo-writer	E-MODULE: local import is not a regular file
+local import	socket	E-MODULE: local import is not a regular file
+local import	zero	E-MODULE: local import is not a regular file
+local import	null	E-MODULE: local import is not a regular file
+local import	directory	E-MODULE: local import is not a regular file
+local import	oversized	E-MODULE: local import exceeds 64 MiB
+manifest	regular	original
+manifest	fifo	E-PACKAGE: manifest is not a regular file
+manifest	fifo-writer	E-PACKAGE: manifest is not a regular file
+manifest	socket	E-PACKAGE: manifest is not a regular file
+manifest	zero	E-PACKAGE: manifest is not a regular file
+manifest	null	E-PACKAGE: manifest is not a regular file
+manifest	directory	E-PACKAGE: manifest is not a regular file
+manifest	oversized	E-PACKAGE: manifest exceeds 8 MiB
+lock	regular	original
+lock	fifo	E-PACKAGE: lock is not a regular file
+lock	fifo-writer	E-PACKAGE: lock is not a regular file
+lock	socket	E-PACKAGE: lock is not a regular file
+lock	zero	E-PACKAGE: lock is not a regular file
+lock	null	E-PACKAGE: lock is not a regular file
+lock	directory	E-PACKAGE: lock is not a regular file
+lock	oversized	E-PACKAGE: lock exceeds 8 MiB

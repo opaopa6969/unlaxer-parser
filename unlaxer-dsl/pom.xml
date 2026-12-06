@@ -118,6 +118,24 @@
 			</resource>
 		</resources>
 		<plugins>
+            <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>native-disk-reader</id>
+                        <phase>process-resources</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration><target>
+                            <exec executable="sh" failonerror="true">
+                                <arg value="${project.basedir}/../scripts/build-disk-reader.sh"/>
+                                <arg value="${java.home}"/>
+                                <arg value="${project.build.outputDirectory}"/>
+                            </exec>
+                        </target></configuration>
+                    </execution>
+                </executions>
+            </plugin>
 			<plugin>
 				<artifactId>maven-clean-plugin</artifactId>
 				<version>3.1.0</version>

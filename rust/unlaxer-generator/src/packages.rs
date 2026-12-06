@@ -32,6 +32,14 @@ struct OpenedLocal<R> {
 }
 
 fn open_local(path: &Path) -> std::io::Result<OpenedLocal<std::fs::File>> {
+    open_local_after(path, || Ok(()))
+}
+
+// 差替えテストは open と fstat の間でも同じ handle の検査を確認する。
+fn open_local_after(
+    path: &Path,
+    after_open: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<OpenedLocal<std::fs::File>> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     // A path replaced by a FIFO after the stat must not block in open(2). O_NONBLOCK
@@ -39,6 +47,7 @@ fn open_local(path: &Path) -> std::io::Result<OpenedLocal<std::fs::File>> {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NONBLOCK);
     let file = options.open(path)?;
+    after_open()?;
     let metadata = file.metadata()?;
     Ok(OpenedLocal {
         regular: metadata.is_file(),
@@ -56,7 +65,16 @@ fn read_local_with<R: Read>(
         MAX_LOCAL_BYTES,
         NOT_REGULAR,
         TOO_LARGE,
-        |e| crate::input::io_message(path, e),
+        |e| {
+            // NIO は EPERM に理由を残し、EEXIST は path のみを返す。
+            #[cfg(unix)]
+            match e.raw_os_error() {
+                Some(libc::EPERM) => return format!("{}: Operation not permitted", path.display()),
+                Some(libc::EEXIST) => return path.display().to_string(),
+                _ => {}
+            }
+            crate::input::io_message(path, e)
+        },
         open,
     )?;
     String::from_utf8(bytes).map_err(|error| crate::input::utf8_message(error, false))
@@ -911,6 +929,166 @@ mod tests {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).unwrap();
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shared_reader_replacement_corpus_before_and_after_open() {
+        use std::os::unix::fs::{symlink, OpenOptionsExt};
+        let mut observed = 0;
+        for row in include_str!("../../../spec-corpus/disk-reader-replacements.tsv").lines() {
+            if row.starts_with('#') || row.is_empty() {
+                continue;
+            }
+            let fields: Vec<_> = row.split('\t').collect();
+            for after_open in [false, true] {
+                if after_open && fields[1] == "socket" {
+                    continue;
+                }
+                let fixture = LocalFixture::new();
+                let source = fixture.0.join("source");
+                std::fs::write(&source, "original").unwrap();
+                let mut replacement = fixture.0.join("replacement");
+                let mut writer = None;
+                let mut socket = None;
+                let limit = if fields[0] == "local import" {
+                    MAX_LOCAL_BYTES
+                } else {
+                    MAX_BYTES
+                };
+                match fields[1] {
+                    "regular" => std::fs::write(&replacement, "original").unwrap(),
+                    "zero" | "null" => replacement = PathBuf::from(format!("/dev/{}", fields[1])),
+                    "directory" => std::fs::create_dir(&replacement).unwrap(),
+                    "oversized" => std::fs::File::create(&replacement)
+                        .unwrap()
+                        .set_len(limit as u64 + 1)
+                        .unwrap(),
+                    "fifo" | "fifo-writer" => {
+                        assert!(std::process::Command::new("mkfifo")
+                            .arg(&replacement)
+                            .status()
+                            .unwrap()
+                            .success());
+                        if fields[1] == "fifo-writer" {
+                            writer = Some(
+                                std::fs::OpenOptions::new()
+                                    .read(true)
+                                    .write(true)
+                                    .custom_flags(libc::O_NONBLOCK)
+                                    .open(&replacement)
+                                    .unwrap(),
+                            );
+                        }
+                    }
+                    "socket" => {
+                        socket = Some(std::os::unix::net::UnixListener::bind(&replacement).unwrap())
+                    }
+                    other => panic!("unknown replacement {other}"),
+                }
+                let subject = fields[0];
+                let source_for_worker = source.clone();
+                let replacement_for_worker = replacement.clone();
+                let (send, receive) = std::sync::mpsc::channel();
+                let worker = std::thread::spawn(move || {
+                    let open = |path: &Path| {
+                        std::fs::remove_file(path)?;
+                        symlink(&replacement_for_worker, path)?;
+                        open_local_after(path, || {
+                            if after_open {
+                                std::fs::remove_file(path)?;
+                                std::fs::write(path, "unrelated")?;
+                            }
+                            Ok(())
+                        })
+                    };
+                    let result = if subject == "local import" {
+                        read_local_with(&source_for_worker, open)
+                    } else {
+                        read_document_with(&source_for_worker, subject, open)
+                            .map(|bytes| String::from_utf8(bytes).unwrap())
+                    };
+                    let _ = send.send(result.unwrap_or_else(std::convert::identity));
+                });
+                let result = receive.recv_timeout(std::time::Duration::from_secs(5));
+                if result.is_err() {
+                    drop(writer.take());
+                    if fields[1].starts_with("fifo") {
+                        // 修正撤去時もwriterを接続してopenを解放し、threadを回収する。
+                        drop(
+                            std::fs::OpenOptions::new()
+                                .read(true)
+                                .write(true)
+                                .custom_flags(libc::O_NONBLOCK)
+                                .open(&replacement)
+                                .unwrap(),
+                        );
+                    }
+                }
+                worker.join().unwrap();
+                assert_eq!(
+                    result.expect("open blocked on replacement"),
+                    fields[2],
+                    "{row} after_open={after_open}"
+                );
+                observed += 1;
+                drop(writer);
+                drop(socket);
+            }
+        }
+        assert_eq!(observed, 45);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn local_reader_open_errors_match_nio_fixture() {
+        let fixture = LocalFixture::new();
+        let source = fixture.0.join("source");
+        std::fs::write(&source, "original").unwrap();
+        let mut observed = 0;
+        for row in include_str!("../../../spec-corpus/disk-reader-open-errors.tsv").lines() {
+            if row.starts_with('#') || row.is_empty() {
+                continue;
+            }
+            let fields: Vec<_> = row.split('\t').collect();
+            let errno = match fields[0] {
+                "EPERM" => libc::EPERM,
+                "EACCES" => libc::EACCES,
+                "ENOENT" => libc::ENOENT,
+                "ELOOP" => libc::ELOOP,
+                "EEXIST" => libc::EEXIST,
+                "EIO" => libc::EIO,
+                other => panic!("unknown errno {other}"),
+            };
+            let result = read_local_with(
+                &source,
+                |_| -> std::io::Result<OpenedLocal<std::fs::File>> {
+                    Err(std::io::Error::from_raw_os_error(errno))
+                },
+            );
+            assert_eq!(
+                result.unwrap_err(),
+                fields[2].replace("{path}", &source.to_string_lossy()),
+                "{row}"
+            );
+            observed += 1;
+        }
+        assert_eq!(observed, 6);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn repeated_reader_rejections_leave_normal_import_available() {
+        let fixture = LocalFixture::new();
+        let source = fixture.0.join("source");
+        std::fs::write(&source, "after").unwrap();
+        for _ in 0..256 {
+            assert_eq!(
+                read_local_with(&source, |_| open_local(Path::new("/dev/null"))).unwrap_err(),
+                NOT_REGULAR
+            );
+        }
+        assert_eq!(read_local_source(&source).unwrap(), "after");
     }
 
     #[test]
