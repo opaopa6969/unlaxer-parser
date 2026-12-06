@@ -71,21 +71,45 @@ public class LiveDapProtocolConformanceTest {
                 assertEquals(fixture.get("capabilities"), ok(wire,"initialize",Map.of("linesStartAt1",base==1,"columnsStartAt1",base==1)));
                 launch(wire, program, Map.of());
                 stop(wire, "entry"); position(wire,fixture,program,0,base); value(wire,"0");
+                for (var item : fixture.getAsJsonArray("invalidRequests")) {
+                    var row = item.getAsJsonObject();
+                    var request = row.getAsJsonObject("request");
+                    byte[] bytes = request.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    wire.output.write(("Content-Length: "+bytes.length+"\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                    wire.output.write(bytes); wire.output.flush();
+                    var response = wire.read();
+                    assertEquals("response",response.get("type").getAsString());
+                    assertFalse(response.toString(),response.get("success").getAsBoolean());
+                    assertEquals("invalid request",response.get("message").getAsString());
+                    assertEquals(row.get("responseSeq"),response.get("request_seq"));
+                    assertEquals(row.get("responseCommand"),response.get("command"));
+                    position(wire,fixture,program,0,base); value(wire,"0");
+                }
+                for (var item : fixture.getAsJsonArray("numericRequests")) {
+                    var row = item.getAsJsonObject();
+                    var response = wire.responseLiteral(row.getAsJsonObject("request").toString());
+                    assertTrue(response.toString(), response.get("success").getAsBoolean());
+                    assertEquals(row.get("responseSeq"), response.get("request_seq"));
+                    assertEquals(row.get("body"), response.get("body"));
+                }
+                var maximum = wire.responseLiteral(fixture.getAsJsonObject("maximumRequest").toString());
+                assertTrue(maximum.toString(), maximum.get("success").getAsBoolean());
+                assertEquals(2147483647, maximum.get("request_seq").getAsInt());
                 for (var row : fixture.getAsJsonArray("failures")) {
                     var failure = row.getAsJsonObject(); fail(wire, failure.get("command").getAsString(),failure.get("arguments"),failure.get("message").getAsString());
                     position(wire,fixture,program,0,base); value(wire,"0");
                 }
                 fail(wire,"launch",Map.of("program",program.toString()+".missing"),"source unavailable");
                 position(wire,fixture,program,0,base); value(wire,"0");
-                assertEquals(fixture.get("source"),ok(wire,"source",Map.of("sourceReference",0,"source",Map.of("path",program.toString()))).getAsJsonObject().get("content"));
+                assertEquals(fixture.get("source"),ok(wire,"source",Map.of("sourceReference",0.0,"source",Map.of("path",program.toString()))).getAsJsonObject().get("content"));
                 fail(wire,"source",Map.of("sourceReference",1,"source",Map.of("path",program.toString())),"unavailable request");
-                ok(wire,"setVariable",Map.of("variablesReference",1,"name","value","value","41")); value(wire,"41");
-                ok(wire,"next",Map.of("threadId",1)); event(wire,"continued"); stop(wire,"step"); position(wire,fixture,program,1,base); value(wire,"42");
+                ok(wire,"setVariable",Map.of("variablesReference",1.0,"name","value","value","41")); value(wire,"41");
+                ok(wire,"next",Map.of("threadId",1.0)); event(wire,"continued"); stop(wire,"step"); position(wire,fixture,program,1,base); value(wire,"42");
                 ok(wire,"stepIn",Map.of("threadId",1)); event(wire,"continued"); stop(wire,"step"); position(wire,fixture,program,2,base); value(wire,"43");
                 ok(wire,"stepOut",Map.of("threadId",1)); event(wire,"continued"); event(wire,"terminated"); assertEquals(0,event(wire,"exited").getAsJsonObject().get("exitCode").getAsInt());
                 fail(wire,"variables",Map.of("variablesReference",1),"unavailable request");
                 launch(wire,program,Map.of()); stop(wire,"entry");
-                ok(wire,"setBreakpoints",Map.of("source",Map.of("path",program.toString()),"breakpoints",List.of(Map.of("line",1+base))));
+                ok(wire,"setBreakpoints",Map.of("source",Map.of("path",program.toString()),"breakpoints",List.of(Map.of("line",(double)(1+base)))));
                 ok(wire,"continue",Map.of("threadId",1)); event(wire,"continued"); stop(wire,"breakpoint"); position(wire,fixture,program,1,base); value(wire,"1");
                 ok(wire,"setBreakpoints",Map.of("breakpoints",List.of()));
                 ok(wire,"continue",Map.of("threadId",1)); event(wire,"continued"); event(wire,"terminated"); event(wire,"exited");
@@ -102,6 +126,8 @@ public class LiveDapProtocolConformanceTest {
                 ok(wire,"continue",Map.of("threadId",1)); event(wire,"continued");
                 fail(wire,"stackTrace",Map.of("threadId",1),"unavailable request");
                 fail(wire,"variables",Map.of("variablesReference",1),"unavailable request");
+                fail(wire,"pause",Map.of("threadId",1.5),"unavailable request");
+                fail(wire,"variables",Map.of("variablesReference",1),"unavailable request");
                 ok(wire,"pause",Map.of("threadId",1)); stop(wire,"pause"); position(wire,fixture,program,0,base); value(wire,"0");
                 ok(wire,"continue",Map.of("threadId",1)); event(wire,"continued");
                 // Relaunch while the old evaluator is running: no old tick/event may escape.
@@ -109,7 +135,7 @@ public class LiveDapProtocolConformanceTest {
                 ok(wire,"next",Map.of("threadId",1)); event(wire,"continued");
                 assertEquals("evaluator failed",event(wire,"output").getAsJsonObject().get("output").getAsString()); event(wire,"terminated"); event(wire,"exited");
                 fail(wire,"stackTrace",Map.of("threadId",1),"unavailable request");
-                evidence.add(backend+"\t"+base+"\tlifecycle,UTF16,breakpoints,step,pause,evaluate,mutation,source,failures,relaunch");
+                evidence.add(backend+"\t"+base+"\tlifecycle,UTF16,breakpoints,step,pause,evaluate,mutation,source,failures,relaunch,wire-types");
             }
             launch(wire,program,Map.of("hold",true)); stop(wire,"entry");
             ok(wire,"continue",Map.of("threadId",1)); event(wire,"continued");

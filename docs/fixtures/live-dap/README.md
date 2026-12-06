@@ -19,6 +19,11 @@ Java の入口には同じ revision の `unlaxer-dsl` runtime が必要である
 | 順序・再起動 | response の後に event。実行と要求は1所有者が直列処理し、relaunch/disconnect は旧評価器を解放する。旧 worker の event は存在しない。失敗した file 読取は旧 session を保持する。 |
 | 位置 | 既存 DocumentSnapshot / Snapshot の CP→UTF-16 変換。0/1-based、CRLF・非BMP。逆転・範囲外・CRLF 内部の Stop は拒否する。 |
 
+live wire の seq は 1〜2^31−1、ID/reference と行番号は非負の32-bit整数値を使う。
+既存 Java の数値比較に合わせ、1.0 や指数表記でも数値が整数なら受理する。
+非整数・文字列・overflow は拒否し、要求失敗で実行を進めない。
+不正な seq の failure 応答では `request_seq: 0` を使い、文字列や欠落値を応答へ流さない。
+
 hook は有限時間で戻り、失敗時に状態を変更してはならない。副作用・call stack・stepIn/out の
 対象言語の意味はアプリケーションが所有する。scope / AOT はこの明示 interface に接続し、
 生成器が自動で評価器を発見するとは扱わない。conditional/function/data breakpoint、
@@ -32,7 +37,7 @@ AST node の index を live 評価と見なす実装ではない。
 
 `LiveDapProtocolConformanceTest` は生成 Java、Java-host 生成 Rust、native 生成 Rust の
 実 stdio へ同じ fixture を流す。0/1-based、entry/next/stepIn/stepOut、breakpoint/continue、
-pause、実行中の frame/変数拒否、evaluate、変数変更、source、12種類の失敗後の状態、
+pause、実行中の frame/変数拒否、evaluate、変数変更、source、19種類の要求失敗・11種類の不正 envelope の拒否後の状態、
 再起動、評価失敗、disconnect、hook 未登録時の capability と拒否を比較する。
 response/event の順序と seq の単調増加も固定し、証跡は `target/live-dap-protocol.tsv` に出す。
 

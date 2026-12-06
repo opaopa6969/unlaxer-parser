@@ -59,8 +59,14 @@ public final class LiveDebugSession {
         return value.getAsString();
     }
     private static void require(boolean value, String error) { if (!value) throw new IllegalArgumentException(error); }
+    private static boolean integer(JsonElement value, int minimum) {
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return false;
+        double number = value.getAsDouble();
+        return Double.isFinite(number) && number >= minimum && number <= Integer.MAX_VALUE && number == Math.rint(number);
+    }
     private static boolean number(JsonObject args, String key, int expected) {
-        return get(args, key).equals(new JsonPrimitive(expected));
+        JsonElement value = get(args, key);
+        return integer(value, 0) && value.getAsDouble() == expected;
     }
     private static Path path(String text) {
         try { return text.isEmpty() ? null : Path.of(text).toAbsolutePath().normalize(); }
@@ -79,16 +85,18 @@ public final class LiveDebugSession {
     private void supports(String command) { require(capabilities.contains(command), "unsupported request"); }
     public List<JsonObject> request(JsonObject request) {
         List<JsonObject> events = new ArrayList<>();
-        String command = get(request, "command").isJsonPrimitive() ? request.get("command").getAsString() : "";
+        JsonElement commandValue = get(request, "command");
+        String command = commandValue.isJsonPrimitive() && commandValue.getAsJsonPrimitive().isString() ? commandValue.getAsString() : "";
+        JsonElement requestSeq = new JsonPrimitive(integer(get(request, "seq"), 1) ? (int) request.get("seq").getAsDouble() : 0);
         JsonObject response;
         try {
-            require(!closed && get(request, "type").equals(new JsonPrimitive("request"))
-                && get(request, "seq").isJsonPrimitive() && request.get("seq").getAsLong() > 0, "invalid request");
+            require(!closed && !command.isEmpty() && get(request, "type").equals(new JsonPrimitive("request"))
+                && requestSeq.getAsInt() != 0, "invalid request");
             JsonObject args = get(request, "arguments").isJsonObject() ? request.getAsJsonObject("arguments") : new JsonObject();
             Object body = handle(command, args, events);
-            response = object("seq", ++seq, "type", "response", "request_seq", get(request, "seq"), "command", command, "success", true, "body", body);
+            response = object("seq", ++seq, "type", "response", "request_seq", requestSeq, "command", command, "success", true, "body", body);
         } catch (RuntimeException error) {
-            response = object("seq", ++seq, "type", "response", "request_seq", get(request, "seq"), "command", command, "success", false, "message", error.getMessage());
+            response = object("seq", ++seq, "type", "response", "request_seq", requestSeq, "command", command, "success", false, "message", error.getMessage());
         }
         List<JsonObject> output = new ArrayList<>(); output.add(response); output.addAll(events);
         long first = seq - output.size() + 1;
@@ -122,16 +130,17 @@ public final class LiveDebugSession {
                 JsonElement requested = get(args, "source");
                 boolean same = !program.isEmpty() && (requested.isJsonNull() || (requested.isJsonObject()
                     && get(requested.getAsJsonObject(), "path").isJsonPrimitive()
+                    && get(requested.getAsJsonObject(), "path").getAsJsonPrimitive().isString()
                     && Objects.equals(path(program), path(requested.getAsJsonObject().get("path").getAsString()))));
                 require(get(args, "breakpoints").isJsonArray(), "invalid breakpoints");
                 Set<Integer> lines = new TreeSet<>(); List<JsonObject> results = new ArrayList<>();
                 for (JsonElement value : args.getAsJsonArray("breakpoints")) {
                     require(value.isJsonObject(), "invalid breakpoint line"); JsonObject row = value.getAsJsonObject();
                     JsonElement line = get(row, "line");
-                    require(line.isJsonPrimitive() && line.getAsJsonPrimitive().isNumber()
-                        && line.getAsBigDecimal().scale() <= 0 && line.getAsLong() >= 0 && line.getAsLong() <= Integer.MAX_VALUE, "invalid breakpoint line");
+                    require(integer(line, 0), "invalid breakpoint line");
                     require(get(row, "condition").isJsonNull() && get(row, "hitCondition").isJsonNull() && get(row, "logMessage").isJsonNull(), "unsupported request");
-                    lines.add(line.getAsInt()); results.add(object("line", line, "verified", same));
+                    int normalizedLine = (int) line.getAsDouble();
+                    lines.add(normalizedLine); results.add(object("line", normalizedLine, "verified", same));
                 }
                 if (same) breakpoints = lines; return object("breakpoints", results);
             }
@@ -177,6 +186,7 @@ public final class LiveDebugSession {
                 supports(command);
                 require(source != null && number(args, "sourceReference", 0) && get(args, "source").isJsonObject()
                     && get(args.getAsJsonObject("source"), "path").isJsonPrimitive()
+                    && get(args.getAsJsonObject("source"), "path").getAsJsonPrimitive().isString()
                     && Objects.equals(path(program), path(args.getAsJsonObject("source").get("path").getAsString())), "unavailable request");
                 return object("content", evaluator.source(source.text()));
             case "disconnect": evaluator.disconnect(); running = false; stop = null; closed = true; return null;

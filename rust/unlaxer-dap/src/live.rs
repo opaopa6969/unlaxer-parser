@@ -43,6 +43,23 @@ pub trait Evaluator {
     /// Idempotent cleanup; also called on relaunch and transport shutdown.
     fn disconnect(&mut self) {}
 }
+// Preserve Java's numeric equality for integer-valued JSON numbers (including 1.0),
+// while rejecting fractional values, strings and 32-bit overflow before any hook.
+fn integer(value: &Value, minimum: u32) -> Option<u32> {
+    value
+        .as_f64()
+        .filter(|number| {
+            number.is_finite()
+                && *number >= f64::from(minimum)
+                && *number <= f64::from(i32::MAX)
+                && number.fract() == 0.0
+        })
+        .map(|number| number as u32)
+}
+fn number(value: &Value, expected: u32) -> bool {
+    integer(value, 0) == Some(expected)
+}
+
 /// A single owner serializes requests and execution quanta; stale workers cannot emit events.
 pub struct Session<E> {
     evaluator: E,
@@ -119,11 +136,10 @@ impl<E: Evaluator> Session<E> {
     pub fn request(&mut self, request: &Value) -> Vec<Value> {
         let command = request["command"].as_str().unwrap_or("");
         let args = &request["arguments"];
+        let request_seq = integer(&request["seq"], 1).unwrap_or(0);
         let mut events = Vec::new();
         let result: Result<Value, String> = (|| {
-            if self.closed
-                || request["type"] != "request"
-                || request["seq"].as_u64().unwrap_or(0) == 0
+            if self.closed || command.is_empty() || request["type"] != "request" || request_seq == 0
             {
                 return Err("invalid request".into());
             }
@@ -200,11 +216,8 @@ impl<E: Evaluator> Session<E> {
                     let mut lines = BTreeSet::new();
                     let mut response = Vec::new();
                     for row in rows {
-                        let line = row["line"]
-                            .as_u64()
-                            .filter(|n| *n <= i32::MAX as u64)
-                            .ok_or("invalid breakpoint line")?
-                            as usize;
+                        let line =
+                            integer(&row["line"], 0).ok_or("invalid breakpoint line")? as usize;
                         if !row["condition"].is_null()
                             || !row["hitCondition"].is_null()
                             || !row["logMessage"].is_null()
@@ -221,7 +234,7 @@ impl<E: Evaluator> Session<E> {
                 }
                 "threads" => Ok(json!({"threads":[{"id":1,"name":"main"}]})),
                 "stackTrace" => {
-                    if args["threadId"] != 1 {
+                    if !number(&args["threadId"], 1) {
                         return Err("unavailable request".into());
                     }
                     let stop = self.require_stop()?;
@@ -236,7 +249,7 @@ impl<E: Evaluator> Session<E> {
                 }
                 "scopes" => {
                     self.require_stop()?;
-                    if args["frameId"] != 0 {
+                    if !number(&args["frameId"], 0) {
                         return Err("unavailable request".into());
                     }
                     Ok(
@@ -245,7 +258,7 @@ impl<E: Evaluator> Session<E> {
                 }
                 "variables" => {
                     let stop = self.require_stop()?;
-                    if args["variablesReference"] != 1 {
+                    if !number(&args["variablesReference"], 1) {
                         return Err("unavailable request".into());
                     }
                     Ok(
@@ -254,7 +267,7 @@ impl<E: Evaluator> Session<E> {
                 }
                 "continue" | "next" | "stepIn" | "stepOut" => {
                     self.require_stop()?;
-                    if args["threadId"] != 1 {
+                    if !number(&args["threadId"], 1) {
                         return Err("unavailable request".into());
                     }
                     if command != "continue" {
@@ -275,7 +288,7 @@ impl<E: Evaluator> Session<E> {
                 }
                 "pause" => {
                     self.supports(command)?;
-                    if !self.running || args["threadId"] != 1 {
+                    if !self.running || !number(&args["threadId"], 1) {
                         return Err("unavailable request".into());
                     }
                     let stop = self.evaluator.pause()?;
@@ -288,7 +301,7 @@ impl<E: Evaluator> Session<E> {
                 "evaluate" => {
                     self.supports(command)?;
                     self.require_stop()?;
-                    if !args["frameId"].is_null() && args["frameId"] != 0 {
+                    if !args["frameId"].is_null() && !number(&args["frameId"], 0) {
                         return Err("unavailable request".into());
                     }
                     let value = self
@@ -299,7 +312,7 @@ impl<E: Evaluator> Session<E> {
                 "setVariable" => {
                     self.supports(command)?;
                     self.require_stop()?;
-                    if args["variablesReference"] != 1 {
+                    if !number(&args["variablesReference"], 1) {
                         return Err("unavailable request".into());
                     }
                     let name = args["name"].as_str().ok_or("invalid variable")?;
@@ -315,7 +328,7 @@ impl<E: Evaluator> Session<E> {
                 }
                 "source" => {
                     self.supports(command)?;
-                    if args["sourceReference"] != 0
+                    if !number(&args["sourceReference"], 0)
                         || args["source"]["path"]
                             .as_str()
                             .and_then(super::normalized_debug_path)
@@ -340,10 +353,10 @@ impl<E: Evaluator> Session<E> {
         self.seq += 1;
         let response = match result {
             Ok(body) => {
-                json!({"seq":self.seq,"type":"response","request_seq":request["seq"],"command":command,"success":true,"body":body})
+                json!({"seq":self.seq,"type":"response","request_seq":request_seq,"command":command,"success":true,"body":body})
             }
             Err(message) => {
-                json!({"seq":self.seq,"type":"response","request_seq":request["seq"],"command":command,"success":false,"message":message})
+                json!({"seq":self.seq,"type":"response","request_seq":request_seq,"command":command,"success":false,"message":message})
             }
         };
         // Assign wire sequence numbers after ordering response before events.
