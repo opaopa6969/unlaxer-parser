@@ -531,11 +531,11 @@ lock/hash/依存/境界検証は変更しない。metadata の size が上限を
 `E-MODULE: local import exceeds 64 MiB` を返す。上限ちょうどは受理する。
 stat と read の間にファイルが増大・差替えされても、reader は最大 **上限＋1バイト** しか読み取らず、
 余分な1バイトを検出したら同じ過大サイズ診断で拒否する。UTF-8 の不正バイトは従来どおり拒否する。
-Rust は `O_NONBLOCK` で open し、開いた handle の fstat で通常ファイル・サイズを再確認する。stat の後に FIFO へ差し替えられても
-open で止まらず、同じ診断で拒否する。Java は開いた `FileChannel` の `position()` と `size()` を確認し、
-writer のある FIFO と過大な通常ファイルへの差替えを読取り前に拒否する。open が失敗したとき、path に socket 等の
-非通常ファイルが見えれば同じ対象別の非通常ファイル診断にする。完全な型判定と writer のない FIFO の競合は未解決
-（[#907](https://github.com/opaopa6969/unlaxer-parser/issues/907)、[#911](https://github.com/opaopa6969/unlaxer-parser/issues/911)）。
+Java/Rust はともに `O_NONBLOCK` で open し、開いた正確な handle の fstat で通常ファイル・サイズを再確認する。
+stat 後に writer なし/あり FIFO、device、directory、過大通常ファイルへ差し替えられても、
+元の対象に対応する診断で拒否する。socket のように open 自体が失敗する場合は、
+その時点で見える非通常ファイルを対象別診断へ正規化する。
+Java の JNI 配布条件と検証対象 platform は下記 #911 の契約を参照する。
 この byte 上限はファイル内容全体の読取り制限であり、文法の解析時間や全import合計の上限ではない。
 
 Java の既存 `SourceReader` 注入経路と Rust の open-buffer overlay は、呼出側が既に持つ仮想/未保存sourceを
@@ -543,13 +543,13 @@ Java の既存 `SourceReader` 注入経路と Rust の open-buffer overlay は�
 editor は未保存の local buffer を優先し、package の検証済みsourceを buffer で置換しない。
 CLI と authoring server は同じ disk reader を使い、新しい拒否も既存の `E-MODULE` 表示/位置契約を通す。
 
-## manifest / lock の disk 読取り（#908、残り #911）
+## manifest / lock の disk 読取り（#908、#911）
 
 両版は `ubnf.json` / `ubnf.lock.json` にも local import と同じ bounded reader を使う。
 上限は **各8 MiB（8,388,608バイト）**。既存 JSON document の受理上限をそのまま使い、
 64 MiB の graph budget まで読んでから拒否する無駄な確保を避ける。symlink の通常ファイル実体は受理する。
-path の型・サイズを open 前に検査し、Rust は `O_NONBLOCK` + 開いた handle の fstat、
-Java は開いた channel の seek 可否・サイズを再検査する。読取りは上限＋1バイトで打ち切る。
+path の型・サイズを open 前に検査し、両版とも `O_NONBLOCK` + 開いた handle の fstat で
+型・サイズを再検査する。読取りは上限＋1バイトで打ち切る。
 上限ちょうどの UTF-8 JSON は従来どおり受理する。明示 `deps resolve` の manifest も同じ reader を使う。
 
 検査順は **lock の読取り → manifest の読取り・JSON/schema/dependencies検証 → lock のJSON/schema/roots/audit検証**。
@@ -580,41 +580,29 @@ lock が指す cache artifact と明示 `deps resolve` の `local:` 依存も、
 先頭 BOM は下記 #914 / #926 の規則で、Java の既存動作と同じく1つだけ無視する。
 不正 UTF-8 artifact の内容診断は、下記 #919 の規則で Java の既存文言に統一する。
 
-### Java の競合に残る制限と採用しなかった方式
+### 差替え競合と Java native reader の配布契約（#911）
 
-[#908](https://github.com/opaopa6969/unlaxer-parser/issues/908) は、競合のない通常時の受入条件（両版の
-通常ファイル確認・上限付き読取り・共通診断・検査順・共通 fixture）をこの変更で満たしたので閉じる。
-Java で stat の後・open の前後に path を差し替える競合（TOCTOU）は local import と同じ
-[#907](https://github.com/opaopa6969/unlaxer-parser/issues/907) の範囲であり、manifest/lock の分も含めて
-[#911](https://github.com/opaopa6969/unlaxer-parser/issues/911) に受け入れ条件を記録した。
+#907 の local import と #908 の manifest/lock の残りは、共通 reader の
+nonblocking open と正確な handle の型・サイズ検査へ統合した。JDK17/21 の公開 NIO API は
+この2つを提供しないため、Java は repository 内の小さな JNI bridge を使う。
+FD は FileInputStream に渡し、検査・読取りの失敗や検査中のキャンセルでも閉じる。
+放棄する worker、fd一覧の差分、pathの再statをhandle検査の代用とする方式は使わない。
 
-Java の開いた handle の再検査（`position()` / `size()`）は、競合時に次を **防ぐ**。
+**本修正の検証・配布対象は Linux x86_64、JDK17/21、ビルド環境と互換な libc**。
+Maven の process-resources で C compiler と JDK headers を使い、host 用 library を jar へ同梱する。
+実行時の外部 helper、compiler、第三者の追加 runtime library は不要。初回利用時に展開・loadし、
+一時ファイルを削除する。jar は native library の ABI と CPU に依存する。
+別 OS/CPU へ同じ jar をそのまま配布する契約にはしない。macOS/ARM64 向け build 分岐はあるが、
+本検証の対象外。Windows と非default filesystem provider はこの native disk 経路のサポート対象外。
+対応resourceがない環境で、停止し得る旧readerへfallbackしない。
+通常parserと既存SourceReader/FileSystemPort注入・未保存bufferはnative境界を通さない。
+公開済み3.3.0の配布物・parserのホットパス・self-hosted runnerの構成は変更しない。
 
-- writer のある FIFO・pipe への差替え: `position()` が失敗するので、読まずに非通常ファイル診断にする。
-- socket への差替え: open が失敗し、path に非通常ファイルが見えれば非通常ファイル診断にする。
-- 過大な通常ファイルへの差替え・stat 後の増大: handle の size、または上限＋1の打切りで過大診断にする。
-
-次は **防げない**（Rust は fstat で同じ非通常ファイル診断にする。Java の結果は実測）。
-
-- writer のない FIFO への差替え: open 自体が writer を待ってブロックする。
-- seek できる文字デバイスへの差替え: `/dev/zero` は上限＋1バイトで打ち切られて過大診断になる（停止や無制限確保はしない）。
-  `/dev/null` は空の内容として読まれ、その後の JSON 検証で拒否される（local import では空の文法として読まれる）。
-- directory への差替え: open は成功し、read の `EISDIR` で `cannot read {subject}`（local import では I/O エラー文）になる。
-
-JDK17 の [StandardOpenOption](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/StandardOpenOption.html)
-には nonblocking open がなく、[FileChannel](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/channels/FileChannel.html)
-は file type の metadata API を提供しない。JDK17/21 の実測で、writer なし FIFO の open は別threadを interrupt しても
-戻らず、writer を接続して初めて解放された。`/dev/zero` は `position() == 0` / `size() == 0` なので seek検査だけでは
-通常ファイルと区別できない。stat後にこれらへ差し替える競合を、今回の実装が完全に防ぐとは主張しない。
-
-- open/read を有限時間の worker へ移して timeout 後に放棄するだけでは、停止した thread / handle が蓄積する。
-  pool を制限すると、攻撃後に正常fileまで読めなくなる。安全で決定的な解決としては採用しない。
-- `/proc/self/fd/<fd>` の検査には、保持している正確な fd の取得が必要になる。
-  公開 `FileDescriptor` API は番号を公開せず、private field へのアクセスには追加の module開放等が必要。
-  fd一覧の差分・pathの再statは、並行open/closeや再差替えで別の競合を作るため代用しない。
-- JDK更新、native bridge、OS別の隔離方式は runtime/配布への影響を伴う別単位として #911 で検証する。
-  既存 Java の受理集合・注入経路を削ったり parser のホットパスへ処理を追加したりして解決しない。
-
+共通 `spec-corpus/disk-reader-replacements.tsv` は各版45観測で stat/open 間と open/fstat 間の
+差替えを比較する。実CLI・stdioではテスト専用LD_PRELOAD shimを使い、21種の差替えについて
+message/code/severity/UTF-16 range、部分出力なし、同じsessionで3回攻撃した後の正常importと後続completionを検証する。
+JNIのO_NONBLOCKまたは型検査を外したmutationが有限時間で失敗し、workerが回収されることも検証する。
+詳細は [disk reader の native 境界](ubnf-disk-reader.md)。
 
 ## cache / local artifact の disk 読取り（#913）
 
@@ -622,7 +610,7 @@ cache の `.ubnf-cache/packages/<sha256>.json` と、明示 `deps resolve` の `
 manifest/lock/local import と同じ reader を共用する。上限は既存定数の **8 MiB（8,388,608バイト）**。
 path の通常ファイル・サイズ確認 → open → 開いた handle の再検査 → 上限＋1バイトの順で読み、
 ちょうどのサイズと通常ファイルへの symlink は受理する。Rust は既存 `read_source_with` の
-`O_NONBLOCK` + fstat、Java は既存 reader の `FileChannel.position()` / `size()` を使う。
+`O_NONBLOCK` + fstat、Java は #911 の JNI bridge で同じ検査を使う。
 Java の reader 内部は raw bytes を返し、文字列を必要とする既存経路だけで strict UTF-8 に復号する。
 artifact は復号・再エンコードせず、元の bytes で SHA-256 を検証する。
 
@@ -658,8 +646,8 @@ FIFO、`/dev/zero` symlink、directory、過大、欠落、symlink loop、8 MiB 
 単体テストは opener seam で stat 後の増大・handle 差替えを再現し、mutation を有限 deadline で検出する。
 既存 `PackageResolverConformanceTest` / `package-documents.json` の期待値と parser のホットパスは変更しない。
 
-Java の writer なし FIFO への差替えで open が止まる競合、正確な handle 型検査の制限は
-上記と同じく **Refs #911**。artifact でも同じ reader を使うため同じ制限があり、今回その競合を解決したとは扱わない。
+artifact も #911 の共通 reader を使い、writer なし FIFO の open 停止と device の誤判定を防ぐ。
+Java の native library の配布条件は上記と同じ。
 
 
 ## artifact の不正 UTF-8 診断（#919）
