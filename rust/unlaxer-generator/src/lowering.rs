@@ -144,9 +144,7 @@ fn validate_ubnf_format(grammar: &ast::GrammarDecl) -> Result<()> {
     Ok(())
 }
 
-/// The syntax-only diagnostics from Java GrammarValidator, in validator order.
-/// Run after the existing schema checks (#825), before Rust's root requirement.
-fn validate_declarations(
+fn validate_global_declarations(
     grammar: &ast::GrammarDecl,
     lexical: &HashMap<String, unlaxer_codegen::lexical::LexicalExpression>,
 ) -> Result<()> {
@@ -173,7 +171,15 @@ fn validate_declarations(
             format!("E-WHITESPACE-GLOBAL-STYLE: unsupported setting whitespace: {style}")
         })?;
     }
-    version_result?;
+    version_result
+}
+
+/// The rule declaration diagnostics from Java GrammarValidator, in validator order.
+/// Run after the existing schema checks (#825), before Rust's root requirement.
+fn validate_declarations(
+    grammar: &ast::GrammarDecl,
+    lexical: &HashMap<String, unlaxer_codegen::lexical::LexicalExpression>,
+) -> Result<()> {
     for rule in &grammar.rules {
         let mut whitespace_count = 0;
         let mut mapping = None;
@@ -354,6 +360,7 @@ fn validate_declarations(
                 ));
             }
         }
+        validate_typeof(rule)?;
     }
     // Java checks missing precedence only after all rule-local diagnostics.
     for rule in &grammar.rules {
@@ -519,6 +526,19 @@ impl FixedShape {
 }
 
 pub fn lower(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
+    lower_in_order(grammar, false)
+}
+
+/// The check inventory chooses the structural schema diagnostic before general
+/// lowering diagnostics (#825). CLI generation follows GrammarValidator order.
+pub(crate) fn lower_for_check(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
+    validate_repeat_and_precedence_bounds(grammar)?;
+    crate::nested_captures::validate(grammar)?;
+    crate::common_fields::families(grammar)?;
+    lower_in_order(grammar, true)
+}
+
+fn validate_repeat_and_precedence_bounds(grammar: &ast::GrammarDecl) -> Result<()> {
     crate::bounded::validate(grammar)?;
     for rule in &grammar.rules {
         for annotation in &rule.annotations {
@@ -533,6 +553,10 @@ pub fn lower(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
             }
         }
     }
+    Ok(())
+}
+
+fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<GrammarIr> {
     for token in &grammar.tokens {
         if matches!(&token.kind, TokenKind::Regex { .. })
             || matches!(&token.kind, TokenKind::Simple { parser_class }
@@ -541,26 +565,8 @@ pub fn lower(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
             return Err("E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into());
         }
     }
-    crate::nested_captures::validate(grammar)?;
-    crate::raising::validate(grammar)?;
-    // Match Java RustGrammarLowering: schema failures precede enum/eval/embedding
-    // and ordinary lowering failures, but not bounded/precedence/nested failures.
-    crate::common_fields::families(grammar)?;
-    // GenContext checks lexical profile settings before @predicate, including a
-    // malformed profile that the predicate also cannot compose with (#1006).
-    if crate::semantic_predicates::enabled(grammar) {
-        if let Some(issue) = crate::token_stream::problems(grammar).first() {
-            return Err(format!("{}: {}", issue.code, issue.subject));
-        }
-        if let Some(issue) = crate::global_comment::problems(grammar).first() {
-            return Err(format!("{}: {}", issue.code, issue.subject));
-        }
-    }
-    crate::lexical_contexts::validate(grammar)?;
-    // Java checks @predicate after lexical contexts and name predicates. Native checks
-    // name predicates in source preflight, so a grammar with both waits until then.
-    if !crate::semantic_predicates::waits_for_name_predicates(grammar) {
-        crate::semantic_predicates::validate(grammar)?;
+    if !schema_checked {
+        crate::nested_captures::validate(grammar)?;
     }
     let format_two = grammar.settings.iter().any(|setting| {
         setting.key == "ubnf"
@@ -574,9 +580,6 @@ pub fn lower(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
     {
         return Err("E-TOKEN-RANGE-SURROGATE: range must not contain surrogates".into());
     }
-    crate::embedded::validate(grammar)?;
-    validate_enum_rules(grammar)?;
-    crate::evaluation::validate(grammar)?;
     let mut ir = Lowering {
         grammar,
         nested_rule: false,
@@ -597,7 +600,7 @@ pub fn lower(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
         analysis_depth: Cell::new(0),
         recursive_shapes: std::array::from_fn(|_| std::cell::OnceCell::new()),
     }
-    .run()?;
+    .run(schema_checked)?;
     crate::numeric_fields::refine(grammar, &mut ir);
     crate::associative_spines::refine(grammar, &mut ir)?;
     crate::evaluation::apply(grammar, &ir, String::new())?;
@@ -816,10 +819,7 @@ impl Lowering<'_> {
         self.analysis_depth.set(depth + 1);
         Ok(AnalysisDepth(&self.analysis_depth))
     }
-    fn run(self) -> Result<GrammarIr> {
-        for rule in &self.grammar.rules {
-            validate_typeof(rule)?;
-        }
+    fn run(self, schema_checked: bool) -> Result<GrammarIr> {
         let lexical = crate::lexical::compile(self.grammar)
             .map_err(|message| format!("E-LEXICAL: {message}"))?;
         if !self.grammar.imports.is_empty() {
@@ -841,10 +841,17 @@ impl Lowering<'_> {
         if let Some(issue) = crate::global_comment::problems(self.grammar).first() {
             return Err(format!("{}: {}", issue.code, issue.subject));
         }
+        crate::lexical_contexts::validate(self.grammar)?;
         let name_versions = validate_name_predicates(self.grammar)?;
-        if crate::semantic_predicates::waits_for_name_predicates(self.grammar) {
-            crate::semantic_predicates::validate(self.grammar)?;
+        crate::semantic_predicates::validate(self.grammar)?;
+        crate::embedded::validate(self.grammar)?;
+        crate::raising::validate(self.grammar)?;
+        validate_global_declarations(self.grammar, &lexical)?;
+        if !schema_checked {
+            validate_repeat_and_precedence_bounds(self.grammar)?;
+            crate::common_fields::families(self.grammar)?;
         }
+        validate_enum_rules(self.grammar)?;
         let declaration_error = match validate_declarations(self.grammar, &lexical) {
             // Preserve the existing root-projection explanation when it fails;
             // otherwise use the assoc explanation, still before undefined refs.
@@ -854,6 +861,7 @@ impl Lowering<'_> {
                 None
             }
         };
+        crate::evaluation::validate(self.grammar)?;
         // Preserve the existing assoc root-projection explanation (#833); name
         // predicates have already been checked against the source syntax.
         let deferred = declaration_error.clone();

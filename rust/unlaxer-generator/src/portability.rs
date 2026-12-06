@@ -184,7 +184,7 @@ pub fn check_ast(file: &UbnfFile) -> Report {
     }
     let structure = if inventory.diagnostics.is_empty() {
         for grammar in &file.grammars {
-            let result = crate::lowering::lower(grammar)
+            let result = crate::lowering::lower_for_check(grammar)
                 .and_then(|ir| unlaxer_codegen::validate_ir(&ir).map_err(|e| e.to_string()));
             if let Err(error) = result {
                 if let Some(rule) = error

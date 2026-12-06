@@ -147,12 +147,16 @@ class Hidden { public static class Leaked {} }
             line = int(evidence['location'].rpartition('#L')[2])
             self.assertIn(op, (api.ROOT / 'rust/unlaxer-runtime/src/lexical.rs').read_text().splitlines()[line - 1])
 
-    def test_line_composition_does_not_claim_terminated_repeat_completion(self):
+    def test_line_composition_cites_terminated_repeat_and_shared_cases(self):
         rows = {row['id']: row for row in self.data['apis']}
         for name in ('EmptyLineParser', 'WildCardLineParser'):
             entry = self.data['assessments'][rows['org.unlaxer.parser.elementary.' + name]['assessment']]
-            self.assertEqual('uncorroborated', entry['status'])
+            self.assertEqual('verified', entry['status'])
             self.assertTrue({846, 848}.issubset(entry['issues']))
+            self.assertIn('repeat_java_until', entry['route'])
+            self.assertIn('conformance/line-boundary/composed-lines.tsv', entry['fixtures'])
+            self.assertIn('conformance/line-boundary/transactions.tsv', entry['fixtures'])
+            self.assertIn('rust/unlaxer-runtime/tests/line_boundary.rs', entry['tests'])
             self.assertIn('conformance/line-boundary/repeat-choice.tsv', entry['fixtures'])
             self.assertIn('conformance/line-boundary/char-class.tsv', entry['fixtures'])
         for name in ('LineTerminatorParser', 'EndOfLineParser'):

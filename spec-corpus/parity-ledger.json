@@ -1088,7 +1088,8 @@
         593,
         825,
         832,
-        869
+        869,
+        917
       ],
       "observation": "nativeError/nativeMessage/javaGeneratorError は構造検証の fail-first 順序・説明文を区別する。例: family cyclic-sum の Java generator は E-LEFT-RECURSION、schema validator は E-COMMONFIELD-MISMATCH。受理してよい差ではなく、両経路の拒否を固定する。公開 check の共通診断契約とは区別する。 #825では公開checkをJava-hostの優先順位に揃える。syntax/module/inventoryで前段が失敗したら構造検証しない。grammarごとにbounded/precedence/nested検証がcommonField schemaに先行し、schemaエラーはeval/enum/embedding/通常lowering/IR検証より先に問題ruleのCP spanで返す。schemaの宣言順と複数grammarの診断順を固定し、単一エラーとJSON schemaVersion 1は維持する。共通structure-priority.jsonの114ケースをLF/CRLFでJSON全体・終了コードに照合する。issue #825はPR #831でmerge済み/CLOSED。#833/#834/#835のroot有無・参照・mappingとcommonField競合の7入力も同じ公開check契約で検証する。 #843の残る宣言診断7入力のrootあり/なし14変種も、変更前のcheck JSONを固定して検証する。 #832ではJava-hostのcheckとRust emitterがnested representationとIR fieldの型比較を共有し、直接混在の不一致をnativeと同じP-COMMONFIELD・rule span・subject・終了コード3で拒否する。Java向け生成は維持する。8入力を追加し、LF/CRLFのJSON全体・診断順、7入力のRust生成の可否、正常な3構成の全5ファイル一致、5入力のJava生成成功を固定する。直接混在でRust field型が一致する例は現行契約にないため、同じnested schema・nested sumと通常leaf・通常leafから同じnested node参照を正常例とする。issue #832はPR #868でmerge済み/CLOSED。 #869ではnativeのnested型比較を正規化したshapeとmapped nominalに揃え、通常groupの子の名義型を生成時に再比較しない。3再現例は両hostともpassed・終了コード0に揃え、通常leafの容器の綴り違いとnestedの数値/text不一致は拒否を維持する。14入力（再現例・順反転・非BMP各3、拒否3、mapped nodeの受理と名義型違いの拒否）をLF/CRLFで検証し、成功する10入力は全5生成ファイルのbyte一致と両生成物のcompile・AST型/値/CP span・無効入力拒否を固定する。issue #869はレビュー・merge待ち。",
       "evidence": [
@@ -1262,13 +1263,14 @@
         918,
         923
       ],
-      "observation": "javaClass/java/rust は組込みJava token classとRustの対応実装・consumerを区別する。任意JVM class/bytecodeをnativeで直接実行せず、ADAPTER registryと明示bindingを使う。宣言単位の棚卸しと未検証の移植境界は全API対応表 / public-api-audit で追跡。 #897ではadapter/contractの共有診断をJavaに統一。spanなしadapterはcode→UTF-16 subject、contractはcodeのみの安定順、重複token keyは最初の値。isBlank/trimを区別して空白context・NBSPを扱う。46文法×LF/CRLFでregistry/validateOrThrow/check/3生成CLI・全5ファイルを検査し、参照診断が後段の生成器診断より先に出ることを5文法で検査。checkは従来のソース位置順を維持し、Java-target CLI独自の再整列も固定する。 #910でfeatureのVERSION/UNKNOWN subjectをfeatureへ統一し、checkはJava同様にinventoryで意味検査せずP-STRUCTUREへ委ねる。block値のP-SETTINGは保持。生成入口でE-LEXICAL接頭辞を付け、31文法とimport先8文法×LF/CRLFの全check JSON・終了コード・生成先頭エラーを固定する。module読込み入口でもE-LEXICAL接頭辞を付ける。LSP専用補正を削除し、既存103件＋feature24件の共通stdioで全JSONを検証する。@lexicalContext の前段検査でも字句エラーにE-LEXICAL接頭辞を付け、5文法×LF/CRLFの生成先頭エラーとvalidatorを比べる。#916でJava checkのinventoryはE-LEXICAL:を構造検査へ委ね、例外終了せず終了3・failed・grammar全体のP-STRUCTUREを返す。nativeはterminal上限より字句エラーを先に報告するJavaの順に揃え、LIMIT同居の1文法を加えた6文法で比べる。両hostの全check JSONを独立期待値で比較し、E-LEXICAL-CONTEXT-*の既存診断とgenerateの最初のエラーを維持する。前段検査の順序差は #917 で追跡する。 #923はJava参照契約を採り、nativeのwhitespace判定を字句コンパイル成功後の解決へ統一。組込み名・引数なし規則注釈も字句エラー時は値/注釈span・subject付きP-WHITESPACE、blocked、終了3。GlobalCommentは従来からJavaと同じ結果で、字句エラー時はE-COMMENT-WHITESPACEを追加しない。nativeの字句コンパイルはgrammarごとに1回で、他のgrammarへ持ち越さない。5字句エラー＋正常系、設定/規則注釈、javaStyle/none/宣言token、comment/lexicalContext有無の168文法と、宣言token自体の字句エラー・複数site・未知名の4文法×LF/CRLFで全check JSONとgenerate先頭エラー・成功時生成物を比較する。正常な名前付きwhitespace＋commentのgenerateは、Javaがsubjectとcodeを別表示する既存形式をjavaFirstで明示し、同じ診断を検証する。Java実装・parserホットパス・公開3.3.0は不変。 #918はnativeのubnf文字列値をinventoryで検査せず、単独ならgrammar全体のP-STRUCTURE/failed/終了3へ統一。block値はP-SETTING/blockedを維持。生成は不正値と重複のJava messageに揃え、重複を値より先、字句・adapter・feature・全体whitespaceをubnfより先、規則注釈・未定義規則を後にする。RustGenerateCommandが共通検査前に厳密なnoneの全体whitespaceを除く順序も固定し、正常ubnfの既存検査は維持。109文法×LF/CRLFの全check JSON/終了コード・生成先頭message/Java code/終了コード・成功時全5ファイルと、両validatorのE-UBNF-VERSION[-DUPLICATE]を独立oracleで比較する。位置付きP-SETTINGの削減はJavaとの段階分担統一のためで、LSPの詳細診断は維持。",
+      "observation": "javaClass/java/rust は組込みJava token classとRustの対応実装・consumerを区別する。任意JVM class/bytecodeをnativeで直接実行せず、ADAPTER registryと明示bindingを使う。宣言単位の棚卸しと未検証の移植境界は全API対応表 / public-api-audit で追跡。 #897ではadapter/contractの共有診断をJavaに統一。spanなしadapterはcode→UTF-16 subject、contractはcodeのみの安定順、重複token keyは最初の値。isBlank/trimを区別して空白context・NBSPを扱う。46文法×LF/CRLFでregistry/validateOrThrow/check/3生成CLI・全5ファイルを検査し、参照診断が後段の生成器診断より先に出ることを5文法で検査。checkは従来のソース位置順を維持し、Java-target CLI独自の再整列も固定する。 #910でfeatureのVERSION/UNKNOWN subjectをfeatureへ統一し、checkはJava同様にinventoryで意味検査せずP-STRUCTUREへ委ねる。block値のP-SETTINGは保持。生成入口でE-LEXICAL接頭辞を付け、31文法とimport先8文法×LF/CRLFの全check JSON・終了コード・生成先頭エラーを固定する。module読込み入口でもE-LEXICAL接頭辞を付ける。LSP専用補正を削除し、既存103件＋feature24件の共通stdioで全JSONを検証する。@lexicalContext の前段検査でも字句エラーにE-LEXICAL接頭辞を付け、5文法×LF/CRLFの生成先頭エラーとvalidatorを比べる。#916でJava checkのinventoryはE-LEXICAL:を構造検査へ委ね、例外終了せず終了3・failed・grammar全体のP-STRUCTUREを返す。nativeはterminal上限より字句エラーを先に報告するJavaの順に揃え、LIMIT同居の1文法を加えた6文法で比べる。両hostの全check JSONを独立期待値で比較し、E-LEXICAL-CONTEXT-*の既存診断とgenerateの最初のエラーを維持する。#917 では native generate の前段検査を Java-host に合わせ、字句・adapter・contract・feature・tokenStream・comment を lexical context・述語・embedding・raising・宣言検査より先に処理する。不正な @ubnf の値・重複は bounded・precedence overflow・commonField・enum・eval・@typeof より先に報告する。nested capture と scalar range の早期拒否、check の構造検査順を維持する。84文法×LF/CRLFで先頭診断・終了コード・無出力と全check JSONを照合する。 #923はJava参照契約を採り、nativeのwhitespace判定を字句コンパイル成功後の解決へ統一。組込み名・引数なし規則注釈も字句エラー時は値/注釈span・subject付きP-WHITESPACE、blocked、終了3。GlobalCommentは従来からJavaと同じ結果で、字句エラー時はE-COMMENT-WHITESPACEを追加しない。nativeの字句コンパイルはgrammarごとに1回で、他のgrammarへ持ち越さない。5字句エラー＋正常系、設定/規則注釈、javaStyle/none/宣言token、comment/lexicalContext有無の168文法と、宣言token自体の字句エラー・複数site・未知名の4文法×LF/CRLFで全check JSONとgenerate先頭エラー・成功時生成物を比較する。正常な名前付きwhitespace＋commentのgenerateは、Javaがsubjectとcodeを別表示する既存形式をjavaFirstで明示し、同じ診断を検証する。Java実装・parserホットパス・公開3.3.0は不変。 #918はnativeのubnf文字列値をinventoryで検査せず、単独ならgrammar全体のP-STRUCTURE/failed/終了3へ統一。block値はP-SETTING/blockedを維持。生成は不正値と重複のJava messageに揃え、重複を値より先、字句・adapter・feature・全体whitespaceをubnfより先、規則注釈・未定義規則を後にする。RustGenerateCommandが共通検査前に厳密なnoneの全体whitespaceを除く順序も固定し、正常ubnfの既存検査は維持。109文法×LF/CRLFの全check JSON/終了コード・生成先頭message/Java code/終了コード・成功時全5ファイルと、両validatorのE-UBNF-VERSION[-DUPLICATE]を独立oracleで比較する。位置付きP-SETTINGの削減はJavaとの段階分担統一のためで、LSPの詳細診断は維持。",
       "evidence": [
         "spec-corpus/feature-diagnostics/README.md",
         "spec-corpus/feature-diagnostics/cases.json",
         "spec-corpus/feature-diagnostics/authoring.json",
         "spec-corpus/feature-diagnostics/modules.json",
         "spec-corpus/feature-diagnostics/lexical-contexts.json",
+        "spec-corpus/feature-diagnostics/generate-priority.json",
         "spec-corpus/feature-diagnostics/whitespace.json",
         "spec-corpus/feature-diagnostics/ubnf-version.json",
         "rust/unlaxer-generator/tests/feature_diagnostics.rs",
@@ -1769,7 +1771,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界4型を共通検証し、現在は対応済み45・対応あり全API共通検証なし229。EmptyLine/WildCardLineの2型は#846依存のまま残る。",
+      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃った。全宣言の現在の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",
@@ -2332,15 +2334,17 @@
     },
     {
       "id": "line-boundary-composition",
-      "category": "unresolved",
+      "category": "contract",
       "title": "EmptyLine / WildCardLine の任意terminator付き反復",
       "hosts": "Java Classic / Rust public API composition",
       "issues": [
         848,
         846
       ],
-      "observation": "#848の4型（StartOfLine/StartOfSource/LineTerminator/EndOfLine）は独立corpusで検証。残る2型ではguard付きRepeatにbodyごとのChain CSTが増え、terminator-first ChoiceのRepeatはmatchOnlyで終端後も進む。入力LF LF xでWildCardLineのJava matched=1に対して候補式は3、EmptyLineはJava成功に対して候補式失敗。CR/LFを除く文字クラスのRepeatはconsumed/matchOnlyの受理・cursor・原CSTまで揃うが、virtualTokenConsumedでJavaが成功したmatch-only terminatorをcommitしmatched cursorを進める観測（WildCardLineはCR LFをC=0/M=0のEOFで受理、候補式はC=2/M=2）と、terminator試行の最遠診断位置を再現しない。3案の反例を両言語で実行し、#846の停止/commit/rollback契約に依存する2型だけを未完了とする。runtime変更なし。",
+      "observation": "EmptyLine/WildCardLineをBOL・repeat_java_until(line_end().match_only(), 0, None)・行終端で移植。#846の任意terminator停止・親kind別commit/rollbackを使用する。Java 21の固定観測544行で、4 kind・invert・reset・memo 2・診断3の受理・両cursor・原/縮約CST・CP診断・所有状態/metadataのrollbackを照合する。共通手書き8行で外側Chain、Choice、先読み、外側失敗後の再試行も検証。guard付き反復・Choice内終端・CR/LFを除く文字クラスのみの反復は代替にならないことを既存の反例で検証する。",
       "evidence": [
+        "conformance/line-boundary/composed-lines.tsv",
+        "conformance/line-boundary/transactions.tsv",
         "conformance/line-boundary/README.md",
         "conformance/line-boundary/compositions.tsv",
         "conformance/line-boundary/repeat-choice.tsv",
@@ -2367,6 +2371,24 @@
         "conformance/line-boundary/cases.tsv",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java",
         "conformance/line-boundary/probe.rs"
+      ]
+    },
+    {
+      "id": "first-set-query",
+      "category": "contract",
+      "title": "公開FIRST照会（FirstSets.of / FirstSets::of）の精度差",
+      "hosts": "Java FirstSets・FirstSet / Rust runtime FirstSets・FirstSet（公開照会）",
+      "issues": [
+        853,
+        716
+      ],
+      "observation": "Java FirstSets.of(Parser) と Rust FirstSets::of(&grammar).rule(id)/expression(&expr) は同じ保守的契約（may_start が false なら成功しない、unknown/nullable は全位置で true、ASCII は正確・非 ASCII は1 flag、unknown を含む union は UNKNOWN、照会は parse/callback を実行しない）を共有し、first-sets corpus の Java実測 toString・flag・全ASCII/入力末尾/非BMPを含む非ASCIIの may_start で照合する。各行の Java parser と Rust 式は生成器の対応か同じ意味の公開 API の組で、accepts.tsv の21 id について両版が root parse の受理・消費 code point 数を8入力で実測照合する（EOF assertion の EndOfSourceParser↔Eof と残りを消費する ZeroOrMore(WildCard)↔Any.repeat_java を分け、Classic Not↔JavaLookahead{positive:false}、PegLookahead↔not_ahead、WordParser(\"\")↔JavaEmptyWord、生成形の文字範囲 SingleCharacterParser↔CharRange、UnicodeIgnoreCaseWordParser↔CaseInsensitive）。意図した差は同じ primitive の精度だけで、両方とも健全（may_start が false の位置でその primitive は成功しない）: Java は EOF assertion（zero-match check）の body 集合を nullable の下に残し後続へ流す（Rust Eof は EPSILON）、Java WordParser(\"\") は EPSILON（Rust JavaEmptyWord は EMPTY、どちらも常に失敗）、Java SingleCharacterParser は isMatch を ASCII で読み非ASCIIを常に可能とし（Rust CharRange は上限で判定、Rust Character の predicate は呼ばず unknown）、Java Not・PegLookahead・UnicodeIgnoreCaseWordParser・子のない Chain/Choice は unknown（Rust は否定先読み2種が EPSILON、CaseInsensitive は非nullableの全 code point、空 Sequence は EPSILON、空 Choice は EMPTY）。幅0成功の空 literal（Java Lexing.LiteralParser(\"\")）は unlaxer-dsl にあり共通行はない。Rust の Eq/Hash は trivia も比べる。Rust の sequence は trivia 方針を skips_trivia で別に報告し、共通照合は Java と同じ trivia なし。照会の資源上限は超えた側を UNKNOWN にする: Java は 100,000 parser 超と 1,000 round 超、Rust は入れ子の深さ 1,024（parser の expression nesting 上限）超・式 node 100,000 超・1,000 round 超で全 rule を UNKNOWN（rule 数と None の境界は不変、Java は深さ上限なし）。数え方が違うので境界の位置は一致しない。Serializable は Rust になく Copy 値。",
+      "evidence": [
+        "conformance/first-sets/README.md",
+        "conformance/first-sets/cases.tsv",
+        "conformance/first-sets/accepts.tsv",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetParityTest.java",
+        "rust/unlaxer-runtime/tests/first_sets.rs"
       ]
     },
     {
@@ -2916,6 +2938,17 @@
         "package-json-surrogate-text",
         "package-source-utf16",
         "package-unicode-url"
+      ]
+    },
+    {
+      "path": "spec-corpus/feature-diagnostics/generate-priority.json",
+      "fields": {
+        "javaFirst": 84,
+        "javaFirstByEnding": 6
+      },
+      "entries": [
+        "generator-diagnostics",
+        "host-bindings"
       ]
     },
     {
@@ -3492,6 +3525,16 @@
       },
       "entries": [
         "plain-success-diagnostics"
+      ]
+    },
+    {
+      "path": "conformance/first-sets/cases.tsv",
+      "fields": {
+        "host=java": 10,
+        "host=rust": 10
+      },
+      "entries": [
+        "first-set-query"
       ]
     },
     {

@@ -21,7 +21,7 @@ import org.unlaxer.parser.Parser;
 import org.unlaxer.parser.elementary.*;
 import org.unlaxer.parser.combinator.*;
 
-/** 手書き仕様から作った期待値へ両言語を独立に照合する。Java の結果を oracle にしない。 */
+/** 手書き仕様と固定 Java 21 の行合成観測を両言語で照合する。 */
 public class LineBoundaryConformanceTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
     private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
@@ -38,6 +38,8 @@ public class LineBoundaryConformanceTest {
             case "bof" -> StartOfSourceParser.class;
             case "terminator" -> LineTerminatorParser.class;
             case "eol" -> EndOfLineParser.class;
+            case "empty" -> EmptyLineParser.class;
+            case "wild" -> WildCardLineParser.class;
             default -> throw new AssertionError(name);
         };
     }
@@ -65,9 +67,11 @@ public class LineBoundaryConformanceTest {
     }
 
     @Test public void javaClassicBoundariesMatchIndependentOracleThroughPublicFactories() throws Exception {
-        var rows = Files.readAllLines(ROOT.resolve("conformance/line-boundary/cases.tsv")).stream()
+        var lines = new ArrayList<>(Files.readAllLines(ROOT.resolve("conformance/line-boundary/cases.tsv")));
+        lines.addAll(Files.readAllLines(ROOT.resolve("conformance/line-boundary/composed-lines.tsv")));
+        var rows = lines.stream()
                 .filter(line -> !line.startsWith("#") && !line.isBlank()).toList();
-        assertEquals(1088, rows.size());
+        assertEquals(1088 + 544, rows.size());
         var failures = new ArrayList<String>();
         for (String row : rows) {
             String[] c = row.split("\t", -1);
@@ -116,8 +120,6 @@ public class LineBoundaryConformanceTest {
                                     Integer.toString(failure.getFarthestOffset()), Boolean.toString(!failure.getExpectedTokens().isEmpty()),
                                     forest(tokens, false), forest(tokens, true));
                             var expected = new ArrayList<>(List.of(c).subList(9, 16));
-                            // 末尾列は Java の既知欠陥 #861（FIRST 除外が reset 前の cursor を読む）の現状値。
-                            // Rust はこの列を使わない。#861 の修正時に列を除き、主の期待値へ戻す。
                             if (diagnostics == ParseOptions.Diagnostics.DETAILED_ON_FAILURE) {
                                 expected.set(3, "0"); expected.set(4, "false");
                             }
@@ -300,7 +302,7 @@ public class LineBoundaryConformanceTest {
         Path executable = directory.resolve("line-boundary");
         run(List.of(rustc, "--edition=2021", "--extern", "unlaxer_runtime=" + runtime,
                 ROOT.resolve("conformance/line-boundary/probe.rs").toString(), "-o", executable.toString()));
-        assertTrue(run(List.of(executable.toString())).contains("line-boundary observations:"));
+        assertEquals("line-boundary observations: 19584", run(List.of(executable.toString())).strip());
     }
     private String run(List<String> command) throws Exception {
         Path log = temporary.newFile().toPath();
