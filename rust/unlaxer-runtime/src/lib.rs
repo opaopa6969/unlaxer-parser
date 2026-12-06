@@ -3771,7 +3771,9 @@ impl<'a> ParseContext<'a> {
         if let Expr::MetadataCapture(name, child) = expression {
             return self.expression_metadata_capture(name, child, depth);
         }
-        let checkpoint = self.checkpoint_entering(Some(expression));
+        // Transfer the checkpoint in the non-recursive helper. Moving it by value here
+        // reserves another full checkpoint in debug frames (notably on stable Rust).
+        let mut checkpoint = self.expression_checkpoint(expression);
         let parent_policy = self.match_cursor_policy;
         // Chain sets the policy before beginning its own transaction, so a Sequence
         // changes the policy for following siblings even when it fails (#809).
@@ -3836,25 +3838,7 @@ impl<'a> ParseContext<'a> {
             | Expr::StopInvert(_)
             | Expr::StopConsume(_) => self.classic_wrapper(expression, depth),
             Expr::Rule(rule) if self.track_owned_source => self.expression_rule(*rule, depth),
-            Expr::Rule(rule) => self.rule(*rule, depth).map(|id| Fragment {
-                nodes: vec![id],
-                captures: Vec::new(),
-                source: self
-                    .tokens
-                    .values
-                    .get(&id)
-                    .map(|value| {
-                        Box::new(FragmentSource {
-                            parsed_source: self.rule_result_source.take(),
-                            span: self.nodes[id].span,
-                            kind: value.kind,
-                            classic: value.classic,
-                            generated: matches!(value.source, token::TokenSource::Generated { .. }),
-                            text: value.source.owned_shared().map(Box::new),
-                        })
-                    })
-                    .or_else(|| self.rule_result_source.take()),
-            }),
+            Expr::Rule(rule) => self.expression_untracked_rule(*rule, depth),
             Expr::LexicalContextScope { child, terminals } => {
                 self.expression_with_lexical_context(child, terminals, depth)
             }
@@ -3925,10 +3909,39 @@ impl<'a> ParseContext<'a> {
         self.finish_expression(
             expression,
             result,
-            checkpoint,
+            &mut checkpoint,
             parent_policy,
             java_transaction,
         )
+    }
+
+    #[inline(never)]
+    fn expression_checkpoint(&mut self, expression: &Expr) -> Option<Checkpoint> {
+        Some(self.checkpoint_entering(Some(expression)))
+    }
+
+    // Rule token construction must not enlarge every recursive combinator frame.
+    #[inline(never)]
+    fn expression_untracked_rule(&mut self, rule: usize, depth: usize) -> Option<Fragment> {
+        self.rule(rule, depth).map(|id| Fragment {
+            nodes: vec![id],
+            captures: Vec::new(),
+            source: self
+                .tokens
+                .values
+                .get(&id)
+                .map(|value| {
+                    Box::new(FragmentSource {
+                        parsed_source: self.rule_result_source.take(),
+                        span: self.nodes[id].span,
+                        kind: value.kind,
+                        classic: value.classic,
+                        generated: matches!(value.source, token::TokenSource::Generated { .. }),
+                        text: value.source.owned_shared().map(Box::new),
+                    })
+                })
+                .or_else(|| self.rule_result_source.take()),
+        })
     }
 
     // 原文の分離処理で再帰 dispatch の stack frame を増やさない。
@@ -3977,10 +3990,11 @@ impl<'a> ParseContext<'a> {
         &mut self,
         expression: &Expr,
         result: Option<Fragment>,
-        checkpoint: Checkpoint,
+        checkpoint: &mut Option<Checkpoint>,
         parent_policy: MatchCursorPolicy,
         java_transaction: bool,
     ) -> Option<Fragment> {
+        let checkpoint = checkpoint.take().expect("expression entry checkpoint");
         let result = if self.resource_failure.is_some() {
             None
         } else {
@@ -4214,14 +4228,16 @@ impl<'a> ParseContext<'a> {
 
     #[inline(never)]
     fn non_ordered(&mut self, children: &[Expr], depth: usize) -> Option<Fragment> {
-        let mut selected = vec![false; children.len()];
-        let mut result = Fragment::default();
-        let mut collection = None;
-        let owner_start = self.position();
+        let mut state = NonOrdered {
+            selected: vec![false; children.len()],
+            result: Fragment::default(),
+            collection: None,
+            owner_start: self.position(),
+        };
         for _ in 0..children.len() {
             let mut found = false;
             for (index, child) in children.iter().enumerate() {
-                if selected[index] {
+                if state.selected[index] {
                     continue;
                 }
                 let child_start = self.position;
@@ -4230,18 +4246,16 @@ impl<'a> ParseContext<'a> {
                     .token_mode
                     .is_some()
                     .then(|| Box::new(self.checkpoint()));
-                if let Some(fragment) = self.expression(child, depth) {
+                let mut fragment = self.expression(child, depth);
+                if fragment.is_some() {
                     self.finish_classic_candidate(checkpoint, true);
-                    selected[index] = true;
-                    if self.append_fragment(
-                        &mut result,
-                        fragment,
-                        self.span(child_start),
-                        owner_start,
-                        &mut collection,
-                    ) {
-                        Self::anchor_non_ordered(&mut collection, children, &selected, child);
-                    }
+                    self.append_non_ordered(
+                        &mut state,
+                        children,
+                        index,
+                        child_start,
+                        &mut fragment,
+                    );
                     found = true;
                     break;
                 }
@@ -4256,8 +4270,43 @@ impl<'a> ParseContext<'a> {
                 return None;
             }
         }
-        self.finish_native_collection(&mut result, collection, move |_| owner_start);
-        Some(result)
+        self.finish_non_ordered(&mut state)
+    }
+
+    // Keep collection moves outside the recursive frame, as for repetition.
+    #[inline(never)]
+    fn append_non_ordered(
+        &mut self,
+        state: &mut NonOrdered,
+        children: &[Expr],
+        index: usize,
+        child_start: usize,
+        fragment: &mut Option<Fragment>,
+    ) {
+        state.selected[index] = true;
+        if self.append_fragment(
+            &mut state.result,
+            fragment.take().expect("successful non-ordered candidate"),
+            self.span(child_start),
+            state.owner_start,
+            &mut state.collection,
+        ) {
+            Self::anchor_non_ordered(
+                &mut state.collection,
+                children,
+                &state.selected,
+                &children[index],
+            );
+        }
+    }
+
+    #[inline(never)]
+    fn finish_non_ordered(&mut self, state: &mut NonOrdered) -> Option<Fragment> {
+        let owner_start = state.owner_start;
+        self.finish_native_collection(&mut state.result, state.collection.take(), move |_| {
+            owner_start
+        });
+        Some(std::mem::take(&mut state.result))
     }
 
     fn expression_inner(&mut self, expression: &Expr, _depth: usize) -> Option<Fragment> {
@@ -8253,6 +8302,14 @@ struct TerminatorFrame {
     checkpoint: Checkpoint,
     policy: MatchCursorPolicy,
     mode: Option<token::ParseMode>,
+}
+
+/// Non-ordered collection state retained while a candidate recurses.
+struct NonOrdered {
+    selected: Vec<bool>,
+    result: Fragment,
+    collection: Option<Box<token::NativeCollection>>,
+    owner_start: usize,
 }
 
 /// Ordinary repetition between body attempts (see `expression_repeat`).

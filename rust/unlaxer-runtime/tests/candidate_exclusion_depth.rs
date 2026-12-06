@@ -23,6 +23,7 @@ thread_local! {
 fn wrap(shape: &str, child: Expr) -> Expr {
     match shape {
         "optional" | "unreached" => child.optional(),
+        "longest" => Expr::longest_choice([child, Expr::literal("b")]),
         "choice" | "nested" => Expr::choice([child, Expr::literal("b")]),
         "sequence" => Expr::sequence([child]),
         "nullable" => Expr::sequence([Expr::literal("x").optional(), child]),
@@ -131,6 +132,22 @@ fn cells() -> Vec<(String, &'static str)> {
     // At the boundary, exclusion must not skip the `"x"` the parser would reach at 1024.
     add("nullable", 1023, &ALL_DIAGNOSTICS, &ALL_MEMO, "ok");
     add("nullable", 1024, &ALL_DIAGNOSTICS, &ALL_MEMO, RESOURCE);
+    // Java DeepGrammarParityTest consumes the same graph/input/resource-position cases.
+    for line in include_str!("../../../conformance/deep-grammar/cases.tsv").lines() {
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        let fields: Vec<_> = line.split('\t').collect();
+        assert_eq!(fields[2], "a");
+        assert_eq!(fields[3], "0");
+        add(
+            fields[0],
+            fields[1].parse().unwrap(),
+            &ALL_DIAGNOSTICS,
+            &ALL_MEMO,
+            RESOURCE,
+        );
+    }
     cells
 }
 
@@ -164,7 +181,7 @@ fn deep_grammars_reach_the_resource_guard_in_fresh_processes() {
         observed += 1;
     }
     // (3 depths x 10 shapes + 2 boundary) x 3 diagnostics x 2 memo x 3 modes, plus 3 x 3.
-    assert_eq!(observed, 32 * 18 + 9);
+    assert_eq!(observed, 32 * 18 + 9 + 18 * 18);
 }
 
 #[test]
@@ -207,7 +224,12 @@ fn candidate_exclusion_depth_child() {
                     std::mem::forget(tree);
                     "CELL ok".to_owned()
                 }
-                Err(error) => format!("CELL err={}", error.expected.join("|")),
+                Err(error) => {
+                    if error.expected == ["expression nesting below 1024"] {
+                        assert_eq!(error.offset, 0);
+                    }
+                    format!("CELL err={}", error.expected.join("|"))
+                }
             };
             std::mem::forget(grammar);
             INNER.with(|inner| std::mem::forget(inner.borrow_mut().take()));

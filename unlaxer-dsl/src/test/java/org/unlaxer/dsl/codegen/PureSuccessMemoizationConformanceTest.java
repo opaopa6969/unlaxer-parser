@@ -826,13 +826,23 @@ public class PureSuccessMemoizationConformanceTest {
             try (var stdin = process.getOutputStream()) {
                 stdin.write(input.getBytes(StandardCharsets.UTF_8));
             }
-            assertTrue("timeout: " + command, process.waitFor(60, TimeUnit.SECONDS));
+            // A fresh native target compiles dependencies as well as the generator.
+            // Match the CLI conformance build budget; execution keeps its 60s limit.
+            boolean building = command.size() > 1
+                    && command.get(0).equals("cargo")
+                    && command.get(1).equals("build");
+            int seconds = building ? 180 : 60;
+            assertTrue("timeout: " + command, process.waitFor(seconds, TimeUnit.SECONDS));
             String result = Files.readString(log);
             if (success) assertEquals(result, 0, process.exitValue());
             else assertNotEquals(result, 0, process.exitValue());
             return result;
         } finally {
-            if (process.isAlive()) process.destroyForcibly();
+            if (process.isAlive()) {
+                process.descendants().toList().forEach(ProcessHandle::destroyForcibly);
+                process.destroyForcibly();
+                process.waitFor(10, TimeUnit.SECONDS);
+            }
         }
     }
 }
