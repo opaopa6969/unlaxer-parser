@@ -39,6 +39,18 @@ choice/interleave の選択状態を復元する。通常の成功・rollback �
 回帰テスト: `ParseDepthLimitTest`、`JavaParseDepthLimitTest`、
 `RustUbnfFrontendConformanceTest`、`RustPortabilityConformanceTest`。
 
+## LongestChoice の候補試行回数（#1029）
+
+`LongestChoice` と `UniqueLongestChoice` は、外側の parser 呼び出し 1 回につき
+候補の試行と勝者の再実行を合わせて既定で 65,536 回まで許す。各候補を呼び出す
+直前に数え、試行の rollback でも回数は戻らない。呼び出す文法に応じて
+`ParseOptions.withLongestChoiceAttemptLimit(int)` に正の上限を指定できる。
+次の試行が上限を超える場合は `ParseLimitException` を返し、`code()` は
+`ULX-PARSE-LONGEST-CHOICE-ATTEMPT-LIMIT`、`offset()` は試行前のコードポイント位置となる。
+深さ上限と同じく、登録状態・両カーソル・公開トークンを直前の外側の呼び出し開始時に戻す。
+候補内の処理時間や外部 callback の所要時間はこの回数上限の対象外。
+共通入力での選択順と資源境界は [回帰用 corpus](../conformance/nested-longest-choice/README.md) を参照。
+
 ## UBNF の入れ子の上限（#740 / #741 / #754）
 
 UBNF 文法そのものの入れ子は、frontend の構文解析と、生成時の解析で制限される。

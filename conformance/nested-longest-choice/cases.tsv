@@ -3,6 +3,8 @@ winner	1	😀文	ok	ok	2	2	😀文
 tie	8	😀文	ok	ok	2	2	😀文
 winner	18	😀文	work	ok	2	2	😀文
 tie	20	😀文	work	ok	2	2	😀文
+winner	1023	😀文	work	ok	2	2	😀文
+winner	1024	😀文	depth	depth	0	0	-
 fallback	18	😀文	ok	ok	2	2	😀文
 fallback	20	😀文	ok	ok	2	2	😀文
 fallback	512	😀文	ok	ok	2	2	😀文

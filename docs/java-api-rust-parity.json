@@ -1029,7 +1029,7 @@
     },
     "parse-options-diagnostics": {
       "status": "uncorroborated",
-      "reason": "ParseOptions の Diagnostics 設定、DETAILED の最遠失敗・期待候補・rule stack、COMMIT/LABEL の RaisedFailure、深さ上限の ParseLimitException は、Rust の ParseOptions/Diagnostics・ParseError・RaisedFailure・RuleStack と既存共通 corpus（rule-stack、prior-matched-diagnostics、resource-abort）で部分的に比較される。ParseFailureDiagnostics の TrialRecord/ParseStackElement/ExpectedHintCandidate の全項目、DiagnosticFormatter の文字列、DiagnosticsSafety/DiagnosticsAgnostic の再実行可否判定は全API共通検証がない。",
+      "reason": "ParseOptions の Diagnostics 設定、DETAILED の最遠失敗・期待候補・rule stack、COMMIT/LABEL の RaisedFailure、深さ上限の ParseLimitException は、Rust の ParseOptions/Diagnostics・ParseError・RaisedFailure・RuleStack と既存共通 corpus（rule-stack、prior-matched-diagnostics、resource-abort）で部分的に比較される。ParseFailureDiagnostics の TrialRecord/ParseStackElement/ExpectedHintCandidate の全項目、DiagnosticFormatter の文字列、DiagnosticsSafety/DiagnosticsAgnostic の再実行可否判定は全API共通検証がない。 Java の LongestChoice の候補試行上限は ParseOptions で指定できる（#1029）。Rust の全入力入口は勝者を保持するため、同じ文法でも Java の上限に達する形を受理する。Classic の work は #1030 で追跡する。",
       "route": "`ParseOptions { diagnostics: Diagnostics::Detailed, .. }`、`ParseResult` の失敗 `ParseError`、`RaisedFailure`、`rule_stack::RuleStack`。Java の型 graph を辿る DiagnosticsSafety は custom parser の明示宣言へ移す。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6", "anchor": "public final class ParseOptions"},
@@ -1049,12 +1049,15 @@
         "rust/unlaxer-runtime/tests/prior_matched_diagnostics.rs",
         "rust/unlaxer-runtime/tests/diagnostics_policy.rs",
         "unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java",
-        "rust/unlaxer-runtime/tests/resource_publication.rs"
+        "rust/unlaxer-runtime/tests/resource_publication.rs",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NestedLongestChoiceTest.java",
+        "rust/unlaxer-runtime/tests/nested_longest_work.rs"
       ],
       "fixtures": [
         "conformance/rule-stack/cases.tsv",
         "conformance/prior-matched-diagnostics/cases.tsv",
-        "conformance/resource-abort/cases.tsv"
+        "conformance/resource-abort/cases.tsv",
+        "conformance/nested-longest-choice/cases.tsv"
       ],
       "issues": [
         856
