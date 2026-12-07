@@ -196,3 +196,9 @@ close removes only that host, preserving other formulas' shared dependency
 diagnostics. Invalid/stale project bindings are rejected and logged. See
 `docs/language-query-forwarding.md` for the immutable Project contract and the
 real-javac Java/Rust lifecycle oracle.
+
+## Catalog の自動接続
+
+開発版の生成サーバーは `@catalog` の context と対象 capture から completion/hover を選ぶ（#1058）。
+明示 provider が優先し、元 UTF-16 range を返す。設定・衝突・失敗の契約と共通 stdio fixture は
+[catalog metadata](catalog-metadata.md) を参照。

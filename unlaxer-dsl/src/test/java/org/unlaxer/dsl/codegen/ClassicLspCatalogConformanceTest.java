@@ -123,7 +123,7 @@ public class ClassicLspCatalogConformanceTest {
                 std::process::exit(status);
             }
             """);
-        Path output = project.resolve("build");
+        Path output = Path.of(System.getenv().getOrDefault("CARGO_TARGET_DIR", project.resolve("build").toString()));
         run(List.of("cargo", "build", "--quiet", "--offline", "--target-dir", output.toString(),
             "--manifest-path", project.resolve("Cargo.toml").toString()));
         for (String host : List.of("native", "java")) {
