@@ -12,11 +12,11 @@ UBNFMapper.parseWithSource は全入力と mapper 値検査も要求するため
 | 欄 | 固定 Java の情報源・変換 | native frontend の現状 / 今回の扱い |
 |---|---|---|
 | code / severity / source | ULX-PARSE-001 / Error / unlaxer | 既存値は同じ。これだけで完全一致とはしない |
-| schemaVersion / kind / data.code | publishDiagnostics が 1 / syntax / ULX-PARSE-001 を組立てる | 根とgrammarヘッダーは同じdataを組立てる。本文のdataは#1048 |
-| offset / range / line / character | failed frame の最遠 CP、部分成功なら consumed との最大。UTF-16 へ変換し、range は1 CP、CRLFを分断しない | native span は最初のエラーの byte/CP 範囲。根とgrammarヘッダーは専用経路で一致。本文を最遠へ位置置換せず#1048 |
-| consumedLength / totalLength | root の成功 token 全文の UTF-16 長。root 失敗は0、複数 grammar の部分成功は成功 prefix。total は String.length | native は全入力成功か最初のエラーのみ。LSP失敗時だけ完了 grammar prefix を再認識し hover の消費長を得る。根とgrammarヘッダーのsyntax dataは同じ。本文のdataは#1048、hoverの一般化は#1050 |
-| expectedTokens / expectedHints / expectedParsers | 最遠で失敗した各 frame の子を深さ2まで展開し TerminalSymbol の hint を収集。innermost terminal も追加。各配列を distinct/sorted/limit(20) | 通常frontendは単一期待のみ。ヘッダーは専用recognizerで試行を再現し、本文は#1048。文字列から推測しない |
-| deepestMatchedRule | trial recording がなければ最遠失敗 stack の最深 parser class 名 | ヘッダーはUBNFFile/GrammarDecl/Identifierに写像し、最遠frameのclass名を再現する。Annotation/RuleBody等は#1048 |
+| schemaVersion / kind / data.code | publishDiagnostics が 1 / syntax / ULX-PARSE-001 を組立てる | #1048の失敗時graph replayで根・ヘッダー・本文のdataを組立てる |
+| offset / range / line / character | failed frame の最遠 CP、部分成功なら consumed との最大。UTF-16 へ変換し、range は1 CP、CRLFを分断しない | 通常frontendの最初のerror spanは維持。LSP失敗時の別経路で本文も最遠試行を再現する（#1048） |
+| consumedLength / totalLength | root の成功 token 全文の UTF-16 長。root 失敗は0、複数 grammar の部分成功は成功 prefix。total は String.length | LSP失敗時のgraph replayから成功prefixのUTF-16消費長を得る。本文dataも対応（#1048）。mapper値失敗・資源上限を含むhoverの一般化は#1050 |
+| expectedTokens / expectedHints / expectedParsers | 最遠で失敗した各 frame の子を深さ2まで展開し TerminalSymbol の hint を収集。innermost terminal も追加。各配列を distinct/sorted/limit(20) | 通常frontendは単一期待のみ。LSP専用graph replayで本文まで試行を再現する（#1048）。文字列から推測しない |
+| deepestMatchedRule | trial recording がなければ最遠失敗 stack の最深 parser class 名 | UBNFFile/GrammarDecl/Identifierに加えAnnotation/RuleBody等のgraphも再現し、最遠frameのclass名を返す（#1048） |
 | ruleStack / ruleStackOmitted / relatedInformation | GrammarRule の失敗で最遠に達した stack（frame数最大、同数は先着）。成功 prefix の残入力 stack は別 API。offset一致時だけ公開し frame 開始を CP→UTF16 変換 | bootstrap UBNF parser は GrammarRule 非実装のため参照の通常syntaxでは欄自体が不在。存在しない stack を空配列として捏造しない。native 一般 runtime の stack はこの frontend とは別 |
 | fallback hover | Ext は base DocumentState の consumedLength を表示。editor snapshot の成功/失敗とは別 | 最初の frontend error offset を表示していた。失敗時の prefix 再認識へ分離 |
 | module/package | 個別 import の失敗は宣言 range で順に集約。URI変換/最終link失敗は文書先頭で説明prefix付き。既存 resolver が lock/hash/依存/境界を検証 | 個別解決は既存 Resolver を継続使用。最終link/URIのLSP envelopeを合わせる。import先のsyntax本文は#1049で継続 |
@@ -25,13 +25,13 @@ rule の写像は `UBNFFileParser → UBNFFile`、`GrammarDeclParser → Grammar
 `AnnotationParser → Annotation`、`RuleBodyParser → RuleBody` として ubnf.ubnf に合わせる。
 根のkeyword失敗の最深 terminal は `WordParser` で、これは Java が data に返す class 名を保つ。
 ただし grammar を1つも消費せず、入力全体が trivia で末尾が改行のない `//` コメントの場合は、
-CPPComment の LineTerminator が EOF で失敗するため、最深は `WildCardCharacterParser`、期待集合は改行3種を含む7個になる。
+CPPComment の LineTerminator が試す EndOfSourceParser 内部の否定検査で wildcard の失敗も記録するため、最深は `WildCardCharacterParser`、期待集合は改行3種を含む7個になる。
 syntax 診断の range と data.line/character は DocumentSnapshot の規則（CR・LF・CRLF をそれぞれ1改行）で数え、
 LF だけを数える module 回復 range とは別に扱う。
 
-この棚卸しはsyntax全JSON一致の達成を意味しない。期待集合と失敗stackの再現には、
-Java combinator の投機的失敗も再現する専用recognizerが必要で、通常frontendへの計測追加は
-#197 の凍結と正常系コスト維持に反するため採用しない。
+#1048はJava combinatorの投機的失敗をLSP専用graphで再現する。
+mapper値失敗・資源上限とimport先本文は#1049/#1050に残り、この棚卸しだけで親を完了扱いにしない。
+通常frontendへの計測追加は#197の凍結と正常系コスト維持に反するため採用しない。
 
 追跡: #864、親 #111。Java 参照 revision は `465b434eb7b1321bc5450600401869fde7a18e13`（#888 / #896 merge 後）。第一段の基準は `b96a9c07`。
 生成した言語の LSP と、ここで扱う `.ubnf` 文法作者向け LSP は別のサーバーである。
@@ -806,3 +806,8 @@ replay接続除去・候補展開深さ1・上限19・同深度後着への4 mut
 深さ1024では不完全な診断を返さず、2 MiB stackで安全に打ち切る。
 この資源失敗時の文書状態とmapper値失敗のhoverは #1050、import先本文は #1049、
 全体の残差と監査は #894/#1024および親issueで継続する。
+
+追加33ケースの実stdio区間はJDK21で0.249秒、JDK17で0.475秒。
+JDK17は同一Java sourceを `--release 17` で再コンパイルし、構造照合と147件の実stdioを
+JUnit 2件・failure/error/skip 0で実行した。packaged VSIXの両backendにも同じ独立fixtureから
+mapping・未終端quote・非BMP不正文字の3件を送り、表示message/severity/source/rangeと修復を検査する。

@@ -1,4 +1,4 @@
-"""#894/#1024: full root/header/module JSON; body syntax remains explicitly pending.
+"""#894/#1024/#1048: root/header/body/module JSON and explicit hover-only gaps.
 
 The oracle is authored from the fixed Java source, never from observed replies.
 Only URI/path substitution and LF/CRLF coordinate conversion are mechanical.
