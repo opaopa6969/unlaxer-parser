@@ -5865,7 +5865,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -5877,7 +5877,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -5923,7 +5923,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -5935,7 +5935,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6066,7 +6066,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6078,7 +6078,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6126,7 +6126,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6138,7 +6138,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6190,7 +6190,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6202,7 +6202,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6250,7 +6250,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6262,7 +6262,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6310,7 +6310,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6322,7 +6322,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6370,7 +6370,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6382,7 +6382,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6434,7 +6434,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6446,7 +6446,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6500,7 +6500,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6512,7 +6512,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6560,7 +6560,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6572,7 +6572,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6616,7 +6616,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6628,7 +6628,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6674,7 +6674,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6686,7 +6686,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6736,7 +6736,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6748,7 +6748,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6938,7 +6938,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6950,7 +6950,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -9560,14 +9560,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 73 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 73 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -10070,14 +10070,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -10108,14 +10108,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -10146,14 +10146,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -19865,7 +19865,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -19891,7 +19891,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -19952,7 +19952,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -19978,7 +19978,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 72 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -65150,7 +65150,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "fafc324ec3cfb183d6e484d141c744e8350e6af58e5f582062eb2f80a064e9d1"
+          "9930af009c92115ed2a660b706e465c25f8d486ee3fbc45a86bbfd836f667998"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65179,6 +65179,10 @@
         "runtime/src/provider_protocol.rs": [
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
+        ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
         ],
         "runtime/src/rule_names.rs": [
           33188,
@@ -65471,7 +65475,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "fafc324ec3cfb183d6e484d141c744e8350e6af58e5f582062eb2f80a064e9d1"
+          "9930af009c92115ed2a660b706e465c25f8d486ee3fbc45a86bbfd836f667998"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65500,6 +65504,10 @@
         "runtime/src/provider_protocol.rs": [
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
+        ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
         ],
         "runtime/src/rule_names.rs": [
           33188,
@@ -65787,7 +65795,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "fafc324ec3cfb183d6e484d141c744e8350e6af58e5f582062eb2f80a064e9d1"
+          "9930af009c92115ed2a660b706e465c25f8d486ee3fbc45a86bbfd836f667998"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65816,6 +65824,10 @@
         "runtime/src/provider_protocol.rs": [
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
+        ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
         ],
         "runtime/src/rule_names.rs": [
           33188,
@@ -66108,7 +66120,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "fafc324ec3cfb183d6e484d141c744e8350e6af58e5f582062eb2f80a064e9d1"
+          "9930af009c92115ed2a660b706e465c25f8d486ee3fbc45a86bbfd836f667998"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66137,6 +66149,10 @@
         "runtime/src/provider_protocol.rs": [
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
+        ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
         ],
         "runtime/src/rule_names.rs": [
           33188,
@@ -66485,7 +66501,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "fafc324ec3cfb183d6e484d141c744e8350e6af58e5f582062eb2f80a064e9d1"
+          "9930af009c92115ed2a660b706e465c25f8d486ee3fbc45a86bbfd836f667998"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66514,6 +66530,10 @@
         "runtime/src/provider_protocol.rs": [
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
+        ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
         ],
         "runtime/src/rule_names.rs": [
           33188,
@@ -66806,7 +66826,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "fafc324ec3cfb183d6e484d141c744e8350e6af58e5f582062eb2f80a064e9d1"
+          "9930af009c92115ed2a660b706e465c25f8d486ee3fbc45a86bbfd836f667998"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66835,6 +66855,10 @@
         "runtime/src/provider_protocol.rs": [
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
+        ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
         ],
         "runtime/src/rule_names.rs": [
           33188,
