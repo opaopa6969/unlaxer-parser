@@ -135,7 +135,7 @@ fn definitions(tokens: &[crate::lexer::Token]) -> HashSet<String> {
         let Some(open) = tokens.get(i + 1) else {
             continue;
         };
-        if open.kind != Kind::Symbol('(') || open.span.byte_start != token.span.byte_end {
+        if open.kind != Kind::Symbol('(') || open.span.codepoint_start != token.span.codepoint_end {
             continue;
         }
         let mut j = i + 2;

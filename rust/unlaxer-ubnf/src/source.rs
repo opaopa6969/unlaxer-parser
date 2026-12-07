@@ -195,21 +195,39 @@ impl<'a> SourceRef<'a> {
         }
     }
 
-    pub(crate) fn quoted_source(self, span: crate::Span) -> Option<std::borrow::Cow<'a, str>> {
+    pub(crate) fn len(self) -> usize {
         match self {
-            Self::Scalar(text) => text
-                .get(span.byte_start..span.byte_end)
-                .map(std::borrow::Cow::Borrowed),
-            Self::Units(units) => {
-                let mut offsets = self.points().map(SourcePoint::utf16_len);
-                let start: usize = offsets.by_ref().take(span.codepoint_start).sum();
-                let len: usize = offsets
-                    .take(span.codepoint_end - span.codepoint_start)
-                    .sum();
-                String::from_utf16(units.get(start..start + len)?)
-                    .ok()
-                    .map(std::borrow::Cow::Owned)
-            }
+            Self::Scalar(text) => text.len(),
+            Self::Units(units) => units.len(),
+        }
+    }
+
+    pub(crate) fn width(self, point: char) -> usize {
+        match self {
+            Self::Scalar(_) => point.len_utf8(),
+            Self::Units(_) => point.len_utf16(),
+        }
+    }
+
+    pub(crate) fn starts_with_ascii(self, start: usize, prefix: &str) -> bool {
+        match self {
+            Self::Scalar(text) => text[start..].starts_with(prefix),
+            Self::Units(units) => units
+                .get(start..start + prefix.len())
+                .is_some_and(|slice| slice.iter().copied().eq(prefix.bytes().map(u16::from))),
+        }
+    }
+
+    pub(crate) fn scalar_slice(
+        self,
+        start: usize,
+        end: usize,
+    ) -> Option<std::borrow::Cow<'a, str>> {
+        match self {
+            Self::Scalar(text) => text.get(start..end).map(std::borrow::Cow::Borrowed),
+            Self::Units(units) => String::from_utf16(units.get(start..end)?)
+                .ok()
+                .map(std::borrow::Cow::Owned),
         }
     }
 }

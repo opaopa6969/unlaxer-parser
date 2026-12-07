@@ -114,3 +114,33 @@ fn non_scalar_literals_and_non_comment_surrogates_are_not_silently_replaced() {
         assert_eq!(diagnostic.column, prefix.len() + 1);
     }
 }
+
+#[test]
+fn shared_trivia_rules_use_original_codepoint_boundaries() {
+    for row in include_str!("../../../spec-corpus/package-source-utf16/trivia.tsv").lines() {
+        if row.starts_with('#') {
+            continue;
+        }
+        let mut fields = row.splitn(3, '\t');
+        let accepted = fields.next().unwrap() == "ok";
+        let name = fields.next().unwrap();
+        let grammar = fields.next().unwrap();
+        let units: Vec<u16> = "//"
+            .encode_utf16()
+            .chain([0xd800, 0x61, 0xdc00, 0xd83d, 0xde00])
+            .chain("\r\n".encode_utf16())
+            .chain(grammar.encode_utf16())
+            .collect();
+        let result = unlaxer_ubnf::parse_source(SourceText::from_utf16(units));
+        assert_eq!(result.is_ok(), accepted, "{name}: {result:?}");
+        if let Ok(snapshot) = result {
+            let decl = &snapshot.ast().grammars[0];
+            assert_eq!(decl.span.codepoint_start, 8, "{name}");
+            assert_eq!(
+                snapshot.slice(decl.span).unwrap().as_str(),
+                Some(grammar),
+                "{name}"
+            );
+        }
+    }
+}

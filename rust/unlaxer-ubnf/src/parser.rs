@@ -154,10 +154,11 @@ impl Parser<'_> {
     }
     fn class_quoted(&mut self) -> Result<String> {
         let span = self.current().span;
+        let storage = self.current().storage.clone();
         self.quoted()?;
         let quoted = self
             .source
-            .quoted_source(span)
+            .scalar_slice(storage.start, storage.end)
             .expect("scalar quoted token");
         let result = crate::codepoint_escapes::decode(&quoted);
         Ok(self.value(span, result))
@@ -190,11 +191,11 @@ impl Parser<'_> {
         let mut value = self.identifier()?;
         let mut contiguous = true;
         while self.is('.') {
-            if !contiguous || self.previous().byte_end != self.current().span.byte_start {
+            if !contiguous || self.previous().codepoint_end != self.current().span.codepoint_start {
                 return Err(self.error("namespace prefix must be contiguous"));
             }
             self.pos += 1;
-            contiguous = self.previous().byte_end == self.current().span.byte_start;
+            contiguous = self.previous().codepoint_end == self.current().span.codepoint_start;
             value.push('.');
             value.push_str(&self.identifier()?);
         }
@@ -616,7 +617,7 @@ impl Parser<'_> {
     }
     /// True when the current token is '(' immediately after the previous token.
     fn adjacent_open(&self) -> bool {
-        self.is('(') && self.previous().byte_end == self.current().span.byte_start
+        self.is('(') && self.previous().codepoint_end == self.current().span.codepoint_start
     }
     fn rule(&mut self) -> Result<(RuleDecl, Option<Vec<crate::params::Param>>)> {
         let start = self.current().span;
@@ -680,7 +681,7 @@ impl Parser<'_> {
         // Java's annotation keywords are single words (`@leftAssoc`, `@mapping(`), while its
         // catch-all is `'@' IDENTIFIER` with ordinary trivia between: `@ leftAssoc` and an
         // argument keyword without its `(` are Simple annotations there (#715).
-        let spaced = self.current().span.byte_start != self.previous().byte_end;
+        let spaced = self.current().span.codepoint_start != self.previous().codepoint_end;
         let name = self.identifier()?;
         let bare = !self.is('(')
             && matches!(
@@ -1192,7 +1193,8 @@ impl Parser<'_> {
                 "CAPTURE" | "SAME_AS" | "CAPTURE_SCOPE" | "COMMIT" | "LABEL" | "CATCH" | "ERROR"
             ))
             && self.tokens.get(self.pos + 1).is_some_and(|t| {
-                t.kind == Kind::Symbol('(') && self.current().span.byte_end == t.span.byte_start
+                t.kind == Kind::Symbol('(')
+                    && self.current().span.codepoint_end == t.span.codepoint_start
             })
     }
 
@@ -1241,7 +1243,8 @@ impl Parser<'_> {
         matches!(&self.current().kind, Kind::Identifier(name)
             if matches!(name.as_str(), "CAPTURE" | "SAME_AS" | "CAPTURE_SCOPE" | "COMMIT" | "LABEL" | "CATCH"))
             && self.tokens.get(self.pos + 1).is_some_and(|t| {
-                t.kind == Kind::Symbol('(') && self.current().span.byte_end == t.span.byte_start
+                t.kind == Kind::Symbol('(')
+                    && self.current().span.codepoint_end == t.span.codepoint_start
             })
     }
 

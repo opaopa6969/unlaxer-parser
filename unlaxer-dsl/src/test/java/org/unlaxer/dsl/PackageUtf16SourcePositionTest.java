@@ -2,6 +2,7 @@ package org.unlaxer.dsl;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,11 +61,30 @@ public class PackageUtf16SourcePositionTest {
             String source = comment + "\r\n" + grammarText;
             var snapshot = org.unlaxer.dsl.bootstrap.UBNFMapper.parseWithSource(source);
             assertEquals(fields[0], source, snapshot.source());
-            var grammar = snapshot.ast().grammars().getFirst();
+            var grammar = snapshot.ast().grammars().get(0);
             var span = snapshot.spanOf(grammar).orElseThrow();
             assertEquals(fields[0], hex(fields[2]).length + 4, span.start());
             assertEquals(fields[0], hex(fields[2]).length + 4 + grammarText.length(), span.end());
             assertEquals(fields[0], grammarText, snapshot.sourceOf(grammar).orElseThrow());
+        }
+    }
+
+    @Test
+    public void sharedTriviaRulesUseOriginalCodepointBoundaries() throws Exception {
+        for (String row : Files.readAllLines(Path.of("../spec-corpus/package-source-utf16/trivia.tsv"))) {
+            if (row.startsWith("#")) continue;
+            String[] fields = row.split("\t", 3);
+            String source = "//" + new String(new char[] {0xd800, 0x61, 0xdc00, 0xd83d, 0xde00})
+                + "\r\n" + fields[2];
+            if (fields[0].equals("ok")) {
+                var snapshot = org.unlaxer.dsl.bootstrap.UBNFMapper.parseWithSource(source);
+                var grammar = snapshot.ast().grammars().get(0);
+                assertEquals(fields[1], 8, snapshot.spanOf(grammar).orElseThrow().start());
+                assertEquals(fields[1], fields[2], snapshot.sourceOf(grammar).orElseThrow());
+            } else {
+                assertThrows(fields[1], IllegalArgumentException.class,
+                    () -> org.unlaxer.dsl.bootstrap.UBNFMapper.parseWithSource(source));
+            }
         }
     }
 

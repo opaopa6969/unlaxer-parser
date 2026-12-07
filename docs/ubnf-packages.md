@@ -1439,14 +1439,15 @@ Java の SourceReader / FileSystemPort と受理集合は変更しない。
 package 本文・frontend の追加入口・AST 文字列値・source snapshot・出力境界に限定する。
 
 共通 fixture `spec-corpus/package-source-utf16/positions.tsv` の units・CP・元位置を
-Java と Rust で検証する。これは source 表現の基盤検証であり、frontend、AST、
-stdio wire、CLI 生成出力への接続や #959 全体の完了を意味しない。
+Java と Rust で検証する。`trivia.tsv` は元の非 scalar 本文で名前空間の空白と
+annotation の境界を検証する。
 Java 内部の単独サロゲートと stdio encoder の `?` 出力は別の境界として扱う。
 
 `parse_source(SourceText)` の追加入口では、元の UTF-16 CP を直接字句解析する。
 line comment の単独 unit はその場で trivia として読み飛ばし、snapshot の source に保持する。
 この入口の非 scalar source に対する `Span.byte_*` は使用不能値 `usize::MAX` とし、
-元の CP offset と `LosslessSourceSnapshot::slice` を使う。通常の `parse(&str)` は
+元の CP offset と `LosslessSourceSnapshot::slice` を使う。字句の隣接判定は両入力とも
+CP 境界を使う。通常の `parse(&str)` は
 借用 UTF-8 のまま処理し、既存の byte offset を維持する。
 現段階では非 scalar literal を明示拒否する。一般 AST 文字列値の lossless 化と
 module loader / CLI / LSP の切替は未完了であり、既存 package 経路の受理集合はまだ拡張しない。
