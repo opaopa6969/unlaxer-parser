@@ -46,7 +46,7 @@ def run_syntax_status(clients, directory):
     assert len(fixture['rootFailures']) == 14 and len(fixture['hoverOnly']) == 9
     assert len(fixture['modules']) == 30
     assert len(fixture['headerFailures']) == 29
-    assert len(fixture['bodyFailures']) == 33
+    assert len(fixture['bodyFailures']) == 39
     config = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/configuration.json').read_text())
     evidence = []
     for host, client in zip(('java', 'rust'), clients):
@@ -66,7 +66,7 @@ def run_syntax_status(clients, directory):
                          if case in fixture['headerFailures'] else 'root-full-json-and-hover'})
         if case in fixture['bodyFailures']:
             body_elapsed += time.monotonic() - started
-    print(f'#1048 本文33ケース: {body_elapsed:.3f} 秒', flush=True)
+    print(f'#1048 本文39ケース: {body_elapsed:.3f} 秒', flush=True)
     for case in fixture['hoverOnly']:
         uri = (directory / (case['id'] + '.ubnf')).as_uri()
         for client in clients:

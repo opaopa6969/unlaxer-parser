@@ -5453,6 +5453,600 @@
           }
         }
       ]
+    },
+    {
+      "id": "body-parameter-state-missing-arg-lf",
+      "source": "// 😀\ngrammar Body {\n F(x,y) ::= x; @root Entry ::= F('a', ); }",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 36
+            },
+            "end": {
+              "line": 2,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 57,
+            "line": 2,
+            "character": 36,
+            "consumedLength": 0,
+            "totalLength": 63,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
+    },
+    {
+      "id": "body-parameter-state-valid-mapper-prefix-lf",
+      "source": "// 😀\ngrammar Body {\n F(x,y) ::= x; @root Entry ::= F('a', 'b'); } !",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 36
+            },
+            "end": {
+              "line": 2,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 57,
+            "line": 2,
+            "character": 36,
+            "consumedLength": 0,
+            "totalLength": 68,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
+    },
+    {
+      "id": "body-parameter-state-missing-arg-crlf",
+      "source": "// 😀\r\ngrammar Body {\r\n F(x,y) ::= x; @root Entry ::= F('a', ); }",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 36
+            },
+            "end": {
+              "line": 2,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 59,
+            "line": 2,
+            "character": 36,
+            "consumedLength": 0,
+            "totalLength": 65,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
+    },
+    {
+      "id": "body-parameter-state-valid-mapper-prefix-crlf",
+      "source": "// 😀\r\ngrammar Body {\r\n F(x,y) ::= x; @root Entry ::= F('a', 'b'); } !",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 36
+            },
+            "end": {
+              "line": 2,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 59,
+            "line": 2,
+            "character": 36,
+            "consumedLength": 0,
+            "totalLength": 70,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
+    },
+    {
+      "id": "body-parameter-state-missing-arg-cr",
+      "source": "// 😀\rgrammar Body {\r F(x,y) ::= x; @root Entry ::= F('a', ); }",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 36
+            },
+            "end": {
+              "line": 2,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 57,
+            "line": 2,
+            "character": 36,
+            "consumedLength": 0,
+            "totalLength": 63,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
+    },
+    {
+      "id": "body-parameter-state-valid-mapper-prefix-cr",
+      "source": "// 😀\rgrammar Body {\r F(x,y) ::= x; @root Entry ::= F('a', 'b'); } !",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 36
+            },
+            "end": {
+              "line": 2,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 57,
+            "line": 2,
+            "character": 36,
+            "consumedLength": 0,
+            "totalLength": 68,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     }
   ]
 }

@@ -290,8 +290,8 @@ Java の生成 `liveSession` と Java-host/native Rust の生成 `serve_live_std
 ヘッダーに限定していた失敗時 replay を、Java bootstrap の全364 parserノードへ拡張した。
 通常frontendの最初のerrorを置換せず、LSP専用経路で代替試行・rollback・反復・否定・quote/commentを追う。
 Javaの構造から出力した固定graphは実測応答やfixtureから生成せず、必須Javaテストで構造の一致を検査する。
-parameterized宣言の事前走査とlexical bodyのsyntax-only認識も含む。
-本文33ケースを既存の実stdio suiteへ追加し、全147ケースで診断の全JSONを比較する
+parameterized宣言は認識するが、基底LSPと同様にmapper用の事前走査状態は設定しない。lexical bodyのsyntax-only認識も含む。
+本文39ケースを既存の実stdio suiteへ追加し、全153ケースで診断の全JSONを比較する
 （既存のhover-only 9ケースは診断全体の証拠に数えない）。
 深さ1024の打切りは未完了のprovenanceを返さず、2 MiB stackでabortしないことを検査する。
 Java資源失敗時の文書状態・mapper値失敗時の成功状態は #1050、import先本文は #1049、

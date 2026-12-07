@@ -787,14 +787,16 @@ Chainのrollback、Choiceの先着、反復の終端失敗、Notの成功時の�
 commentの終端試行を再現する。候補は失敗parserから深さ2まで展開し、innermost terminalを加え、
 空欄除去・重複除去・整列・上限20を適用する。同位置の最深frameを選び、同深度なら先着を保つ。
 匿名classの空名を候補に加えない。bootstrapにはGrammarRuleがないためstack欄・relatedInformationは不在。
-parameterized ruleの事前走査は文字列/commentを除外しgrammarごとに名前を分離する。
+基底LSPのParseContextはmapper用のPARAMETERIZED_SYNTAX状態を設定しない。
+そのためparameterized宣言があっても呼出しは通常の参照とgroupとして認識し、複数引数のcommaで失敗する。
+mapper状態を混入してより先へ進む誤りを6件の独立fixtureで検出する。
 lexical bodyは構文だけを認識し、CHAR_RANGE等の値検証でsyntax成功を取り消さない。
 
-独立した本文33ケースを `syntax-status.json` の `bodyFailures` に追加した。
+独立した本文39ケースを `syntax-status.json` の `bodyFailures` に追加した。
 不完全mapping/FQN/group/引用符、EOFコメント、parameterized call、複数grammarの成功prefix、
 不正文字、LF/CR/CRLF、非BMPのUTF-16位置を全JSONで比較する。
 本文先頭・group先頭では20を超える候補が出るため、実stdioでも切捨てを検査する。
-既存114件を保持し全147件へ拡張した。hover-only 9件はsyntax全JSONの証拠に数えない。
+既存114件を保持し全153件へ拡張した。hover-only 9件はsyntax全JSONの証拠に数えない。
 探索用に9文法の611個のprefixも両実serverへ送りsyntax診断の差がないことを確認したが、
 これは独立oracleの代替にはしない。意味診断の差1件は #893 の対象。
 
@@ -802,12 +804,12 @@ lexical bodyは構文だけを認識し、CHAR_RANGE等の値検証でsyntax成�
 中央値（ms）はmaster `[0.624, 0.744, 0.684, 0.713, 0.677]`、変更版
 `[0.633, 0.753, 0.702, 0.701, 0.687]`。最大差約2.6%であり、大きな退行は観測していない。
 性能改善の主張や #197 のfreeze解除はしない。
-replay接続除去・候補展開深さ1・上限19・同深度後着への4 mutationはすべて実stdio suiteで検出した。
+replay接続除去・候補展開深さ1・上限19・同深度後着の4 mutationに加え、mapper状態を使う誤りも実stdio suiteで検出する。
 深さ1024では不完全な診断を返さず、2 MiB stackで安全に打ち切る。
 この資源失敗時の文書状態とmapper値失敗のhoverは #1050、import先本文は #1049、
 全体の残差と監査は #894/#1024および親issueで継続する。
 
-追加33ケースの実stdio区間はJDK21で0.249秒、JDK17で0.475秒。
-JDK17は同一Java sourceを `--release 17` で再コンパイルし、構造照合と147件の実stdioを
+追加39ケースの実stdio区間はJDK21で0.630秒、JDK17で0.842秒。
+JDK17は同一Java sourceを `--release 17` で再コンパイルし、構造照合と153件の実stdioを
 JUnit 2件・failure/error/skip 0で実行した。packaged VSIXの両backendにも同じ独立fixtureから
 mapping・未終端quote・非BMP不正文字の3件を送り、表示message/severity/source/rangeと修復を検査する。

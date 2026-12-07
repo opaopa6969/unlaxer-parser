@@ -1,6 +1,6 @@
 //! Bootstrap parser-graph replay. The graph records structure, not wire replies.
 //! Kept separate from the native frontend and from editor AST authorization.
-use super::{diagnostic, parameters, text};
+use super::{diagnostic, text};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -72,7 +72,6 @@ struct Replay<'a> {
     at: usize,
     stack: Vec<usize>,
     failure: Failure,
-    regions: Vec<parameters::Region<'a>>,
 }
 
 impl Replay<'_> {
@@ -231,16 +230,10 @@ impl Replay<'_> {
                     false
                 }
             }
-            // Stateful/custom leaves require their own acceptance model. Until
-            // implemented, fail closed instead of silently treating them as EOF.
-            "parameterized" => {
-                if let Some(end) = parameters::name_end(self.source, self.at, &self.regions) {
-                    self.at = end;
-                    true
-                } else {
-                    false
-                }
-            }
+            // Base LSP doParse creates a fresh ParseContext without the mapper's
+            // PARAMETERIZED_SYNTAX state. Calls therefore remain a reference plus
+            // a group, even when the file declares a parameterized rule.
+            "parameterized" => false,
             "lexical" => {
                 if let Some(end) = super::lexical::end(self.source, self.at).filter(|_| !invert) {
                     self.at = end;
@@ -265,7 +258,6 @@ pub(super) fn replay(source: &str) -> Option<super::Replay> {
         at: 0,
         stack: vec![],
         failure: Failure::default(),
-        regions: parameters::scan(source),
     };
     let success = r.run(0, false)?;
     let consumed = if success { r.at } else { 0 };
