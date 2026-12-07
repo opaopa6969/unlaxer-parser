@@ -295,7 +295,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17", "anchor": "public abstract class SuggestableParser extends AbstractTokenParser implements TerminalSymbol"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6", "anchor": "public class Suggest"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16", "anchor": "public class SuggestsCollectorParser extends ContainerParser<Suggests>"},
-        {"location": "rust/unlaxer-lsp/src/lib.rs#L981", "anchor": "pub fn editor_completions<T>("}
+        {"location": "rust/unlaxer-lsp/src/lib.rs#L1043", "anchor": "pub fn editor_completions<T>("}
       ],
       "tests": [],
       "fixtures": [],
