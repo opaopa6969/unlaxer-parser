@@ -15,7 +15,8 @@ import org.unlaxer.parser.Parser;
  * advances the active cursor farthest wins; equal lengths retain declaration order.  Since a
  * {@link org.unlaxer.context.TransactionalState} only supplies rollback (not a forward-state
  * snapshot), the winning alternative is evaluated once more and only that evaluation commits.
- * The per-parse attempt limit covers both trials and replays, including nested longest choices.
+ * The attempt limit counts trials and replays per choice instance and start offset within one
+ * outermost parser call, so exponential re-evaluation of nested longest choices is bounded.
  */
 public interface LongestChoiceInterface extends ChoiceInterface {
 
@@ -47,7 +48,7 @@ public interface LongestChoiceInterface extends ChoiceInterface {
             }
 
             for (Parser parser : children) {
-                parseContext.countLongestChoiceAttempt(tokenKind);
+                parseContext.countLongestChoiceAttempt(this, start, tokenKind);
                 parseContext.begin(this);
                 Parsed parsed = parser.parse(parseContext, tokenKind, invertMatch);
                 if (parsed.isSucceeded()) {
@@ -93,7 +94,7 @@ public interface LongestChoiceInterface extends ChoiceInterface {
                 return Parsed.FAILED;
             }
 
-            parseContext.countLongestChoiceAttempt(tokenKind);
+            parseContext.countLongestChoiceAttempt(this, start, tokenKind);
             parseContext.begin(this);
             Parsed replayed = winner.parse(parseContext, tokenKind, invertMatch);
             if (replayed.isSucceeded()) {

@@ -72,7 +72,8 @@ public class NestedLongestChoiceTest {
                         assertEquals(row, 0, context.getMatchedPosition().value());
                         assertTrue(row, context.getCurrent().getTokens().isEmpty());
                         assertFalse(row, context.getChosen(root).isPresent());
-                        if (work) assertEquals(row, options.longestChoiceAttemptLimit(), attempts.get());
+                        // The innermost choice reaches the per-offset budget; outer choices add their own.
+                        if (work) assertTrue(row, attempts.get() >= options.longestChoiceAttemptLimit());
                     }
                 }
             }
@@ -123,6 +124,37 @@ public class NestedLongestChoiceTest {
                         assertEquals(5, context.position());
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    public void budgetIsPerChoiceAndStartOffsetNotPerDocument() {
+        for (var diagnostics : ParseOptions.Diagnostics.values()) {
+            var options = ParseOptions.DEFAULT.withLongestChoiceAttemptLimit(3).withDiagnostics(diagnostics);
+            WordParser a = new WordParser("😀");
+            var each = new LongestChoice(a, new WordParser("文"));
+            var document = new OneOrMore(each);
+            String input = "😀".repeat(40);
+            try (var context = ParseContext.withOptions(StringSource.createRootSource(input), options)) {
+                // 40 offsets x 3 attempts and a final failing iteration exceed any per-document budget of 3.
+                assertTrue(diagnostics.toString(), document.parse(context).isSucceeded());
+                assertEquals(40, context.position());
+            }
+            var nested = new LongestChoice(new LongestChoice(a, new WordParser("文")), new WordParser("x"));
+            try (var context = ParseContext.withOptions(StringSource.createRootSource("😀"), options)) {
+                // The inner choice is entered by the trial and again by the replay at offset 0: 6 > 3.
+                var failure = assertThrows(ParseLimitException.class, () -> nested.parse(context));
+                assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE, failure.code());
+                assertEquals(3, failure.limit());
+                assertEquals(0, failure.offset());
+                assertEquals(0, context.position());
+                assertTrue(context.getCurrent().getTokens().isEmpty());
+            }
+            try (var context = ParseContext.withOptions(StringSource.createRootSource("😀"),
+                    options.withLongestChoiceAttemptLimit(6))) {
+                assertTrue(nested.parse(context).isSucceeded());
+                assertEquals(1, context.position());
             }
         }
     }

@@ -22,7 +22,7 @@ public final class ParseOptions {
     DETAILED_ON_FAILURE
   }
 
-  /** Candidate trials and winner replays allowed in one outermost parser call. */
+  /** Trials and winner replays of one longest choice at one start offset in an outermost parser call. */
   public static final int DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT = 65_536;
   public static final ParseOptions DEFAULT = new ParseOptions(Memoization.OFF);
 
@@ -60,7 +60,7 @@ public final class ParseOptions {
     return longestChoiceAttemptLimit;
   }
 
-  /** Sets a positive limit on actual longest-choice child invocations, including winner replays. */
+  /** Sets a positive per-choice, per-offset limit on longest-choice child invocations, including replays. */
   public ParseOptions withLongestChoiceAttemptLimit(int limit) {
     if (limit <= 0) throw new IllegalArgumentException("longest choice attempt limit must be positive");
     return limit == longestChoiceAttemptLimit ? this : new ParseOptions(memoization, diagnostics, limit);

@@ -41,8 +41,10 @@ choice/interleave の選択状態を復元する。通常の成功・rollback �
 
 ## LongestChoice の候補試行回数（#1029）
 
-`LongestChoice` と `UniqueLongestChoice` は、外側の parser 呼び出し 1 回につき
-候補の試行と勝者の再実行を合わせて既定で 65,536 回まで許す。各候補を呼び出す
+`LongestChoice` と `UniqueLongestChoice` は、外側の parser 呼び出し 1 回の中で、
+同じ choice を同じ開始位置で評価するときの候補の試行と勝者の再実行を合わせて既定で 65,536 回まで許す。
+入れ子の勝者の再実行は内側の choice を同じ位置で指数回評価するので、この予算で止まる。
+文書の多くの位置で choice を使う線形な文法は、位置ごとに数えるため入力長で失敗しない。各候補を呼び出す
 直前に数え、試行の rollback でも回数は戻らない。呼び出す文法に応じて
 `ParseOptions.withLongestChoiceAttemptLimit(int)` に正の上限を指定できる。
 次の試行が上限を超える場合は `ParseLimitException` を返し、`code()` は
