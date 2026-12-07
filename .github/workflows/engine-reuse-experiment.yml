@@ -54,4 +54,5 @@ jobs:
             target/engine-reuse/proof-*.tsv
             target/engine-reuse/capability-*.tsv
             target/engine-reuse/driver.tsv
+            target/engine-reuse/driver-java.tsv
           if-no-files-found: error
