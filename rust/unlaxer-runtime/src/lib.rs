@@ -251,6 +251,9 @@ pub enum Expr {
         child: Box<Expr>,
         positive: bool,
     },
+    /// Java `Not(child)`: a negative assertion whose child runs match-only with the inherited
+    /// Classic inversion (#853). [`Expr::not_ahead`] is Java `PegLookahead`, which resets it.
+    JavaNot(Box<Expr>),
     Any,
     Eof,
     Empty,
@@ -558,6 +561,10 @@ impl Expr {
             child: Box::new(self),
             positive: false,
         }
+    }
+    /// Java `Not(child)`, see [`Expr::JavaNot`].
+    pub fn java_not(self) -> Self {
+        Self::JavaNot(Box::new(self))
     }
     /// Cut with the default message, see [`Expr::Commit`].
     pub fn commit(self) -> Self {
@@ -3940,7 +3947,9 @@ impl<'a> ParseContext<'a> {
             Expr::JavaTerminatedRepeat { .. } => {
                 self.expression_terminated_repeat(expression, depth)
             }
-            Expr::Lookahead { .. } => self.expression_lookahead(expression, depth),
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
+                self.expression_lookahead(expression, depth)
+            }
             Expr::Capture(_, _) | Expr::OwnedCapture(_, _) => {
                 self.expression_capture(expression, depth)
             }
@@ -4162,6 +4171,7 @@ impl<'a> ParseContext<'a> {
                                 | Expr::JavaEmpty
                                 | Expr::Eof
                                 | Expr::Lookahead { .. }
+                                | Expr::JavaNot(_)
                         ))
                 {
                     self.fail_at(
@@ -4553,7 +4563,9 @@ impl<'a> ParseContext<'a> {
             | Expr::ZeroMatch(_) => {
                 unreachable!("recursive expression dispatched by expression")
             }
-            Expr::Lookahead { .. } => unreachable!("recursive expression dispatched by expression"),
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
+                unreachable!("recursive expression dispatched by expression")
+            }
             Expr::CaseInsensitive(word) => {
                 let mut input = self.input[self.position..].chars();
                 let mut bytes = 0;
@@ -5455,8 +5467,13 @@ impl<'a> ParseContext<'a> {
 
     #[inline(never)]
     fn expression_lookahead(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
+        let (child, positive, java_not) = match expression {
+            Expr::Lookahead { child, positive } => (child, positive, false),
+            Expr::JavaNot(child) => (child, &false, true),
+            _ => unreachable!("recursive expression dispatched by variant"),
+        };
         match expression {
-            Expr::Lookahead { child, positive } => {
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
                 let checkpoint = self.checkpoint();
                 let farthest = self.farthest;
                 let rule_speculation = self.begin_rule_speculation();
@@ -5464,8 +5481,17 @@ impl<'a> ParseContext<'a> {
                 let expected = self.expected.clone();
                 let diagnostic_frames = self.diagnostic_frames.clone();
                 let previous = self.token_mode;
-                if previous.is_some() {
-                    self.token_mode = Some(token::ParseMode::default());
+                if let Some(mode) = previous {
+                    // Java `Not` parses its child match-only with the inherited inversion;
+                    // `PegLookahead` parses it consumed and not inverted.
+                    self.token_mode = Some(if java_not {
+                        token::ParseMode {
+                            kind: token::TokenKind::MatchOnly,
+                            invert: mode.invert,
+                        }
+                    } else {
+                        token::ParseMode::default()
+                    });
                 }
                 let previous_hint = self.number_negative_hint;
                 self.number_negative_hint |=
@@ -6629,6 +6655,7 @@ fn deferred_diagnostics_visit(expression: &Expr) -> Visit<'_> {
         | Expr::Repeat { child, .. }
         | Expr::JavaRepeat { child, .. }
         | Expr::Lookahead { child, .. }
+        | Expr::JavaNot(child)
         | Expr::RuleEffects { child, .. }
         | Expr::CaptureEquality { child, .. }
         | Expr::NamePredicate { child, .. }
@@ -6772,6 +6799,7 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
             | Expr::Repeat { child, .. }
             | Expr::JavaRepeat { child, .. }
             | Expr::Lookahead { child, .. }
+            | Expr::JavaNot(child)
             | Expr::RuleEffects { child, .. }
             | Expr::CaptureEquality { child, .. }
             | Expr::NamePredicate { child, .. }
@@ -6925,6 +6953,7 @@ fn memo_safety_visit<'e>(
         | Expr::Repeat { child, .. }
         | Expr::JavaRepeat { child, .. }
         | Expr::Lookahead { child, .. }
+        | Expr::JavaNot(child)
         | Expr::RuleEffects { child, .. }
         | Expr::TriviaScope { child, .. }
         | Expr::LexicalTriviaScope { child, .. }
@@ -8424,6 +8453,7 @@ fn java_collector_label(expression: &Expr) -> Option<&'static str> {
         Expr::JavaLookahead {
             positive: false, ..
         } => Some("Not"),
+        Expr::JavaNot(_) => Some("Not"),
         Expr::Lookahead { .. } => Some("PegLookahead"),
         _ => None,
     })
@@ -8538,6 +8568,7 @@ fn requires_classic_mode<'a>(expression: &'a Expr, rules: &'a [Rule]) -> bool {
             | Expr::Repeat { child, .. }
             | Expr::JavaRepeat { child, .. }
             | Expr::Lookahead { child, .. }
+            | Expr::JavaNot(child)
             | Expr::RuleEffects { child, .. }
             | Expr::CaptureEquality { child, .. }
             | Expr::NamePredicate { child, .. }

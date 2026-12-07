@@ -507,7 +507,7 @@ impl ParseContext<'_> {
                 start,
                 self.position,
             ),
-            Expr::JavaLookahead { .. } | Expr::Lookahead { .. } => return,
+            Expr::JavaLookahead { .. } | Expr::Lookahead { .. } | Expr::JavaNot(_) => return,
             Expr::Number | Expr::Identifier | Expr::Quoted(_) => return,
             Expr::CodeStart
             | Expr::CodeEnd
