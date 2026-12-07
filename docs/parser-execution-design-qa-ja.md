@@ -240,7 +240,9 @@ Java側facadeの未実装範囲を明記する。片側の試作を共通APIの�
 
 2026-10-12 の [固定文法による隔離評価](engine-reuse-experiment-ja.md)では、既存 ubnfc と
 明示 adapter の再利用を4経路で検証した。固定 profile の正確性は確認できたが、
-production 採用は証拠不足という結論であり、Java lean facade・既定engine・性能凍結は変更していない。
+production 採用は証拠不足という結論であり、既定engine・性能凍結は変更していない。
+#1059 で Java にも同じ隔離 driver（`Driver.java`）を置き、Rust driver と同じ fixture・故障注入で全行の一致を検査する。
+製品入口へは導入しない判断を [評価文書](engine-reuse-experiment-ja.md#製品入口への導入判断10592026-12-07) に記録した。
 
 ### Java / Rustで検証する観測
 

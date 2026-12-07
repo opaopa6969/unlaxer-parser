@@ -53,7 +53,7 @@ def compile_probes(private):
         generated = OUT/('classic-java' if name == 'Classic' else 'ubnfc-java')
         run(java_command('javac') + ['-cp', cp+os.pathsep+str(classes), '-d', classes,
              *sorted(generated.rglob('*.java')), EX/'Canonical.java', EX/(name+'Probe.java')])
-    run(java_command('javac') + ['-d', classes, EX/'Policy.java'])
+    run(java_command('javac') + ['-d', classes, EX/'Policy.java', EX/'Driver.java'])
     run(rust('rustc', '--edition=2021', '-A', 'warnings', '--crate-name=unlaxer_runtime',
              '--crate-type=rlib', ROOT/'rust/unlaxer-runtime/src/lib.rs', '-o', OUT/'libunlaxer_runtime.rlib'))
     for name in ['classic']+(['ubnfc'] if private else []):
@@ -130,12 +130,17 @@ def correctness(commands):
     return len(expected_rows)
 
 
-def driver_checks(commands, grammar):
+def drivers():
+    # The same isolated driver in both languages (#1059): equal arguments, routing and output lines.
+    return {'rust': [OUT/'driver'], 'java': java_command('java') + ['-cp', OUT/'classes', 'Driver']}
+
+
+def driver_checks(commands, grammar, driver):
     rows=[]
     source=OUT/'driver-input.txt'; expected_file=OUT/'expected.txt'
     def execute(name, text, lean, rich, purity='PURE', deadline=5000, limit=4096):
         source.write_bytes(text.encode()); expected_file.write_text(oracle(text)+'\n')
-        actual=run([OUT/'driver',source,grammar,'snapshot-1',purity,lean,rich,expected_file,deadline,limit],timeout=35).strip('\n')
+        actual=run([*driver,source,grammar,'snapshot-1',purity,lean,rich,expected_file,deadline,limit],timeout=35).strip('\n')
         rows.append(name+'\t'+actual)
         return actual
     # Native failure routing and native AST projection, not mocked engines.
@@ -200,16 +205,15 @@ print('x'*70000 if OVERSIZED else BODY)
             raise AssertionError(f'wrong execution count: {name} {calls}')
         if purity=='UNKNOWN' and calls!=['accept']:raise AssertionError('callback/provider was replayed')
     source.write_text('p<a><b>[]!'); expected_file.write_bytes(b'x'*65537)
-    actual=run([OUT/'driver',source,grammar,'snapshot-1','PURE',good,good,expected_file,5000,4096]).strip('\n')
+    actual=run([*driver,source,grammar,'snapshot-1','PURE',good,good,expected_file,5000,4096]).strip('\n')
     if actual!='ERROR\t0\tORACLE_LIMIT':raise AssertionError(actual)
     rows.append('oracle-limit\t'+actual)
     expected_file.write_text(accepted+'\n')
     for name,deadline,limit in [('invalid-deadline','no',4096),('negative-limit',5000,-1),('overflow-limit',5000,'9'*30)]:
-        result=subprocess.run(list(map(str,[OUT/'driver',source,grammar,'snapshot-1','PURE',good,good,expected_file,deadline,limit])),capture_output=True,text=True)
-        if result.returncode!=2 or 'panicked' in result.stderr:raise AssertionError(name+result.stderr)
+        result=subprocess.run(list(map(str,[*driver,source,grammar,'snapshot-1','PURE',good,good,expected_file,deadline,limit])),capture_output=True,text=True)
+        if result.returncode!=2 or 'panicked' in result.stderr or 'Exception' in result.stderr:raise AssertionError(name+result.stderr)
         rows.append(name+'\tARGUMENT_ERROR\t2')
-    (OUT/'driver.tsv').write_text('\n'.join(rows)+'\n')
-    return len(rows)
+    return rows
 
 
 def main():
@@ -225,7 +229,12 @@ def main():
     commands=compile_probes(private)
     counts=contract_checks();counts['inputs']=correctness(commands)
     grammar=hashlib.sha256((FIX/'Reuse.ubnf').read_bytes()).hexdigest()
-    counts['driver']=driver_checks(commands,grammar)
+    results={language:driver_checks(commands,grammar,command) for language,command in drivers().items()}
+    for language,rows in results.items():
+        (OUT/('driver.tsv' if language=='rust' else f'driver-{language}.tsv')).write_text('\n'.join(rows)+'\n')
+    if results['java']!=results['rust']:
+        raise AssertionError('Java and Rust drivers differ:\n'+'\n'.join(f'{r}\n  java: {j}' for r,j in zip(results['rust'],results['java']) if r!=j))
+    counts['driver']=len(results['rust']); counts['driver_java']=len(results['java'])
     record=dict(classic=CLASSIC_PIN if private else run(['git','rev-parse','HEAD']).strip(), ubnfc=UBNFC_PIN if private else None,
                 grammar_sha256=grammar, adapter_revision='engine-reuse-435-v1',
                 adapter_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(EX.iterdir()) if p.suffix in ['.java','.rs','.py']},
