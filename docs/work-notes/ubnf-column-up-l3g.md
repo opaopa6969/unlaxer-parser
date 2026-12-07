@@ -1,0 +1,28 @@
+# UBNF frontend・package/import 再開記録
+
+2026-12-07、基点 `ce26e97915faa65c706c0f90aad7e9769be71bba`。
+
+## 確認した状態
+
+- #111 の「Java / Rust の残作業を進める6列」（コメント 7446259321）を確認。
+- #911 は CLOSED（2026-12-06）。#959、#1065、#1069 は OPEN。
+- open PR は確認時点で #1079（別列）のみ。#959 の未 merge PR はない。
+- `git ls-remote origin 'banto/*'` に前任の #959 実装ブランチは見つからない。
+- p52 の `up-l3.kpYM/repo` は #911 の commit `b25d8c05`、`up-l3d.nen0/repo` は上記基点。後者には未追跡の `rust/target` があるため触れない。
+
+## #959 の変更境界
+
+- `rust/unlaxer-generator/src/packages/text.rs` の `Text` は Scalar / Units で JSON の UTF-16 を保持するが package 内部専用。
+- `packages.rs` の `Resolver::read_with_errors` は非 scalar 本文を明示拒否し、公開 `read` は String を返す。
+- `unlaxer-ubnf` の parser は `&str`、AST literal/import/setting は String、span は UTF-8 byte と CP。単なる reader の拒否撤去では成立しない。
+- 必要なのは、非 scalar 本文・AST 値・source snapshot の lossless な経路。U+FFFD、疑問符、私用文字による代理解析は禁止。
+- Java の SourceReader/FileSystemPort と受理集合を維持し、Java の内部 UTF-16 と stdio encoder の wire 置換を区別する。
+- 共通比較は entry/unused/import、literal 使用有無、line/block comment、上位/下位/壊れた組/正常組、元位置を含む。
+- 両 stdio、Java-host/native/Java flag CLI、deps resolve **および inspect**、raw cache/lock、部分生成物、既存 snapshot 有無を検証する。
+- JDK17/21、Rust1.85、mutation、CI opt-in skip 0、追加時間の測定が必要。frontend 変更後は RustUbnfFrontendConformanceTest を rustConformance=true で実行する。
+
+## 順序と共有ファイル
+
+#959 の source 契約を確定してから #1065 の provenance を拡張する。#1069 の自己ホストは列2の回復 mapper 契約と整合させる。台帳・生成文書・README・workflow・opt-in 契約は merge 直前に最新 master を取り込んで更新する。未実装条件を残して close しない。
+
+この記録は調査 checkpoint であり、実装・検証の完了を示さない。
