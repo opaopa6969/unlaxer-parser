@@ -26,3 +26,13 @@
 #959 の source 契約を確定してから #1065 の provenance を拡張する。#1069 の自己ホストは列2の回復 mapper 契約と整合させる。台帳・生成文書・README・workflow・opt-in 契約は merge 直前に最新 master を取り込んで更新する。未実装条件を残して close しない。
 
 この記録は調査 checkpoint であり、実装・検証の完了を示さない。
+
+## source 基盤の checkpoint
+
+- `unlaxer-ubnf::source` に SourceText / SourcePoint / SourcePosition を追加。正常 UTF-16 pair と単独 unit を区別し、CP・UTF-16・CRLF の元位置と lossless slice を提供。
+- `Resolver::read_source` を追加。既存 read の非 scalar 拒否は維持。package 本文、raw cache/lock 不変を共通 units fixture で検証。
+- `positions.tsv` を Java の String API と Rust の source API で照合。
+- Maven: PackageUtf16SourcePositionTest と RustUbnfFrontendConformanceTest、合計6 tests、failure/error/skip 0（JDK21、stable Rust）。
+- Rust: utf16_source 1 test 成功、generator の package source reader test 成功。
+- 未完了: lossless frontend/AST/snapshot 接続、CLI/inspect/stdio、JDK17/Rust1.85/mutation/CI、#1065、#1069。これだけで PR merge / issue close しない。
+- ビルド出力は `$BANTO_WORK/target`。Maven の各 module target はその配下への symlink。ログは `$BANTO_WORK/utf16-maven.log` と `utf16-reader.log`。
