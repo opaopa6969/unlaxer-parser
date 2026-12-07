@@ -1418,3 +1418,27 @@ CLI と stdio の network fixture は loopback listener への接続が0であ�
 JDK17/21 は C.UTF-8 で比較し、JVM のパス変換制約・生 bytes 名・C ロケールの表示は
 #991 / #966 の恒久差として引き続き区別する。Java 製品コード、公開済み3.3.0、
 parser ホットパス（#197）、依存 crate と CI の2 shard / self-hosted 設定は変更しない。
+
+### UTF-16 本文の source 契約（#959、接続作業中）
+
+Rust の `unlaxer_ubnf::source::SourceText` は通常入力を UTF-8 の `Scalar`、
+単独サロゲートを含む入力を元の UTF-16 units の `Units` として保持する。
+`SourcePoint` は Unicode scalar と単独サロゲートを区別し、正常なペアだけを
+1 CP として読む。これは Java `String.codePoints` / `offsetByCodePoints` と同じ境界である。
+U+FFFD・`?`・私用文字・NUL は元の文字として保持し、代理文字には使わない。
+
+`SourcePosition` は元の CP と UTF-16 offset、および CRLF を1改行とした
+1始まりの行・CP列を持つ。`slice` の引数は CP 境界であり、正常なペアを途中で分割しない。
+非 scalar 本文には UTF-8 byte offset が存在しないため、既存 `Span.byte_*` と
+同一視しない。source ID と複数ファイルへの位置伝播は #1065 の範囲である。
+
+package resolver の `read_source` は元の本文をこの型で返す。既存の `read` は
+scalar 専用の互換入口として、非 scalar 本文の明示拒否を維持する。
+Java の SourceReader / FileSystemPort と受理集合は変更しない。
+通常の `parse(&str)` と runtime parser の入力も変更せず、変更範囲を
+package 本文・frontend の追加入口・AST 文字列値・source snapshot・出力境界に限定する。
+
+共通 fixture `spec-corpus/package-source-utf16/positions.tsv` の units・CP・元位置を
+Java と Rust で検証する。これは source 表現の基盤検証であり、frontend、AST、
+stdio wire、CLI 生成出力への接続や #959 全体の完了を意味しない。
+Java 内部の単独サロゲートと stdio encoder の `?` 出力は別の境界として扱う。

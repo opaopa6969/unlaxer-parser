@@ -1,0 +1,55 @@
+package org.unlaxer.dsl;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import org.junit.Test;
+
+/** Independent JDK oracle for the source units consumed by the Rust frontend. */
+public class PackageUtf16SourcePositionTest {
+    @Test
+    public void sharedCodepointsAndOriginalPositions() throws Exception {
+        Path fixture = Path.of("../spec-corpus/package-source-utf16/positions.tsv");
+        for (String row : Files.readAllLines(fixture)) {
+            if (row.startsWith("#")) continue;
+            String[] fields = row.split("\t");
+            int[] units = hex(fields[1]);
+            char[] chars = new char[units.length];
+            for (int i = 0; i < chars.length; i++) chars[i] = (char) units[i];
+            String source = new String(chars);
+            int[] points = hex(fields[2]);
+            assertArrayEquals(fields[0], points, source.codePoints().toArray());
+            String[] boundaries = fields[3].split(" ");
+            assertEquals(fields[0], points.length + 1, boundaries.length);
+            int line = 1;
+            int column = 1;
+            for (int cp = 0; cp <= points.length; cp++) {
+                int offset = source.offsetByCodePoints(0, cp);
+                assertEquals(fields[0] + " CP=" + cp,
+                    boundaries[cp], offset + ":" + line + ":" + column);
+                for (int end = cp; end <= points.length; end++) {
+                    int endOffset = source.offsetByCodePoints(0, end);
+                    assertArrayEquals(fields[0], Arrays.copyOfRange(chars, offset, endOffset),
+                        source.substring(offset, endOffset).toCharArray());
+                }
+                if (cp < points.length) {
+                    int point = source.codePointAt(offset);
+                    if (point == '\r' || (point == '\n' && (cp == 0 || points[cp - 1] != '\r'))) {
+                        line++;
+                        column = 1;
+                    } else if (point != '\n' || cp == 0 || points[cp - 1] != '\r') {
+                        column++;
+                    }
+                }
+            }
+        }
+    }
+
+    private static int[] hex(String field) {
+        if (field.equals("-")) return new int[0];
+        return Arrays.stream(field.trim().split(" +")).mapToInt(s -> Integer.parseInt(s, 16)).toArray();
+    }
+}

@@ -6,6 +6,7 @@ mod lexer;
 pub mod lexical;
 mod params;
 mod parser;
+pub mod source;
 pub use ast::*;
 pub use params::{MAX_EXPANDED_ELEMENTS, MAX_EXPANDED_NESTING};
 
