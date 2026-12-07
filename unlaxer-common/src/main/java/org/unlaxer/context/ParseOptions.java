@@ -22,8 +22,12 @@ public final class ParseOptions {
     DETAILED_ON_FAILURE
   }
 
-  /** Trials and winner replays of one longest choice at one start offset in an outermost parser call. */
-  public static final int DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT = 65_536;
+  /**
+   * Trials and winner replays of one longest choice at one start offset in an outermost parser call.
+   * 2^20 keeps the nested shapes accepted before #1029 (18 winner levels: 393,216 at the innermost
+   * choice; the 12-level unique-longest corpus: 126,720) and still stops 20 or more levels.
+   */
+  public static final int DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT = 1 << 20;
   public static final ParseOptions DEFAULT = new ParseOptions(Memoization.OFF);
 
   private final Memoization memoization;

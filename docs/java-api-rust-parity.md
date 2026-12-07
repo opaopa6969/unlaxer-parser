@@ -935,8 +935,8 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`context.ParseFailureDiagnostics.TrialRecord`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L15) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
 | [`context.ParseLimitException`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseLimitException.java#L7) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
 | [`context.ParseOptions`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseOptions#defaults()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L43) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseOptions#withMemoization(Memoization)`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L47) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
+| [`context.ParseOptions#defaults()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L47) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.ParseOptions#withMemoization(Memoization)`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L51) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
 | [`context.ParseOptions.Diagnostics`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L8) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
 | [`context.ParserContextPrinter`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserContextPrinter.java#L11) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`context.ParserContextPrinter#get(ParseContext,OutputLevel)`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserContextPrinter.java#L13) | static | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
