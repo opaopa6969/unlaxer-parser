@@ -829,19 +829,22 @@
       "issues": []
     },
     "recovery": {
-      "status": "uncorroborated",
-      "reason": "SyncPointRecoveryParser と Rust Recovery は sync/auto/skip、CST marker・state rollbackに既存共通 corpus がある。RecoveryDiagnostic.from(Token/Context) の全公開抽出入口と任意手書きchildの設定網羅は残る。",
-      "route": "`expr.recover(mode, [\";\"], \"message\")`、`Tree.recoveries` / `ParseContext::recoveries`、UBNF `@recovery`。",
+      "status": "verified",
+      "reason": "SyncPointRecoveryParser と Rust `Expr::recover(mode, tokens, message)` は sync/before-sync/skip の進み方、CST marker、state rollback が既存共通 corpus（spec-corpus/recovery/corpus.json、生成 parser 経由）で一致し、RecoveryConformanceTest は Java `RecoveryDiagnostic.from(ParseContext)` / `from(Token)` を Rust `ParseContext::recoveries()` / `Tree::recoveries()` と比べる。#854 で手書きの全公開 constructor（同期 token だけ・Name 付き・Mode 指定）と `withMessage`、3 Mode、空・重複 token の拒否、外側 Chain の失敗での rollback を conformance/recovery-handwritten/cases.tsv（7 構築×5 token 集合×9 入力、非BMP・CRLF・空入力を含む）で両版から照合し、Java では成功時に from(ParseContext) と from(Token) の一致も確かめる。Java の既定 message（syntax error: skipped to sync point）は Rust では明示の引数、Java が constructor で拒否する token 集合は Rust では回復なしの解析失敗になる。",
+      "route": "`expr.recover(RecoveryMode::Sync | BeforeSync | Skip, [\";\"], \"message\")`、`ParseContext::recoveries()` / `Tree::recoveries()`、UBNF `@recovery`。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L525", "anchor": "pub fn recover("},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L4897", "anchor": "fn recover_after_failure("},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11", "anchor": "public record RecoveryDiagnostic(int start, int end, String message)"}
       ],
       "tests": [
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java",
-        "rust/unlaxer-runtime/tests/recovery.rs"
+        "rust/unlaxer-runtime/tests/recovery.rs",
+        "rust/unlaxer-runtime/tests/recovery_handwritten.rs",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/HandwrittenRecoveryParityTest.java",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java"
       ],
       "fixtures": [
+        "conformance/recovery-handwritten/cases.tsv",
         "spec-corpus/recovery/corpus.json"
       ],
       "issues": [
@@ -850,8 +853,8 @@
       "followup_group": "context"
     },
     "context-results": {
-      "status": "uncorroborated",
-      "reason": "ParseContext/TransactionElement/Parsed/Token/TokenList/ParserCursor は Rust context/ParseResult/Fragment/Tree/Span として利用できる。既存の両cursor・所有state・portable metadataの共通 corpusはあるが、Java stopped/失敗結果、全static factory、抽出・走査・listener・raw Object metadataまで全API同値とは扱わない。 ParseContext が実装する Transaction/ParseContextBase/ParserContextScopeTree の default method、ParseContextEffector、TransactionMetrics、TypedToken/TokenEffecterWithMatcher も含む。chosen parser/ordered parsers の保存は selected-choice/selected-order 行で別に追跡する。",
+      "status": "verified",
+      "reason": "Parsed（succeeded/stopped/failed）・ParserCursor・Token・Token.empty・TokenKind（4種と反転）・TokenList・TransactionElement・ParseContext と withOptions・ParseContextBase・ParserContextScopeTree・Transaction と追加 commit action・TransactionalState・MutationAwareTransactionalState は、Rust の `ParseContext`（parse/parse_classic/parse_with_token_mode/transaction、position/matched_position、state・scope）、`ParseResult`/`ParseMatch`、`Tree` と token metadata として使える。共通 corpus で次を両版から照合する: 4 token kind×反転の両 cursor（character-recipes）、stopped を含む状態と両 cursor（suggest/stops.tsv、Rust は Suggestion::Stopped）、幅0の token と container（error-container）、transaction と commit action による記録の rollback（selected-choice。Java ChoiceCommitAction は AdditionalPreCommitAction）、token の portable metadata と単語の CST（token-metadata）、scope の入れ子（scopes.rs）。Java の object graph の走査 helper・診断の内部 record・thread-local など Rust に同じ形のない入口は別評価 context-java-hooks（言語固有）に分ける。",
       "route": "`ParseContext::parse/parse_classic/transaction`、`position()/matched_position()`、`state/with_scope`、`Tree` と token metadata。任意外部副作用は登録state以外rollback対象にならない。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L2465", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"},
@@ -862,11 +865,23 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31", "anchor": "public interface Transaction extends TransactionListenerContainer , ParseContextBase"}
       ],
       "tests": [
-        "unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java",
+        "rust/unlaxer-runtime/tests/character_recipes.rs",
+        "rust/unlaxer-runtime/tests/error_container.rs",
+        "rust/unlaxer-runtime/tests/scopes.rs",
+        "rust/unlaxer-runtime/tests/selected_choice.rs",
+        "rust/unlaxer-runtime/tests/suggest.rs",
         "rust/unlaxer-runtime/tests/token_metadata.rs",
-        "rust/unlaxer-runtime/tests/scopes.rs"
+        "unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/ErrorContainerParityTest.java",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/SuggestParityTest.java",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/posix/CharacterRecipeParityTest.java"
       ],
       "fixtures": [
+        "conformance/character-recipes/cases.tsv",
+        "conformance/error-container/cases.tsv",
+        "conformance/selected-choice/cases.tsv",
+        "conformance/suggest/stops.tsv",
         "conformance/token-metadata/metadata.tsv",
         "conformance/token-metadata/words.tsv"
       ],
@@ -892,17 +907,23 @@
       "issues": []
     },
     "error-container": {
-      "status": "uncorroborated",
-      "reason": "ErrorMessageParser.expected は失敗hint、通常constructorは成功する空token Container（token source は入力上の幅0 view、#1006）。Rust Error は失敗であり通常constructorの代替ではない。Container.getRangedContents は Java classでtokenを探す。",
-      "route": "失敗hintは `Expr::Error(\"expected\")`。成功containerは `add_token_node` と portable metadata/owned値、typed抽出は明示 Rule ID に移す。",
+      "status": "verified",
+      "reason": "ErrorMessageParser.expected(message[, name]) は入力を読まずに失敗し、その位置の期待候補に message を出す。Rust は `Expr::Error(message)`。通常 constructor は入力を消費せずに成功し、consumed cursor に幅0の token を置く container で、ContainerParser.getRangedContents が parser class で木から集める。Rust は幅0の名前付き capture を返す parser に移し、最終 capture を名前で絞る（parser class の代わりに明示名）。共通 corpus conformance/error-container/cases.tsv（6形×10入力×consumed/matchOnly）で受理、両 cursor、最終木に残る container の範囲と message（matchOnly でも consumed 位置、choice 敗者・外側失敗では残らない）、失敗時の最遠位置と期待候補を両版で照合する。Java の DETAILED 診断は先頭要素の失敗位置にも後続要素の期待候補を並べるが、これは診断表示の既知差（diagnostic-display）で、表はヒントの parser に到達する形に限る。",
+      "route": "失敗 hint は `Expr::Error(\"expected\")`。成功 container は幅0の `Capture { name, span }` を返す custom parser（rust/unlaxer-runtime/tests/error_container.rs）と、名前による capture の抽出。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15", "anchor": "public class ErrorMessageParser extends ContainerParser<String> implements TerminalSymbol"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16", "anchor": "public abstract class ContainerParser<T> extends NoneChildParser"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L281", "anchor": "Error(&'static str),"},
         {"location": "rust/unlaxer-runtime/src/token.rs#L1", "anchor": "//! Explicit Classic token parsing and owned portable metadata."}
       ],
-      "tests": [],
-      "fixtures": [],
+      "tests": [
+        "unlaxer-common/src/test/java/org/unlaxer/ErrorMessageParserTest.java",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/ErrorContainerParityTest.java",
+        "rust/unlaxer-runtime/tests/error_container.rs"
+      ],
+      "fixtures": [
+        "conformance/error-container/cases.tsv"
+      ],
       "issues": [
         854
       ],
@@ -962,20 +983,25 @@
       "followup_group": "graph"
     },
     "incremental": {
-      "status": "uncorroborated",
-      "reason": "SnapshotParseCache/IncrementalParseCache は Rust incremental の snapshot/chunk cacheへ対応する。既存編集corpusはあるが、Java公開 nested result/stat型の全consumer・cache identity条件をAPI単位で網羅した共通表はまだない。部分CSTの再配置を対応済みとしない。",
-      "route": "`incremental::SnapshotParseCache` と chunk cache、UBNF生成consumer。全再解析との一致を既存cache契約に沿って追加する。",
+      "status": "verified",
+      "reason": "SnapshotParseCache（Revisions・Stats）と IncrementalParseCache（CachedChunk・CacheStats・splitIntoChunks）は Rust `incremental::SnapshotParseCache` / `IncrementalParseCache` に対応する。既存の編集 corpus（spec-corpus/incremental-cache）は生成 parser の再利用と全再解析の一致を比べる。#854 で公開操作（put・get・getOrCompute 相当・invalidate・invalidateAll・clear・getCached・isCached・size・stats）を操作列として共通 corpus conformance/incremental-api/cases.tsv で両版から実行し、各操作の hit/miss と統計（件数・UTF-16 単位数・hits・misses）、LRU の追い出し、件数・単位数の上限、上限0、同じ鍵の置き換え、非BMP・CRLF を照合する。splitIntoChunks は区切り・引用符と escape・非BMP の区切り（一致しない）・区切りなしを含む12例で照合する。CachedChunk.hash（SHA-256）は Java の内部鍵で取得経路がなく、CacheStats.hitRate は hits/misses からの派生値。部分 CST の再配置は #1062 で扱い、この行の対象外。",
+      "route": "`incremental::SnapshotParseCache::new(max_entries, max_utf16_units)` と `IncrementalParseCache`、`stats()`、`IncrementalParseCache::split_into_chunks(source, &[\";\"])`。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/incremental.rs#L1", "anchor": "//! Bounded reuse of complete immutable snapshots. No partial parsing or offset rebasing."},
-        {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21", "anchor": "public class IncrementalParseCache"}
+        {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21", "anchor": "public class IncrementalParseCache"},
+        {"location": "rust/unlaxer-runtime/src/incremental.rs#L14", "anchor": "pub struct Stats {"},
+        {"location": "rust/unlaxer-runtime/src/incremental.rs#L190", "anchor": "pub fn split_into_chunks(source: &str, delimiters: &[&str]) -> Vec<String> {"}
       ],
       "tests": [
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java",
-        "rust/unlaxer-runtime/tests/incremental.rs"
+        "rust/unlaxer-runtime/tests/incremental.rs",
+        "rust/unlaxer-runtime/tests/incremental_api.rs",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/incremental/IncrementalApiParityTest.java",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java"
       ],
       "fixtures": [
-        "spec-corpus/incremental-cache/edits.json",
-        "spec-corpus/incremental-cache/chunks.tsv"
+        "conformance/incremental-api/cases.tsv",
+        "spec-corpus/incremental-cache/chunks.tsv",
+        "spec-corpus/incremental-cache/edits.json"
       ],
       "issues": [
         854
@@ -1051,20 +1077,25 @@
       "issues": []
     },
     "name-snapshot-api": {
-      "status": "uncorroborated",
-      "reason": "NameSnapshot/Requirement と NameResolution の begin/end/matches/reject/failure は、withBindings 経由の解決・未解決・snapshot 欠落を memo/diagnostics 設定ごとに共通 name-snapshots corpus で両 host が比較する。validateId/Version/Name・bindingPrefix・bindingsOf の形式検証・上限・重複と fromContext の直接呼出しは Java 単体テストだけで、Rust names.rs との共通 oracle はない。",
-      "route": "`ParseContext::with_name_snapshots` と `names::Snapshot`、`Expr::NamePredicate`/`NameResolutionScope`。生成 parser から呼ばれる static は Rust runtime 内部の解決処理に対応する。",
+      "status": "verified",
+      "reason": "NameSnapshot/Requirement と NameResolution の begin/end/matches/reject/failure は、withBindings 経由の解決・未解決・snapshot 欠落を memo/diagnostics 設定ごとに共通 name-snapshots corpus で両 host が比較する（生成 parser から呼ばれる static は Rust runtime 内部の解決処理）。#854 で validateId・validateVersion・validateName・bindingPrefix・bindingsOf・fromContext を Rust `names::validate_id` / `validate_version` / `validate_name` / `binding_prefix` / `bindings_of` / `from_context`（`binding_prefix` と `from_context` を公開）と共通 corpus conformance/name-snapshot-api/cases.tsv で照合する。長さの上限（128・256 code point）、ASCII 外・制御文字、64件の上限、重複 id、束縛からの再構築（version の件数違い、type と value の重複名、不正な名前）の拒否 message まで一致する。孤立サロゲートの名前は Rust の文字列で表せない。",
+      "route": "`ParseContext::with_name_snapshots` と `names::Snapshot`、`names::{validate_id, validate_version, validate_name, binding_prefix, bindings_of, from_context}`、`Expr::NamePredicate`/`NameResolutionScope`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6", "anchor": "public record NameSnapshot(String id, String version, Map<String, Kind> names)"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7", "anchor": "public final class NameResolution"},
         {"location": "rust/unlaxer-runtime/src/names.rs#L27", "anchor": "pub struct Snapshot"},
-        {"location": "rust/unlaxer-runtime/src/names.rs#L157", "anchor": "pub struct Failure"}
+        {"location": "rust/unlaxer-runtime/src/names.rs#L161", "anchor": "pub struct Failure"},
+        {"location": "rust/unlaxer-runtime/src/names.rs#L101", "anchor": "pub fn binding_prefix(id: &str) -> Result<String, String> {"},
+        {"location": "rust/unlaxer-runtime/src/names.rs#L138", "anchor": "pub fn from_context("}
       ],
       "tests": [
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NameSnapshotConformanceTest.java",
-        "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NameSnapshotTest.java"
+        "rust/unlaxer-runtime/tests/name_snapshot_api.rs",
+        "unlaxer-common/src/test/java/org/unlaxer/context/NameSnapshotApiParityTest.java",
+        "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NameSnapshotTest.java",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NameSnapshotConformanceTest.java"
       ],
       "fixtures": [
+        "conformance/name-snapshot-api/cases.tsv",
         "spec-corpus/name-snapshots/runtime.json"
       ],
       "issues": [
@@ -1117,12 +1148,11 @@
       "followup_group": "diagnostics"
     },
     "memo-policy": {
-      "status": "uncorroborated",
-      "reason": "Memoization の設定、SafeFailureMemoizable/SafeSuccessMemoizable marker、PackratMemoTable の lookup/replay/commit は、Rust の Memoization と memo 実装に既存共通 corpus（memo-reset-policy、classic-memo、pure-success-memo）で設定別の受理・cursor・状態を比較する。PackratMemoTable の公開 static を直接呼ぶ利用と、exact class 単位の marker の移植は全API共通検証がない。memo 安全宣言と context-aware memo 方針は #184 が正本で、#854 はこの API 行の利用経路と既存 corpus への接続だけを扱う。",
-      "route": "`ParseOptions { memoization: Memoization::.., .. }`。Rust は生成 rule の安全性を generator/runtime が判定し、利用者が任意 custom parser を成功 cache へ登録する公開 API はない。",
+      "status": "verified",
+      "reason": "Memoization の設定と ParseOptions#withMemoization は Rust `ParseOptions { memoization: Memoization::.., .. }` に対応し、既存共通 corpus（conformance/memo-reset-policy、conformance/classic-memo）で設定別の受理・両 cursor・状態を両版で比べる。memo table の操作 hook と安全 marker は Java の combinator 実装の内部契約で、別評価 memo-table-hooks（言語固有）に分ける。context-aware memo の方針は #184 が正本。",
+      "route": "`ParseOptions { memoization: Memoization::.., .. }`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4", "anchor": "public enum Memoization"},
-        {"location": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37", "anchor": "public final class PackratMemoTable"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L618", "anchor": "pub enum Memoization"}
       ],
       "tests": [
@@ -1136,8 +1166,7 @@
         "conformance/classic-memo/cases.tsv"
       ],
       "issues": [
-        854,
-        184
+        854
       ],
       "followup_group": "context"
     },
@@ -1254,6 +1283,50 @@
       "issues": [
         856
       ]
+    },
+    "memo-table-hooks": {
+      "status": "language-specific",
+      "reason": "PackratMemoTable の lookup/replay/commitSuccess/memoizeFailure/positionKeyOf/successKey/beginFailure/memoizeSuccess と Entry・PositionKey、SafeFailureMemoizable/SafeSuccessMemoizable marker は、Java の combinator が自分の parse の中で呼ぶ memo 表の hook と、parser class 単位で cache してよいと宣言する marker。Rust の memo は runtime の評価器の内部にあり、生成 rule の安全性は generator/runtime が判定し、custom parser は Parser trait の transaction で rollback されるので、利用者が memo 表を直接操作したり任意の custom parser を成功 cache へ登録したりする公開経路はない（#184 の方針で、安全性の判定なしに cache しない）。観測できる効果（memo の有無で受理・cursor・状態が変わらないこと）は memo-reset-policy・classic-memo・pure-success-memo の共通 corpus で両版を照合している。",
+      "route": "`ParseOptions { memoization: Memoization::.., .. }` で memo を選び、custom parser は `Parser` の実装として transaction に任せる。",
+      "code": [
+        {"location": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37", "anchor": "public final class PackratMemoTable"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L618", "anchor": "pub enum Memoization"}
+      ],
+      "tests": [
+        "unlaxer-common/src/test/java/org/unlaxer/context/MemoResetPolicyTest.java",
+        "rust/unlaxer-runtime/tests/memo_reset_policy.rs",
+        "unlaxer-common/src/test/java/org/unlaxer/context/ClassicMemoizationConformanceTest.java",
+        "rust/unlaxer-runtime/tests/classic_memo.rs"
+      ],
+      "fixtures": [
+        "conformance/memo-reset-policy/cases.tsv",
+        "conformance/classic-memo/cases.tsv"
+      ],
+      "issues": [
+        854,
+        184
+      ],
+      "followup_group": "context"
+    },
+    "context-java-hooks": {
+      "status": "language-specific",
+      "reason": "Token.AbstractDescendantFinder・ChildrenKind・ScanDirection、TokenList の combinedCursorRange/toSource、TypedToken、TokenEffecterWithMatcher は Java の token object graph を走査・型付け・書き換える helper。Rust の CST は `Tree` の node 番号と `Span` で、子の走査は `Node::children`（node 番号の列）、位置は `Span`、原文は `Tree::text(span)`、型付けは rule ID と capture 名で表す。ParseContext#getParseContextWithCurrentThread は Java の thread-local、ParseContextEffector は Java の構築時 callback、memoize() は Java の packrat 表を有効にする入口（Rust は ParseOptions の memoization）、DiagnosticSpeculation/FailureDiagnostic/LocalDiagnostic は Java の診断の内部 record、TransactionMetrics は Java の transaction 計数。AfterParse・GlobalScopeTree・PositionedElements は Java の parser object に付く後処理・scope 木・位置付き要素の interface、ParseException は Java の例外型で、Rust は `Result<_, ParseError>` を返す。いずれも観測できる結果（受理・両 cursor・CST・状態・診断）は context-results・diagnostic 系の共通 corpus で比べ、この形そのものは移植しない。",
+      "route": "`ParseContext`（`ParseOptions` で memo・診断を選ぶ）、`Tree` と `Span`、`ParseError`。",
+      "code": [
+        {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39", "anchor": "public class ParseContext implements"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2465", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"}
+      ],
+      "tests": [
+        "unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java",
+        "rust/unlaxer-runtime/tests/token_metadata.rs"
+      ],
+      "fixtures": [
+        "conformance/token-metadata/metadata.tsv"
+      ],
+      "issues": [
+        854
+      ],
+      "followup_group": "context"
     }
   },
   "followups": {
@@ -1364,19 +1437,19 @@
     {"id": "org.unlaxer.Token#empty(TokenKind,EndExclusiveCursor,Parser)", "kind": "static", "signature": " Token empty(TokenKind,EndExclusiveCursor,Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-results"},
     {"id": "org.unlaxer.Token#prepareMemoSnapshot(TokenList,List<Token>,long)", "kind": "static", "signature": " MemoSnapshot prepareMemoSnapshot(TokenList,List<Token>,long) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
     {"id": "org.unlaxer.Token#prepareMemoSnapshot(TokenList,long)", "kind": "static", "signature": " MemoSnapshot prepareMemoSnapshot(TokenList,long) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
-    {"id": "org.unlaxer.Token.AbstractDescendantFinder", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.Token.ChildrenKind", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.Token.AbstractDescendantFinder", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-java-hooks"},
+    {"id": "org.unlaxer.Token.ChildrenKind", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.Token.MemoSnapshot", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
     {"id": "org.unlaxer.Token.MemoSnapshot.Replay", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
-    {"id": "org.unlaxer.Token.ScanDirection", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.TokenEffecterWithMatcher", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenEffecterWithMatcher.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.Token.ScanDirection", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-java-hooks"},
+    {"id": "org.unlaxer.TokenEffecterWithMatcher", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenEffecterWithMatcher.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.TokenKind", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenKind.java", "assessment": "context-results"},
     {"id": "org.unlaxer.TokenKind#of(boolean)", "kind": "static", "signature": " TokenKind of(boolean) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenKind.java", "assessment": "context-results"},
     {"id": "org.unlaxer.TokenList", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.TokenList#combinedCursorRange(TokenList,PositionResolver)", "kind": "static", "signature": " CursorRange combinedCursorRange(TokenList,PositionResolver) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.TokenList#combinedCursorRange(TokenList,PositionResolver)", "kind": "static", "signature": " CursorRange combinedCursorRange(TokenList,PositionResolver) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.TokenList#of(List<Token>)", "kind": "static", "signature": " TokenList of(List<Token>) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-results"},
     {"id": "org.unlaxer.TokenList#of(Token[])", "kind": "static", "signature": " TokenList of(Token[]) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.TokenList#toSource(TokenList,SourceKind)", "kind": "static", "signature": " Source toSource(TokenList,SourceKind) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.TokenList#toSource(TokenList,SourceKind)", "kind": "static", "signature": " Source toSource(TokenList,SourceKind) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenList.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.TokenPredicators", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java", "assessment": "parsed-predicate"},
     {"id": "org.unlaxer.TokenPredicators#afterToken(Token)", "kind": "static", "signature": " Predicate<Token> afterToken(Token) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java", "assessment": "parsed-predicate"},
     {"id": "org.unlaxer.TokenPredicators#allMatch()", "kind": "static", "signature": " Predicate<Token> allMatch() throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java", "assessment": "parsed-predicate"},
@@ -1391,7 +1464,7 @@
     {"id": "org.unlaxer.TokenPredicators#pathEndsWith(String)", "kind": "static", "signature": " Predicate<Token> pathEndsWith(String) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java", "assessment": "parsed-predicate"},
     {"id": "org.unlaxer.TokenPredicators#relation(Token,RangesRelation)", "kind": "static", "signature": " Predicate<Token> relation(Token,RangesRelation) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java", "assessment": "parsed-predicate"},
     {"id": "org.unlaxer.TransactionElement", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TransactionElement.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.TypedToken", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TypedToken.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.TypedToken", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/TypedToken.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.capture.CaptureSnapshot", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java", "assessment": "capture-boundaries"},
     {"id": "org.unlaxer.capture.CaptureSnapshot#from(Token)", "kind": "static", "signature": " Element from(Token) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java", "assessment": "capture-boundaries"},
     {"id": "org.unlaxer.capture.CaptureSnapshot.Element", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java", "assessment": "capture-boundaries"},
@@ -1430,30 +1503,30 @@
     {"id": "org.unlaxer.context.NameSnapshot#validateVersion(String)", "kind": "static", "signature": " void validateVersion(String) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java", "assessment": "name-snapshot-api"},
     {"id": "org.unlaxer.context.NameSnapshot.Kind", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java", "assessment": "name-snapshot-api"},
     {"id": "org.unlaxer.context.NameSnapshot.Requirement", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java", "assessment": "name-snapshot-api"},
-    {"id": "org.unlaxer.context.PackratMemoTable", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#beginFailure(ParseContext,Parser)", "kind": "static", "signature": " ParseContext.FailureDiagnostic beginFailure(ParseContext,Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#commitSuccess(ParseContext,Parser,TokenKind,boolean,PositionKey,ParseContext.FailureDiagnostic,Parser,Parsed)", "kind": "static", "signature": " Parsed commitSuccess(ParseContext,Parser,TokenKind,boolean,PositionKey,ParseContext.FailureDiagnostic,Parser,Parsed) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#lookup(ParseContext,Parser,TokenKind,boolean)", "kind": "static", "signature": " Entry lookup(ParseContext,Parser,TokenKind,boolean) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#memoizeFailure(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)", "kind": "static", "signature": " void memoizeFailure(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#memoizeSuccess(ParseContext,ParseContext.FailureDiagnostic)", "kind": "static", "signature": " void memoizeSuccess(ParseContext,ParseContext.FailureDiagnostic) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#positionKeyOf(ParseContext,TokenKind,boolean)", "kind": "static", "signature": " PositionKey positionKeyOf(ParseContext,TokenKind,boolean) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#replay(ParseContext,Parser,TokenKind,boolean,Entry)", "kind": "static", "signature": " Parsed replay(ParseContext,Parser,TokenKind,boolean,Entry) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable#successKey(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)", "kind": "static", "signature": " PositionKey successKey(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable.Entry", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.PackratMemoTable.PositionKey", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-policy"},
+    {"id": "org.unlaxer.context.PackratMemoTable", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#beginFailure(ParseContext,Parser)", "kind": "static", "signature": " ParseContext.FailureDiagnostic beginFailure(ParseContext,Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#commitSuccess(ParseContext,Parser,TokenKind,boolean,PositionKey,ParseContext.FailureDiagnostic,Parser,Parsed)", "kind": "static", "signature": " Parsed commitSuccess(ParseContext,Parser,TokenKind,boolean,PositionKey,ParseContext.FailureDiagnostic,Parser,Parsed) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#lookup(ParseContext,Parser,TokenKind,boolean)", "kind": "static", "signature": " Entry lookup(ParseContext,Parser,TokenKind,boolean) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#memoizeFailure(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)", "kind": "static", "signature": " void memoizeFailure(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#memoizeSuccess(ParseContext,ParseContext.FailureDiagnostic)", "kind": "static", "signature": " void memoizeSuccess(ParseContext,ParseContext.FailureDiagnostic) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#positionKeyOf(ParseContext,TokenKind,boolean)", "kind": "static", "signature": " PositionKey positionKeyOf(ParseContext,TokenKind,boolean) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#replay(ParseContext,Parser,TokenKind,boolean,Entry)", "kind": "static", "signature": " Parsed replay(ParseContext,Parser,TokenKind,boolean,Entry) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable#successKey(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)", "kind": "static", "signature": " PositionKey successKey(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable.Entry", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.PackratMemoTable.PositionKey", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java", "assessment": "memo-table-hooks"},
     {"id": "org.unlaxer.context.ParseCancellation", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseCancellation.java", "assessment": "request-cancellation"},
     {"id": "org.unlaxer.context.ParseCancellation#check()", "kind": "static", "signature": " void check() throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseCancellation.java", "assessment": "request-cancellation"},
     {"id": "org.unlaxer.context.ParseContext", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.context.ParseContext#getParseContextWithCurrentThread()", "kind": "static", "signature": " ParseContext getParseContextWithCurrentThread() throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.context.ParseContext#memoize()", "kind": "static", "signature": " ParseContextEffector memoize() throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.context.ParseContext#getParseContextWithCurrentThread()", "kind": "static", "signature": " ParseContext getParseContextWithCurrentThread() throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-java-hooks"},
+    {"id": "org.unlaxer.context.ParseContext#memoize()", "kind": "static", "signature": " ParseContextEffector memoize() throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.context.ParseContext#withBindings(Source,Map<String, ? extends List<String>>,ParseOptions,ParseContextEffector[])", "kind": "static", "signature": " ParseContext withBindings(Source,Map<String, ? extends List<String>>,ParseOptions,ParseContextEffector[]) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "parse-bindings"},
     {"id": "org.unlaxer.context.ParseContext#withNameSnapshots(Source,List<NameSnapshot>,ParseOptions,ParseContextEffector[])", "kind": "static", "signature": " ParseContext withNameSnapshots(Source,List<NameSnapshot>,ParseOptions,ParseContextEffector[]) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "name-snapshots"},
     {"id": "org.unlaxer.context.ParseContext#withOptions(Source,ParseOptions,ParseContextEffector[])", "kind": "static", "signature": " ParseContext withOptions(Source,ParseOptions,ParseContextEffector[]) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.context.ParseContext.DiagnosticSpeculation", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.context.ParseContext.FailureDiagnostic", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.context.ParseContext.LocalDiagnostic", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.context.ParseContext.DiagnosticSpeculation", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-java-hooks"},
+    {"id": "org.unlaxer.context.ParseContext.FailureDiagnostic", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-java-hooks"},
+    {"id": "org.unlaxer.context.ParseContext.LocalDiagnostic", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.context.ParseContextBase", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContextBase.java", "assessment": "context-results"},
-    {"id": "org.unlaxer.context.ParseContextEffector", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContextEffector.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.context.ParseContextEffector", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContextEffector.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.context.ParseFailureDiagnostics", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java", "assessment": "parse-options-diagnostics"},
     {"id": "org.unlaxer.context.ParseFailureDiagnostics.ExpectedHintCandidate", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java", "assessment": "failure-introspection"},
     {"id": "org.unlaxer.context.ParseFailureDiagnostics.ParseStackElement", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java", "assessment": "failure-introspection"},
@@ -1477,8 +1550,8 @@
     {"id": "org.unlaxer.context.RaisedFailure.Kind", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java", "assessment": "parse-options-diagnostics"},
     {"id": "org.unlaxer.context.RuleStack", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java", "assessment": "parse-options-diagnostics"},
     {"id": "org.unlaxer.context.RuleStack.Frame", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java", "assessment": "parse-options-diagnostics"},
-    {"id": "org.unlaxer.context.SafeFailureMemoizable", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SafeFailureMemoizable.java", "assessment": "memo-policy"},
-    {"id": "org.unlaxer.context.SafeSuccessMemoizable", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SafeSuccessMemoizable.java", "assessment": "memo-policy"},
+    {"id": "org.unlaxer.context.SafeFailureMemoizable", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SafeFailureMemoizable.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.SafeSuccessMemoizable", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SafeSuccessMemoizable.java", "assessment": "memo-table-hooks"},
     {"id": "org.unlaxer.context.SemanticPredicateBindings", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java", "assessment": "semantic-predicates"},
     {"id": "org.unlaxer.context.SemanticPredicateBindings#begin(ParseContext,List<String>)", "kind": "static", "signature": " Frame begin(ParseContext,List<String>) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java", "assessment": "semantic-predicates"},
     {"id": "org.unlaxer.context.SemanticPredicateBindings#end(ParseContext,Frame)", "kind": "static", "signature": " void end(ParseContext,Frame) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java", "assessment": "semantic-predicates"},
@@ -1495,7 +1568,7 @@
     {"id": "org.unlaxer.context.Transaction.AdditionalPreCommitAction", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java", "assessment": "context-results"},
     {"id": "org.unlaxer.context.TransactionDebugSpecifier", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/TransactionDebugSpecifier.java", "assessment": "debug-observers"},
     {"id": "org.unlaxer.context.TransactionListenerContainer", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/TransactionListenerContainer.java", "assessment": "debug-observers"},
-    {"id": "org.unlaxer.context.TransactionMetrics", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/TransactionMetrics.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.context.TransactionMetrics", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/context/TransactionMetrics.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.context.TransactionalState", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/TransactionalState.java", "assessment": "context-results"},
     {"id": "org.unlaxer.listener.BreakPointHolder", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/listener/BreakPointHolder.java", "assessment": "debug-observers"},
     {"id": "org.unlaxer.listener.BreakPointHolder.BreakPointMethod", "kind": "type", "signature": "ANNOTATION_TYPE", "path": "unlaxer-common/src/main/java/org/unlaxer/listener/BreakPointHolder.java", "assessment": "debug-observers"},
@@ -1513,7 +1586,7 @@
     {"id": "org.unlaxer.listener.ParserListenerSpecifier", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/listener/ParserListenerSpecifier.java", "assessment": "debug-observers"},
     {"id": "org.unlaxer.listener.TransactionListener", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/listener/TransactionListener.java", "assessment": "debug-observers"},
     {"id": "org.unlaxer.parser.AbstractParser", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java", "assessment": "construction"},
-    {"id": "org.unlaxer.parser.AfterParse", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/AfterParse.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.parser.AfterParse", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/AfterParse.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.parser.ChainParsers", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/ChainParsers.java", "assessment": "construction"},
     {"id": "org.unlaxer.parser.ChildOccurs", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/ChildOccurs.java", "assessment": "construction"},
     {"id": "org.unlaxer.parser.ChoiceParsers", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/ChoiceParsers.java", "assessment": "construction"},
@@ -1526,7 +1599,7 @@
     {"id": "org.unlaxer.parser.FirstSet#ofCodePoints(int[])", "kind": "static", "signature": " FirstSet ofCodePoints(int[]) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java", "assessment": "first-predictors"},
     {"id": "org.unlaxer.parser.FirstSets", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java", "assessment": "first-predictors"},
     {"id": "org.unlaxer.parser.FirstSets#of(Parser)", "kind": "static", "signature": " FirstSet of(Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java", "assessment": "first-predictors"},
-    {"id": "org.unlaxer.parser.GlobalScopeTree", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/GlobalScopeTree.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.parser.GlobalScopeTree", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/GlobalScopeTree.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.parser.GrammarRule", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/GrammarRule.java", "assessment": "rule-diagnostics"},
     {"id": "org.unlaxer.parser.GrammarRule#nameOf(Object)", "kind": "static", "signature": " String nameOf(Object) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/GrammarRule.java", "assessment": "rule-diagnostics"},
     {"id": "org.unlaxer.parser.HasChildParser", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/HasChildParser.java", "assessment": "construction"},
@@ -1541,7 +1614,7 @@
     {"id": "org.unlaxer.parser.NodeReduceMarker", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/NodeReduceMarker.java", "assessment": "meta-function"},
     {"id": "org.unlaxer.parser.NonTerminalSymbol", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/NonTerminalSymbol.java", "assessment": "meta-function"},
     {"id": "org.unlaxer.parser.NonTerminallSymbol", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/NonTerminallSymbol.java", "assessment": "meta-function"},
-    {"id": "org.unlaxer.parser.ParseException", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/ParseException.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.parser.ParseException", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/ParseException.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.parser.Parser", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/Parser.java", "assessment": "construction"},
     {"id": "org.unlaxer.parser.Parser#checkTokenParsedBySpecifiedParser(Token,Class<? extends Parser>)", "kind": "static", "signature": " void checkTokenParsedBySpecifiedParser(Token,Class<? extends Parser>) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/Parser.java", "assessment": "construction"},
     {"id": "org.unlaxer.parser.Parser#get(Class<T>)", "kind": "static", "signature": "T extends Parser T get(Class<T>) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/Parser.java", "assessment": "construction"},
@@ -1563,7 +1636,7 @@
     {"id": "org.unlaxer.parser.Parsers#of(List<Parser>)", "kind": "static", "signature": " Parsers of(List<Parser>) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/Parsers.java", "assessment": "construction"},
     {"id": "org.unlaxer.parser.Parsers#of(Parser[])", "kind": "static", "signature": " Parsers of(Parser[]) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/Parsers.java", "assessment": "construction"},
     {"id": "org.unlaxer.parser.ParsersSpecifier", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/ParsersSpecifier.java", "assessment": "construction"},
-    {"id": "org.unlaxer.parser.PositionedElements", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/PositionedElements.java", "assessment": "context-results"},
+    {"id": "org.unlaxer.parser.PositionedElements", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/PositionedElements.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.parser.PropagatableDestination", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableDestination.java", "assessment": "propagation-markers"},
     {"id": "org.unlaxer.parser.PropagatableSource", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableSource.java", "assessment": "propagation-markers"},
     {"id": "org.unlaxer.parser.PseudoRootParser", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/PseudoRootParser.java", "assessment": "construction"},
