@@ -122,7 +122,7 @@ fn check_rows(includes_depth: impl Fn(usize) -> bool) {
                         "work" => {
                             assert_eq!(
                                 result,
-                                Err(vec!["longest-choice attempts within 65536".to_owned()]),
+                                Err(vec!["longest-choice attempts within 1048576".to_owned()]),
                                 "{label}"
                             );
                             assert_eq!((offset, position, matched), (0, 0, 0), "{label}");

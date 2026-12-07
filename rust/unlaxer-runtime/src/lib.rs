@@ -642,7 +642,7 @@ pub enum Diagnostics {
 
 /// Default for [`ParseOptions::longest_choice_attempt_limit`], equal to Java's
 /// `ParseOptions.DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT` (#1029, #1030).
-pub const DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT: u32 = 65_536;
+pub const DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT: u32 = 1 << 20;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ParseOptions {
