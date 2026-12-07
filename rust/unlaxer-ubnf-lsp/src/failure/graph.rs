@@ -72,7 +72,6 @@ struct Replay<'a> {
     at: usize,
     stack: Vec<usize>,
     failure: Failure,
-    remaining: usize,
     regions: Vec<parameters::Region<'a>>,
 }
 
@@ -117,10 +116,9 @@ impl Replay<'_> {
     /// None means the replay cannot establish a complete provenance contract.
     /// Never promote a partially replayed attempt to an exact diagnostic.
     fn run(&mut self, id: usize, invert: bool) -> Option<bool> {
-        if self.remaining == 0 || self.stack.len() >= 1024 {
+        if self.stack.len() >= 1024 {
             return None;
         }
-        self.remaining -= 1;
         self.stack.push(id);
         let start = self.at;
         let node = &nodes()[id];
@@ -267,13 +265,18 @@ pub(super) fn replay(source: &str) -> Option<super::Replay> {
         at: 0,
         stack: vec![],
         failure: Failure::default(),
-        remaining: 1_000_000,
         regions: parameters::scan(source),
     };
     let success = r.run(0, false)?;
     let consumed = if success { r.at } else { 0 };
     let complete = success && consumed == source.len();
-    let expected = r.failure.expected.iter().take(20).collect::<Vec<_>>();
+    let expected = r
+        .failure
+        .expected
+        .iter()
+        .filter(|s| !s.trim().is_empty())
+        .take(20)
+        .collect::<Vec<_>>();
     let root_diagnostic = (!complete).then(|| {
         diagnostic(
             source,
@@ -295,12 +298,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn replay_resource_boundary() {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let source = format!("grammar Deep {{ @root Start ::= {}", "(".repeat(200));
+                assert!(replay(&source).is_none());
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    #[test]
     fn root_and_header_oracles() {
         let fixture: Value = serde_json::from_str(include_str!(
             "../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
         ))
         .unwrap();
-        for section in ["rootFailures", "headerFailures"] {
+        for section in ["rootFailures", "headerFailures", "bodyFailures"] {
             for case in fixture[section].as_array().unwrap() {
                 let source = case["source"].as_str().unwrap();
                 {

@@ -1,9 +1,9 @@
 //! LSP-only replay, called after the ordinary frontend has failed. It never
 //! changes that frontend's first-error contract or adds work to successful parses.
-mod header;
 mod graph;
-mod parameters;
+mod header;
 mod lexical;
+mod parameters;
 
 use crate::text;
 use serde_json::{json, Value};
