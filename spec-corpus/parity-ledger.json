@@ -1149,13 +1149,15 @@
       "issues": [
         490,
         510,
-        571
+        571,
+        853
       ],
-      "observation": "MatchOnly は matched cursor/token を公開し、Ahead は両 cursor と投機結果を復元する別 API。書記素 ahead は matched が Java 7 / Rust 0。現在の同等入口は Java PegLookahead と Rust ahead、または Java MatchOnly と Rust match_only。旧 assertion corpus の host 列は残す。",
+      "observation": "MatchOnly は matched cursor/token を公開し、Ahead は両 cursor と投機結果を復元する別 API。書記素 ahead は matched が Java 7 / Rust 0。現在の同等入口は Java PegLookahead と Rust ahead/not_ahead、または Java MatchOnly と Rust match_only。Java Not は子を matchOnly・受け継いだ反転で呼ぶので、Rust では not_ahead（子を consumed・反転なしで呼ぶ）でなく Expr::JavaNot（java_not）が同等入口（#853、conformance/core-combinators）。旧 assertion corpus の host 列は残す。",
       "evidence": [
         "docs/positive-assertion-contracts.md",
         "docs/grapheme-coordinates.md",
-        "docs/classic-token-propagation.md"
+        "docs/classic-token-propagation.md",
+        "conformance/core-combinators/README.md"
       ]
     },
     {

@@ -137,6 +137,11 @@ public class CoreCombinatorParityTest {
         shapes.put("reverse_varargs", () -> new Reverse(word("a"), word("b")));
         shapes.put("reverse_named_varargs", () -> new Reverse(Name.of("r"), word("a"), word("b")));
         shapes.put("wrapper_consumed_inverted", () -> new ParserWrapper(word("a"), TokenKind.consumed, true));
+        shapes.put("wrapper_virtual_consumed", () -> new ParserWrapper(word("a"), TokenKind.virtualTokenConsumed, false));
+        shapes.put("wrapper_virtual_match_only_inverted",
+            () -> new ParserWrapper(word("a"), TokenKind.virtualTokenMatchOnly, true));
+        shapes.put("chain_wrapper_match_only",
+            () -> new Chain(new ParserWrapper(word("a"), TokenKind.virtualTokenMatchOnly, false), word("a")));
         return shapes;
     }
 

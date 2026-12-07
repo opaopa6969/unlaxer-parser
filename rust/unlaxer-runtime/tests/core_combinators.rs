@@ -4,7 +4,7 @@
 //! constructor and the inverted `ParserWrapper`, against `conformance/core-combinators/cases.tsv`,
 //! which Java's `CoreCombinatorParityTest` measures.
 use unlaxer_runtime::recipes::{composite, elementary, posix};
-use unlaxer_runtime::{token::TokenKind, Expr, ParseContext, Predictor};
+use unlaxer_runtime::{token::TokenKind, Expr, ParseContext, ParseResult, Predictor};
 
 fn unescape(text: &str) -> String {
     text.replace("\\r", "\r").replace("\\n", "\n")
@@ -33,6 +33,20 @@ fn predictive() -> Expr {
         ),
         (Predictor::Any, word("?")),
     ])
+}
+
+/// Java `ParserWrapper(child, kind, invert)` with a fixed kind or inversion: a custom parser
+/// re-enters the child through `parse_with_token_mode`, which ignores the inherited arguments.
+fn virtual_consumed(context: &mut ParseContext<'_>) -> ParseResult {
+    context.parse_with_token_mode(&word("a"), TokenKind::VirtualConsumed, false)
+}
+
+fn virtual_match_only_inverted(context: &mut ParseContext<'_>) -> ParseResult {
+    context.parse_with_token_mode(&word("a"), TokenKind::VirtualMatchOnly, true)
+}
+
+fn virtual_match_only(context: &mut ParseContext<'_>) -> ParseResult {
+    context.parse_with_token_mode(&word("a"), TokenKind::VirtualMatchOnly, false)
 }
 
 fn shape(name: &str) -> Expr {
@@ -68,6 +82,9 @@ fn shape(name: &str) -> Expr {
         "zero" | "lazy_zero" => posix::digit().zero_match(),
         // Java `ParserWrapper(child, consumed, true)` ignores the inherited kind and inversion.
         "wrapper_consumed_inverted" => word("a").invert_match().stop_invert().stop_consume(),
+        "wrapper_virtual_consumed" => Expr::Custom(virtual_consumed),
+        "wrapper_virtual_match_only_inverted" => Expr::Custom(virtual_match_only_inverted),
+        "chain_wrapper_match_only" => Expr::sequence([Expr::Custom(virtual_match_only), word("a")]),
         other => panic!("unknown shape {other}"),
     }
 }
@@ -107,5 +124,5 @@ fn rust_core_combinators_match_the_java_table() {
         rows += 1;
     }
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
-    assert_eq!(rows, 35 * 12);
+    assert_eq!(rows, 38 * 12);
 }

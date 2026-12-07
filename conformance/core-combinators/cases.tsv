@@ -419,3 +419,39 @@ wrapper_consumed_inverted	a\r\n	x	x	x	x	x	x	x	x
 wrapper_consumed_inverted	"q"	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
 wrapper_consumed_inverted	?	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
 wrapper_consumed_inverted	q1	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
+wrapper_virtual_consumed	ab	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
+wrapper_virtual_consumed	a	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
+wrapper_virtual_consumed	b	x	x	x	x	x	x	x	x
+wrapper_virtual_consumed		x	x	x	x	x	x	x	x
+wrapper_virtual_consumed	x	x	x	x	x	x	x	x	x
+wrapper_virtual_consumed	12	x	x	x	x	x	x	x	x
+wrapper_virtual_consumed	😀	x	x	x	x	x	x	x	x
+wrapper_virtual_consumed	abc	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
+wrapper_virtual_consumed	a\r\n	1:1	1:1	1:1	1:1	1:1	1:1	1:1	1:1
+wrapper_virtual_consumed	"q"	x	x	x	x	x	x	x	x
+wrapper_virtual_consumed	?	x	x	x	x	x	x	x	x
+wrapper_virtual_consumed	q1	x	x	x	x	x	x	x	x
+wrapper_virtual_match_only_inverted	ab	x	x	x	x	x	x	x	x
+wrapper_virtual_match_only_inverted	a	x	x	x	x	x	x	x	x
+wrapper_virtual_match_only_inverted	b	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+wrapper_virtual_match_only_inverted		x	x	x	x	x	x	x	x
+wrapper_virtual_match_only_inverted	x	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+wrapper_virtual_match_only_inverted	12	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+wrapper_virtual_match_only_inverted	😀	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+wrapper_virtual_match_only_inverted	abc	x	x	x	x	x	x	x	x
+wrapper_virtual_match_only_inverted	a\r\n	x	x	x	x	x	x	x	x
+wrapper_virtual_match_only_inverted	"q"	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+wrapper_virtual_match_only_inverted	?	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+wrapper_virtual_match_only_inverted	q1	0:1	0:1	0:1	0:1	0:1	0:1	0:1	0:1
+chain_wrapper_match_only	ab	1:1	x	x	x	x	0:2	1:1	0:2
+chain_wrapper_match_only	a	1:1	x	x	x	x	x	x	x
+chain_wrapper_match_only	b	x	x	x	x	x	x	x	x
+chain_wrapper_match_only		x	x	x	x	x	x	x	x
+chain_wrapper_match_only	x	x	x	x	x	x	x	x	x
+chain_wrapper_match_only	12	x	x	x	x	x	x	x	x
+chain_wrapper_match_only	😀	x	x	x	x	x	x	x	x
+chain_wrapper_match_only	abc	1:1	x	x	x	x	0:2	1:1	0:2
+chain_wrapper_match_only	a\r\n	1:1	x	x	x	x	0:2	1:1	0:2
+chain_wrapper_match_only	"q"	x	x	x	x	x	x	x	x
+chain_wrapper_match_only	?	x	x	x	x	x	x	x	x
+chain_wrapper_match_only	q1	x	x	x	x	x	x	x	x
