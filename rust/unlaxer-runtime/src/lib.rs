@@ -30,6 +30,7 @@ pub mod provider_protocol;
 pub mod rule_names;
 mod rule_stack;
 mod scope;
+pub mod selection;
 pub mod semantic;
 pub mod semantic_predicates;
 pub mod semantic_project;
