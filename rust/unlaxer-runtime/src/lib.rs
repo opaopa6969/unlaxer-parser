@@ -8,6 +8,7 @@ use std::sync::Arc;
 pub mod call_inference;
 pub mod cancellation;
 pub mod capture_tree;
+pub mod diagnostic_format;
 pub mod editor;
 pub mod editor_cst;
 pub mod editor_queries;
