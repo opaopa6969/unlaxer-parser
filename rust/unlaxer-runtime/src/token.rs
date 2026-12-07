@@ -266,7 +266,7 @@ impl ParseContext<'_> {
             let reached = self.position.max(self.matched_position);
             self.classic_max_reached = Some(self.classic_max_reached.unwrap_or(0).max(reached));
         }
-        self.call_depth += 1;
+        self.enter_call();
         let frontier = std::mem::replace(&mut self.grammar_frontier, false);
         let result = parser.parse_classic(self);
         self.grammar_frontier = frontier;
@@ -461,7 +461,7 @@ impl ParseContext<'_> {
         if self.call_depth >= 256 {
             return Err(self.error("parser calls below 256"));
         }
-        self.call_depth += 1;
+        self.enter_call();
         let frontier = std::mem::replace(&mut self.grammar_frontier, false);
         let result = self.transaction(|context| parser.parse(context, kind, invert));
         self.grammar_frontier = frontier;
@@ -1047,6 +1047,9 @@ impl ParseContext<'_> {
         let mut winner_end = None;
         let mut ties = 0;
         for (index, alternative) in alternatives.iter().enumerate() {
+            if !self.charge_longest_choice_attempt(alternatives, start) {
+                return None;
+            }
             let checkpoint = self.checkpoint();
             if self.match_cursor_policy.reset {
                 self.matched_position = self.position;
@@ -1085,10 +1088,35 @@ impl ParseContext<'_> {
             );
             return None;
         }
+        // Like Java, the winner is re-run because callbacks only expose rollback (#1029).
+        if !self.charge_longest_choice_attempt(alternatives, start) {
+            return None;
+        }
         if self.match_cursor_policy.reset {
             self.matched_position = self.position;
         }
         self.expression(&alternatives[index], depth)
+    }
+
+    /// Charges a trial or replay of one choice at its start before it runs; rollback
+    /// does not refund it. Exceeding the limit is a resource failure at the active cursor.
+    #[inline(never)]
+    fn charge_longest_choice_attempt(&mut self, alternatives: &[Expr], start: usize) -> bool {
+        let limit = self.options.longest_choice_attempt_limit();
+        let attempts = self
+            .longest_choice_attempts
+            .entry((alternatives.as_ptr() as usize, start))
+            .or_insert(0);
+        if *attempts == limit {
+            let error = super::ParseError {
+                offset: self.code_point(start),
+                expected: vec![format!("longest-choice attempts within {limit}")],
+            };
+            self.resource_failure.get_or_insert(error);
+            return false;
+        }
+        *attempts += 1;
+        true
     }
     fn classic_alias(&mut self, fragment: Fragment, label: &'static str) -> Fragment {
         if let [index] = fragment.nodes.as_slice() {

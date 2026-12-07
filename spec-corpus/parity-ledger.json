@@ -1188,10 +1188,11 @@
         1029,
         1030
       ],
-      "observation": "Java は parser frame 1024、Rust は rule 256/expression 1024。UBNF frontend は Java が形により126〜168括弧、native は127括弧。#741 CLOSED はこの差の契約化と境界テストによる。lowering の深さ256とは別。 #1027/#1028 の深いcombinatorは2 MiB stackで既存の資源エラーに到達させる。共通 conformance/deep-grammar/cases.tsv の18文法（6形×1200/1500/2000段）はJava/Rust双方で入力a、資源失敗、CP位置0を比較する。Rustのdebug/releaseでは診断・memo・FIRST除外の各設定を子processで検証する。JavaのLongestChoiceは勝者の再実行を維持しつつ、同じchoiceを同じ開始位置で評価する候補試行と再実行を外側の解析呼び出しの中で既定1,048,576回（2^20）で打ち切る（#1029、位置ごとの予算なので線形な文書は入力長で失敗しない）。上限はParseOptionsで設定でき、超過は専用の資源失敗となる。Rustの全入力入口は勝者の状態を保持し、共通corpusでJavaが試行上限に達する形も受理する。Rust Classic入口の勝者再実行と作業量は#1030で追跡。Repeatの境界内の部分消費との差と深いgraphのdropは#1027/#1028の対象外。Java生成深さの契約は後述の #754（PR #804）、作業量の差は #758（PR #803）で修正し analysis-work-limit に記録する。",
+      "observation": "Java は parser frame 1024、Rust は rule 256/expression 1024。UBNF frontend は Java が形により126〜168括弧、native は127括弧。#741 CLOSED はこの差の契約化と境界テストによる。lowering の深さ256とは別。 #1027/#1028 の深いcombinatorは2 MiB stackで既存の資源エラーに到達させる。共通 conformance/deep-grammar/cases.tsv の18文法（6形×1200/1500/2000段）はJava/Rust双方で入力a、資源失敗、CP位置0を比較する。Rustのdebug/releaseでは診断・memo・FIRST除外の各設定を子processで検証する。JavaのLongestChoiceは勝者の再実行を維持しつつ、同じchoiceを同じ開始位置で評価する候補試行と再実行を外側の解析呼び出しの中で既定1,048,576回（2^20）で打ち切る（#1029、位置ごとの予算なので線形な文書は入力長で失敗しない）。上限はParseOptionsで設定でき、超過は専用の資源失敗となる。Rustの全入力入口は勝者の状態を保持し、共通corpusでJavaが試行上限に達する形も受理する。Rust Classic入口（consumed・matchOnly・virtualのtoken mode、parse_shared_grammar）はJavaと同じく勝者を再実行し、同じ既定1,048,576回（2^20）・choiceと開始位置ごとの上限をParseOptions::with_longest_choice_attempt_limitで共有する（#1030）。超過はresource_limit（期待名 longest-choice attempts within N、位置は開始CP）。共有grammar入口はruleとStopInvertの分も1024の式の入れ子に数えるため、fallback形は1021段まで受理し1022段から深さの資源失敗になる。Repeatの境界内の部分消費との差と深いgraphのdropは#1027/#1028の対象外。Java生成深さの契約は後述の #754（PR #804）、作業量の差は #758（PR #803）で修正し analysis-work-limit に記録する。",
       "evidence": [
         "conformance/deep-grammar/cases.tsv",
         "conformance/nested-longest-choice/cases.tsv",
+        "rust/unlaxer-runtime/tests/classic_longest_work.rs",
         "unlaxer-common/src/test/java/org/unlaxer/context/DeepGrammarParityTest.java",
         "rust/unlaxer-runtime/tests/candidate_exclusion_depth.rs",
         "rust/unlaxer-runtime/tests/deep_combinator_stack.rs",
