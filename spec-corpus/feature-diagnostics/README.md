@@ -44,3 +44,7 @@ Java のソース解析と同じく、生成では regex の直後に左再帰�
 check の inventory → schema → lowering の順序は維持する。
 期待値はこの契約と入力文字数から固定し、実装の出力から作らない。
 LF/CRLF、非BMPのコメント、生成失敗時の無出力も既存の両ホストのテストで照合する。
+
+循環 sum の既存 fixture（`spec-corpus/family-projection/invalid-cases.json`）でも、
+両 CLI は `E-LEFT-RECURSION` を先頭に返す。直接 emitter の schema 検査が
+`E-COMMONFIELD-MISMATCH` を返す層との違いは維持し、FamilyProjectionConformanceTest で区別する。
