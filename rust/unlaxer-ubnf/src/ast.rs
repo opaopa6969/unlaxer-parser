@@ -1,6 +1,8 @@
 //! Owned syntax model. Parsing does not resolve imports or validate backend support.
 
-/// Half-open source ranges. Codepoints are Unicode scalar values, not UTF-16 units.
+/// Half-open source ranges. CP offsets count a valid surrogate pair once and an
+/// unpaired UTF-16 unit once, matching Java. Byte bounds are UTF-8 offsets for
+/// scalar input; the lossless frontend uses `usize::MAX` when no UTF-8 view exists.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Span {
     pub byte_start: usize,

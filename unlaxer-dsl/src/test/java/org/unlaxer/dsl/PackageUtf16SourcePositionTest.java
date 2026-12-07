@@ -48,6 +48,26 @@ public class PackageUtf16SourcePositionTest {
         }
     }
 
+    @Test
+    public void originalCommentUnitsSurviveFrontendAndSnapshot() throws Exception {
+        String grammarText = "grammar G { @root R ::= 'a'; }";
+        for (String row : Files.readAllLines(Path.of("../spec-corpus/package-source-utf16/positions.tsv"))) {
+            if (row.startsWith("#")) continue;
+            String[] fields = row.split("\t");
+            if (fields[0].equals("crlf")) continue;
+            StringBuilder comment = new StringBuilder("//");
+            for (int unit : hex(fields[1])) comment.append((char) unit);
+            String source = comment + "\r\n" + grammarText;
+            var snapshot = org.unlaxer.dsl.bootstrap.UBNFMapper.parseWithSource(source);
+            assertEquals(fields[0], source, snapshot.source());
+            var grammar = snapshot.ast().grammars().getFirst();
+            var span = snapshot.spanOf(grammar).orElseThrow();
+            assertEquals(fields[0], hex(fields[2]).length + 4, span.start());
+            assertEquals(fields[0], hex(fields[2]).length + 4 + grammarText.length(), span.end());
+            assertEquals(fields[0], grammarText, snapshot.sourceOf(grammar).orElseThrow());
+        }
+    }
+
     private static int[] hex(String field) {
         if (field.equals("-")) return new int[0];
         return Arrays.stream(field.trim().split(" +")).mapToInt(s -> Integer.parseInt(s, 16)).toArray();

@@ -56,3 +56,61 @@ fn shared_java_codepoints_positions_and_lossless_slices() {
         );
     }
 }
+
+#[test]
+fn original_comment_units_survive_frontend_and_snapshot() {
+    const GRAMMAR: &str = "grammar G { @root R ::= 'a'; }";
+    for line in include_str!("../../../spec-corpus/package-source-utf16/positions.tsv").lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        let fields: Vec<_> = line.split('\t').collect();
+        if fields[0] == "crlf" {
+            continue;
+        } // exercised separately as line boundaries
+        let units: Vec<u16> = if fields[1] == "-" {
+            vec![]
+        } else {
+            fields[1]
+                .split_whitespace()
+                .map(|v| u16::from_str_radix(v, 16).unwrap())
+                .collect()
+        };
+        let count = if fields[2] == "-" {
+            0
+        } else {
+            fields[2].split_whitespace().count()
+        };
+        let source: Vec<u16> = "//"
+            .encode_utf16()
+            .chain(units)
+            .chain("\r\n".encode_utf16())
+            .chain(GRAMMAR.encode_utf16())
+            .collect();
+        let snapshot = unlaxer_ubnf::parse_source(SourceText::from_utf16(source.clone())).unwrap();
+        assert_eq!(snapshot.source().utf16(), source);
+        let grammar = &snapshot.ast().grammars[0];
+        assert_eq!(grammar.name, "G");
+        assert_eq!(grammar.span.codepoint_start, count + 4, "{}", fields[0]);
+        assert_eq!(grammar.span.codepoint_end, count + 4 + GRAMMAR.len());
+        assert_eq!(
+            snapshot.slice(grammar.span).unwrap().as_str(),
+            Some(GRAMMAR)
+        );
+        assert_eq!(snapshot.source().position(count + 4).unwrap().line, 2);
+    }
+}
+
+#[test]
+fn non_scalar_literals_and_non_comment_surrogates_are_not_silently_replaced() {
+    for (prefix, suffix) in [("grammar G { R ::= '", "'; }"), ("grammar G { ", " }")] {
+        let units: Vec<_> = prefix
+            .encode_utf16()
+            .chain([0xd800])
+            .chain(suffix.encode_utf16())
+            .collect();
+        let diagnostic = unlaxer_ubnf::parse_source(SourceText::from_utf16(units)).unwrap_err();
+        assert_eq!(diagnostic.span.codepoint_start, prefix.len());
+        assert_eq!(diagnostic.column, prefix.len() + 1);
+    }
+}

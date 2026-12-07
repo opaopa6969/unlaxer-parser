@@ -170,3 +170,46 @@ impl Iterator for SourcePoints<'_> {
         }
     }
 }
+
+/// Borrowed source used by the frontend without copying scalar input.
+#[derive(Clone, Copy)]
+pub(crate) enum SourceRef<'a> {
+    Scalar(&'a str),
+    Units(&'a [u16]),
+}
+
+impl SourceText {
+    pub(crate) fn as_ref(&self) -> SourceRef<'_> {
+        match self {
+            Self::Scalar(text) => SourceRef::Scalar(text),
+            Self::Units(units) => SourceRef::Units(units),
+        }
+    }
+}
+
+impl<'a> SourceRef<'a> {
+    pub(crate) fn points(self) -> SourcePoints<'a> {
+        match self {
+            Self::Scalar(text) => SourcePoints::Scalar(text.chars()),
+            Self::Units(units) => SourcePoints::Units(units.iter()),
+        }
+    }
+
+    pub(crate) fn quoted_source(self, span: crate::Span) -> Option<std::borrow::Cow<'a, str>> {
+        match self {
+            Self::Scalar(text) => text
+                .get(span.byte_start..span.byte_end)
+                .map(std::borrow::Cow::Borrowed),
+            Self::Units(units) => {
+                let mut offsets = self.points().map(SourcePoint::utf16_len);
+                let start: usize = offsets.by_ref().take(span.codepoint_start).sum();
+                let len: usize = offsets
+                    .take(span.codepoint_end - span.codepoint_start)
+                    .sum();
+                String::from_utf16(units.get(start..start + len)?)
+                    .ok()
+                    .map(std::borrow::Cow::Owned)
+            }
+        }
+    }
+}

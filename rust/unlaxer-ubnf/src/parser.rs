@@ -7,7 +7,7 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 
 mod recognition;
 
-pub(crate) fn parse(source: &str, tokens: Vec<Token>) -> Result<UbnfFile> {
+pub(crate) fn parse(source: crate::source::SourceRef<'_>, tokens: Vec<Token>) -> Result<UbnfFile> {
     let mut parser = Parser {
         source,
         scans: crate::params::prescan(&tokens),
@@ -31,7 +31,15 @@ pub(crate) fn parse(source: &str, tokens: Vec<Token>) -> Result<UbnfFile> {
     if let Some(error) = parser.pending_value {
         return Err(error);
     }
-    let span = Span::default().through(parser.current().span);
+    let span = Span {
+        byte_start: if matches!(source, crate::source::SourceRef::Scalar(_)) {
+            0
+        } else {
+            usize::MAX
+        },
+        ..Span::default()
+    }
+    .through(parser.current().span);
     // Expansion follows the complete syntax parse, as in the Java frontend.
     let grammars = grammars
         .into_iter()
@@ -42,7 +50,7 @@ pub(crate) fn parse(source: &str, tokens: Vec<Token>) -> Result<UbnfFile> {
 }
 
 struct Parser<'a> {
-    source: &'a str,
+    source: crate::source::SourceRef<'a>,
     tokens: Vec<Token>,
     pos: usize,
     depth: usize,
@@ -147,7 +155,11 @@ impl Parser<'_> {
     fn class_quoted(&mut self) -> Result<String> {
         let span = self.current().span;
         self.quoted()?;
-        let result = crate::codepoint_escapes::decode(&self.source[span.byte_start..span.byte_end]);
+        let quoted = self
+            .source
+            .quoted_source(span)
+            .expect("scalar quoted token");
+        let result = crate::codepoint_escapes::decode(&quoted);
         Ok(self.value(span, result))
     }
     // Syntax accepts every ASCII digit run; validation owns the signed-32-bit limit.

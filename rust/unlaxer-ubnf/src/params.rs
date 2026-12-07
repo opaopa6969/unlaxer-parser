@@ -72,11 +72,11 @@ fn call_index(name: &str) -> Option<usize> {
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
-fn error(source: &str, span: Span, message: String) -> Diagnostic {
+fn error(source: crate::source::SourceRef<'_>, span: Span, message: String) -> Diagnostic {
     diagnostic(source, span, DiagnosticKind::InvalidValue, message)
 }
 
-fn position(source: &str, span: Span) -> String {
+fn position(source: crate::source::SourceRef<'_>, span: Span) -> String {
     let at = diagnostic(source, span, DiagnosticKind::InvalidValue, "");
     format!("line {}, column {}", at.line, at.column)
 }
@@ -174,7 +174,7 @@ struct Def<'a> {
 
 /// Validate and expand one grammar. `params[i]` belongs to `grammar.rules[i]`.
 pub(crate) fn expand(
-    source: &str,
+    source: crate::source::SourceRef<'_>,
     grammar: GrammarDecl,
     declared: Vec<Option<Vec<Param>>>,
     calls: &[Call],
@@ -366,7 +366,7 @@ struct Scope<'a> {
 }
 
 struct Check<'a> {
-    source: &'a str,
+    source: crate::source::SourceRef<'a>,
     grammar: &'a str,
     calls: &'a [Call],
     defs: &'a HashMap<&'a str, Def<'a>>,
@@ -502,7 +502,7 @@ impl<'a> Check<'a> {
 /// Depth-first search in definition order; edges keep body traversal order, so the
 /// reported back edge is deterministic and identical in the Java frontend.
 fn reject_cycles(
-    source: &str,
+    source: crate::source::SourceRef<'_>,
     rules: &[RuleDecl],
     defs: &HashMap<&str, Def>,
     edges: &[Vec<(usize, Span)>],
@@ -554,7 +554,7 @@ fn reject_cycles(
 }
 
 struct Expander<'a> {
-    source: &'a str,
+    source: crate::source::SourceRef<'a>,
     calls: &'a [Call],
     rules: &'a [RuleDecl],
     defs: &'a HashMap<&'a str, Def<'a>>,
@@ -895,7 +895,7 @@ impl<'a> Flow<'a> {
 /// their bodies are not part of any expansion. The smallest source position is reported,
 /// then the smallest rule name.
 fn reject_scoped_captures(
-    source: &str,
+    source: crate::source::SourceRef<'_>,
     rules: &[RuleDecl],
     calls: &[Call],
     defs: &HashMap<&str, Def>,

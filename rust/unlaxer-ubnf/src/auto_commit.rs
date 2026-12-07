@@ -110,7 +110,10 @@ impl Warning {
 /// rewrite. [`findings`] and [`warnings`] expect this tree; [`crate::parse`] returns the
 /// rewritten one, where the annotation is gone and inserted commits hide their positions.
 pub fn parse_before_auto_commit(source: &str) -> Result<UbnfFile, crate::Diagnostic> {
-    crate::parser::parse(source, crate::lexer::lex(source)?)
+    crate::parser::parse(
+        crate::source::SourceRef::Scalar(source),
+        crate::lexer::lex(source)?,
+    )
 }
 
 /// Lint every grammar of one source. The findings describe the source as written, before

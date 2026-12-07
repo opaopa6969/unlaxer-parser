@@ -26,7 +26,7 @@ pub struct Diagnostic {
     pub kind: DiagnosticKind,
     pub message: String,
     pub span: Span,
-    /// One-based line and Unicode-scalar column. CRLF is one line break.
+    /// One-based line and CP column (including unpaired units). CRLF is one line break.
     pub line: usize,
     pub column: usize,
 }
@@ -39,26 +39,27 @@ impl std::fmt::Display for Diagnostic {
 impl std::error::Error for Diagnostic {}
 
 pub(crate) fn diagnostic(
-    source: &str,
+    source: source::SourceRef<'_>,
     span: Span,
     kind: DiagnosticKind,
     message: impl Into<String>,
 ) -> Diagnostic {
     let (mut line, mut column, mut cr) = (1, 1, false);
-    for c in source[..span.byte_start].chars() {
+    for point in source.points().take(span.codepoint_start) {
+        let c = point.value();
         match c {
-            '\r' => {
+            13 => {
                 line += 1;
                 column = 1;
             }
-            '\n' if cr => {}
-            '\n' => {
+            10 if cr => {}
+            10 => {
                 line += 1;
                 column = 1;
             }
             _ => column += 1,
         }
-        cr = c == '\r';
+        cr = c == 13;
     }
     Diagnostic {
         kind,
@@ -74,7 +75,8 @@ pub(crate) fn diagnostic(
 /// Parameterized rules are expanded and then `@autoCommit` rules are rewritten
 /// ([`auto_commit`], #702), as in the Java frontend.
 pub fn parse(source: &str) -> Result<UbnfFile, Diagnostic> {
-    parser::parse(source, lexer::lex(source)?).map(auto_commit::apply_file)
+    parser::parse(source::SourceRef::Scalar(source), lexer::lex(source)?)
+        .map(auto_commit::apply_file)
 }
 
 /// Source and AST owned by one parse, independent of subsequent parser activity.
@@ -104,4 +106,37 @@ pub fn parse_with_source(source: impl Into<String>) -> Result<SourceSnapshot, Di
     let source = source.into();
     let ast = parse(&source)?;
     Ok(SourceSnapshot { source, ast })
+}
+
+/// Source-preserving frontend entry. Non-scalar points in comments are retained
+/// in the snapshot. Non-scalar AST string values are currently rejected explicitly.
+/// On a non-scalar source, spans have CP coordinates and unavailable byte bounds
+/// (`usize::MAX`); use the snapshot's CP slice to retrieve original units.
+pub fn parse_source(source: source::SourceText) -> Result<LosslessSourceSnapshot, Diagnostic> {
+    let tokens = match &source {
+        source::SourceText::Scalar(text) => lexer::lex(text)?,
+        source::SourceText::Units(units) => lexer::lex_units(units)?,
+    };
+    let ast = parser::parse(source.as_ref(), tokens).map(auto_commit::apply_file)?;
+    Ok(LosslessSourceSnapshot { source, ast })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LosslessSourceSnapshot {
+    source: source::SourceText,
+    ast: UbnfFile,
+}
+impl LosslessSourceSnapshot {
+    pub fn source(&self) -> &source::SourceText {
+        &self.source
+    }
+    pub fn ast(&self) -> &UbnfFile {
+        &self.ast
+    }
+    pub fn into_ast(self) -> UbnfFile {
+        self.ast
+    }
+    pub fn slice(&self, span: Span) -> Option<source::SourceText> {
+        self.source.slice(span.codepoint_start..span.codepoint_end)
+    }
 }
