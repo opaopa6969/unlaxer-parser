@@ -36,3 +36,12 @@
 - Rust: utf16_source 1 test 成功、generator の package source reader test 成功。
 - 未完了: lossless frontend/AST/snapshot 接続、CLI/inspect/stdio、JDK17/Rust1.85/mutation/CI、#1065、#1069。これだけで PR merge / issue close しない。
 - ビルド出力は `$BANTO_WORK/target`。Maven の各 module target はその配下への symlink。ログは `$BANTO_WORK/utf16-maven.log` と `utf16-reader.log`。
+
+## frontend 追加入口の checkpoint
+
+- `parse_source(SourceText)` と `LosslessSourceSnapshot` を追加。非 scalar 本文は元の CP を直接読む lexer を通す。line comment の単独 unit を置換せず受理し、snapshot に元 units を保持。
+- 内部 parser と parameter expansion の診断は SourceRef を借用し、元 CP から行・列を求める。通常 `parse(&str)` の入力コピーは増やしていない。
+- 非 scalar source の byte span は `usize::MAX`、slice は CP 境界を使用。scalar source の既存 byte span は維持。
+- 非 scalar literal は未対応として明示拒否。module loader、CLI、LSP はこの追加入口へまだ切り替えていない。
+- 共通 Java/Rust fixture で comment 前後の grammar の元位置と snapshot 内容を検証。Maven 再実行は7 tests、failure/error/skip 0。Rust frontend 全52 tests 成功、その後の追加 source tests は3件成功。clippy --all-targets -D warnings 成功。
+- 次は AST 文字列の表現拡張（少なくとも lexical literal、import path、設定・annotation 値）と lowering/inspect/stdio の境界。字句解析時の早期拒否を撤去するだけでは受け入れ条件を満たせない。

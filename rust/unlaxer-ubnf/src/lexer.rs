@@ -83,7 +83,7 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
             }
             if !closed {
                 return Err(diagnostic(
-                    source,
+                    crate::source::SourceRef::Scalar(source),
                     Span {
                         byte_start: start,
                         byte_end: source.len(),
@@ -104,7 +104,7 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
             Kind::Symbol(c)
         } else {
             return Err(diagnostic(
-                source,
+                crate::source::SourceRef::Scalar(source),
                 Span {
                     byte_start: start,
                     byte_end: start + c.len_utf8(),
@@ -137,6 +137,136 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
             codepoint_start: cp,
             codepoint_end: cp,
         },
+    });
+    Ok(tokens)
+}
+
+/// Scan original UTF-16 code points. In particular, comments are skipped in the
+/// original input, not in a string with substituted surrogate characters.
+pub(crate) fn lex_units(units: &[u16]) -> Result<Vec<Token>, Diagnostic> {
+    use crate::source::{SourcePoint, SourceRef};
+    let source = SourceRef::Units(units);
+    let points: Vec<_> = source.points().collect();
+    let span = |start, end| Span {
+        byte_start: usize::MAX,
+        byte_end: usize::MAX,
+        codepoint_start: start,
+        codepoint_end: end,
+    };
+    let scalar = |i: usize| match points.get(i) {
+        Some(SourcePoint::Scalar(c)) => Some(*c),
+        _ => None,
+    };
+    let mut at = 0;
+    let mut tokens = Vec::new();
+    while at < points.len() {
+        let start = at;
+        at += 1;
+        let c = scalar(start);
+        if c.is_some_and(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{b}' | '\u{c}')) {
+            continue;
+        }
+        if c == Some('/') && scalar(at) == Some('/') {
+            at += 1;
+            while at < points.len() && !matches!(scalar(at), Some('\r' | '\n')) {
+                at += 1;
+            }
+            continue;
+        }
+        let kind = if c.is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
+            while scalar(at).is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                at += 1;
+            }
+            Kind::Identifier((start..at).map(|i| scalar(i).unwrap()).collect())
+        } else if c.is_some_and(|c| c.is_ascii_digit()) {
+            while scalar(at).is_some_and(|c| c.is_ascii_digit()) {
+                at += 1;
+            }
+            Kind::Number((start..at).map(|i| scalar(i).unwrap()).collect())
+        } else if c == Some('\'') {
+            let mut value = String::new();
+            let mut closed = false;
+            while at < points.len() {
+                let Some(c) = scalar(at) else {
+                    return Err(diagnostic(
+                        source,
+                        span(at, at + 1),
+                        DiagnosticKind::UnsupportedSyntax,
+                        "non-scalar UTF-16 literal requires lossless AST support",
+                    ));
+                };
+                at += 1;
+                if c == '\'' {
+                    closed = true;
+                    break;
+                }
+                if c == '\\' {
+                    if at == points.len() {
+                        break;
+                    }
+                    let Some(next) = scalar(at) else {
+                        return Err(diagnostic(
+                            source,
+                            span(at, at + 1),
+                            DiagnosticKind::UnsupportedSyntax,
+                            "non-scalar UTF-16 literal requires lossless AST support",
+                        ));
+                    };
+                    at += 1;
+                    match next {
+                        'n' => value.push('\n'),
+                        'r' => value.push('\r'),
+                        't' => value.push('\t'),
+                        '\\' => value.push('\\'),
+                        '\'' => value.push('\''),
+                        _ => {
+                            value.push('\\');
+                            value.push(next);
+                        }
+                    }
+                } else {
+                    value.push(c);
+                }
+            }
+            if !closed {
+                return Err(diagnostic(
+                    source,
+                    span(start, at),
+                    DiagnosticKind::Syntax,
+                    "unterminated single-quoted literal",
+                ));
+            }
+            Kind::Quoted(value)
+        } else if c == Some(':') && scalar(at) == Some(':') && scalar(at + 1) == Some('=') {
+            at += 2;
+            Kind::Define
+        } else if c.is_some_and(|c| "@{}[]():;,=.|+?*%".contains(c)) {
+            Kind::Symbol(c.unwrap())
+        } else {
+            return Err(diagnostic(
+                source,
+                span(start, at),
+                DiagnosticKind::UnsupportedSyntax,
+                if c == Some('/') && scalar(at) == Some('*') {
+                    "UBNF block comments are unsupported; use // comments".to_owned()
+                } else if let Some(c) = c {
+                    format!("unexpected character {c:?}")
+                } else {
+                    format!(
+                        "unexpected UTF-16 surrogate U+{:04X}",
+                        points[start].value()
+                    )
+                },
+            ));
+        };
+        tokens.push(Token {
+            kind,
+            span: span(start, at),
+        });
+    }
+    tokens.push(Token {
+        kind: Kind::Eof,
+        span: span(at, at),
     });
     Ok(tokens)
 }
