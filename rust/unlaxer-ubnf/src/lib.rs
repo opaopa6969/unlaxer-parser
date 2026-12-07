@@ -9,6 +9,7 @@ mod parser;
 pub mod source;
 pub use ast::*;
 pub use params::{MAX_EXPANDED_ELEMENTS, MAX_EXPANDED_NESTING};
+pub use source::SourceText;
 
 /// A finite recursion budget also bounds recursive AST destruction.
 pub const MAX_NESTING: usize = 128;
@@ -108,8 +109,9 @@ pub fn parse_with_source(source: impl Into<String>) -> Result<SourceSnapshot, Di
     Ok(SourceSnapshot { source, ast })
 }
 
-/// Source-preserving frontend entry. Non-scalar points in comments are retained
-/// in the snapshot. Non-scalar AST string values are currently rejected explicitly.
+/// Parse original UTF-8 or UTF-16 source and retain it in a snapshot.
+/// Text values such as import specifiers, literals and documentation retain
+/// unpaired units in the AST.
 /// On a non-scalar source, spans have CP coordinates and unavailable byte bounds
 /// (`usize::MAX`); use the snapshot's CP slice to retrieve original units.
 pub fn parse_source(source: source::SourceText) -> Result<LosslessSourceSnapshot, Diagnostic> {

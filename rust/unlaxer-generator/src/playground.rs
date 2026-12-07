@@ -35,6 +35,7 @@ pub fn generate_profile_with_errors(
     }
     let mut files = generate_file_with_errors(&grammar_path)?;
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "public/profile.tsv".into(),
         content: profile.canonical_tsv(),
     });
@@ -59,10 +60,12 @@ pub fn generate_package(manifest: &Path, package_id: &str) -> Result<Vec<Generat
     }
     let mut files = generate_resolved(selected.source, &selected.ast, &selected.vocabulary)?;
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "public/profile.tsv".into(),
         content: selected.profile.canonical_tsv(),
     });
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "public/package.json".into(),
         content: format!(
             "{}\n",
@@ -124,6 +127,7 @@ fn generate_resolved(
     macro_rules! asset {
         ($target:literal, $source:literal) => {
             files.push(GeneratedFile {
+                content_utf16: None,
                 relative_path: $target.into(),
                 content: include_str!(concat!("../../../unlaxer-dsl/src/main/resources/", $source))
                     .into(),
@@ -138,20 +142,24 @@ fn generate_resolved(
     asset!(".cargo/config.toml", "playground/config.toml");
     asset!("runtime/Cargo.toml", "playground/runtime-Cargo.toml");
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "runtime/LICENSE".into(),
         content: include_str!("../../../LICENSE").into(),
     });
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "runtime/UNICODE-LICENSE.txt".into(),
         content: include_str!("../../../spec-corpus/xid-identifier/UNICODE-LICENSE.txt").into(),
     });
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "public/UNICODE-LICENSE.txt".into(),
         content: include_str!("../../../spec-corpus/xid-identifier/UNICODE-LICENSE.txt").into(),
     });
     macro_rules! runtime {
         ($name:literal) => {
             files.push(GeneratedFile {
+                content_utf16: None,
                 relative_path: concat!("runtime/src/", $name).into(),
                 content: include_str!(concat!("../../unlaxer-runtime/src/", $name)).into(),
             });
@@ -210,6 +218,7 @@ fn generate_resolved(
         .replace("@@NAME@@", &format!("{:?}", grammar.name))
         .replace("@@ROOT@@", &ir.root.to_string());
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "src/lib.rs".into(),
         content: wrapper,
     });
@@ -225,10 +234,12 @@ fn generate_resolved(
     asset!("public/help/help.js", "ubnf-help/help.js");
     asset!("public/help/catalog.json", "ubnf-help/catalog.json");
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "public/grammar.ubnf".into(),
         content: source,
     });
     files.push(GeneratedFile {
+        content_utf16: None,
         relative_path: "public/vocabulary.json".into(),
         content: format!("{}\n", crate::vocabulary_origins::to_json(vocabulary)),
     });

@@ -12,7 +12,10 @@ fn ordered_unicode_docs_are_metadata_not_recognition() {
     let ir = lowering::lower(&parsed.grammars[0]).unwrap();
     assert_eq!(
         ir.rules[0].documentation,
-        ["最初 😀", "quote ' and newline\n"]
+        [
+            unlaxer_codegen::lexical::Text::from("最初 😀"),
+            unlaxer_codegen::lexical::Text::from("quote ' and newline\n"),
+        ]
     );
     let files = generate(source).unwrap();
     let parser = &files

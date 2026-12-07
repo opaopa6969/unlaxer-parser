@@ -274,7 +274,7 @@ impl Inventory {
             self.add(issue.code, issue.subject, issue.span);
         }
         for import in &grammar.imports {
-            self.add("P-IMPORT", &import.path, import.span);
+            self.add("P-IMPORT", import.path.java_utf8_stream(), import.span);
         }
         for setting in &grammar.settings {
             match (&*setting.key, &setting.value) {

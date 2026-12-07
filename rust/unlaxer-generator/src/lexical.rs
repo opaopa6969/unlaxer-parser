@@ -61,17 +61,18 @@ fn expand(
         return Err("lexical expansion exceeds 4096 nodes".into());
     }
     if e.op == Op::REF {
+        let name = scalar_name(e)?;
         let target = definitions
-            .get(&e.text)
-            .ok_or_else(|| format!("undefined declarative token {}", e.text))?;
-        if !visiting.insert(e.text.clone()) {
-            return Err(format!("cyclic lexical reference {}", e.text));
+            .get(name)
+            .ok_or_else(|| format!("undefined declarative token {name}"))?;
+        if !visiting.insert(name.to_owned()) {
+            return Err(format!("cyclic lexical reference {name}"));
         }
         let result = Syntax::node(
             Op::SCOPE,
             vec![expand(target, definitions, visiting, depth + 1, nodes)?],
         );
-        visiting.remove(&e.text);
+        visiting.remove(name);
         return Ok(result);
     }
     Ok(Syntax {
@@ -86,15 +87,16 @@ fn expand(
 fn validate(e: &Syntax, bound: &mut HashSet<String>) -> Result<(), String> {
     match e.op {
         Op::BACKREF => {
-            if !bound.contains(&e.text) {
-                return Err(format!("unbound SAME_AS({})", e.text));
+            let name = scalar_name(e)?;
+            if !bound.contains(name) {
+                return Err(format!("unbound SAME_AS({name})"));
             }
         }
         Op::SCOPE => validate(&e.children[0], &mut HashSet::new())?,
         Op::LOOK | Op::NOT => validate(&e.children[0], &mut bound.clone())?,
         Op::CAPTURE => {
             validate(&e.children[0], bound)?;
-            bound.insert(e.text.clone());
+            bound.insert(scalar_name(e)?.to_owned());
         }
         Op::CHOICE => {
             let mut definite: Option<HashSet<String>> = None;
@@ -130,6 +132,11 @@ fn validate(e: &Syntax, bound: &mut HashSet<String>) -> Result<(), String> {
     }
     Ok(())
 }
+fn scalar_name(e: &Syntax) -> Result<&str, String> {
+    e.text
+        .as_str()
+        .ok_or_else(|| "lexical name must be scalar".to_owned())
+}
 fn convert(e: &Syntax) -> Program {
     let op = match e.op {
         Op::LITERAL => ProgramOp::LITERAL,
@@ -153,9 +160,20 @@ fn convert(e: &Syntax) -> Program {
     };
     Program {
         op,
-        text: e.text.clone(),
+        text: lower_text(&e.text),
         min: e.min,
         max: e.max,
         children: e.children.iter().map(convert).collect(),
+    }
+}
+
+pub(crate) fn lower_text(value: &unlaxer_ubnf::SourceText) -> unlaxer_codegen::lexical::Text {
+    match value {
+        unlaxer_ubnf::SourceText::Units(units) => {
+            unlaxer_codegen::lexical::Text::Utf16(units.clone())
+        }
+        unlaxer_ubnf::SourceText::Scalar(text) => {
+            unlaxer_codegen::lexical::Text::Scalar(text.to_string())
+        }
     }
 }

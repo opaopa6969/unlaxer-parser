@@ -382,6 +382,7 @@ dependencies = [
  "serde_json",
  "unlaxer-generator",
  "unlaxer-lsp",
+ "unlaxer-protocol",
  "unlaxer-ubnf",
 ]
 

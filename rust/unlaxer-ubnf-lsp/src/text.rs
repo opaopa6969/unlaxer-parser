@@ -22,6 +22,28 @@ pub(crate) struct Position {
     pub character: i32,
 }
 
+pub(crate) fn source_range(source: &unlaxer_ubnf::SourceText, span: unlaxer_ubnf::Span) -> Value {
+    if let Some(text) = source.as_str() {
+        return range(text, span.byte_start, span.byte_end);
+    }
+    let mut line = 0;
+    let mut character = 0;
+    let mut points = source.points();
+    let mut advance = |count| {
+        for point in points.by_ref().take(count) {
+            if point.value() == u32::from(b'\n') {
+                line += 1;
+                character = 0;
+            } else {
+                character += point.utf16_len();
+            }
+        }
+        json!({"line":line,"character":character})
+    };
+    let start = advance(span.codepoint_start);
+    let end = advance(span.codepoint_end - span.codepoint_start);
+    json!({"start":start,"end":end})
+}
 /// LSP position to byte offset. As in the LSP spec and Java `UbnfEditorIndex.offset`,
 /// a line past the end is the document end and a character past the line end is the
 /// line end (before `\n`). A position inside a surrogate pair is rejected.

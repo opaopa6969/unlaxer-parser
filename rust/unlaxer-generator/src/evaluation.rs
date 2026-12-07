@@ -6,15 +6,15 @@ use unlaxer_ubnf::{AnnotationKind, GrammarDecl};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Spec {
-    kind: String,
-    strategy: String,
-    params: BTreeMap<String, String>,
+    kind: unlaxer_ubnf::SourceText,
+    strategy: unlaxer_ubnf::SourceText,
+    params: BTreeMap<String, unlaxer_ubnf::SourceText>,
 }
 fn automatic(spec: &Spec) -> bool {
     spec.strategy != "manual"
         && matches!(
             spec.kind.as_str(),
-            "literal" | "passthrough" | "conditional" | "binary_arithmetic" | "variable_ref"
+            Some("literal" | "passthrough" | "conditional" | "binary_arithmetic" | "variable_ref")
         )
 }
 fn specifications(grammar: &GrammarDecl) -> Result<BTreeMap<String, Spec>, String> {
@@ -83,7 +83,7 @@ fn specifications(grammar: &GrammarDecl) -> Result<BTreeMap<String, Spec>, Strin
         if !automatic(spec) {
             continue;
         }
-        let fields: &[&str] = match spec.kind.as_str() {
+        let fields: &[&str] = match spec.kind.as_str().unwrap_or("") {
             "literal" | "passthrough" => &["value"],
             "conditional" => &["condition", "thenExpr", "elseExpr"],
             "binary_arithmetic" => &["left", "op", "right"],
@@ -209,7 +209,7 @@ pub(crate) fn apply(
             continue;
         }
         auto = true;
-        let body = match spec.kind.as_str() {
+        let body = match spec.kind.as_str().unwrap_or("") {
             "literal" | "passthrough" => {
                 values = true;
                 let field = field(mapping, "value")?;
@@ -233,11 +233,11 @@ pub(crate) fn apply(
                 let prefix = spec
                     .params
                     .get("strip_prefix")
-                    .map(String::as_str)
-                    .unwrap_or("");
+                    .map(crate::lexical::lower_text)
+                    .unwrap_or_else(|| unlaxer_codegen::lexical::Text::Scalar(String::new()));
                 format!(
                     "self.resolve_variable(r#name.strip_prefix({}).unwrap_or(r#name))",
-                    quote(prefix)
+                    unlaxer_codegen::quote_text(&prefix)
                 )
             }
             "binary_arithmetic" => {

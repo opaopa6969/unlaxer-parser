@@ -12,7 +12,7 @@ fn intern(text: &str) -> &'static str {
 fn lexical(
     e: &unlaxer_codegen::lexical::LexicalExpression,
 ) -> Result<unlaxer_runtime::lexical::LexicalExpression> {
-    use unlaxer_codegen::lexical::Op as A;
+    use unlaxer_codegen::lexical::{Op as A, Text};
     use unlaxer_runtime::lexical::Op as B;
     let op = match e.op {
         A::LITERAL => B::LITERAL,
@@ -34,9 +34,12 @@ fn lexical(
         A::SCOPE => B::SCOPE,
         A::REF => return Err("unresolved lexical reference".into()),
     };
+    let Text::Scalar(text) = &e.text else {
+        return Err("学習画面では UTF-8 に変換できる token literal を使ってください。".into());
+    };
     Ok(unlaxer_runtime::lexical::LexicalExpression {
         op,
-        text: intern(&e.text),
+        text: intern(text),
         min: e.min,
         max: e.max,
         children: e.children.iter().map(lexical).collect::<Result<_>>()?,

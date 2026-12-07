@@ -126,7 +126,7 @@ pub fn terminals(
             true,
             LexicalExpression {
                 op: Op::LITERAL,
-                text: literal.clone(),
+                text: unlaxer_codegen::lexical::Text::Scalar(literal.clone()),
                 min: 0,
                 max: 0,
                 children: vec![],

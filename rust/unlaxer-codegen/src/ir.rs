@@ -16,7 +16,7 @@ pub struct Rule {
     pub operator: Option<Operator>,
     pub catalog: Option<Catalog>,
     /// Ordered @doc paragraphs. Tooling metadata; never changes recognition.
-    pub documentation: Vec<String>,
+    pub documentation: Vec<crate::lexical::Text>,
     /// Ordered literal alternatives for a grammar @enum; empty for ordinary rules.
     pub enum_literals: Vec<String>,
     /// Mapping-time constraints, resolved after every named value is bound.
@@ -31,7 +31,7 @@ pub struct TypeConstraint {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalog {
-    pub context: String,
+    pub context: crate::lexical::Text,
     /// Stable lexical target names; frontends normalize this list by name.
     pub captures: Vec<String>,
 }
@@ -194,6 +194,10 @@ pub enum Expression {
     Literal(String),
     /// Nonempty Java Lexing.LiteralParser; Classic inversion is a zero-width assertion.
     LexicalLiteral(String),
+    Utf16Literal {
+        units: Box<[u16]>,
+        lexical: bool,
+    },
     /// UBNF `''` as Java `WordParser("")`: never matches; expects the empty word.
     EmptyWordToken,
     /// Always fails without consuming input; the message is an expected hint.

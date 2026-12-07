@@ -71,14 +71,17 @@ pub fn lexing_api_with_profile(
 }
 
 fn lexical_expression(e: &lexical::LexicalExpression) -> String {
-    format!("unlaxer_runtime::lexical::LexicalExpression {{ op: unlaxer_runtime::lexical::Op::{:?}, text: {}, min: {}, max: {}, children: vec![{}] }}",
-        e.op, quote(&e.text), e.min, e.max, e.children.iter().map(lexical_expression).collect::<Vec<_>>().join(", "))
+    let text = quote_text(&e.text);
+    format!("unlaxer_runtime::lexical::LexicalExpression {{ op: unlaxer_runtime::lexical::Op::{:?}, text: {text}, min: {}, max: {}, children: vec![{}] }}",
+        e.op, e.min, e.max, e.children.iter().map(lexical_expression).collect::<Vec<_>>().join(", "))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneratedFile {
     pub relative_path: String,
     pub content: String,
+    /// Original generated text when no UTF-8 representation exists.
+    pub content_utf16: Option<Vec<u16>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,6 +111,7 @@ pub fn generate(ir: &GrammarIr) -> Result<Vec<GeneratedFile>, GenerateError> {
     .map(|(path, content)| GeneratedFile {
         relative_path: path.into(),
         content,
+        content_utf16: None,
     })
     .collect())
 }
@@ -480,7 +484,7 @@ fn parser(ir: &GrammarIr) -> String {
                 out,
                 "    CatalogSpec {{ rule: {}, context: {}, captures: &[{}] }},",
                 quote(&rule.name),
-                quote(&catalog.context),
+                quote_text(&catalog.context),
                 captures
             )
             .unwrap();
@@ -496,7 +500,7 @@ fn parser(ir: &GrammarIr) -> String {
             let paragraphs = rule
                 .documentation
                 .iter()
-                .map(|text| quote(text))
+                .map(quote_text)
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(out, "    ({}, &[{}]),", quote(&rule.name), paragraphs).unwrap();
@@ -564,6 +568,7 @@ fn expression(expr: &Expression) -> String {
         }
         Literal(_)
         | LexicalLiteral(_)
+        | Utf16Literal { .. }
         | EmptyWordToken
         | ErrorExpected(_)
         | NumberToken
@@ -620,6 +625,10 @@ fn format_expression(expr: &Expression, rendered: &str, other: &str) -> String {
         Literal(s) if s.is_empty() => "Expr::JavaEmptyLiteral".into(),
         Literal(s) => format!("Expr::Literal({})", quote(s)),
         LexicalLiteral(s) => format!("Expr::JavaLiteral({})", quote(s)),
+        Utf16Literal { units, lexical } => {
+            let constructor = if *lexical { "JavaLiteral" } else { "Literal" };
+            format!("Expr::{constructor}({})", quote_utf16(units))
+        }
         EmptyWordToken => "Expr::JavaEmptyWord".into(),
         ErrorExpected(message) => format!("Expr::Error({})", quote(message)),
         NumberToken => "Expr::Number".into(),
@@ -1215,6 +1224,55 @@ fn method_name(name: &str) -> String {
 /// The exact method name emitted for a mapped AST variant.
 pub fn evaluator_method_name(name: &str) -> String {
     method_name(name)
+}
+
+// Rust escaping never emits a raw NUL. The formatter carries isolated units
+// in this internal spelling until all parser sections have been appended.
+/// Rust literal spelling for the emitter. Finalize UTF-16 before publishing an artifact.
+pub fn quote_text(value: &lexical::Text) -> String {
+    match value {
+        lexical::Text::Scalar(text) => quote(text),
+        lexical::Text::Utf16(units) => quote_utf16(units),
+    }
+}
+
+fn quote_utf16(units: &[u16]) -> String {
+    let mut out = String::from("\"");
+    let mut scalars = String::new();
+    let flush = |out: &mut String, scalars: &mut String| {
+        let quoted = quote(scalars);
+        out.push_str(&quoted[1..quoted.len() - 1]);
+        scalars.clear();
+    };
+    for point in char::decode_utf16(units.iter().copied()) {
+        match point {
+            Ok(c) => scalars.push(c),
+            Err(error) => {
+                flush(&mut out, &mut scalars);
+                write!(out, "\0{:04x}", error.unpaired_surrogate()).unwrap();
+            }
+        }
+    }
+    flush(&mut out, &mut scalars);
+    out.push('"');
+    out
+}
+
+impl GeneratedFile {
+    pub fn finish_utf16(&mut self) {
+        if !self.content.contains('\0') {
+            return;
+        }
+        let mut segments = self.content.split('\0');
+        let mut units: Vec<_> = segments.next().unwrap().encode_utf16().collect();
+        for segment in segments {
+            let (unit, remainder) = segment.split_at(4);
+            units.push(u16::from_str_radix(unit, 16).expect("formatter's UTF-16 unit"));
+            units.extend(remainder.encode_utf16());
+        }
+        self.content_utf16 = Some(units);
+        self.content.clear();
+    }
 }
 
 fn quote(value: &str) -> String {

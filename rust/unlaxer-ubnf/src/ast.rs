@@ -91,7 +91,7 @@ pub struct GrammarDecl {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportDecl {
     pub alias: String,
-    pub path: String,
+    pub path: crate::source::SourceText,
     pub span: Span,
 }
 
@@ -112,13 +112,14 @@ pub enum SettingValue {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyValuePair {
     pub key: String,
-    pub value: String,
+    pub value: crate::source::SourceText,
     pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenDecl {
     pub name: String,
+    pub name_span: Span,
     pub kind: TokenKind,
     pub span: Span,
 }
@@ -181,8 +182,8 @@ pub enum AnnotationKind {
         params: Vec<String>,
     },
     Eval {
-        kind: String,
-        strategy: String,
+        kind: crate::source::SourceText,
+        strategy: crate::source::SourceText,
         params: Vec<KeyValuePair>,
     },
     Whitespace {
@@ -206,7 +207,7 @@ pub enum AnnotationKind {
         description: Option<String>,
     },
     Catalog {
-        context: String,
+        context: crate::source::SourceText,
     },
     LeftAssoc,
     RightAssoc,
@@ -226,7 +227,7 @@ pub enum AnnotationKind {
         level: i32,
     },
     Doc {
-        text: String,
+        text: crate::source::SourceText,
     },
     Recovery {
         mode: RecoveryMode,
@@ -319,7 +320,7 @@ pub enum ElementKind {
         element: Box<AtomicElement>,
         separator: Box<AtomicElement>,
     },
-    Terminal(String),
+    Terminal(crate::source::SourceText),
     RuleRef {
         namespace: Option<String>,
         name: String,

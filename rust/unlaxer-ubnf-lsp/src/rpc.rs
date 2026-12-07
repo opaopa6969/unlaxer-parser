@@ -744,6 +744,37 @@ fn string_int(value: &str) -> Option<i32> {
     normalized.parse().ok()
 }
 
+/// The authoring package source response uses LSP4J's HTML-safe Gson writer.
+pub(crate) fn package_source_response(message: &Value) -> String {
+    let mut wire = String::from(r#"{"jsonrpc":"2.0","id":"#);
+    append_html_safe_json(&mut wire, &message["id"]);
+    wire.push_str(r#","result":"#);
+    append_html_safe_json(&mut wire, &message["result"]);
+    wire.push('}');
+    wire
+}
+
+fn append_html_safe_json(out: &mut String, value: &Value) {
+    let json = value.to_string();
+    let mut from = 0;
+    for (index, point) in json.char_indices() {
+        let escape = match point {
+            '<' => r"\u003c",
+            '>' => r"\u003e",
+            '&' => r"\u0026",
+            '=' => r"\u003d",
+            '\'' => r"\u0027",
+            '\u{2028}' => r"\u2028",
+            '\u{2029}' => r"\u2029",
+            _ => continue,
+        };
+        out.push_str(&json[from..index]);
+        out.push_str(escape);
+        from = index + point.len_utf8();
+    }
+    out.push_str(&json[from..]);
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

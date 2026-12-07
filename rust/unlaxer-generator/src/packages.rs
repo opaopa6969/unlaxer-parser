@@ -723,7 +723,7 @@ impl Resolver {
             .map_err(|_| error("package boundary"))?
             .to_string_lossy()
             .replace('\\', "/");
-        self.read(path)?;
+        self.read_source(path)?;
         Ok(Some(
             json!({"file":file,"id":name,"sha256":string(&pinned,"sha256")?,"version":string(&pinned,"version")?}),
         ))
@@ -828,7 +828,11 @@ mod tests {
                     .map(|v| u16::from_str_radix(v, 16).unwrap())
                     .collect()
             };
-            let encoded: String = units.iter().map(|unit| format!("\\u{unit:04x}")).collect();
+            use std::fmt::Write as _;
+            let mut encoded = String::with_capacity(units.len() * 6);
+            for unit in &units {
+                write!(encoded, "\\u{unit:04x}").unwrap();
+            }
             let fixture = LocalFixture::new();
             let manifest = fixture.0.join("ubnf.json");
             std::fs::write(&manifest, r#"{"schemaVersion":1,"dependencies":{"std/layout":{"version":"1.0.0","source":"local:artifact.json"}}}"#).unwrap();

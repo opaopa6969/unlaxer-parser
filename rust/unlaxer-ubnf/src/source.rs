@@ -2,9 +2,10 @@
 //!
 //! This is separate from the runtime parser input. Unpaired surrogates are
 //! explicit code points, never replacement characters or encoded sentinel text.
+use std::borrow::Cow;
 use std::ops::Range;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SourceText {
     Scalar(Box<str>),
     Units(Box<[u16]>),
@@ -53,6 +54,18 @@ impl From<&str> for SourceText {
     }
 }
 
+impl PartialEq<str> for SourceText {
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == Some(other)
+    }
+}
+
+impl PartialEq<&str> for SourceText {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == Some(*other)
+    }
+}
+
 impl SourceText {
     /// Preserve every unit. Well-formed inputs use ordinary UTF-8 storage.
     pub fn from_utf16(units: impl Into<Box<[u16]>>) -> Self {
@@ -68,6 +81,29 @@ impl SourceText {
         match self {
             Self::Scalar(text) => Some(text),
             Self::Units(_) => None,
+        }
+    }
+
+    pub fn into_string(self) -> Option<String> {
+        match self {
+            Self::Scalar(text) => Some(text.into()),
+            Self::Units(_) => None,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.as_ref().len() == 0
+    }
+
+    /// Render text for the Java UTF-8 stream boundary.
+    pub fn java_utf8_stream(&self) -> Cow<'_, str> {
+        match self {
+            Self::Scalar(text) => Cow::Borrowed(text),
+            Self::Units(units) => Cow::Owned(
+                char::decode_utf16(units.iter().copied())
+                    .map(|point| point.unwrap_or('?'))
+                    .collect(),
+            ),
         }
     }
 

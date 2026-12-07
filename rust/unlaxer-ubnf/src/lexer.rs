@@ -1,11 +1,11 @@
-use crate::source::{SourcePoint, SourceRef};
+use crate::source::{SourcePoint, SourceRef, SourceText};
 use crate::{diagnostic, Diagnostic, DiagnosticKind, Span};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Identifier(String),
     Number(String),
-    Quoted(String),
+    Quoted(SourceText),
     Symbol(char),
     Define,
     Eof,
@@ -114,51 +114,35 @@ fn lex_points(
                 chars.peek().map_or(source.len(), |(i, _)| *i),
             ))
         } else if c == '\'' {
-            let mut value = String::new();
+            let mut value = QuotedValue::default();
             let mut closed = false;
-            while let Some((offset, c)) = chars.next() {
+            while let Some((_, point)) = chars.next() {
                 cp += 1;
-                let c = c.map_err(|_| {
-                    diagnostic(
-                        source,
-                        span(offset, offset + 1, cp - 1, cp),
-                        DiagnosticKind::UnsupportedSyntax,
-                        "non-scalar UTF-16 literal requires lossless AST support",
-                    )
-                })?;
-                if c == '\'' {
+                if point == Ok('\'') {
                     closed = true;
                     break;
                 }
-                if c == '\\' {
-                    let Some((offset, next)) = chars.next() else {
-                        break;
-                    };
-                    cp += 1;
-                    let next = next.map_err(|_| {
-                        diagnostic(
-                            source,
-                            span(offset, offset + 1, cp - 1, cp),
-                            DiagnosticKind::UnsupportedSyntax,
-                            "non-scalar UTF-16 literal requires lossless AST support",
-                        )
-                    })?;
-                    let escape = match next {
-                        'n' => '\n',
-                        'r' => '\r',
-                        't' => '\t',
-                        '\\' => '\\',
-                        '\'' => '\'',
-                        _ => {
-                            value.push('\\');
-                            value.push(next);
-                            continue;
-                        }
-                    };
-                    value.push(escape);
-                } else {
-                    value.push(c);
+                if point != Ok('\\') {
+                    value.push(point);
+                    continue;
                 }
+                let Some((_, next)) = chars.next() else {
+                    break;
+                };
+                cp += 1;
+                let escaped = match next {
+                    Ok('n') => '\n',
+                    Ok('r') => '\r',
+                    Ok('t') => '\t',
+                    Ok('\\') => '\\',
+                    Ok('\'') => '\'',
+                    _ => {
+                        value.push(Ok('\\'));
+                        value.push(next);
+                        continue;
+                    }
+                };
+                value.push(Ok(escaped));
             }
             if !closed {
                 return Err(diagnostic(
@@ -168,7 +152,7 @@ fn lex_points(
                     "unterminated single-quoted literal",
                 ));
             }
-            Kind::Quoted(value)
+            Kind::Quoted(value.finish())
         } else if c == ':' && source.starts_with_ascii(start, "::=") {
             chars.next();
             chars.next();
@@ -208,4 +192,32 @@ fn ascii_slice(source: SourceRef<'_>, start: usize, end: usize) -> String {
         .scalar_slice(start, end)
         .expect("ASCII tokens")
         .into_owned()
+}
+
+#[derive(Default)]
+struct QuotedValue {
+    scalar: String,
+    units: Option<Vec<u16>>,
+}
+
+impl QuotedValue {
+    fn push(&mut self, point: Result<char, u16>) {
+        match point {
+            Ok(point) => match &mut self.units {
+                Some(units) => units.extend_from_slice(point.encode_utf16(&mut [0; 2])),
+                None => self.scalar.push(point),
+            },
+            Err(unit) => self
+                .units
+                .get_or_insert_with(|| self.scalar.encode_utf16().collect())
+                .push(unit),
+        }
+    }
+
+    fn finish(self) -> SourceText {
+        match self.units {
+            Some(units) => SourceText::Units(units.into_boxed_slice()),
+            None => self.scalar.into(),
+        }
+    }
 }

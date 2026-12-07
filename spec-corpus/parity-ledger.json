@@ -632,7 +632,7 @@
       "title": "HTTPS credentials ファイル場所の Java/Rust 対称性"
     },
     "959": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "package UTF-16 本文を UBNF・AST・LSP・生成出力まで lossless に扱う"
     },
     "960": {
@@ -895,17 +895,19 @@
     },
     {
       "id": "package-source-utf16",
-      "category": "unresolved",
+      "category": "contract",
       "title": "package 本文の UTF-16 と UBNF/AST/stdio/生成出力",
       "hosts": "Java / Rust native",
       "issues": [
         959
       ],
-      "observation": "Java は単独サロゲートを含む comment・未使用 literal を解析し、使用 literal は生成UTF-8書込みで失敗する。Rust は Text にlossless保持するが実読取りを明示診断で拒否する。共通18件をskipせずhost別oracleで比較し、definitionのUTF-16 range、packageSourceのwire、生成時の部分出力を含める。resolve/未使用本文は一致する。",
+      "observation": "package 本文は元の UTF-16 units を保持して UBNF を解析し、import path・literal・設定・文書と source snapshot に渡す。本文18件で両 CLI の終了コード・生成 bytes/途中出力・inspect stdout、両 authoring stdio の診断・定義 range・packageSource wire・後続 request を照合する。非 scalar の使用 literal は UTF-8 書込みで exit 4、非 scalar の相対 import 名は位置どおりに失敗する。両 deps resolve は raw lock/cache を保存する。block comment の構文追加は #1069。",
       "evidence": [
         "docs/ubnf-packages.md",
         "spec-corpus/package-json-acceptance.json",
-        "scripts/ubnf_package_json.py"
+        "scripts/ubnf_package_json.py",
+        "spec-corpus/package-source-utf16/positions.tsv",
+        "spec-corpus/package-source-utf16/block-comment.tsv"
       ]
     },
     {
@@ -2945,19 +2947,6 @@
         "frontend-value-validation-before-syntax",
         "module-rejection-target-context",
         "frontend-nesting-stops-syntax"
-      ]
-    },
-    {
-      "path": "spec-corpus/package-json-acceptance.json",
-      "fields": {
-        "rustLoadError": 18,
-        "rustLoadExit": 3,
-        "rustLoadPrefix": 12
-      },
-      "entries": [
-        "package-json-surrogate-text",
-        "package-source-utf16",
-        "package-unicode-url"
       ]
     },
     {

@@ -1435,13 +1435,12 @@
     ],
     "loadError": null,
     "resolveError": null,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "gap": true,
-    "gapIssue": 959,
     "navigation": {
       "file": "layout.ubnf",
       "token": "SPACES"
-    }
+    },
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "artifact-entry-low",
@@ -1486,13 +1485,12 @@
     ],
     "loadError": null,
     "resolveError": null,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "gap": true,
-    "gapIssue": 959,
     "navigation": {
       "file": "layout.ubnf",
       "token": "SPACES"
-    }
+    },
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "artifact-entry-broken",
@@ -1537,13 +1535,12 @@
     ],
     "loadError": null,
     "resolveError": null,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "gap": true,
-    "gapIssue": 959,
     "navigation": {
       "file": "layout.ubnf",
       "token": "SPACES"
-    }
+    },
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "source-literal-backslash",
@@ -6663,12 +6660,9 @@
       "file": "layout.ubnf",
       "token": "T"
     },
+    "surrogate939": true,
     "generate": true,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
-    "surrogate939": true
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-literal-used-high",
@@ -6688,21 +6682,17 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": true,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
     "rootReference": "layout.T",
     "loadPrefix": "",
     "loadExit": 4,
-    "rustLoadExit": 3,
     "flagsError": "I/O error: Input length = 1",
     "flagsPrefix": "",
     "flagsExit": 4,
     "lspError": null,
     "partialOutput": true,
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-import-name-high",
@@ -6729,13 +6719,10 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": true,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
     "loadPrefix": "",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-import-content-high",
@@ -6762,12 +6749,9 @@
       "file": "layout.ubnf",
       "token": "T"
     },
+    "surrogate939": true,
     "generate": true,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
-    "surrogate939": true
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-literal-unused-low",
@@ -6787,12 +6771,9 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-literal-used-low",
@@ -6812,21 +6793,17 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
     "rootReference": "layout.T",
     "loadPrefix": "",
     "loadExit": 4,
-    "rustLoadExit": 3,
     "flagsError": "I/O error: Input length = 1",
     "flagsPrefix": "",
     "flagsExit": 4,
     "lspError": null,
     "partialOutput": true,
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-import-name-low",
@@ -6853,13 +6830,10 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
     "loadPrefix": "",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-import-content-low",
@@ -6886,12 +6860,9 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-literal-unused-broken",
@@ -6911,12 +6882,9 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-literal-used-broken",
@@ -6936,21 +6904,17 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
     "rootReference": "layout.T",
     "loadPrefix": "",
     "loadExit": 4,
-    "rustLoadExit": 3,
     "flagsError": "I/O error: Input length = 1",
     "flagsPrefix": "",
     "flagsExit": 4,
     "lspError": null,
     "partialOutput": true,
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-import-name-broken",
@@ -6977,13 +6941,10 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
     "loadPrefix": "",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-import-content-broken",
@@ -7010,12 +6971,9 @@
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
-    "rustLoadPrefix": "E-PACKAGE: ",
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-body-literal-used-pair",
@@ -7109,15 +7067,13 @@
     ],
     "loadError": null,
     "resolveError": null,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
     "navigation": {
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-literal-before-token-low",
@@ -7133,15 +7089,13 @@
     ],
     "loadError": null,
     "resolveError": null,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
     "navigation": {
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-literal-before-token-broken",
@@ -7157,15 +7111,13 @@
     ],
     "loadError": null,
     "resolveError": null,
-    "gap": true,
-    "gapIssue": 959,
-    "rustLoadError": "package source contains unpaired UTF-16 surrogate",
     "navigation": {
       "file": "layout.ubnf",
       "token": "T"
     },
-    "generate": false,
-    "surrogate939": true
+    "surrogate939": true,
+    "generate": true,
+    "utf16Body": true
   },
   {
     "id": "surrogate-https-direct-path-high",

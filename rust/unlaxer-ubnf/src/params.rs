@@ -1149,12 +1149,12 @@ fn write_body(out: &mut String, body: &RuleBody) {
     }
 }
 
-fn write_codepoints(out: &mut String, text: &str) {
-    for (i, c) in text.chars().enumerate() {
+fn write_codepoints(out: &mut String, points: impl Iterator<Item = u32>) {
+    for (i, point) in points.enumerate() {
         if i > 0 {
             out.push('.');
         }
-        out.push_str(&format!("{:x}", c as u32));
+        out.push_str(&format!("{point:x}"));
     }
 }
 
@@ -1169,12 +1169,12 @@ fn write_atomic(out: &mut String, element: &AtomicElement) {
     match &element.kind {
         ElementKind::Terminal(text) => {
             out.push_str("t(");
-            write_codepoints(out, text);
+            write_codepoints(out, text.points().map(crate::source::SourcePoint::value));
             out.push(')');
         }
         ElementKind::Error(text) => {
             out.push_str("e(");
-            write_codepoints(out, text);
+            write_codepoints(out, text.chars().map(u32::from));
             out.push(')');
         }
         ElementKind::RuleRef { namespace, name } => {
@@ -1205,7 +1205,7 @@ fn write_atomic(out: &mut String, element: &AtomicElement) {
             message: Some(message),
         } => {
             out.push_str("n(");
-            write_codepoints(out, message);
+            write_codepoints(out, message.chars().map(u32::from));
             out.push(',');
             write_body(out, body);
             out.push(')');

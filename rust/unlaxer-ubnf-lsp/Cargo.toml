@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 unlaxer-lsp = { path = "../unlaxer-lsp" }
+unlaxer-protocol = { path = "../unlaxer-protocol" }
 unlaxer-ubnf = { path = "../unlaxer-ubnf" }
 unlaxer-generator = { path = "../unlaxer-generator" }
 serde_json = { version = "1", features = ["arbitrary_precision", "raw_value"] }

@@ -138,6 +138,12 @@ fn parse_definition(setting: &GlobalSetting) -> Result<CustomAdapter, String> {
     let SettingValue::Block(entries) = &setting.value else {
         return Err("tokenAdapter".into());
     };
+    let invalid = || {
+        entries.iter().find(|entry| entry.key == "id").map_or_else(
+            || "tokenAdapter".to_owned(),
+            |entry| entry.value.java_utf8_stream().into_owned(),
+        )
+    };
     let mut fields = BTreeMap::new();
     let mut seen = BTreeSet::new();
     for entry in entries {
@@ -146,12 +152,12 @@ fn parse_definition(setting: &GlobalSetting) -> Result<CustomAdapter, String> {
             "id" | "version" | "java" | "rust" | "accepts" | "failure" | "consumes" | "context"
         ) || !seen.insert(&entry.key)
         {
-            return Err(entries
-                .iter()
-                .find(|e| e.key == "id")
-                .map_or_else(|| "tokenAdapter".to_owned(), |e| e.value.clone()));
+            return Err(invalid());
         }
-        fields.insert(entry.key.as_str(), entry.value.as_str());
+        fields.insert(
+            entry.key.as_str(),
+            entry.value.as_str().ok_or_else(invalid)?,
+        );
     }
     let id = fields.get("id").copied().unwrap_or("tokenAdapter");
     if !["id", "version", "java", "rust"]
@@ -275,7 +281,11 @@ pub fn token_contract_diagnostics(grammar: &GrammarDecl) -> Vec<AdapterDiagnosti
             // Java putIfAbsent retains the first value even for an invalid block.
             match fields.entry(entry.key.as_str()) {
                 std::collections::btree_map::Entry::Vacant(slot) => {
-                    slot.insert(entry.value.as_str());
+                    if let Some(value) = entry.value.as_str() {
+                        slot.insert(value);
+                    } else {
+                        valid = false;
+                    }
                 }
                 std::collections::btree_map::Entry::Occupied(_) => valid = false,
             }

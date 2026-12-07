@@ -94,6 +94,7 @@ fn resolve_root(
             // Their generated declarations must not borrow the caller reference span.
             for token in &mut grammar.tokens[root_tokens..] {
                 token.span = NON_ROOT_SPAN;
+                token.name_span = NON_ROOT_SPAN;
             }
         }
     }
@@ -112,6 +113,30 @@ pub fn normalize(path: &Path) -> Result<PathBuf, String> {
     };
     Ok(crate::packages::normalize(&absolute))
 }
+pub fn import_specifier(source: &SourceText) -> Result<&str, String> {
+    let SourceText::Units(units) = source else {
+        return Ok(source.as_str().expect("scalar source"));
+    };
+    if units
+        .windows(3)
+        .any(|part| part == [b':' as u16, b'/' as u16, b'/' as u16])
+    {
+        return Err(error(format!(
+            "network imports are unsupported: {}",
+            source.java_utf8_stream()
+        )));
+    }
+    if units.starts_with(&[b'p' as u16, b'k' as u16, b'g' as u16, b':' as u16]) {
+        return Err("E-PACKAGE: invalid package ID".to_owned());
+    }
+    let reason = if units.contains(&0) {
+        "Nul character not allowed"
+    } else {
+        "Malformed input or input contains unmappable characters"
+    };
+    Err(format!("{reason}: {}", source.java_utf8_stream()))
+}
+
 fn error(message: impl std::fmt::Display) -> String {
     format!("E-MODULE: {message}")
 }
@@ -135,8 +160,8 @@ impl Loader<'_> {
         }
         self.stack.insert(path.clone());
         let result = (|| {
-            let source = self.packages.read_with_errors(&path)?;
-            let mut file = parse(&source).map_err(|e| e.to_string())?;
+            let source = self.packages.read_source_with_errors(&path)?;
+            let mut file = parse_source(source).map_err(|e| e.to_string())?.into_ast();
             if file.grammars.len() != 1 {
                 return Err(error(format!(
                     "import requires exactly one grammar: {}",
@@ -181,14 +206,13 @@ impl Loader<'_> {
             if !aliases.insert(&declaration.alias) {
                 return Err(error(format!("duplicate import alias: {}", declaration.alias)).into());
             }
-            if declaration.path.contains("://") {
-                return Err(error(format!(
-                    "network imports are unsupported: {}",
-                    declaration.path
-                ))
-                .into());
+            let specifier = import_specifier(&declaration.path)?;
+            if specifier.contains("://") {
+                return Err(
+                    error(format!("network imports are unsupported: {}", specifier)).into(),
+                );
             }
-            let target = self.packages.import_path(path, &declaration.path)?;
+            let target = self.packages.import_path(path, specifier)?;
             for (name, expression) in self.module(&target)? {
                 imported.insert(format!("{}.{name}", declaration.alias), expression);
             }
@@ -280,15 +304,19 @@ fn policy(
     Ok(())
 }
 fn external_refs(expression: &mut LexicalExpression, imported: &Exports) -> Result<(), String> {
-    if expression.op == Op::REF && expression.text.contains('.') {
+    if let Some(name) = expression
+        .text
+        .as_str()
+        .filter(|name| expression.op == Op::REF && name.contains('.'))
+    {
         *expression = imported
-            .get(&expression.text)
-            .ok_or_else(|| error(format!("undefined imported token: {}", expression.text)))?
+            .get(name)
+            .ok_or_else(|| error(format!("undefined imported token: {name}")))?
             .clone();
-    } else {
-        for child in &mut expression.children {
-            external_refs(child, imported)?;
-        }
+        return Ok(());
+    }
+    for child in &mut expression.children {
+        external_refs(child, imported)?;
     }
     Ok(())
 }
@@ -336,6 +364,7 @@ fn atom(
                 synthetic.insert(qualified, name.clone());
                 tokens.push(TokenDecl {
                     name: name.clone(),
+                    name_span: value.span,
                     span: value.span,
                     kind: TokenKind::Declarative {
                         expression: expression.clone(),

@@ -713,10 +713,7 @@ impl<'a> Analysis<'a> {
 
     fn lexical(&self, expression: &LexicalExpression, visiting: &mut Vec<String>) -> First {
         match expression.op {
-            Op::LITERAL => match expression.text.chars().next() {
-                Some(c) => First::consuming(Chars::of(c)),
-                None => First::EPSILON,
-            },
+            Op::LITERAL => literal_first(&expression.text),
             Op::ANY | Op::XID_IDENTIFIER | Op::EXCEPT => First::consuming(Chars::ANY),
             Op::RANGE => {
                 First::consuming(Chars::range(expression.min as u32, expression.max as u32))
@@ -741,12 +738,13 @@ impl<'a> Analysis<'a> {
                 }
             }
             Op::REF => {
-                if expression.text.contains('.')
-                    || self.ambiguous.contains(expression.text.as_str())
-                {
+                let Some(name) = expression.text.as_str() else {
+                    return First::UNKNOWN;
+                };
+                if name.contains('.') || self.ambiguous.contains(name) {
                     return First::UNKNOWN;
                 }
-                match self.tokens.get(expression.text.as_str()) {
+                match self.tokens.get(name) {
                     Some(token) if matches!(token.kind, TokenKind::Declarative { .. }) => {
                         self.token(token, visiting)
                     }
@@ -798,10 +796,7 @@ impl<'a> Analysis<'a> {
 
     fn compute(&self, element: &AtomicElement) -> First {
         match &element.kind {
-            ElementKind::Terminal(value) => match value.chars().next() {
-                Some(c) => self.atom(First::consuming(Chars::of(c))),
-                None => First::EPSILON,
-            },
+            ElementKind::Terminal(value) => self.atom(literal_first(value)),
             ElementKind::RuleRef { namespace, name } => self.reference(namespace, name),
             ElementKind::Group(body) => self.body(body),
             ElementKind::Optional(body) | ElementKind::Repeat(body) => self.body(body).or_empty(),
@@ -1249,6 +1244,15 @@ impl<'a> Analysis<'a> {
             work.push((false, owner, first.chars.union(chars)));
         }
         true
+    }
+}
+
+fn literal_first(value: &crate::source::SourceText) -> First {
+    use crate::source::SourcePoint;
+    match value.points().next() {
+        Some(SourcePoint::Scalar(point)) => First::consuming(Chars::of(point)),
+        Some(SourcePoint::Surrogate(_)) => First::UNKNOWN,
+        None => First::EPSILON,
     }
 }
 
