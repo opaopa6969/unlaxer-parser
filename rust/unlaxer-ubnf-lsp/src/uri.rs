@@ -187,7 +187,10 @@ pub fn file_path(uri: &str) -> Result<PathBuf, String> {
     }
     let path = local(decoded)?;
     // An import is resolved next to its document, so the root itself is not one.
-    if unlaxer_generator::modules::normalize(&path)?.parent().is_none() {
+    if unlaxer_generator::modules::normalize(&path)?
+        .parent()
+        .is_none()
+    {
         return Err(NO_FILE.into());
     }
     Ok(path)

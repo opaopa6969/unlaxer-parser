@@ -309,7 +309,7 @@ recognizer を先に動かし、受理なら原文の位置を保って識別子
 
 ### UBNF authoring の入力の境界（#902）
 
-UTF-16 の位置・JDK 21 の文字分類・文書 URI・`@` の後の空白を Java と揃え、手書き147件を両実 stdio で照合する。
+UTF-16 の位置・JDK 21 の文字分類・文書 URI・`@` の後の空白を Java と揃え、手書き149件を両実 stdio で照合する。
 配布物は作らない。Linux x64 以外は未検証で、Unix でない target は file URI を path に変えない（#1116）。
 [入力の境界](../docs/ubnf-authoring-lsp.md#入力の境界902)、[native artifact の方針](../docs/ubnf-authoring-lsp.md#native-artifact-の方針配布公開は行わない)。
 

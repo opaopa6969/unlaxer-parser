@@ -176,7 +176,7 @@ pub fn completion(
     index: &Index,
     cursor: Cursor,
     empty_line: bool,
-    index_cursor: Option<Cursor>,
+    index_offset: Option<usize>,
 ) -> Value {
     let offset = cursor.byte;
     let line_start = source[..offset].rfind('\n').map_or(0, |i| i + 1);
@@ -245,7 +245,7 @@ pub fn completion(
             let first = run.find(|c: char| c.is_ascii_alphabetic() || c == '_')?;
             Some(format!("{}.", &run[first..]))
         });
-    let lexical = index_cursor.is_some_and(|at| lexical_context(source, at.byte));
+    let lexical = index_offset.is_some_and(|offset| lexical_context(source, offset));
     let range = if cursor.inside {
         text::inside(source, offset)
     } else {
@@ -290,7 +290,7 @@ pub fn completion(
             }
         }
     }
-    if let Some(scope) = index_cursor.and_then(|at| index.scope(at)) {
+    if let Some(scope) = index_offset.and_then(|offset| index.scope(offset)) {
         for (name, symbol) in &scope.symbols {
             if scope.unique(name).is_none()
                 || ((lexical || whitespace) && symbol.kind != "token")
@@ -315,7 +315,7 @@ pub fn hover(
     index: &Index,
     cursor: Cursor,
     empty_line: bool,
-    index_cursor: Option<Cursor>,
+    index_offset: Option<usize>,
 ) -> Value {
     let parsed = || json!({"contents":markdown(if index.valid {"Valid UBNF".into()}else{format!("Parse error at offset {}", index.consumed_length)})});
     // No word or declaration continues through a surrogate pair.
@@ -356,7 +356,7 @@ pub fn hover(
             return json!({"contents":markdown(format!("**{}**\n\n{}",string(a,"signature"),string(a,"doc")))});
         }
     }
-    if let Some(scope) = index_cursor.and_then(|at| index.scope(at)) {
+    if let Some(scope) = index_offset.and_then(|offset| index.scope(offset)) {
         if let Some((name, _, _)) = scope
             .uses
             .iter()

@@ -375,11 +375,10 @@ impl Index {
             }
         }
     }
-    /// Between the two units of a pair, an offset is past the end of a scope that ends before it.
-    pub fn scope(&self, at: text::Cursor) -> Option<&Scope> {
+    pub fn scope(&self, offset: usize) -> Option<&Scope> {
         self.scopes
             .iter()
-            .find(|s| s.start <= at.byte && at.byte + usize::from(at.inside) <= s.end)
+            .find(|s| s.start <= offset && offset <= s.end)
     }
 }
 fn parse_module(source: SourceText, path: &Path) -> Result<UbnfFile, String> {

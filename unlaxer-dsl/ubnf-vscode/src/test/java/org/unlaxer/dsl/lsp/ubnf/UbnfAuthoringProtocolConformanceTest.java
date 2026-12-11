@@ -150,7 +150,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareInputBoundaries() throws Exception {
-        runProtocol("input-boundaries", 147);
+        runProtocol("input-boundaries", 149);
     }
 
     /** The native server has no JDK to ask, so its character categories are pinned here (#902). */

@@ -41,6 +41,7 @@
  ],
  "hovers": [
   {"id": "pair", "text": "'😀'", "at": 2, "word": false},
+  {"id": "pair-after-keyword", "text": "grammar😀", "at": 8, "word": false},
   {"id": "joined-letter", "text": "éItem", "at": 1, "word": false},
   {"id": "keyword-joined", "text": "grammaré", "at": 1, "word": false},
   {"id": "keyword-number", "text": "grammarⅧ", "at": 1, "word": "grammar"},
@@ -74,6 +75,7 @@
   {"uri": "file://{DIR}/\u200b.ubnf", "error": "Bad escape"},
   {"uri": "file://{DIR}/%e9/main.ubnf", "module": "{DIR}/%E9/m.ubnf"},
   {"uri": "file://{DIR}/%00", "error": "Nul character not allowed"},
+  {"uri": "file:{DIR}/a%00", "error": "Nul character not allowed: {DIR}/a\u0000"},
   {"uri": "file://{DIR}/あ%00", "error": "Bad escape"},
   {"uri": "file://{DIR}/\u00a0", "error": "Illegal character in path", "before": "file://{DIR}/"},
   {"uri": "file://{DIR}/😀\u3000", "error": "Illegal character in path", "before": "file://{DIR}/😀"},

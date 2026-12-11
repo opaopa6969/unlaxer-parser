@@ -148,10 +148,11 @@ pub fn java_boundary(text: &str, at: usize) -> bool {
             .find(|c| c.len_utf16() == 2 || !in_category("nonspacing-mark", *c));
         base.is_some_and(java_letter_or_digit)
     };
-    // The pattern steps back by UTF-16 unit, so a supplementary mark counts only ahead.
-    let left = text[..at].chars().next_back().is_some_and(|c| {
-        word(c) || c.len_utf16() == 1 && in_category("nonspacing-mark", c) && based(at)
-    });
+    // The pattern steps back by UTF-16 unit, so a supplementary character is never a base.
+    let left = text[..at]
+        .chars()
+        .next_back()
+        .is_some_and(|c| word(c) || in_category("nonspacing-mark", c) && based(at));
     let right = text[at..]
         .chars()
         .next()

@@ -170,7 +170,7 @@ def uris(clients, folder, cases):
                 assert diagnostics == [], diagnostics
                 assert use(client, uri) == ['file://' + case['module'].replace('{DIR}', str(folder))], use(client, uri)
             else:
-                message = case['error']
+                message = case['error'].replace('{DIR}', str(folder))
                 index = units(case['before'].replace('{DIR}', str(folder))) if 'before' in case else case.get('index')
                 if index is not None:
                     message += f' at index {index}: {uri}'

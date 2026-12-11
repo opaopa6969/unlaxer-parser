@@ -383,7 +383,7 @@ navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven�
 
 ## 入力の境界（#902）
 
-手書きの147件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
+手書きの149件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
 両版の JSON の一致を確かめる。期待値は Java のソースと Unicode 15 の文字分類から書き、応答から作らない。
 
 ### 位置と文字
@@ -427,7 +427,8 @@ source だけを返し、URI を開かない。
 native は IPv6 の表記を解析せず、`URI has an authority component` と答える。
 
 探索として、位置・文字を散らした文書 400 件（要求 35,200 件）と URI 1,500 件を両 server へ送り、上の残る差だけで
-あることを確かめた（独立 oracle の代わりにはしない）。
+あることを確かめた（独立 oracle の代わりにはしない）。19種の変異（位置・文字分類・語の境界・行の区切り・
+URI の各規則・`@` の後の空白）を、この suite がすべて検出する。
 
 ## #890: local import の有限読取り
 

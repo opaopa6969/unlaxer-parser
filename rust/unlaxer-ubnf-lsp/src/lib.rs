@@ -230,16 +230,16 @@ impl Server {
                         return Err(rpc::internal());
                     }
                     let cursor = text::cursor(&doc.source, position);
-                    let index_cursor =
-                        (text::index_offset(&doc.source, position) >= 0).then_some(cursor);
+                    let index_offset =
+                        (text::index_offset(&doc.source, position) >= 0).then_some(cursor.byte);
                     let source = doc.source.clone();
                     let index = self.index(uri).unwrap();
                     let empty_line =
                         position.line < 0 || position.line as usize >= source.split('\n').count();
                     Ok(if method.ends_with("completion") {
-                        features::completion(&source, &index, cursor, empty_line, index_cursor)
+                        features::completion(&source, &index, cursor, empty_line, index_offset)
                     } else {
-                        features::hover(&source, &index, cursor, empty_line, index_cursor)
+                        features::hover(&source, &index, cursor, empty_line, index_offset)
                     })
                 }
                 "ubnf/packageSource" if request => {
