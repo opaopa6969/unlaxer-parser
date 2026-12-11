@@ -1847,7 +1847,8 @@ impl ParseContext<'_> {
         fragment
     }
     /// Whether a Classic result returned no token, as a Java Parsed that is neither collected nor
-    /// has original tokens: a node-less success, or a Choice that selected one (its `original`),
+    /// has original tokens: a node-less success, or a Choice that selected one (no `original`, nor
+    /// the child token of a collector that itself collected nothing, such as an `@f` site),
     /// also through the rule node of such a Choice (a Java LazyChoice returns that Parsed).
     pub(crate) fn classic_returned_no_token(&self, nodes: &[usize]) -> bool {
         let selected_no_token = |index: usize| {
@@ -1856,6 +1857,7 @@ impl ParseContext<'_> {
                     info.parser,
                     Some("Choice" | "LongestChoice" | "UniqueLongestChoice")
                 ) && info.original.as_deref() == Some(&[][..])
+                    && self.nodes[index].children.is_empty()
             })
         };
         self.token_mode.is_some()

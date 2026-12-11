@@ -720,6 +720,51 @@ fn boundaries_and_hosts_of_another_kind_return_their_source_on_every_entry() {
     );
 }
 
+/// The same boundaries and hosts in the four caller kinds of the low-level Classic entry (#1023).
+#[test]
+fn boundaries_and_hosts_return_their_source_in_every_caller_kind() {
+    let rows: Vec<Vec<&str>> =
+        include_str!("../../../conformance/collector-source/boundary-kinds.tsv")
+            .lines()
+            .filter(|row| !row.starts_with('#'))
+            .map(|row| row.split('\t').collect())
+            .collect();
+    assert_eq!(rows.len(), 912);
+    let bindings = always();
+    for row in rows {
+        let kind = match row[0] {
+            "consumed" => TokenKind::Consumed,
+            "matchOnly" => TokenKind::MatchOnly,
+            "virtualTokenConsumed" => TokenKind::VirtualConsumed,
+            "virtualTokenMatchOnly" => TokenKind::VirtualMatchOnly,
+            other => panic!("{other}"),
+        };
+        let prefix = match row[1] {
+            "0" => "",
+            "1" => "p",
+            "3" => "😀\r\n",
+            other => panic!("{other}"),
+        };
+        for options in options() {
+            let label = format!("{row:?} {options:?}");
+            let (shaped, bodies) = shape(row[2]);
+            let observed_capture =
+                Expr::sequence([shaped.capture_owned("w"), Expr::Custom(observe_capture)]);
+            let grammar = grammar(scoped(observed_capture), bodies);
+            RULES.with(|rules| *rules.borrow_mut() = Some(grammar));
+            let input = format!("{prefix}c");
+            let mut context = ParseContext::with_semantic_predicates(&input, &bindings, options);
+            if !prefix.is_empty() {
+                context.parse(&Expr::literal(prefix)).expect(&label);
+            }
+            set_observed("unreached\t-".into());
+            // A shape that fails leaves the observer unreached, as in Java.
+            let _ = context.parse_with_token_mode(&Expr::Custom(enter_rules), kind, false);
+            assert_eq!(observed(), format!("{}\t{}", row[3], row[4]), "{label}");
+        }
+    }
+}
+
 /// The capture-less spans of the shapes of boundary-token.tsv (#1023).
 #[test]
 fn boundaries_and_hosts_of_another_kind_return_the_capture_less_spans() {

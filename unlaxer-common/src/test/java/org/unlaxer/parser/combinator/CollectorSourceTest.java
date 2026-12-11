@@ -463,6 +463,34 @@ public class CollectorSourceTest {
         checkTable("boundary-token.tsv", 1005, true);
     }
 
+    /** The same boundaries and hosts in the four caller kinds (#1023). */
+    @Test public void boundariesAndHostsReturnTheirSourceInEveryCallerKind() throws java.io.IOException {
+        int rows = 0;
+        for (String line : Files.readAllLines(Path.of("../conformance/collector-source/boundary-kinds.tsv"))) {
+            if (line.startsWith("#")) {
+                continue;
+            }
+            rows++;
+            String[] row = line.split("\t");
+            for (Memoization memo : Memoization.values()) {
+                for (ParseOptions.Diagnostics diagnostics : ParseOptions.Diagnostics.values()) {
+                    String prefix = PREFIXES.get(row[1]);
+                    try (ParseContext context = context(prefix + "c", memo, diagnostics)) {
+                        bind(context, true, Map.of());
+                        if (false == prefix.isEmpty()) {
+                            assertTrue(new WordParser(prefix).parse(context).isSucceeded());
+                        }
+                        observed = "unreached\t-";
+                        root(new Chain(new NamedCapture("w", shape(row[2])), observe()), true)
+                            .parse(context, TokenKind.valueOf(row[0]), false);
+                        assertEquals(line + " " + memo + "/" + diagnostics, row[3] + "\t" + row[4], observed);
+                    }
+                }
+            }
+        }
+        assertEquals(912, rows);
+    }
+
     /** The capture-less origins of the shapes of boundary-token.tsv; a sixth column is Rust's only (#1023). */
     @Test public void boundariesAndHostsOfAnotherKindReturnTheCaptureLessOrigins() throws java.io.IOException {
         checkBoundaryTable("boundary-token-boundary.tsv", 1005, true);
