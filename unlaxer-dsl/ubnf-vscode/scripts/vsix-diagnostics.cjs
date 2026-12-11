@@ -67,6 +67,19 @@ exports.verify = async function () {
           expected.range.end.line, expected.range.end.character]}
     ], id);
   }
+  // #1024/#1050: a parameterized call fails only in the base parse, while a mapper
+  // value failure leaves a valid root: no diagnostic, and a Valid UBNF hover.
+  for (const [id, text] of [['parameterized-two-arguments', 'Parse error at offset '], ['value-regex-retired', 'Valid UBNF']]) {
+    const test = fixture.recognition.find(c => c.id === id);
+    assert.ok(test, id);
+    await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), test.source));
+    const actual = await diagnostics(test.diagnostics.length);
+    assert.deepEqual(actual.map(d => [d.code, d.message]), test.diagnostics.map(d => [d.code, d.message]), id);
+    const hover = await vscode.commands.executeCommand('vscode.executeHoverProvider', uri, new vscode.Position(0, test.source.length));
+    const values = hover.flatMap(h => h.contents.map(c => c.value));
+    assert.deepEqual(values, [test.hover.contents.value], id);
+    assert.ok(values[0].startsWith(text), id);
+  }
   await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), "grammar G { @root Start ::= 'x'; }"));
   await diagnostics(0);
   await document.save();
