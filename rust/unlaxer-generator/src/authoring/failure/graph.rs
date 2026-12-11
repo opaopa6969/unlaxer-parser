@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn root_and_header_oracles() {
         let fixture: Value = serde_json::from_str(include_str!(
-            "../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
+            "../../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
         ))
         .unwrap();
         for section in ["rootFailures", "headerFailures", "bodyFailures"] {

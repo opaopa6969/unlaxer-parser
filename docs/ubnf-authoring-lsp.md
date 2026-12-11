@@ -402,7 +402,7 @@ navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven�
 | ASCII でない空白（U+00A0・U+3000 など） | 空白と見なさない |
 | `@ typeof(…)`・`@ import …` | `@` と語の間が空くと、ふつうの capture・annotation として読む（CLI も同じ。native の frontend を直した） |
 
-文字分類は JDK 21（Unicode 15.0）の表を `rust/unlaxer-ubnf-lsp/src/java-unicode.txt` に置く。必須の Java テスト
+文字分類は JDK 21（Unicode 15.0）の表を `rust/unlaxer-generator/src/authoring/java-unicode.txt` に置く。必須の Java テスト
 `nativeCharacterCategoriesMatchReferenceJdk` が、実際の JDK から作り直して照合する。Rust の標準ライブラリの
 新しい Unicode 版には従わない。
 

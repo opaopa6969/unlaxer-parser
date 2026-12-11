@@ -3,9 +3,11 @@
 mod graph;
 mod lexical;
 mod mapper;
-pub use mapper::{document, exceeds_frames, parse_module, Document};
+pub use mapper::{
+    document, exceeds_frames, parse_module, reading, retired_end, Document, Reading,
+};
 
-use crate::text;
+use super::text;
 use serde_json::{json, Value};
 
 pub struct Replay {

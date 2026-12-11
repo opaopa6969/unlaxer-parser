@@ -88,6 +88,35 @@ pub fn document(source: &str, lexemes: &[text::Lexeme]) -> Document {
     Document { base, parsed }
 }
 
+/// How `unlaxer check` reads a file: as Java's `UBNFMapper` does (#1146).
+pub enum Reading {
+    /// Java reads the frontend's tokens, or raises before it reports (parser frames).
+    Frontend,
+    /// Java ends a keyword inside a name at each of these code points.
+    Breaks(Vec<usize>),
+    /// Java's syntax rejects the source.
+    Rejected,
+}
+
+/// Recognizes only what [`document`] would: a frontend failure or a keyword that may run into a name.
+pub fn reading(source: &str, frontend_failed: bool) -> Reading {
+    if !frontend_failed && !needs_recognition(&text::scan(source)) {
+        return Reading::Frontend;
+    }
+    match graph::recognize(source, &prescan(source)) {
+        Err(_) => Reading::Frontend,
+        Ok(found) if !found.success || found.consumed != source.len() => Reading::Rejected,
+        Ok(found) if found.breaks.is_empty() => Reading::Frontend,
+        Ok(found) => Reading::Breaks(
+            found
+                .breaks
+                .iter()
+                .map(|at| source[..*at].chars().count())
+                .collect(),
+        ),
+    }
+}
+
 /// Java raises for this buffer before it stores the document or publishes anything.
 pub fn exceeds_frames(source: &str) -> bool {
     deep(&text::scan(source)) && graph::replay(source).is_err()
@@ -224,17 +253,21 @@ fn byte(source: &str, point: usize) -> usize {
         .map_or(source.len(), |(at, _)| at)
 }
 
-/// The end counts the spelling without trivia.
 fn retired(scalar: &str, error: &Diagnostic) -> String {
     let start = error.span.codepoint_start;
-    let end = byte(scalar, error.span.codepoint_end);
-    let spelled = &scalar[byte(scalar, start)..end];
-    let length: usize = text::scan(spelled).iter().map(|l| l.text.len()).sum();
     format!(
         "{}{}",
         error.message,
-        code_points(scalar, start, start + length)
+        code_points(scalar, start, retired_end(scalar, error.span))
     )
+}
+
+/// The code point where Java ends `E-REGEX-RETIRED`: the start of the frontend's span
+/// plus the spelling without trivia, so a comment or space inside a class name shortens it.
+pub fn retired_end(scalar: &str, span: Span) -> usize {
+    let start = span.codepoint_start;
+    let spelled = &scalar[byte(scalar, start)..byte(scalar, span.codepoint_end)];
+    start + text::scan(spelled).iter().map(|l| l.text.len()).sum::<usize>()
 }
 
 /// A CHAR_RANGE outside `@ubnf: v2` names its token and side instead of a position.
@@ -403,7 +436,7 @@ mod tests {
     #[test]
     fn module_oracles() {
         let fixture: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
+            "../../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
         ))
         .unwrap();
         let mut checked = 0;

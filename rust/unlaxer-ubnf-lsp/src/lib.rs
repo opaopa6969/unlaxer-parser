@@ -2,12 +2,12 @@
 //! docs/ubnf-authoring-lsp.md; generated-language LSPs keep their own backend.
 mod configuration;
 mod editing;
-mod failure;
+use unlaxer_generator::authoring::failure;
 mod features;
 mod index;
 mod navigation;
 mod rpc;
-mod text;
+use unlaxer_generator::authoring::text;
 mod uri;
 use index::Index;
 use serde_json::{json, Value};

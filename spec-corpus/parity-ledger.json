@@ -1135,7 +1135,7 @@
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/PackageGrammarBaseConformanceTest.java",
         "spec-corpus/ubnf-authoring-lsp/syntax-status.json",
         "scripts/ubnf_authoring_syntax_status.py",
-        "rust/unlaxer-ubnf-lsp/src/failure.rs",
+        "rust/unlaxer-generator/src/authoring/failure.rs",
         "docs/ubnf-disk-reader.md",
         "spec-corpus/disk-reader-replacements.tsv",
         "spec-corpus/disk-reader-open-errors.tsv",
@@ -1144,9 +1144,9 @@
         "unlaxer-dsl/src/main/native/disk_reader.c",
         "scripts/ubnf_authoring_editing.py",
         "rust/unlaxer-ubnf-lsp/src/editing.rs",
-        "rust/unlaxer-ubnf-lsp/src/failure/mapper.rs",
-        "rust/unlaxer-ubnf-lsp/src/failure/graph.rs",
-        "rust/unlaxer-ubnf-lsp/src/failure/bootstrap-graph.json",
+        "rust/unlaxer-generator/src/authoring/failure/mapper.rs",
+        "rust/unlaxer-generator/src/authoring/failure/graph.rs",
+        "rust/unlaxer-generator/src/authoring/failure/bootstrap-graph.json",
         "unlaxer-dsl/ubnf-vscode/src/test/java/org/unlaxer/dsl/lsp/ubnf/BootstrapFailureGraph.java"
       ]
     },

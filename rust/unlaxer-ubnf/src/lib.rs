@@ -116,6 +116,18 @@ pub fn parse_with_source(source: impl Into<String>) -> Result<SourceSnapshot, Di
     Ok(SourceSnapshot { source, ast })
 }
 
+/// Like [`parse_with_source`], and an identifier also ends at each code point in
+/// `breaks`, as in [`parse_source_with_breaks`]. The nesting limit stays [`MAX_NESTING`].
+pub fn parse_with_source_breaks(
+    source: impl Into<String>,
+    breaks: &[usize],
+) -> Result<SourceSnapshot, Diagnostic> {
+    let source = source.into();
+    let tokens = lexer::break_identifiers(lexer::lex(&source)?, breaks);
+    let ast = parser::parse(source::SourceRef::Scalar(&source), tokens).map(auto_commit::apply_file)?;
+    Ok(SourceSnapshot { source, ast })
+}
+
 /// Parse original UTF-8 or UTF-16 source and retain it in a snapshot.
 /// Text values such as import specifiers, literals and documentation retain
 /// unpaired units in the AST.
