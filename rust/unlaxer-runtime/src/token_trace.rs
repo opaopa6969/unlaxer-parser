@@ -390,6 +390,9 @@ impl ParseContext<'_> {
             return;
         }
         let (label, kind, begin, end) = match expression {
+            Expr::Replay(super::matched_tokens::MATCHED_WORD) => {
+                ("WordParser", TokenKind::Consumed, start, self.position)
+            }
             Expr::Replay(_) => ("ReplayParser", TokenKind::Consumed, start, self.position),
             Expr::Literal(_) => ("WordParser", TokenKind::Consumed, start, self.position),
             Expr::CaseInsensitive(_) => (

@@ -210,6 +210,7 @@ fn generate_resolved(
     runtime!("diagnostic_format.rs");
     runtime!("recipes.rs");
     runtime!("selection.rs");
+    runtime!("matched_tokens.rs");
     let wrapper = include_str!("../../../unlaxer-dsl/src/main/resources/playground/lib.rs")
         .replace(
             "@@DOCS@@",

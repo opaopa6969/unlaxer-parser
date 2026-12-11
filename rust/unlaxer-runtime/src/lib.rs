@@ -22,6 +22,7 @@ pub mod lexical;
 pub mod lexing;
 mod long_code_fence;
 pub mod mapping;
+pub mod matched_tokens;
 #[cfg(test)]
 mod memo_retention_tests;
 pub mod names;
@@ -2540,6 +2541,14 @@ impl<'a> ParseContext<'a> {
             token::TokenSource::Generated { text, .. } => Some(text),
         }
     }
+    /// What a failed replay of `name` expected: a matched token is a word, not a binding.
+    fn replay_expected(&self, name: &str) -> String {
+        if name == matched_tokens::MATCHED_WORD {
+            self.captured_text(name).unwrap_or_default().to_owned()
+        } else {
+            format!("SAME_AS({name})")
+        }
+    }
     /// General binding history, including owned projected/generated sources.
     pub fn capture_sources(&self, name: &str) -> &[token::TokenSource] {
         self.owned_captures
@@ -4423,7 +4432,8 @@ impl<'a> ParseContext<'a> {
                     Some(Fragment::default())
                 } else {
                     if matches!(expression, Expr::Replay(_)) {
-                        self.fail(&format!("SAME_AS({name})"));
+                        let expected = self.replay_expected(name);
+                        self.fail(&expected);
                     } else {
                         self.fail(name);
                     }
