@@ -453,7 +453,8 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19", "anchor": "public class QuotedParser extends LazyChain"},
         {"location": "rust/unlaxer-runtime/src/recipes.rs#L381", "anchor": "pub fn number() -> Expr {"},
         {"location": "rust/unlaxer-runtime/src/recipes.rs#L348", "anchor": "pub fn quoted(quote: fn() -> Expr) -> Expr {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L395", "anchor": "pub fn identifier() -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L395", "anchor": "pub fn identifier() -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L117", "anchor": "Number,", "scope": "pub enum Expr"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
@@ -755,7 +756,8 @@
       "route": "`recipes::composite::wild_card_interleave([p.capture(\"part\")])` と、capture の間の原文を並びとする mapper（tests/character_recipes.rs）。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20", "anchor": "public abstract class WildCardInterleaveParser extends LazyZeroOrMore"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L448", "anchor": "pub fn wild_card_interleave(parsers: impl IntoIterator<Item = Expr>) -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L448", "anchor": "pub fn wild_card_interleave(parsers: impl IntoIterator<Item = Expr>) -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L444", "anchor": "pub fn repeat_java(self, min: usize, max: Option<usize>) -> Self"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
