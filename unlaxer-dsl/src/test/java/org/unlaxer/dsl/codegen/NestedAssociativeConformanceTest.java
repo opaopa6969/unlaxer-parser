@@ -119,8 +119,8 @@ public class NestedAssociativeConformanceTest extends PreferredAstConformanceTes
         assumeTrue("enable with -DrustConformance=true", Boolean.getBoolean("rustConformance"));
         String text = corpus().get(0).getAsJsonObject().get("grammar").getAsString();
         for (var want : Map.of(
-                "java", List.of("java.util.Optional<java.util.List<LeftContainersAST.Leaf>>", "java.util.List<java.lang.String>",
-                    "java.util.List<java.util.Optional<java.util.List<LeftContainersAST.Leaf>>>"),
+                "java", List.of("Optional<List<LeftContainersAST.Leaf>>", "List<String>",
+                    "List<Optional<List<LeftContainersAST.Leaf>>>"),
                 "rust", List.of("Option<Vec<Box<Ast>>>", "Vec<String>", "Vec<Option<Vec<Box<Ast>>>>")).entrySet()) {
             var fields = org.unlaxer.dsl.impact.ApiImpact.schema(want.getKey(), text).nodes().stream()
                 .filter(node -> node.name().equals("Expr")).findFirst().orElseThrow().fields();

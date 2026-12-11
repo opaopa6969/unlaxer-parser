@@ -59,6 +59,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `@nestedCaptures` の規則に `@leftAssoc` / `@rightAssoc` を付けられるようにした (#695)。反復の各回の `op` / `right` が外側の List の 1 要素になり、その中の Optional / List は形を保つ。[型と値](docs/associative-projection.md#nested-capture-を所有する結合規則695)。
+
 - `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
 
 - `@nestedCaptures` の capture で、Optional / List を選択肢に持つ choice を使えるようにした (#693)。値は `NestedValue` の `Optional` / `List` variant になる。[契約](docs/nested-mixed-values.md#container-を選択肢に持つ-choice693)。

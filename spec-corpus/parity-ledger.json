@@ -1401,7 +1401,7 @@
       "issues": [
         583
       ],
-      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693・#694は実装済み。残る拡張予定の3組合せは #695〜#697 に分離し、閉じた #583 に残課題を隠さない。",
+      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693〜#695は実装済み。残る拡張予定の2組合せは #696・#697 に分離し、閉じた #583 に残課題を隠さない。",
       "evidence": [
         "docs/typed-nested-captures.md",
         "spec-corpus/typed-nested-captures/invalid.json",
@@ -2045,17 +2045,20 @@
     },
     {
       "id": "nested-associative",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nested ownerのleft/rightAssoc",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         695,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#695で両版に実装した。@leftAssocはleft { op right }、@rightAssocはleft { op Self }で、反復の各回のop / rightを外側のListの1要素にし、要素の中のOptional / List / mixed choiceは形を保つ。literal leafの合成は行わない。形の違う左右・余分なcapture・@typeofは両版で同じcodeと位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/associative-projection.md",
+        "spec-corpus/nested-associative/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedAssociativeConformanceTest.java"
       ]
     },
     {
@@ -3075,6 +3078,16 @@
       },
       "entries": [
         "host-bindings"
+      ]
+    },
+    {
+      "path": "spec-corpus/nested-associative/cases.json",
+      "fields": {
+        "java": 7,
+        "rust": 7
+      },
+      "entries": [
+        "host-types"
       ]
     },
     {

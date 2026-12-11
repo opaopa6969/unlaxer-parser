@@ -2,7 +2,7 @@
   {
     "name": "LeftContainers",
     "grammar": "grammar LeftContainers { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Expr,params=[left,op,right]) @leftAssoc @precedence(level=10) Expr ::= '(' [ Leaf % ',' ] @left { ('+' | '-') @op [ Leaf % ',' ] @right } ')'; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
-    "java": "private String group(java.util.Optional<java.util.List<LeftContainersAST.Leaf>> v){return v.map(l->\"[\"+String.join(\",\",l.stream().map(this::eval).toList())+\"]\").orElse(\"none\");} protected String evalLeaf(LeftContainersAST.Leaf n){return n.text();} protected String evalExpr(LeftContainersAST.Expr n){return \"E(\"+group(n.left())+\";\"+String.join(\"|\",n.op())+\";\"+String.join(\"|\",n.right().stream().map(this::group).toList())+\")\";}",
+    "java": "private String group(java.util.Optional<java.util.List<LeftContainersAST.Leaf>> v){return v.map(l->\"[\"+String.join(\",\",l.stream().map(this::eval).toList())+\"]\").orElse(\"none\");} protected String evalLeaf(LeftContainersAST.Leaf n){return String.valueOf(n.text());} protected String evalExpr(LeftContainersAST.Expr n){return \"E(\"+group(n.left())+\";\"+String.join(\"|\",n.op())+\";\"+String.join(\"|\",n.right().stream().map(this::group).toList())+\")\";}",
     "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_expr(&mut self,left:&Option<Vec<Box<Ast>>>,op:&Vec<String>,right:&Vec<Option<Vec<Box<Ast>>>>,_:unlaxer_runtime::Span)->String{let group=|v:&Option<Vec<Box<Ast>>>,e:&mut Eval|v.as_ref().map_or(\"none\".to_owned(),|l|format!(\"[{}]\",l.iter().map(|n|evaluate(n,e)).collect::<Vec<_>>().join(\",\"))); format!(\"E({};{};{})\",group(left,self),op.join(\"|\"),right.iter().map(|v|group(v,self)).collect::<Vec<_>>().join(\"|\"))}",
     "ordinary": true,
     "cases": [
@@ -159,7 +159,7 @@
   {
     "name": "RightContainers",
     "grammar": "grammar RightContainers { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Expr,params=[left,op,right]) @rightAssoc @precedence(level=10) Expr ::= [ Leaf % ',' ] @left { '^'+ @op Expr @right }; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
-    "java": "private String group(java.util.Optional<java.util.List<RightContainersAST.Leaf>> v){return v.map(l->\"[\"+String.join(\",\",l.stream().map(this::eval).toList())+\"]\").orElse(\"none\");} protected String evalLeaf(RightContainersAST.Leaf n){return n.text();} protected String evalExpr(RightContainersAST.Expr n){return \"E(\"+group(n.left())+\";\"+String.join(\"|\",n.op().stream().map(o->String.join(\",\",o)).toList())+\";\"+String.join(\"|\",n.right().stream().map(this::eval).toList())+\")\";}",
+    "java": "private String group(java.util.Optional<java.util.List<RightContainersAST.Leaf>> v){return v.map(l->\"[\"+String.join(\",\",l.stream().map(this::eval).toList())+\"]\").orElse(\"none\");} protected String evalLeaf(RightContainersAST.Leaf n){return String.valueOf(n.text());} protected String evalExpr(RightContainersAST.Expr n){return \"E(\"+group(n.left())+\";\"+String.join(\"|\",n.op().stream().map(o->String.join(\",\",o)).toList())+\";\"+String.join(\"|\",n.right().stream().map(this::eval).toList())+\")\";}",
     "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_expr(&mut self,left:&Option<Vec<Box<Ast>>>,op:&Vec<Vec<String>>,right:&Vec<Box<Ast>>,_:unlaxer_runtime::Span)->String{let group=|v:&Option<Vec<Box<Ast>>>,e:&mut Eval|v.as_ref().map_or(\"none\".to_owned(),|l|format!(\"[{}]\",l.iter().map(|n|evaluate(n,e)).collect::<Vec<_>>().join(\",\"))); format!(\"E({};{};{})\",group(left,self),op.iter().map(|o|o.join(\",\")).collect::<Vec<_>>().join(\"|\"),right.iter().map(|v|evaluate(v,self)).collect::<Vec<_>>().join(\"|\"))}",
     "ordinary": true,
     "cases": [
@@ -288,7 +288,7 @@
   {
     "name": "MixedOperands",
     "grammar": "grammar MixedOperands { @package: preferredprobe @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Expr,params=[left,op,right]) @leftAssoc @precedence(level=10) Expr ::= (Leaf | N | 'é') @left { (Mode | ':') @op (Leaf | N | 'é') @right }; @enum Mode ::= 'and' | 'or'; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
-    "java": "private String v(MixedOperandsAST.NestedValue v){if(v instanceof MixedOperandsAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof MixedOperandsAST.NestedValue.Integer i)return \"i:\"+i.value();if(v instanceof MixedOperandsAST.NestedValue.Node m)return \"n:\"+eval(m.value());return \"e:\"+((MixedOperandsAST.NestedValue.EnumMode)v).value().text();} protected String evalLeaf(MixedOperandsAST.Leaf n){return n.text();} protected String evalExpr(MixedOperandsAST.Expr n){return v(n.left())+\";\"+String.join(\"|\",n.op().stream().map(this::v).toList())+\";\"+String.join(\"|\",n.right().stream().map(this::v).toList());}",
+    "java": "private String v(MixedOperandsAST.NestedValue v){if(v instanceof MixedOperandsAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof MixedOperandsAST.NestedValue.Integer i)return \"i:\"+i.value();if(v instanceof MixedOperandsAST.NestedValue.Node m)return \"n:\"+eval(m.value());return \"e:\"+((MixedOperandsAST.NestedValue.EnumMode)v).value().text();} protected String evalLeaf(MixedOperandsAST.Leaf n){return String.valueOf(n.text());} protected String evalExpr(MixedOperandsAST.Expr n){return v(n.left())+\";\"+String.join(\"|\",n.op().stream().map(this::v).toList())+\";\"+String.join(\"|\",n.right().stream().map(this::v).toList());}",
     "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_expr(&mut self,left:&generated::ast::NestedValue,op:&Vec<generated::ast::NestedValue>,right:&Vec<generated::ast::NestedValue>,_:unlaxer_runtime::Span)->String{let v=|v:&generated::ast::NestedValue,e:&mut Eval|match v{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Integer{value,..}=>format!(\"i:{value}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,e)),generated::ast::NestedValue::EnumMode{value,..}=>format!(\"e:{}\",value.text())}; format!(\"{};{};{}\",v(left,self),op.iter().map(|x|v(x,self)).collect::<Vec<_>>().join(\"|\"),right.iter().map(|x|v(x,self)).collect::<Vec<_>>().join(\"|\"))}",
     "ordinary": true,
     "cases": [
@@ -501,9 +501,9 @@
   },
   {
     "name": "HelperDelimiters",
-    "grammar": "grammar HelperDelimiters { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Expr,params=[left,op,right]) @leftAssoc @precedence(level=10) Expr ::= Gap Item @left Gap { '-' Gap ('>' | '<') @op Gap Item @right Gap } '.'; @nestedCaptures @mapping(Item,params=[marks,leaf]) Item ::= { '!' } @marks Leaf @leaf; Gap ::= [ '_' ]; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
-    "java": "protected String evalLeaf(HelperDelimitersAST.Leaf n){return n.text();} protected String evalItem(HelperDelimitersAST.Item n){return String.join(\"\",n.marks())+eval(n.leaf());} protected String evalExpr(HelperDelimitersAST.Expr n){return \"E(\"+eval(n.left())+\";\"+String.join(\"|\",n.op())+\";\"+String.join(\"|\",n.right().stream().map(this::eval).toList())+\")\";}",
-    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_item(&mut self,marks:&Vec<String>,leaf:&Box<Ast>,_:unlaxer_runtime::Span)->String{format!(\"{}{}\",marks.join(\"\"),evaluate(leaf,self))} fn eval_expr(&mut self,left:&Box<Ast>,op:&Vec<String>,right:&Vec<Box<Ast>>,_:unlaxer_runtime::Span)->String{format!(\"E({};{};{})\",evaluate(left,self),op.join(\"|\"),right.iter().map(|v|evaluate(v,self)).collect::<Vec<_>>().join(\"|\"))}",
+    "grammar": "grammar HelperDelimiters { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Expr,params=[left,op,right]) @leftAssoc @precedence(level=10) Expr ::= Gap Atom @left Gap { '-' Gap ('>' | '<') @op Gap Atom @right Gap } '.'; @nestedCaptures @mapping(Atom,params=[marks,leaf]) Atom ::= { '!' } @marks Leaf @leaf; Gap ::= [ '_' ]; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
+    "java": "protected String evalLeaf(HelperDelimitersAST.Leaf n){return String.valueOf(n.text());} protected String evalAtom(HelperDelimitersAST.Atom n){return String.join(\"\",n.marks())+eval(n.leaf());} protected String evalExpr(HelperDelimitersAST.Expr n){return \"E(\"+eval(n.left())+\";\"+String.join(\"|\",n.op())+\";\"+String.join(\"|\",n.right().stream().map(this::eval).toList())+\")\";}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_atom(&mut self,marks:&Vec<String>,leaf:&Box<Ast>,_:unlaxer_runtime::Span)->String{format!(\"{}{}\",marks.join(\"\"),evaluate(leaf,self))} fn eval_expr(&mut self,left:&Box<Ast>,op:&Vec<String>,right:&Vec<Box<Ast>>,_:unlaxer_runtime::Span)->String{format!(\"E({};{};{})\",evaluate(left,self),op.join(\"|\"),right.iter().map(|v|evaluate(v,self)).collect::<Vec<_>>().join(\"|\"))}",
     "ordinary": true,
     "cases": [
       {
@@ -517,7 +517,7 @@
             "E(a;;)"
           ],
           [
-            "Item",
+            "Atom",
             3,
             0,
             1,
@@ -539,7 +539,7 @@
             2
           ],
           [
-            "Item",
+            "Atom",
             0,
             1
           ],
@@ -561,7 +561,7 @@
             "E(!a;>|<;!!😀|a)"
           ],
           [
-            "Item",
+            "Atom",
             3,
             1,
             3,
@@ -575,7 +575,7 @@
             "a"
           ],
           [
-            "Item",
+            "Atom",
             5,
             7,
             10,
@@ -589,7 +589,7 @@
             "😀"
           ],
           [
-            "Item",
+            "Atom",
             5,
             12,
             13,
@@ -611,7 +611,7 @@
             15
           ],
           [
-            "Item",
+            "Atom",
             1,
             3
           ],
@@ -621,7 +621,7 @@
             3
           ],
           [
-            "Item",
+            "Atom",
             7,
             10
           ],
@@ -631,7 +631,7 @@
             10
           ],
           [
-            "Item",
+            "Atom",
             12,
             13
           ],
@@ -736,7 +736,7 @@
   {
     "name": "RightOverLeft",
     "grammar": "grammar RightOverLeft { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Power,params=[left,op,right]) @rightAssoc @precedence(level=10) Power ::= Sum+ @left { ('^' | '⇒') @op Power @right }; @nestedCaptures @mapping(Sum,params=[left,op,right]) @leftAssoc @precedence(level=20) Sum ::= '(' Leaf+ @left { '+' @op Leaf+ @right } ')'; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
-    "java": "protected String evalLeaf(RightOverLeftAST.Leaf n){return n.text();} protected String evalSum(RightOverLeftAST.Sum n){return \"S(\"+String.join(\"\",n.left().stream().map(this::eval).toList())+String.join(\"\",n.op())+String.join(\"|\",n.right().stream().map(l->String.join(\"\",l.stream().map(this::eval).toList())).toList())+\")\";} protected String evalPower(RightOverLeftAST.Power n){return \"P(\"+String.join(\",\",n.left().stream().map(this::eval).toList())+String.join(\"\",n.op())+String.join(\"|\",n.right().stream().map(this::eval).toList())+\")\";}",
+    "java": "protected String evalLeaf(RightOverLeftAST.Leaf n){return String.valueOf(n.text());} protected String evalSum(RightOverLeftAST.Sum n){return \"S(\"+String.join(\"\",n.left().stream().map(this::eval).toList())+String.join(\"\",n.op())+String.join(\"|\",n.right().stream().map(l->String.join(\"\",l.stream().map(this::eval).toList())).toList())+\")\";} protected String evalPower(RightOverLeftAST.Power n){return \"P(\"+String.join(\",\",n.left().stream().map(this::eval).toList())+String.join(\"\",n.op())+String.join(\"|\",n.right().stream().map(this::eval).toList())+\")\";}",
     "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_sum(&mut self,left:&Vec<Box<Ast>>,op:&Vec<String>,right:&Vec<Vec<Box<Ast>>>,_:unlaxer_runtime::Span)->String{let l=|v:&Vec<Box<Ast>>,e:&mut Eval|v.iter().map(|n|evaluate(n,e)).collect::<Vec<_>>().join(\"\");format!(\"S({}{}{})\",l(left,self),op.join(\"\"),right.iter().map(|v|l(v,self)).collect::<Vec<_>>().join(\"|\"))} fn eval_power(&mut self,left:&Vec<Box<Ast>>,op:&Vec<String>,right:&Vec<Box<Ast>>,_:unlaxer_runtime::Span)->String{format!(\"P({}{}{})\",left.iter().map(|n|evaluate(n,self)).collect::<Vec<_>>().join(\",\"),op.join(\"\"),right.iter().map(|n|evaluate(n,self)).collect::<Vec<_>>().join(\"|\"))}",
     "ordinary": true,
     "cases": [
