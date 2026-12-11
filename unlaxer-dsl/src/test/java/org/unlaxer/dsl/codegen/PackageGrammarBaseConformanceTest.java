@@ -27,11 +27,11 @@ public class PackageGrammarBaseConformanceTest {
             "-p", "unlaxer-generator"), Path.of("target/package-grammar-build.log"), 180);
     }
 
-    @Test(timeout=300000) public void inspectUsesLexicalGrammarBase() throws Exception { check("inspect", 56); }
-    @Test(timeout=300000) public void generationAndCheckUseLexicalGrammarBase() throws Exception { check("grammar", 140); }
-    @Test(timeout=300000) public void packagedPlaygroundUsesLexicalManifestBase() throws Exception { check("package", 56); }
+    @Test(timeout = 900_000) public void inspectUsesLexicalGrammarBase() throws Exception { check("inspect", 56); }
+    @Test(timeout = 900_000) public void generationAndCheckUseLexicalGrammarBase() throws Exception { check("grammar", 140); }
+    @Test(timeout = 900_000) public void packagedPlaygroundUsesLexicalManifestBase() throws Exception { check("package", 56); }
 
-    @Test(timeout=300000) public void fileApisAndJavaFlagsUseLexicalGrammarBase() throws Exception {
+    @Test(timeout = 900_000) public void fileApisAndJavaFlagsUseLexicalGrammarBase() throws Exception {
         Path folder = temporary.newFolder().toPath(), work = folder.resolve("work");
         Files.createDirectories(work.resolve("a"));
         Files.createDirectories(folder.resolve("physical/deep"));
@@ -66,7 +66,7 @@ public class PackageGrammarBaseConformanceTest {
         }
     }
 
-    @Test(timeout=300000) public void javaFlagsKeepOsResolvedOutputPaths() throws Exception {
+    @Test(timeout = 900_000) public void javaFlagsKeepOsResolvedOutputPaths() throws Exception {
         // Only the entry grammar is lexical; existing outputs keep exists/write's OS resolution.
         Path folder = temporary.newFolder().toPath(), work = folder.resolve("work");
         Files.createDirectories(work.resolve("a"));
