@@ -402,17 +402,61 @@ public class Token implements Serializable{
         }
     }
 
+    /**
+     * Internal deep copy for an incremental parse (#1062): every slice of {@code from} becomes the
+     * slice of {@code root} that starts {@code delta} code points later. Returns null, so that the
+     * caller parses instead, for host metadata and for a source that is not such a slice.
+     */
+    public static TokenList rebase(TokenList tokens, Source from, StringSource root, int delta) {
+        TokenList result = new TokenList(tokens.size());
+        for (Token token : tokens) {
+            Token copy = token.rebase(from, root, delta);
+            if (copy == null) return null;
+            result.add(copy);
+        }
+        return result;
+    }
+
+    private Token rebase(Source from, StringSource root, int delta) {
+        if (getClass() != Token.class
+                || originalChildren.getClass() != TokenList.class
+                || extraObjectByName != null && !extraObjectByName.isEmpty()
+                || relatedTokenByName != null && !relatedTokenByName.isEmpty()) return null;
+        Source moved = rebase(source, from, root, delta);
+        TokenList children = moved == null ? null : rebase(originalChildren, from, root, delta);
+        if (children == null) return null;
+        // The filtered list is a subsequence of the children; keep the same choice.
+        TokenList filtered = new TokenList(filteredChildren.size());
+        for (int i = 0; i < children.size() && filtered.size() < filteredChildren.size(); i++) {
+            if (originalChildren.get(i) == filteredChildren.get(filtered.size())) filtered.add(children.get(i));
+        }
+        return filtered.size() == filteredChildren.size()
+                ? new Token(this, moved, parser, children, filtered) : null;
+    }
+
+    private static Source rebase(Source source, Source from, StringSource root, int delta) {
+        if (source == null) return null;
+        // An empty collection without a coordinate stays one.
+        if (source.sourceKind().isDetached()) return source.isEmpty() ? StringSource.createDetachedSource("") : null;
+        if (!source.sourceKind().isSubSource() || source.root() != from) return null;
+        int length = source.codePointLength().value();
+        int start = source.offsetFromRoot().value() + delta;
+        if (start < 0 || start + length > root.codePointLength().value()) return null;
+        Source moved = StringSource.createSubSourceView(root, start, length);
+        return moved.toString().equals(source.toString()) ? moved : null;
+    }
+
     /** Construct a checked memo copy without evaluating a custom Source or Parser. */
     private Token(Token original, Parser capturedParser, TokenList children, TokenList filtered) {
+        this(original, original.source, capturedParser, children, filtered);
+    }
+
+    private Token(Token original, Source moved, Parser capturedParser, TokenList children, TokenList filtered) {
         tokenKind = original.tokenKind;
-        source = original.source;
+        source = moved;
         tokenString = original.tokenString;
-        tokenRange =
-                original.tokenRange == null
-                        ? null
-                        : new Range(
-                                original.tokenRange.startIndexInclusive,
-                                original.tokenRange.endIndexExclusive);
+        Range range = moved == original.source ? original.tokenRange : moved.sourceRange();
+        tokenRange = range == null ? null : new Range(range.startIndexInclusive, range.endIndexExclusive);
         parser = capturedParser;
         parent = Optional.empty();
         originalChildren = children;

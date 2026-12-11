@@ -791,6 +791,10 @@
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
     },
+    "1062": {
+      "state": "OPEN",
+      "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
+    },
     "1061": {
       "state": "OPEN",
       "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
@@ -2117,17 +2121,20 @@
     },
     {
       "id": "incremental-splicing",
-      "category": "unsupported",
+      "category": "contract",
       "title": "編集後の部分CST再接合・依存範囲",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        546
+        546,
+        1062
       ],
-      "observation": "#546 CLOSED はsnapshot/chunk cacheと無効化。編集後は全文解析で、部分CSTの再配置/接合と文法依存invalidation-rangeは両版未実装。",
+      "observation": "#1062で両版に`IncrementalParser`を実装した。指定した規則の部分CSTを、編集の影響を受けない範囲で再配置・接合し、残りを解析する。依存範囲は解析中に到達した最遠位置（捨てた選択肢と先読みを含む）に余裕を足して決める。依存範囲が確定できない文法（unknown-dependency）と失敗時は全文解析する。CST・位置・診断は全文解析と一致する。差: Javaの`token X = <class>`は`@memoSafeToken`がないとunknown-dependencyになる。Rustの組み込みtokenは監査済みなので増分解析できる。Rustは`UNTIL`系・grapheme境界・code block・lexical modeを含む文法もunknown-dependencyにする。生成LSPは編集後に全文を解析する（lsp-edit-transports）。",
       "evidence": [
         "docs/incremental-cache.md",
-        "docs/parser-execution-design-qa-ja.md"
+        "spec-corpus/incremental-splicing/edits.json",
+        "rust/unlaxer-runtime/tests/incremental_splice.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalSplicingConformanceTest.java"
       ]
     },
     {

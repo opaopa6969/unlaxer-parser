@@ -63,6 +63,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- 編集した文書を部分的に解析し直す `IncrementalParser` を Java / Rust に追加した (issue #1062)。編集の影響を受けない部分 CST を再配置・接合し、依存範囲が確定できない文法と失敗時は全文を解析する。[仕様](docs/incremental-cache.md#編集後の増分解析)。
 - 生成 Classic LSP（Java/Rust）に範囲つき didChange と、登録済み provider の rename / formatting / codeAction を追加 (#1061)。`textDocumentSync` は Full から Incremental に変わる。文書 service を独自に置き換えて全文だけを扱う Java サーバーは `configureAdditionalCapabilities` で Full を設定し、`languageQueryTransports()` を接続済み操作に狭める。受理後は全文を再解析する。[契約](docs/classic-rust-lsp.md)。
 - `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
 

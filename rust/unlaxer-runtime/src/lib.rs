@@ -1906,6 +1906,8 @@ pub struct ParseContext<'a> {
     raised: Option<RaisedFailure>,
     // Rule stacks of the final error (#703); untouched unless diagnostics are detailed.
     rule_stacks: rule_stack::RuleStacks,
+    // Subtrees of the previous edit of this document (#1062); only an incremental parse sets it.
+    reuse: Option<Box<incremental::Reuse>>,
 }
 
 /// Ordered choice with rollback and full-input acceptance. Rule nesting is bounded
@@ -2373,6 +2375,7 @@ impl<'a> ParseContext<'a> {
             trace_custom_contracts: Vec::new(),
             raised: None,
             rule_stacks: rule_stack::RuleStacks::default(),
+            reuse: None,
         }
         .with_candidate_exclusion()
     }
@@ -2992,6 +2995,9 @@ impl<'a> ParseContext<'a> {
                 metrics.rolled_back += 1;
             }
         }
+        if let Some(reuse) = &mut self.reuse {
+            reuse.observe(self.position.max(self.matched_position));
+        }
         self.match_cursor_policy = checkpoint.match_cursor_policy;
         self.position = checkpoint.position;
         self.matched_position = checkpoint.matched_position;
@@ -3244,7 +3250,9 @@ impl<'a> ParseContext<'a> {
         if tracked {
             self.enter_rule_frame(id);
         }
-        let result = if self.options.memoization == Memoization::SafeFailures
+        let result = if self.reuse.is_some() {
+            self.reusable_rule(id, depth)
+        } else if self.options.memoization == Memoization::SafeFailures
             && self.names_state.frames.is_empty()
             && self.lexical_trivia.is_none()
             && self.lexical_context.is_none()
@@ -6318,6 +6326,8 @@ impl<'a> ParseContext<'a> {
             } else if let Some(comment) = rest.strip_prefix("/*") {
                 if let Some(end) = comment.find("*/") {
                     self.position += end + 4;
+                } else if let Some(reuse) = &mut self.reuse {
+                    reuse.observe(self.input.len());
                 }
                 // An unterminated comment is not trivia and will be rejected by full consumption.
             }
