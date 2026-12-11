@@ -66,7 +66,8 @@ final class RustGenerateCommand {
         try {
             Path grammarPath = Path.of(options.get("--grammar")).toAbsolutePath().normalize();
             var snapshot = UBNFMapper.parseWithSource(Files.readString(grammarPath));
-            var file = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.resolve(snapshot, grammarPath, org.unlaxer.dsl.bootstrap.UBNFPackageResolver.diskReader());
+            var linked = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.resolveWithSource(snapshot, grammarPath, org.unlaxer.dsl.bootstrap.UBNFPackageResolver.diskReader());
+            var file = linked.ast();
             org.unlaxer.dsl.codegen.GrammarFileLayout.validate(file, snapshot);
             // Java class-resolution warnings do not define Rust token support: lowering
             // enforces an explicit Rust allowlist. Common grammar errors remain fatal.
@@ -83,9 +84,10 @@ final class RustGenerateCommand {
                 var errors = GrammarValidator.validateWithoutClassLoading(validationGrammar).stream()
                     .filter(issue -> "ERROR".equals(issue.severity())).map(GrammarValidator.ValidationIssue::format).toList();
                 if (!errors.isEmpty()) throw org.unlaxer.dsl.codegen.GrammarFileLayout.failure(file, index, snapshot,
-                    new IllegalArgumentException("Grammar validation failed:\n - " + String.join("\n - ", errors)));
+                    org.unlaxer.dsl.codegen.ImportedRules.annotate(new IllegalArgumentException(
+                        "Grammar validation failed:\n - " + String.join("\n - ", errors)), validationGrammar, linked));
             }
-            var generated = new RustBackend().generateFile(file, lsp, dap, snapshot);
+            var generated = new RustBackend().generateFile(file, lsp, dap, linked);
             // Errors come first; under --strict a warning fails before anything is written.
             var warnings = org.unlaxer.dsl.codegen.GenerationWarnings.collect(snapshot.source());
             if (!warnings.isEmpty()) err.println(org.unlaxer.dsl.codegen.GenerationWarnings.report(warnings, strict));

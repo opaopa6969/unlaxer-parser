@@ -930,6 +930,7 @@ impl Lowering<'_> {
                             | "parseBindingsV1"
                             | "tokenProgressContractsV1"
                             | "declarativeTokensV1"
+                            | crate::modules::RULE_MODULES
                     ) => {}
                 "whitespace" => {
                     global_style = value.clone();

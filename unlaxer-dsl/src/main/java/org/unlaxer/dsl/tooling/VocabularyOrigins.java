@@ -39,6 +39,15 @@ public final class VocabularyOrigins {
                 definition.addProperty("start", span.start());
                 definitions.add(definition);
             }
+            for (var rule : snapshot.ast().grammars().get(0).rules()) {
+                var span = snapshot.spanOf(rule).orElseThrow();
+                JsonObject definition = new JsonObject();
+                definition.addProperty("end", span.end());
+                definition.addProperty("kind", "rule");
+                definition.addProperty("name", rule.name());
+                definition.addProperty("start", span.start());
+                definitions.add(definition);
+            }
             module.add("definitions", definitions); modules.add(module);
         }
         JsonArray whitespace = new JsonArray();

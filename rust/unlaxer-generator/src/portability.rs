@@ -9,6 +9,8 @@ pub struct Diagnostic {
     pub code: &'static str,
     pub subject: String,
     pub span: Option<Span>,
+    /// Source ID when `span` is a position of an imported grammar (#1065).
+    pub source: Option<String>,
 }
 
 impl Diagnostic {
@@ -40,8 +42,11 @@ impl Report {
                         )
                     },
                 );
+                let source = d.source.as_ref().map_or_else(String::new, |source| {
+                    format!(",\"source\":{}", quote(source))
+                });
                 format!(
-                    "{{\"code\":{},\"severity\":\"error\",\"span\":{},\"subject\":{}}}",
+                    "{{\"code\":{},\"severity\":\"error\"{source},\"span\":{},\"subject\":{}}}",
                     quote(d.code),
                     span,
                     quote(&d.subject)
@@ -83,6 +88,7 @@ pub fn check(source: &str) -> Report {
                     code: "E-REGEX-RETIRED",
                     subject: "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into(),
                     span: Some(error.span),
+                    source: None,
                 }],
             }
         }
@@ -94,6 +100,7 @@ pub fn check(source: &str) -> Report {
                     code: parameterized_code(&error.message).unwrap(),
                     subject: error.message,
                     span: Some(error.span),
+                    source: None,
                 }],
             }
         }
@@ -105,6 +112,7 @@ pub fn check(source: &str) -> Report {
                     code: "P-SYNTAX",
                     subject: "UBNF syntax".into(),
                     span: None,
+                    source: None,
                 }],
             }
         }
@@ -150,8 +158,8 @@ pub fn check_file(path: &std::path::Path) -> Report {
             _ => return check(&source),
         }
     }
-    match crate::modules::load_for_check(path) {
-        Ok(file) => check_ast(&file),
+    match crate::modules::load_linked(path) {
+        Ok(linked) => check_linked(&linked),
         Err(_) => Report {
             portable: false,
             structure: "blocked",
@@ -159,12 +167,24 @@ pub fn check_file(path: &std::path::Path) -> Report {
                 code: "P-MODULE",
                 subject: "UBNF module resolution".into(),
                 span: None,
+                source: None,
             }],
         },
     }
 }
 
 pub fn check_ast(file: &UbnfFile) -> Report {
+    report(file, |_| None)
+}
+
+/// Like [`check_ast`], locating the diagnostics of imported rules in their own source.
+pub fn check_linked(linked: &crate::modules::LinkedFile) -> Report {
+    report(linked.ast(), |span| {
+        linked.imported_source(span).map(str::to_owned)
+    })
+}
+
+fn report(file: &UbnfFile, source: impl Fn(Span) -> Option<String>) -> Report {
     let mut inventory = Inventory {
         diagnostics: Vec::new(),
     };
@@ -212,19 +232,27 @@ pub fn check_ast(file: &UbnfFile) -> Report {
     } else {
         "blocked"
     };
-    // Normalize provenance before ordering/dedup: root occurrences remain distinct;
-    // imported or unknown occurrences with the same code/subject may still collapse.
     for diagnostic in &mut inventory.diagnostics {
-        if diagnostic.span == Some(crate::modules::NON_ROOT_SPAN) {
-            diagnostic.span = None;
+        diagnostic.source = diagnostic.span.and_then(&source);
+        // A report names positions by source and code points alone.
+        if diagnostic.source.is_some() {
+            if let Some(span) = &mut diagnostic.span {
+                (span.byte_start, span.byte_end) = (usize::MAX, usize::MAX);
+            }
         }
     }
+    // Root positions first, then each imported source, then unlocated diagnostics.
     inventory.diagnostics.sort_by(|a, b| {
-        let key = |d: &Diagnostic| {
-            d.span.map_or((usize::MAX, usize::MAX), |s| {
-                (s.codepoint_start, s.codepoint_end)
+        fn key(d: &Diagnostic) -> (bool, Option<&str>, usize, usize) {
+            d.span.map_or((true, None, 0, 0), |s| {
+                (
+                    false,
+                    d.source.as_deref(),
+                    s.codepoint_start,
+                    s.codepoint_end,
+                )
             })
-        };
+        }
         key(a)
             .cmp(&key(b))
             .then_with(|| a.code.cmp(b.code))
@@ -248,6 +276,7 @@ impl Inventory {
             code,
             subject: subject.into(),
             span: Some(span),
+            source: None,
         });
     }
     fn grammar(&mut self, grammar: &GrammarDecl) {

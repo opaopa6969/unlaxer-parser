@@ -1275,7 +1275,8 @@ impl GeneratedFile {
     }
 }
 
-fn quote(value: &str) -> String {
+/// A Rust string literal.
+pub fn quote(value: &str) -> String {
     let mut out = String::from("\"");
     for c in value.chars() {
         match c {

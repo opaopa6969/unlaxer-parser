@@ -43,7 +43,14 @@ public final class RustBackend {
     public List<GeneratedFile> generateFile(org.unlaxer.dsl.bootstrap.UBNFAST.UBNFFile file,
             boolean lsp, boolean dap, org.unlaxer.dsl.bootstrap.UBNFSourceSnapshot snapshot) {
         org.unlaxer.dsl.codegen.GrammarFileLayout.validate(file, snapshot);
-        if (file.grammars().size() == 1) return generateWithProtocols(file.grammars().get(0), lsp, dap);
+        if (file.grammars().size() == 1) {
+            var grammar = file.grammars().get(0);
+            try {
+                return withImports(grammar, snapshot, generateWithProtocols(grammar, lsp, dap));
+            } catch (RuntimeException error) {
+                throw org.unlaxer.dsl.codegen.ImportedRules.annotate(error, grammar, snapshot);
+            }
+        }
         var files = new ArrayList<GeneratedFile>();
         var index = new StringBuilder(HEADER);
         for (int ordinal = 0; ordinal < file.grammars().size(); ordinal++) {
@@ -51,14 +58,22 @@ public final class RustBackend {
             String module = org.unlaxer.dsl.codegen.GrammarFileLayout.moduleName(grammar);
             index.append("pub mod ").append(module).append(";\n");
             try {
-                for (var artifact : generateWithProtocols(grammar, lsp, dap))
+                for (var artifact : withImports(grammar, snapshot, generateWithProtocols(grammar, lsp, dap)))
                     files.add(new GeneratedFile(module + "/" + artifact.relativePath(), artifact.content()));
             } catch (RuntimeException error) {
-                throw org.unlaxer.dsl.codegen.GrammarFileLayout.failure(file, ordinal, snapshot, error);
+                throw org.unlaxer.dsl.codegen.GrammarFileLayout.failure(file, ordinal, snapshot,
+                    org.unlaxer.dsl.codegen.ImportedRules.annotate(error, grammar, snapshot));
             }
         }
         files.add(new GeneratedFile("mod.rs", index.toString()));
         return List.copyOf(files);
+    }
+
+    private static List<GeneratedFile> withImports(GrammarDecl grammar,
+            org.unlaxer.dsl.bootstrap.UBNFSourceSnapshot snapshot, List<GeneratedFile> files) {
+        String table = org.unlaxer.dsl.codegen.ImportedRules.rustTable(grammar, snapshot);
+        return table.isEmpty() ? files : files.stream().map(file -> file.relativePath().equals("parser.rs")
+            ? new GeneratedFile(file.relativePath(), file.content() + table) : file).toList();
     }
 
     /** Opt-in stdio LSP module, leaving ordinary generation unchanged. */
@@ -962,7 +977,7 @@ public final class RustBackend {
         return ir.mappings().stream().flatMap(mapping -> mapping.fields().stream()).anyMatch(field -> field.kind() == Kind.VALUE);
     }
 
-    static String quote(String value) {
+    public static String quote(String value) {
         StringBuilder out = new StringBuilder("\"");
         value.codePoints().forEach(c -> {
             switch (c) {
