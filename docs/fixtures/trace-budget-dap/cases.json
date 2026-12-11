@@ -52,5 +52,115 @@
     ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
     ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
     ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "optional-removed", "input": "<o😀\r\n>", "note": "中身がすべて除かれた Optional は、終わりの位置の幅0の leaf になる", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "o", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Optional", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "optional-absent", "input": "<o>", "note": "中身が一致しない Optional も幅0の leaf になる", "accepted": true, "consumed": 3, "matched": 3, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "o", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Optional", "", 2, 2, 1, 3, 1, 3, "2:2"],
+    ["WordParser", ">", 2, 3, 1, 3, 1, 4, "3:3"],
+    ["EndOfSourceParser", "", 3, 3, 1, 4, 1, 4, "3:3"]
+  ]},
+  {"name": "repeat-removed", "input": "<r😀\r\n😀\r\n>", "note": "反復も同じ。何回読んでも leaf は1件", "accepted": true, "consumed": 9, "matched": 9, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "r", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["ZeroOrMore", "", 8, 8, 3, 1, 3, 1, "8:8"],
+    ["WordParser", ">", 8, 9, 3, 1, 3, 2, "9:9"],
+    ["EndOfSourceParser", "", 9, 9, 3, 2, 3, 2, "9:9"]
+  ]},
+  {"name": "one-or-more-removed", "input": "<p😀\r\n>", "note": "1回以上の反復", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "p", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["OneOrMore", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "bounded-removed", "input": "<n😀\r\n>", "note": "回数を指定した反復", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "n", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Repeat", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "bounded-absent", "input": "<n>", "note": "回数を指定した反復の0回", "accepted": true, "consumed": 3, "matched": 3, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "n", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Repeat", "", 2, 2, 1, 3, 1, 3, "2:2"],
+    ["WordParser", ">", 2, 3, 1, 3, 1, 4, "3:3"],
+    ["EndOfSourceParser", "", 3, 3, 1, 4, 1, 4, "3:3"]
+  ]},
+  {"name": "optional-in-repeat", "input": "<m😀\r\n..>", "note": "反復の各回で数える。1回目は除かれ、2回目は一致しない", "accepted": true, "consumed": 8, "matched": 8, "retained": [8, 5], "required": [8, 5], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "m", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Optional", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ".", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["Optional", "", 6, 6, 2, 2, 2, 2, "6:6"],
+    ["WordParser", ".", 6, 7, 2, 2, 2, 3, "7:7"],
+    ["WordParser", ">", 7, 8, 2, 3, 2, 4, "8:8"],
+    ["EndOfSourceParser", "", 8, 8, 2, 4, 2, 4, "8:8"]
+  ]},
+  {"name": "optional-match-only", "input": "<k😀\r\n>", "note": "入力を進めない match-only の中身", "accepted": true, "consumed": 6, "matched": 6, "retained": [7, 9], "required": [7, 9], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "k", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Optional", "", 2, 2, 1, 3, 1, 3, "2:5"],
+    ["WordParser", "😀", 2, 3, 1, 3, 1, 5, "3:3"],
+    ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "optional-lookahead", "input": "<a>", "note": "callback のない UBNF でも、中身が先読みだけなら起きる", "accepted": true, "consumed": 3, "matched": 3, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "a", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["Optional", "", 2, 2, 1, 3, 1, 3, "2:3"],
+    ["WordParser", ">", 2, 3, 1, 3, 1, 4, "3:3"],
+    ["EndOfSourceParser", "", 3, 3, 1, 4, 1, 4, "3:3"]
+  ]},
+  {"name": "group-removed", "input": "<g😀\r\n😀\r\n>", "note": "グループの中身がすべて除かれると、内側のグループが leaf になる。label の `A|B` は Java が A、Rust が B", "accepted": true, "consumed": 9, "matched": 9, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "g", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["RootOpt0Parser|Chain", "", 8, 8, 3, 1, 3, 1, "8:8"],
+    ["WordParser", ">", 8, 9, 3, 1, 3, 2, "9:9"],
+    ["EndOfSourceParser", "", 9, 9, 3, 2, 3, 2, "9:9"]
+  ]},
+  {"name": "rule-removed", "input": "<e😀\r\n>", "note": "本体が列の規則", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "e", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["RemovedParser|Chain", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "choice-removed", "input": "<t😀\r\n>", "note": "本体が選択の規則", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "t", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["ChosenParser|Choice", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "capture-removed", "input": "<f😀\r\n>", "note": "field の捕捉", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "f", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["__CaptureSite", "", 5, 5, 2, 1, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "spaced-removed", "input": "<s 😀 😀 >", "note": "空白を読み飛ばす規則では、読み飛ばした空白が本文と位置に入る", "accepted": true, "consumed": 8, "matched": 8, "retained": [5, 6], "required": [5, 6], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "s", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["SpacedParser|Chain", "   ", 2, 5, 1, 3, 1, 7, "7:7"],
+    ["WordParser", ">", 7, 8, 1, 10, 1, 11, "8:8"],
+    ["EndOfSourceParser", "", 8, 8, 1, 11, 1, 11, "8:8"]
+  ]},
+  {"name": "spaced-removed-tight", "input": "<s😀😀>", "note": "空白を読み飛ばす規則で空白がなければ、始まりの位置で幅0", "accepted": true, "consumed": 5, "matched": 5, "retained": [5, 3], "required": [5, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "s", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["SpacedParser|Chain", "", 2, 2, 1, 3, 1, 3, "4:4"],
+    ["WordParser", ">", 4, 5, 1, 7, 1, 8, "5:5"],
+    ["EndOfSourceParser", "", 5, 5, 1, 8, 1, 8, "5:5"]
   ]}
 ]

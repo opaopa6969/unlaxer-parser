@@ -374,6 +374,62 @@ impl ParseContext<'_> {
         // Removed leaves were counted in bytes, which stays within the hard ceiling.
         trace.bytes -= removed as u32;
     }
+    /// A Java collector that kept none of its children is itself a leaf where it ended, e.g. an
+    /// Optional that matched a virtual token or a lookahead (#1135). Inner collectors get here
+    /// first, so an outer one already has its leaf. A group or rule has the name of the Java
+    /// base class: the generated class name is not known here.
+    #[inline(never)]
+    pub(crate) fn trace_empty_collector(
+        &mut self,
+        expression: &Expr,
+        fragment: &crate::Fragment,
+        start: usize,
+        mark: &Mark,
+    ) {
+        // An editor trace leaves terminals out without an error: no leaf does not mean empty.
+        if self
+            .token_trace
+            .as_ref()
+            .is_none_or(|trace| trace.editor || trace.leaves.len() > mark.leaves as usize)
+        {
+            return;
+        }
+        let label = match expression {
+            Expr::Capture(_, _) => "__CaptureSite",
+            Expr::TextValue(_)
+            | Expr::ValueBoundary(_)
+            | Expr::CaptureBoundary(_, _)
+            | Expr::InputCaptureBoundary(_, _) => "CaptureBoundaryParser",
+            Expr::Sequence(_)
+            | Expr::Choice(_)
+            | Expr::PredictiveChoice { .. }
+            | Expr::LongestChoice(_)
+            | Expr::UniqueLongestChoice(_)
+            | Expr::JavaOptional(_)
+            | Expr::JavaRepeat { .. }
+            | Expr::JavaTerminatedRepeat { .. } => match crate::classic_collector_label(expression)
+            {
+                Some("Occurs") | None => "Repeat",
+                Some(label) => label,
+            },
+            _ => return,
+        };
+        // The collection of a group or rule includes the whitespace it skipped.
+        let source = match fragment.source.as_deref() {
+            Some(source) if source.classic && source.span.start != source.span.end => {
+                Self::token_source(source)
+            }
+            _ => {
+                let at = if self.whitespace && matches!(expression, Expr::Sequence(_)) {
+                    self.code_point(start)
+                } else {
+                    self.position()
+                };
+                TokenSource::Input(Span { start: at, end: at })
+            }
+        };
+        self.record_trace(label, TokenKind::Consumed, &source);
+    }
     pub(crate) fn trace_empty(&mut self, label: &'static str) {
         if self.token_trace.is_some() {
             self.record_trace(
@@ -522,6 +578,56 @@ mod tests {
         assert_eq!(
             trace(ParseOptions::default().with_editor_token_trace(limits)),
             Ok(vec!["LiteralParser", "WordParser"])
+        );
+    }
+
+    /// #1135: a Java collector that kept no child is a leaf; only an editor trace skips terminals,
+    /// so there the collector of a skipped terminal is not one.
+    #[test]
+    fn emptied_collectors_are_leaves_unless_the_editor_trace_skipped_their_terminals() {
+        let lookahead = Expr::JavaLookahead {
+            pattern: "a",
+            positive: true,
+        };
+        let trace = |expression, options| {
+            let rules = vec![crate::Rule {
+                name: "Root",
+                expression: Expr::Sequence(vec![expression, Expr::Literal("a")]),
+            }];
+            let tree = crate::parse_with_options(&rules, 0, false, "a", options).unwrap();
+            let leaves = tree.token_trace().unwrap().unwrap();
+            leaves
+                .iter()
+                .map(|leaf| (leaf.label, leaf.span().start, leaf.span().end))
+                .collect::<Vec<_>>()
+        };
+        let complete = ParseOptions::default().with_token_trace(Limits::default());
+        let editor = ParseOptions::default().with_editor_token_trace(Limits::default());
+        let word = ("WordParser", 0, 1);
+        for (expression, label) in [
+            (lookahead.clone().optional_java(), "Optional"),
+            (lookahead.clone().repeat_java(0, None), "ZeroOrMore"),
+            (lookahead.clone().repeat_java(1, None), "OneOrMore"),
+            (lookahead.clone().repeat_java(1, Some(2)), "Repeat"),
+            // The absent body keeps its leaf, with the Java class of its bounds.
+            (Expr::Literal("b").repeat_java(0, Some(2)), "Repeat"),
+            (Expr::Literal("b").repeat_java(0, None), "ZeroOrMore"),
+            // The innermost collector is the leaf.
+            (
+                Expr::Sequence(vec![lookahead.clone()]).optional_java(),
+                "Chain",
+            ),
+        ] {
+            assert_eq!(trace(expression, complete), vec![(label, 0, 0), word]);
+        }
+        // No collector of its own: the sequence already has another leaf.
+        assert_eq!(trace(lookahead.clone(), complete), vec![word]);
+        assert_eq!(
+            trace(
+                Expr::Sequence(vec![Expr::JavaEmpty]).optional_java(),
+                editor
+            ),
+            vec![word]
         );
     }
 }

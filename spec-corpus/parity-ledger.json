@@ -2290,20 +2290,6 @@
       ]
     },
     {
-      "id": "removed-only-occurrence-trace-leaf",
-      "category": "unresolved",
-      "title": "中身がすべて除かれた Optional / 反復の token step",
-      "hosts": "Java / Rust（Java-host・native）",
-      "issues": [
-        1135
-      ],
-      "observation": "Optional や反復の中身が一致し、その Token がすべて collector に除かれる（virtual など）とき、生成 Java の token stepping は幅 0 の Optional を1件の step にし、Rust は出さない。受理・両 cursor・ほかの leaf は同じ。virtual を読む custom callback があるときだけ起きる。",
-      "evidence": [
-        "rust/unlaxer-runtime/src/lib.rs",
-        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/DAPRuntimeEmitter.java"
-      ]
-    },
-    {
       "id": "provenance-imports",
       "category": "contract",
       "title": "複数source provenance と rule import",
@@ -2452,13 +2438,15 @@
         438,
         463,
         571,
-        866
+        866,
+        1135
       ],
-      "observation": "補助CSTのJava class名とRust node/trace labelはhost固有。portable metadataはstringと同一parseの安定IDを共通化し、Java任意Object identity/raw mapの自動移植は行わない。Java observerでmemoが無効になる観測は別probeで検証する。choice root の #767 は返却Parsedとcommit済みCSTの区別（choice-root-cst）であり、補助wrapperの差として扱わない。Rust の trace 予算（#866）は Java の実 leaf と同じ保持 trace だけを数える。Java に予算 API は無く、custom callback が認識したが返さない terminal の leaf は Rust が collector の除去まで保守的に数える（不完全な trace は返さない）。",
+      "observation": "補助CSTのJava class名とRust node/trace labelはhost固有。portable metadataはstringと同一parseの安定IDを共通化し、Java任意Object identity/raw mapの自動移植は行わない。Java observerでmemoが無効になる観測は別probeで検証する。choice root の #767 は返却Parsedとcommit済みCSTの区別（choice-root-cst）であり、補助wrapperの差として扱わない。Rust の trace 予算（#866）は Java の実 leaf と同じ保持 trace だけを数える。Java に予算 API は無く、custom callback が認識したが返さない terminal の leaf は Rust が collector の除去まで保守的に数える（不完全な trace は返さない）。子がすべて除かれた Optional・反復・選択・グループ・規則は、Java と同じく生成 Rust parser の trace でも leaf になる。位置と件数は共通で、グループ・規則・選択の label だけが Java の生成 class 名と Rust の基底の class 名で違う（#1135、merge 待ち）。",
       "evidence": [
         "docs/portable-token-metadata.md",
         "docs/token-trace.md",
         "conformance/token-trace/budget.tsv",
+        "docs/fixtures/trace-budget-dap/cases.json",
         "spec-corpus/token-stream/README.md",
         "conformance/classic-memo/README.md"
       ]

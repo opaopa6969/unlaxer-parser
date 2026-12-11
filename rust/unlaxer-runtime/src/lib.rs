@@ -4255,6 +4255,14 @@ impl<'a> ParseContext<'a> {
                 {
                     self.collect_classic_trace(&checkpoint.token_trace, &fragment.nodes);
                 }
+                if let Some(fragment) = &result {
+                    self.trace_empty_collector(
+                        expression,
+                        fragment,
+                        checkpoint.position,
+                        &checkpoint.token_trace,
+                    );
+                }
             }
             self.commit_checkpoint(checkpoint);
         }
@@ -5271,7 +5279,11 @@ impl<'a> ParseContext<'a> {
             if self.token_mode.is_some() {
                 return Some(Fragment::default());
             }
-            self.trace_empty("ZeroOrMore");
+            // Java has a Repeat for a bounded repetition.
+            self.trace_empty(match max {
+                Some(max) if max > 0 => "Repeat",
+                _ => "ZeroOrMore",
+            });
         }
         let accepted = iterations >= min && max.is_none_or(|max| iterations <= max);
         if !accepted && self.token_mode.is_some() {

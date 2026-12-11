@@ -1,4 +1,5 @@
 // #1076: custom token callbacks whose recognized leaves are kept, removed, or undeclared.
+// #1135: collectors whose children are all removed.
 grammar BudgetInspection {
   @package: wire.budget
   @tokenAdapter: { id: 'budget.both' version: '1' java: 'wire.budget.BothParser' rust: 'crate::both' }
@@ -6,11 +7,14 @@ grammar BudgetInspection {
   @tokenAdapter: { id: 'budget.hidden' version: '1' java: 'wire.budget.HiddenParser' rust: 'crate::hidden' }
   @tokenAdapter: { id: 'budget.virtual' version: '1' java: 'wire.budget.VirtualParser' rust: 'crate::virtual_only' }
   @tokenAdapter: { id: 'budget.undeclared' version: '1' java: 'wire.budget.UndeclaredParser' rust: 'crate::undeclared' }
+  @tokenAdapter: { id: 'budget.mark' version: '1' java: 'wire.budget.MarkParser' rust: 'crate::mark' }
   token BOTH = ADAPTER('budget.both', version=1)
   token LAST = ADAPTER('budget.last', version=1)
   token HIDDEN = ADAPTER('budget.hidden', version=1)
   token VIRTUAL = ADAPTER('budget.virtual', version=1)
   token UNDECLARED = ADAPTER('budget.undeclared', version=1)
+  token MARK = ADAPTER('budget.mark', version=1)
+  token AHEAD = LOOKAHEAD('>')
   token END = EOF
   @root
   @mapping(Program, params=[value])
@@ -22,5 +26,23 @@ grammar BudgetInspection {
     | 'v' VIRTUAL
     | 'c' (BOTH '>' END 'z' | UNDECLARED 'y' | '😀\r\n')
     | 'x' UNDECLARED
+    | 'o' [ VIRTUAL ]
+    | 'r' { VIRTUAL }
+    | 'p' VIRTUAL+
+    | 'n' VIRTUAL{0,2}
+    | 'm' { [ VIRTUAL ] '.' }
+    | 'k' [ HIDDEN ] '😀' '\r\n'
+    | 'a' [ AHEAD ]
+    | 'g' [ VIRTUAL VIRTUAL ]
+    | 'e' Removed
+    | 't' Chosen
+    | 'f' Captured
+    | 's' Spaced
   ) '>' END;
+  Removed ::= VIRTUAL;
+  Chosen ::= VIRTUAL | '!';
+  @mapping(Captured, params=[value])
+  Captured ::= VIRTUAL @value;
+  @whitespace(javaStyle)
+  Spaced ::= MARK MARK;
 }
