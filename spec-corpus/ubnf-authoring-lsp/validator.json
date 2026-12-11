@@ -316,6 +316,558 @@
    ]
   },
   {
+   "id": "nested-eval-literal",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='literal') @mapping(Root, params=[value])",
+    "Root ::= ['a'] @value;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-eval-passthrough",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='passthrough') @mapping(Root, params=[value])",
+    "Root ::= { ['a'] } @value;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-eval-conditional",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='conditional') @mapping(Root, params=[condition, thenExpr, elseExpr])",
+    "Root ::= ['a'] @condition 'b' @thenExpr 'c' @elseExpr;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: @eval(kind='conditional') on a nested capture owner is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-eval-variable-ref",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='variable_ref') @mapping(Root, params=[name])",
+    "Root ::= ['a'] @name;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: @eval(kind='variable_ref') on a nested capture owner is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-eval-binary",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='binary_arithmetic') @mapping(Root, params=[left, op, right])",
+    "Root ::= ['a'] @left '+' @op ['b'] @right;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: @eval(kind='binary_arithmetic') on a nested capture owner is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-eval-manual",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='binary_arithmetic', strategy='manual') @mapping(Root, params=[left, op, right])",
+    "Root ::= ['a'] @left '+' @op ['b'] @right;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-eval-own-kind",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @eval(kind='custom') @mapping(Root, params=[value])",
+    "Root ::= ['a'] @value;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-left-fold",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right };",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-right-fold",
+   "source": [
+    "grammar G {",
+    "@root @rightAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '^' @op Root @right };",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-left-fold-optional",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left [ '+' @op ['a'] @right ];",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @leftAssoc requires left { op right } with params=[left, op, right]",
+     "rule": "Root"
+    },
+    {
+     "code": "E-ASSOC-NO-REPEAT",
+     "message": "rule Root uses @leftAssoc but has no repeat segment",
+     "rule": "Root",
+     "hint": "Use canonical operator pattern: Base { Op Right }."
+    }
+   ]
+  },
+  {
+   "id": "nested-left-fold-params",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, right, op])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @leftAssoc requires left { op right } with params=[left, op, right]",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-right-fold-tail",
+   "source": [
+    "grammar G {",
+    "@root @rightAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '^' @op Root @right } ';';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @rightAssoc requires left { op Self } with params=[left, op, right]",
+     "rule": "Root"
+    },
+    {
+     "code": "E-RIGHTASSOC-NONCANONICAL",
+     "message": "rule Root uses @rightAssoc but body is not canonical: expected Base { Op Root }",
+     "rule": "Root",
+     "hint": "Rewrite right-assoc rule as Base { op Root }."
+    }
+   ]
+  },
+  {
+   "id": "nested-right-fold-other-rule",
+   "source": [
+    "grammar G {",
+    "@root @rightAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '^' @op Other @right };",
+    "@mapping(Other) Other ::= 'o';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @rightAssoc requires left { op Self } with params=[left, op, right]",
+     "rule": "Root"
+    },
+    {
+     "code": "E-RIGHTASSOC-NONCANONICAL",
+     "message": "rule Root uses @rightAssoc but body is not canonical: expected Base { Op Root }",
+     "rule": "Root",
+     "hint": "Rewrite right-assoc rule as Base { op Root }."
+    }
+   ]
+  },
+  {
+   "id": "nested-left-fold-shapes",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op { 'a' } @right };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @leftAssoc requires the same shape for left and right",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-typeof",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op @typeof(left) ['a'] @right };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: @typeof in a nested associative rule is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-before-eval",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @eval(kind='binary_arithmetic') @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left [ '+' @op ['a'] @right ];",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @leftAssoc requires left { op right } with params=[left, op, right]",
+     "rule": "Root"
+    },
+    {
+     "code": "E-ASSOC-NO-REPEAT",
+     "message": "rule Root uses @leftAssoc but has no repeat segment",
+     "rule": "Root",
+     "hint": "Use canonical operator pattern: Base { Op Right }."
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-second-repeat",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right } { '-' ['a'] };",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-fold-inner-capture",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { ('+' @op ['a']) @right };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: nested @leftAssoc requires left { op right } with params=[left, op, right]",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-shared-lists",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right } Other;",
+    "@nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Other ::= ['b'] @left { '+' } @op { ['b'] } @right;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-fold-shared-scalars",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right } Other;",
+    "@nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Other ::= ['b'] @left '+' @op ['b'] @right;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: shared nested mapping requires identical shape for op on Other",
+     "rule": "Root",
+     "hint": "Use identical recursive field schemas."
+    }
+   ]
+  },
+  {
+   "id": "nested-token-stream",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "@tokenStream: enabled",
+    "token ID ::= 'x'+;",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= { [ID] } @value;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-sum",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-sum-without-common-field",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum)",
+    "Sum ::= @typeof(value) ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-sum-unlisted-capture",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-MAPPING-UNLISTED-CAPTURE",
+     "message": "rule Sum has capture @value not listed in @mapping(Sum) params",
+     "rule": "Sum",
+     "hint": "Add 'value' to @mapping params."
+    }
+   ]
+  },
+  {
+   "id": "nested-sum-uncaptured",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-sum-field",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum, params=[value]) @commonField(v)",
+    "Sum ::= ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Sum: @commonField on a nested owner requires one captured group of mapped rules and no fields",
+     "rule": "Sum"
+    },
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Sum: requires a mapped sum family",
+     "rule": "Sum"
+    }
+   ]
+  },
+  {
+   "id": "nested-sum-optional",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) [ A | B ] @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Sum: requires a mapped sum family",
+     "rule": "Sum"
+    }
+   ]
+  },
+  {
+   "id": "nested-sum-tail",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) ( A | B ) @value ';';",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Sum: requires a mapped sum family",
+     "rule": "Sum"
+    }
+   ]
+  },
+  {
+   "id": "nested-sum-text",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) ( A | 'c' ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Sum: requires a mapped sum family",
+     "rule": "Sum"
+    }
+   ]
+  },
+  {
+   "id": "nested-sum-field-mismatch",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' ['y' @v];",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Sum: incompatible field v on B",
+     "rule": "Sum"
+    }
+   ]
+  },
+  {
+   "id": "nested-sum-reference",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= { Sum } @value;",
+    "@nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-mixed-choice-helper-container",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= (((A | B) % H) | 'c') @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "H ::= ',';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: mixed choice alternative through helper H is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-typeof",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[left, right])",
+    "Root ::= ['a'] @left @typeof(left) ['b'] @right;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-typeof-order",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= ('a' @value) @typeof(missing) ['b'] @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-TYPEOF-UNKNOWN-CAPTURE: @typeof refers to unknown capture 'missing'",
+     "rule": "Root"
+    },
+    {
+     "code": "E-TYPEOF-UNKNOWN-CAPTURE",
+     "message": "@typeof refers to unknown capture 'missing'",
+     "rule": "Root",
+     "hint": "Use named captures in the same mapped rule; forward references are allowed."
+    }
+   ]
+  },
+  {
+   "id": "nested-block-comments",
+   "source": [
+    "grammar G {",
+    "@root /* head */ @nestedCaptures /* a",
+    "  b 😀 */ @mapping(Root, params=[value])",
+    "Root ::= [S] /* tail */ @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: unknown rule S",
+     "rule": "Root"
+    },
+    {
+     "code": "E-RULE-UNDEFINED",
+     "message": "rule Root references undefined rule or token 'S'",
+     "rule": "Root",
+     "hint": "Define a rule or token named 'S'."
+    }
+   ]
+  },
+  {
    "id": "common-valid",
    "source": [
     "grammar G {",
