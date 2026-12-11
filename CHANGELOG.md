@@ -59,6 +59,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- 生成 Classic LSP（Java/Rust）に範囲つき didChange と、登録済み provider の rename / formatting / codeAction を追加 (#1061)。`textDocumentSync` は Full から Incremental に変わる。文書 service を独自に置き換えて全文だけを扱う Java サーバーは `configureAdditionalCapabilities` で Full を設定し、`languageQueryTransports()` を接続済み操作に狭める。受理後は全文を再解析する。[契約](docs/classic-rust-lsp.md)。
+
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。
 
 - Rust runtime に構築時の名前解決 `RuleNames` / `RuleNameError` を追加し、Java の Class/Supplier factory・lazy children・`ReferenceByNameParser`・`ReferenceParser` の移植経路を Java 6 経路・Rust 5 経路の共通 corpus（`conformance/parser-construction`）で固定した (#845)。[移植の契約](docs/rust-shared-grammar.md#java-parser構築からの移植845)。

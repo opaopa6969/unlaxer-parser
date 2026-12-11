@@ -18,11 +18,12 @@ IntelliJ IDEA と Eclipse JDT の編集・ナビゲーション・リファク�
 |---|---|
 | full semantic tokens（#535） | [Java/Rust providerとlegend](classic-rust-lsp.md)。共通30-case corpus、実stdio、各7設定。既定は空、range/deltaは未対応 |
 | lifecycleと構文診断（#549/#552） | [initialize/configure](classic-lsp-lifecycle.md)の59操作と[診断位置](classic-lsp-diagnostics.md)の20ケースを両生成serverで比較 |
-| snapshot cache（#546/#613） | [不変snapshot再利用](incremental-cache.md)。同じ文書/設定/stateだけ再利用し、変更時は全文解析。LSPのincremental syncや部分CST再解析とは別 |
+| snapshot cache（#546/#613） | [不変snapshot再利用](incremental-cache.md)。同じ文書/設定/stateだけ再利用し、変更時は全文解析。部分CST再解析とは別 |
+| 増分同期と編集要求（#1061） | [範囲つき didChange と rename/formatting/codeAction](classic-rust-lsp.md#増分同期と編集要求)。両生成サーバー。登録済み provider だけを広告し、変更後は全文解析 |
 | VS CodeとDAP終了（#548/#555） | [両backend起動](rust-vscode-launch.md)を実VSIXで検証。TinyCalc/新規生成拡張を対象とし、全下流拡張の互換性は主張しない |
 
 Java LSP4Jのcancellation機構があることと、利用者の同期providerやparserが途中で停止できることは別である。
-開発版の生成 Classic LSP は Java/Rust とも要求 ID ごとの協調キャンセルを提供する（`docs/classic-rust-lsp.md`）。rename/format/code-action transportとlive evaluator debuggerは、この追補で対応した機能には含めない。
+開発版の生成 Classic LSP は Java/Rust とも要求 ID ごとの協調キャンセルを提供する（`docs/classic-rust-lsp.md`）。live evaluator debuggerは、この追補で対応した機能には含めない。
 
 ## 1. 読み方
 
@@ -71,8 +72,8 @@ Java LSP4Jのcancellation機構があることと、利用者の同期provider�
 
 | サーバ | 広告している capability | 根拠 |
 |---|---|---|
-| Java 生成 LSP（`LSPGenerator`） | `textDocumentSync=Full`、`completionProvider`（resolve なし）、`hoverProvider`、`semanticTokensProvider`（legend は `valid`/`invalid` だけ）。`definitionProvider` は provider を登録した場合だけ。`experimental.languageQueryConsumer` / `experimental.languageProfile` | LSE:93-108、LQE:12-30、LSE:490-520、golden、`LSPGeneratorTest`、`LSPProfileInitializationTest#generatedServerNegotiatesProfilesAndRejectsInvalidSettings` |
-| Rust Classic LSP（`unlaxer-lsp`、`--lsp`） | `positionEncoding=utf-16`、`textDocumentSync=1`（Full）、`completionProvider`、`hoverProvider`。`definitionProvider` は provider を登録した場合だけ。experimental は Java と同じ | RL:178-218、`rust/unlaxer-lsp/tests/protocol.rs`、`ClassicLspProtocolConformanceTest#generatedServersShareIndependentPositionsAndVersionTransactions` |
+| Java 生成 LSP（`LSPGenerator`） | `textDocumentSync=Incremental`、`completionProvider`（resolve なし）、`hoverProvider`、`semanticTokensProvider`（legend は `valid`/`invalid` だけ）。`definitionProvider` は provider を登録した場合だけ。`experimental.languageQueryConsumer` / `experimental.languageProfile` | LSE:93-108、LQE:12-30、LSE:490-520、golden、`LSPGeneratorTest`、`LSPProfileInitializationTest#generatedServerNegotiatesProfilesAndRejectsInvalidSettings` |
+| Rust Classic LSP（`unlaxer-lsp`、`--lsp`） | `positionEncoding=utf-16`、`textDocumentSync=2`（Incremental）、`completionProvider`、`hoverProvider`。`definitionProvider` は provider を登録した場合だけ。experimental は Java と同じ | RL:178-218、`rust/unlaxer-lsp/tests/protocol.rs`、`ClassicLspProtocolConformanceTest#generatedServersShareIndependentPositionsAndVersionTransactions` |
 | UBNF 言語サーバ（ubnf-vscode） | 上の Java 生成分に加えて、completion の trigger 文字、definition、references、rename、documentSymbol、codeAction、foldingRange、linkedEditingRange、signatureHelp、semanticTokens（10 種類）。独自 request `ubnf/packageSource` | UBX:298-328、`UBNFLanguageServerExtTest#initializeAdvertisesRichCapabilities` |
 | Java 生成 DAP（`DAPGenerator`） | `supportsConfigurationDoneRequest` だけ。request は launch / configurationDone / setBreakpoints / next / continue / threads / stackTrace / scopes / variables / disconnect | DPE:47-56、DAPGenerator.java:62-90、`DAPGeneratorTest`、`ClassicDapProtocolConformanceTest#generatedJavaAndRustShareStrictTypedAstInspection` |
 | Rust Classic DAP（`unlaxer-dap`、`--dap`） | `supportsConfigurationDoneRequest` だけ。request は Java と同じ集合。`IDebugProtocolServer` の既定31 request は Java と同じ `Internal error.` / `java.lang.UnsupportedOperationException`、未知 command は `Unsupported request method: <command>`（#900） | RD:177、RD:183-351、`rust/unlaxer-dap/tests/protocol.rs`、`ClassicTokenDapProtocolConformanceTest#generatedTokenDapUsesRealBoundedTerminalTrace` |
@@ -81,7 +82,7 @@ Java LSP4Jのcancellation機構があることと、利用者の同期provider�
 
 - 生成 DAP は、parse と map が終わった後に AST またはトークンを順にたどる **inspection** である。実行中の evaluator を止めるデバッガではない（`docs/classic-rust-dap.md`、`docs/token-trace.md`）。そのため、意味論に依存する DAP 機能は区分 3 にした。
 - `unlaxer-dsl/docs/lsp-extensions.md` と `unlaxer-dsl/docs/UBNF-EXTENSION-ROADMAP.md` で ✅ が付いている documentSymbol / rename / documentHighlight / codeLens / inlayHints は、下流 TinyExpression の手書きクラス `TinyExpressionP4LanguageServerExt` の実装である（`unlaxer-dsl/docs/lsp-extensions.md:229`）。生成器の能力ではないので、この棚卸しでは「生成: なし」と扱う。
-- 編集用の基盤（`SourceEdits` / `ProjectRename` / `ProjectSymbolIndex`）は Java と Rust の両方にあるが、LSP の rename / format / codeAction の transport には接続していない（`docs/source-preserving-edits.md` の能力表「LSP rename/format/codeAction transport: Not implemented」、`LSPQueryConsumerTest#actualProviderCompletionsUseHostSnapshotAndUtf16` の 115 行目で `getRenameProvider()` / `getDocumentFormattingProvider()` / `getCodeActionProvider()` が null であることを確認している）。
+- 編集用の基盤（`SourceEdits` / `ProjectRename` / `ProjectSymbolIndex`）は Java と Rust の両方にあるが、生成 LSP は登録済み provider の編集を rename / formatting / codeAction に接続する（#1061、`ClassicLspEditConformanceTest`）。文法から provider を自動生成する機能はない。
 - 生成 Java LSP は `@declares` などがある文法で `ScopeStore.registerDispatcher` を呼ぶ（LSE:167-168）。しかし宣言・参照・診断（SS:228, 259, 295）を LSP へ出さず、parse 後に `context.close()` で捨てている（LSE:194）。Rust の scope 機構（`rust/unlaxer-runtime/src/scope.rs`）も、LSP の `GrammarBackend::validate` では使っていない（RL:73-112）。
 
 ## 3. 対応表: LSP（編集・表示）
@@ -131,7 +132,7 @@ Java LSP4Jのcancellation機構があることと、利用者の同期provider�
 | N8 | シンボル検索 | IJ: Go to Symbol / Ec: Open Type（Ctrl+Shift+T）/ Open Symbol | `workspace/symbol`、`workspaceSymbol/resolve` | なし | なし | ○ `@declares`、`ProjectSymbolIndex` | P2 | 1 |
 | N9 | ライブラリ・仮想ソースを開く | IJ: ライブラリのソース・逆コンパイル表示 / Ec: Class File Editor | `workspace/textDocumentContent`、`workspace/textDocumentContent/refresh`（3.18） | UBNF: 独自 request `ubnf/packageSource`（UBX:325-328）と、クライアント側の `ubnf-package:` content provider（`unlaxer-dsl/ubnf-vscode/src/extension.ts:56-58`） | — | ◎ | P2（独自 request を標準へ移す） | 1 |
 | N10 | Moniker（リポジトリをまたぐ識別子） | IJ / Ec: なし（索引ツール向け） | `textDocument/moniker` | なし | なし | ○ `Identity`（project / dependency / module / symbol: `docs/project-symbol-index.md:23`） | P3 | 1 |
-| R1 | 名前の変更 | IJ: Rename（Shift+F6）/ Ec: Rename（Alt+Shift+R） | `textDocument/prepareRename`、`textDocument/rename` | 生成: なし。profile で無効化する枠だけ（LSE:495）。`ProjectRename` は LSP に未接続。UBNF: 単一文書のみ（UBX:558-579, 578）。`prepareRename` はない（`UbnfImportEditorTest#renameIsAstBoundNotTextReplacement`） | なし（`semantic_rename` は未接続） | ○ `ScopeStore`（単一文書）、`ProjectRename`（複数文書: `docs/source-preserving-edits.md`） | P1 | 1 |
+| R1 | 名前の変更 | IJ: Rename（Shift+F6）/ Ec: Rename（Alt+Shift+R） | `textDocument/prepareRename`、`textDocument/rename` | 生成: 登録済み RENAME provider だけ（単一文書、#1061）。UBNF: 単一文書のみ（UBX:558-579, 578）。`prepareRename` はない（`UbnfImportEditorTest#renameIsAstBoundNotTextReplacement`） | Java と同じ（#1061） | ○ `ScopeStore`（単一文書）、`ProjectRename`（複数文書: `docs/source-preserving-edits.md`） | P1 | 1 |
 | R2 | ファイルの移動・改名に伴う更新 | IJ: Move / Rename File / Ec: Move | `workspace/willRenameFiles`・`didRenameFiles` など | なし | なし | △ module ID と URI の対応 | P3 | 1 |
 | R3 | 抽出・インライン化 | IJ: Extract Variable / Method、Inline / Ec: Extract Local Variable、Inline | `codeAction` の kind `refactor.extract` / `refactor.inline`、`codeAction/resolve` | なし | なし | × 意味論 | P3 | 1 |
 | R4 | 対話型のリファクタリング（入力ダイアログ） | IJ: Change Signature（Ctrl+F6）/ Ec: Change Method Signature | なし（codeAction は対話入力を持たない。3.18 の `SnippetTextEdit` の placeholder で一部代用できる） | なし | なし | × | P3 | 2 |
@@ -153,7 +154,7 @@ Java LSP4Jのcancellation機構があることと、利用者の同期provider�
 
 | # | 機能 | IntelliJ / Eclipse での名前 | LSP の対応 | unlaxer Java の現状 | unlaxer Rust の現状 | 文法から自動生成 | 優先度 | 区分 |
 |---|---|---|---|---|---|---|---|---|
-| B1 | 増分同期 | IDE 内部（利用者に名前は見えない） | `TextDocumentSyncKind.Incremental` | Full のみ（LSE:94）。`IncrementalParseCache` を持っているが毎回全体を再解析（LSE:224-246）。UBNF は先頭の change を全文として扱う（UBX:372） | Full のみ。範囲つき edit は拒否（RL:178, 260） | ◎（runtime の増分解析しだい） | P2 | 1 |
+| B1 | 増分同期 | IDE 内部（利用者に名前は見えない） | `TextDocumentSyncKind.Incremental` | 生成: Incremental。受理後は全文を再解析（#1061）。UBNF は先頭の change を全文として扱う（UBX:372） | Incremental。受理後は全文を再解析（#1061） | ◎（runtime の増分解析しだい） | P2 | 1 |
 | B2 | 位置エンコーディングの交渉 | IDE 内部（利用者に名前は見えない） | `positionEncoding`（3.17、utf-8 / utf-16 / utf-32） | 設定していない（既定の utf-16） | utf-16 固定（RL:178） | ◎ 内部の span は code point（= utf-32） | P3 | 1 |
 | B3 | キャンセル | IDE 内部（利用者に名前は見えない） | `$/cancelRequest` | LSP4J と要求ごとの解析トークンで処理 | 入力受信を分離し、要求 ID ごとの解析トークンで処理（`docs/classic-rust-lsp.md`） | — | P2 | 1 |
 | B4 | 進捗表示 | IDE 内部（利用者に名前は見えない） | `$/progress`、`window/workDoneProgress/create` | なし | なし | — | P3 | 1 |

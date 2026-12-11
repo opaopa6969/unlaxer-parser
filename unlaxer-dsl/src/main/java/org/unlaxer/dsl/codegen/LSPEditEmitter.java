@@ -126,7 +126,7 @@ final class LSPEditEmitter {
                 } catch (IllegalArgumentException unmappable) { return List.of(); }
                 return actions;
             }
-            """.lines().forEach(w::line);
+            """.lines().forEach(line -> write(w, line));
         w.blankLine();
     }
 
@@ -154,7 +154,10 @@ final class LSPEditEmitter {
                 if (!server.initialized) return lifecycleError(-32002, "Server not initialized");
                 return CompletableFuture.completedFuture(server.languageCodeActions(params));
             }
-            """.lines().forEach(w::line);
+            """.lines().forEach(line -> write(w, line));
         w.blankLine();
+    }
+    private static void write(IndentedWriter w, String line) {
+        if (line.isEmpty()) w.blankLine(); else w.line(line);
     }
 }
