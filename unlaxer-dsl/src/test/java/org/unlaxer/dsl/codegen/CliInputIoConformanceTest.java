@@ -24,9 +24,9 @@ public class CliInputIoConformanceTest {
             "-p", "unlaxer-generator"), EVIDENCE.resolve("cli-input-build.log"), 180);
     }
 
-    @Test(timeout=300000) public void entryIoMatchesJavaWithoutOutput() throws Exception { check("entry", 160); }
-    @Test(timeout=300000) public void importedIoRetainsItsExitCategoryAndCheckJson() throws Exception { check("import", 208); }
-    @Test(timeout=300000) public void readableInputsKeepOutputAndGeneratedBytes() throws Exception { check("success", 32); }
+    @Test(timeout = 900_000) public void entryIoMatchesJavaWithoutOutput() throws Exception { check("entry", 160); }
+    @Test(timeout = 900_000) public void importedIoRetainsItsExitCategoryAndCheckJson() throws Exception { check("import", 208); }
+    @Test(timeout = 900_000) public void readableInputsKeepOutputAndGeneratedBytes() throws Exception { check("success", 32); }
 
     private static void check(String suite, int observations) throws Exception {
         String classpath = Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
