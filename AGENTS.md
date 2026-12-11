@@ -9,6 +9,35 @@
   `mvn -pl unlaxer-common,unlaxer-dsl -am test -Dtest=RustUbnfFrontendConformanceTest -DrustConformance=true` を実行する。
   skip された場合は surefire の標準出力に `[assumption] ...` として理由が出る。
 
+## push 前の検査（preflight）
+
+CI は 1 回 1 時間半かかり、手元で通った変更が CI でだけ落ちることが続いた（JDK 17 の言語水準、VSIX のビルド、
+`java-final-classes.txt`、証跡の行数など）。push の前に `scripts/ci/preflight.sh` を流す（#1143）。
+
+- 既定では `origin/master` との merge-base からの差分と、まだ commit していない変更から、関係する検査だけを選ぶ。
+  `--list` で選んだ検査と理由を出すだけにできる。`--all` で全部、`--only rust,jdk17` で指定したものだけ、
+  `--skip vsix` で外す。`--base REF` で比べ先を変える。`--help` に検査と環境変数の一覧がある。
+- 検査: `chrome-flags`・`ledger`（台帳と Java API 対応表）・`workflow`（CI の決まりと必須テストの契約）・
+  `evidence`（maven.yml の `Require ...` の証跡）は軽いので毎回流す。`rust`（fmt / clippy / test を
+  CI と同じ toolchain で）・`jdk17`（-jdk17 の module を JDK 17 で compile）・`cli-fixtures`
+  （`spec-corpus/cli-stderr.json`・`cli-locale-paths.json` を両 CLI で比べる）・`authoring`（UBNF authoring
+  server の Java / native の protocol 検査）・`vsix`（ubnf-vscode の build・ヘルプの Chromium 検査・
+  VSIX の Java / native 両 backend の smoke）は、関係するファイルを変えたときだけ流す。
+- 失敗しても最後まで流し、結果の表とログの場所（既定 `target/preflight/logs`）を出す。終了コードは 1 つでも失敗なら 1。
+- `evidence` は、手元にある証跡だけで maven.yml の `Require ...` の step を行ごとに流す（未生成の証跡を読む行は
+  外す）。関係するテストを `-DrustConformance=true` で流した後に使う。古い証跡も読むので、疑わしいときは
+  その module の `target/` を消して流し直す。
+- 置き場は環境変数で変えられる: `PREFLIGHT_OUT`（ログ・作業用の Maven リポジトリ・一時ファイル。既定
+  `target/preflight`）、`PREFLIGHT_CARGO_TARGET_DIR`（Rust の出力。既定は `$CARGO_TARGET_DIR`、無ければ
+  `rust/target`）。Java のテストは `rust/target/debug` を直に呼ぶので、Rust の出力が別の場所なら
+  `rust/target` をそこへの symlink にする（`rust/target` が実の directory のときは止まる）。
+  ほかに `PREFLIGHT_RUST_TOOLCHAIN`（既定は maven.yml の版）、`PREFLIGHT_JAVA17_HOME`、`PREFLIGHT_NICE`（既定 10）。
+- install は CI の job-local Maven repository（#718）と同じく作業用のリポジトリにだけ書き、`~/.m2` は読むだけにする。
+- Chrome 系（playwright の Chromium・VS Code）の起動には `--password-store=basic` を付ける
+  （keyring の解錠の画面を出さないため）。`chrome-flags` が、追跡しているスクリプトの起動をすべて確かめる。
+- Rust の toolchain・JDK 17・`xvfb-run`・`wasm32-unknown-unknown` が無いときは、入れ方を出して失敗にする
+  （ネットワークからは自分で入れない）。VSIX の smoke は初回に VS Code を `.vscode-test/` へ取りに行く。
+
 ## DGE — Dialogue-driven Gap Extraction
 
 When the user says "DGE", "run DGE", "DGE して", "壁打ち", "find gaps", "brainstorm":
