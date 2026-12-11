@@ -12,8 +12,8 @@ grammar UBNF {
   // ===== グローバル設定 =====
   // 生成物は org.unlaxer.dsl.bootstrap.generated に出る (= ubnf-vscode の
   // mainClass / unlaxer-dsl の SelfHostingTest が参照するパッケージ)。
-  // 完全 self-hosting (手書き 3 ファイルを生成版で完全置換) は別 Issue で扱う —
-  // grammar/experimental/README.md 参照。
+  // 生成した parser と mapper がこのファイルを読み、同じ生成物をもう一度作れることは
+  // UbnfSelfHostingTest (Java) と ubnf_self_hosting.rs (Rust) が確かめる (#1069)。
   // UBNF format 2: external token adapters may declare their recognition and
   // read-only ParseContext contract in @tokenAdapter.
   @ubnf: v2
@@ -35,7 +35,6 @@ grammar UBNF {
     NEGATIVE_LOOKAHEAD('SAME_AS(') NEGATIVE_LOOKAHEAD('CAPTURE_SCOPE(')
     NEGATIVE_LOOKAHEAD('COMMIT(') NEGATIVE_LOOKAHEAD('LABEL(') NEGATIVE_LOOKAHEAD('CATCH(');
   token STRING ::= '\'' { '\\' ANY | NEGATION('\'\\') } '\'';
-  token CLASS_NAME ::= IDENTIFIER;
   token UNSIGNED_INTEGER ::= DIGIT+;
 
   // ===== エントリーポイント =====
@@ -88,24 +87,45 @@ grammar UBNF {
   LexicalBody ::= LexicalSequence @alternatives { '|' LexicalSequence @alternatives } ;
   @mapping(LexicalSequence, params=[elements])
   LexicalSequence ::= LexicalElement+ @elements ;
-  @mapping(LexicalElement, params=[atom, suffix])
-  LexicalElement ::= LexicalAtom @atom [ LexicalSuffix @suffix ] ;
-  @mapping(LexicalSuffix, params=[text])
-  LexicalSuffix ::= ( '?' | '*' | '+'
-    | '{' UNSIGNED_INTEGER [ ',' [ UNSIGNED_INTEGER ] ] '}' ) @text ;
-  @mapping(LexicalAtom, params=[value])
+  @mapping(LexicalElement, params=[atom, postfix, bounds])
+  LexicalElement ::= LexicalAtom @atom [ PostfixQuantifier @postfix | BoundedQuantifier @bounds ] ;
   LexicalAtom ::=
-    ( STRING
-    | '(' LexicalBody ')'
-    | '[' LexicalBody ']'
-    | '{' LexicalBody '}'
-    | ( 'LOOKAHEAD' | 'NEGATIVE_LOOKAHEAD' ) '(' LexicalBody ')'
-    | 'CAPTURE' '(' IDENTIFIER ',' LexicalBody ')'
-    | 'SAME_AS' '(' IDENTIFIER ')'
-    | 'CHAR_RANGE' '(' STRING ',' STRING ')'
-    | 'NEGATION' '(' STRING ')'
-    | 'XID_IDENTIFIER'
-    | DottedIdentifier ) @value ;
+      LexicalLiteral
+    | LexicalGroup
+    | LexicalOptional
+    | LexicalRepeat
+    | LexicalLookahead
+    | LexicalNegativeLookahead
+    | LexicalCapture
+    | LexicalSameAs
+    | LexicalRange
+    | LexicalNegation
+    | LexicalXidIdentifier
+    | LexicalReference ;
+  @mapping(LexicalLiteral, params=[value])
+  LexicalLiteral ::= STRING @value ;
+  @mapping(LexicalGroup, params=[body])
+  LexicalGroup ::= '(' LexicalBody @body ')' ;
+  @mapping(LexicalOptional, params=[body])
+  LexicalOptional ::= '[' LexicalBody @body ']' ;
+  @mapping(LexicalRepeat, params=[body])
+  LexicalRepeat ::= '{' LexicalBody @body '}' ;
+  @mapping(LexicalLookahead, params=[body])
+  LexicalLookahead ::= 'LOOKAHEAD' '(' LexicalBody @body ')' ;
+  @mapping(LexicalNegativeLookahead, params=[body])
+  LexicalNegativeLookahead ::= 'NEGATIVE_LOOKAHEAD' '(' LexicalBody @body ')' ;
+  @mapping(LexicalCapture, params=[name, body])
+  LexicalCapture ::= 'CAPTURE' '(' IDENTIFIER @name ',' LexicalBody @body ')' ;
+  @mapping(LexicalSameAs, params=[name])
+  LexicalSameAs ::= 'SAME_AS' '(' IDENTIFIER @name ')' ;
+  @mapping(LexicalRange, params=[min, max])
+  LexicalRange ::= 'CHAR_RANGE' '(' STRING @min ',' STRING @max ')' ;
+  @mapping(LexicalNegation, params=[chars])
+  LexicalNegation ::= 'NEGATION' '(' STRING @chars ')' ;
+  @mapping(LexicalXidIdentifier)
+  LexicalXidIdentifier ::= 'XID_IDENTIFIER' ;
+  @mapping(LexicalReference, params=[name])
+  LexicalReference ::= DottedIdentifier @name ;
 
   // トークン値: 式またはクラス名
   TokenValue ::=
@@ -205,12 +225,15 @@ grammar UBNF {
   @mapping(MappingAnnotation, params=[className, paramNames])
   MappingAnnotation ::=
     '@mapping' '('
-      CLASS_NAME @className
+      DottedIdentifier @className
       [ ',' 'params' '=' '[' IDENTIFIER @paramNames { ',' IDENTIFIER @paramNames } ']' ]
     ')' ;
 
-  @mapping(EvalAnnotation, params=[entries])
-  EvalAnnotation ::= '@eval' '(' KeyValuePair @entries { ',' KeyValuePair @entries } ')' ;
+  @mapping(EvalAnnotation, params=[kind, params])
+  EvalAnnotation ::= '@eval' '(' 'kind' '=' STRING @kind { ',' EvalParam @params } ')' ;
+
+  @mapping(EvalParam, params=[key, value])
+  EvalParam ::= IDENTIFIER @key '=' STRING @value ;
 
   @mapping(WhitespaceAnnotation, params=[style])
   WhitespaceAnnotation ::= '@whitespace' [ '(' IDENTIFIER @style ')' ] ;
@@ -228,7 +251,7 @@ grammar UBNF {
   ScopeTreeAnnotation ::= '@scopeTree' '(' 'mode' '=' IDENTIFIER @mode ')' ;
 
   @mapping(DeclaresAnnotation, params=[symbol, description])
-  DeclaresAnnotation ::= '@declares' '(' 'symbol' '=' IDENTIFIER @symbol [ ',' 'description' '=' STRING @description ] ')' ;
+  DeclaresAnnotation ::= '@declares' '(' 'symbol' '=' IDENTIFIER @symbol [ ',' 'description' '=' IDENTIFIER @description ] ')' ;
 
   @mapping(CatalogAnnotation, params=[context])
   CatalogAnnotation ::= '@catalog' '(' 'context' '=' STRING @context ')' ;
@@ -288,26 +311,22 @@ grammar UBNF {
   SequenceBody ::= AnnotatedElement+ @elements ;
 
   // 要素（@typeof制約とキャプチャ名付き可、後置量化子付き可）
-  @mapping(AnnotatedElement, params=[element, captureName, typeofConstraint])
+  @mapping(AnnotatedElement, params=[element, postfix, bounds, separator, captureName, typeofConstraint])
   AnnotatedElement ::=
       [ TypeofElement @typeofConstraint ]
       AtomicElement @element
-      [ PostfixQuantifier ]
-      [ BoundedQuantifier ]
-      [ SeparatedBy ]
+      [ PostfixQuantifier @postfix ]
+      [ BoundedQuantifier @bounds ]
+      [ '%' AtomicElement @separator ]  // 分離リスト: % Separator
       [ '@' IDENTIFIER @captureName ] ;
 
   // 後置量化子: + ? *
   PostfixQuantifier ::= '+' | '?' | '*' ;
 
-  // 分離リスト: % Separator
-  SeparatedBy ::= '%' AtomicElement ;
-
   // 有界量化子: {n} {n,m} {n,}
   // トークン間は通常の UBNF 空白と // 行コメントを許す。数字の途中では許さない。
-  BoundedQuantifier ::= '{' Digits [ ',' [ Digits ] ] '}' ;
-
-  Digits ::= UNSIGNED_INTEGER ;
+  @mapping(BoundedQuantifier, params=[min, open, max])
+  BoundedQuantifier ::= '{' UNSIGNED_INTEGER @min [ ',' @open [ UNSIGNED_INTEGER @max ] ] '}' ;
 
   // 基本要素
   // RepeatElement を BoundedQuantifier より先に配置して '{' の曖昧性を回避
@@ -371,9 +390,9 @@ grammar UBNF {
   // 3段以上の chained dot も受理する。'.' で終わる (IDENTIFIER '.') の対を
   // 0回以上繰り返すことで、末尾の bare IDENTIFIER だけが name に残る）
   // @backref: ルール参照 → 定義へのジャンプ (Go-to-Definition)
-  // @mapping なし透過: toAtomicElement が直接 RuleRefElement に変換
+  @mapping(RuleRefElement, params=[namespace, name])
   @backref(name=name)
-  QuantifiedRef ::= NOT_OWNED_CALL { IDENTIFIER '.' } @namespace IDENTIFIER @name ;
+  QuantifiedRef ::= NOT_OWNED_CALL { IDENTIFIER @namespace '.' } IDENTIFIER @name ;
 
   // @typeof(captureName) — 要素レベルの型相関アノテーション
   @mapping(TypeofElement, params=[captureName])
