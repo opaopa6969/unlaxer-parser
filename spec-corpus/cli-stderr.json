@@ -5865,7 +5865,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -5877,7 +5877,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -5923,7 +5923,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -5935,7 +5935,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6066,7 +6066,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6078,7 +6078,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6126,7 +6126,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6138,7 +6138,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6190,7 +6190,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6202,7 +6202,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6250,7 +6250,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6262,7 +6262,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6310,7 +6310,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6322,7 +6322,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6370,7 +6370,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6382,7 +6382,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6434,7 +6434,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6446,7 +6446,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out/x\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6500,7 +6500,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6512,7 +6512,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6560,7 +6560,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6572,7 +6572,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6616,7 +6616,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6628,7 +6628,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6674,7 +6674,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6686,7 +6686,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6736,7 +6736,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6748,7 +6748,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/pg2\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -6938,7 +6938,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
@@ -6950,7 +6950,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -9560,14 +9560,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 75 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 71 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 75 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -10070,14 +10070,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -10108,14 +10108,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -10146,14 +10146,14 @@
         "LF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         },
         "CRLF": {
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "lastError": ""
           }
         }
@@ -19865,7 +19865,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -19891,7 +19891,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -19952,7 +19952,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -19978,7 +19978,7 @@
           },
           "playground": {
             "exit": 0,
-            "stdout": "Generated 70 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+            "stdout": "Generated 74 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
             "stderr": "",
             "lastError": ""
           },
@@ -65104,6 +65104,10 @@
           33188,
           "289c5b0267b70efb2347bed3843ffa58cd6288dd6e4b54bdbc94efee6839ce18"
         ],
+        "runtime/src/diagnostic_format.rs": [
+          33188,
+          "6b013df0672f19a34a0caff6b2df7e195e5853e8524b131e53241c56e1c4c5d1"
+        ],
         "runtime/src/editor.rs": [
           33188,
           "1e5f51d8498038f4b39b4122ef38315ded5b42ce288e9b8a0c4c95d85ba73d87"
@@ -65122,7 +65126,7 @@
         ],
         "runtime/src/first.rs": [
           33188,
-          "6ff8f06dd2b7de24aa89cdc29a02a071177ed8995e6ed11e18fedc15e14ad723"
+          "6e67e65204bc86b02167e470c03c0d8c41dc5856ff1b8e38c04a0208597bdb91"
         ],
         "runtime/src/grapheme.rs": [
           33188,
@@ -65130,7 +65134,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "a8af31f06b8d7d09ca33fd477a038547f781f1756251bb463bdaa662308dae8a"
+          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -65150,7 +65154,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "a7e5602c126320ad5e5b5e752f101e32fd07ec4d39c3619e87395a043367d378"
+          "f8b7c1d5dfa51284cb899ca1d06191188ab46294519c4b69bf4825a506706147"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65166,7 +65170,7 @@
         ],
         "runtime/src/names.rs": [
           33188,
-          "2a174340bc41b59023d27f1102b8d3733b8f24fd42ea557fa1661d2d668a595a"
+          "4c724ca857966db565cccd98efcc887e0d79f0cd65c83e1a1c804afb8751ceb9"
         ],
         "runtime/src/pipeline.rs": [
           33188,
@@ -65180,9 +65184,13 @@
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
         ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
+        ],
         "runtime/src/rule_names.rs": [
           33188,
-          "b5364092053ba02b1ef73e58a0e740948359bbd3f453632ffcccb75c598f7066"
+          "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6"
         ],
         "runtime/src/rule_stack.rs": [
           33188,
@@ -65191,6 +65199,10 @@
         "runtime/src/scope.rs": [
           33188,
           "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c"
+        ],
+        "runtime/src/selection.rs": [
+          33188,
+          "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c"
         ],
         "runtime/src/semantic.rs": [
           33188,
@@ -65232,13 +65244,17 @@
           33188,
           "f33deda776eb08957aef9cf3132b1fbdba803cfe7e2776775fcfe51498109bee"
         ],
+        "runtime/src/suggest.rs": [
+          33188,
+          "d614d7b2486f732c7dfbaad9e0fba4a173ff1aff265e32aed413ca7dc23590d2"
+        ],
         "runtime/src/token.rs": [
           33188,
-          "fbf85884e1054281ff307923fe92605de4c9c5ecc076d72113d3461a0359d560"
+          "913bdab20f77fa33412027ce95609bdf65b9981fe7027592cc304f04d54ea573"
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "7963ff553e5dc33bbe23df136be51062dacc3be6eacb65f39ff3e489403dc43c"
+          "ecc2361500579c41ac19d584cc3fdb177d7dfc04565c4728208f2e4767a50e3d"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -65421,6 +65437,10 @@
           33188,
           "289c5b0267b70efb2347bed3843ffa58cd6288dd6e4b54bdbc94efee6839ce18"
         ],
+        "runtime/src/diagnostic_format.rs": [
+          33188,
+          "6b013df0672f19a34a0caff6b2df7e195e5853e8524b131e53241c56e1c4c5d1"
+        ],
         "runtime/src/editor.rs": [
           33188,
           "1e5f51d8498038f4b39b4122ef38315ded5b42ce288e9b8a0c4c95d85ba73d87"
@@ -65439,7 +65459,7 @@
         ],
         "runtime/src/first.rs": [
           33188,
-          "6ff8f06dd2b7de24aa89cdc29a02a071177ed8995e6ed11e18fedc15e14ad723"
+          "6e67e65204bc86b02167e470c03c0d8c41dc5856ff1b8e38c04a0208597bdb91"
         ],
         "runtime/src/grapheme.rs": [
           33188,
@@ -65447,7 +65467,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "a8af31f06b8d7d09ca33fd477a038547f781f1756251bb463bdaa662308dae8a"
+          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -65467,7 +65487,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "a7e5602c126320ad5e5b5e752f101e32fd07ec4d39c3619e87395a043367d378"
+          "f8b7c1d5dfa51284cb899ca1d06191188ab46294519c4b69bf4825a506706147"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65483,7 +65503,7 @@
         ],
         "runtime/src/names.rs": [
           33188,
-          "2a174340bc41b59023d27f1102b8d3733b8f24fd42ea557fa1661d2d668a595a"
+          "4c724ca857966db565cccd98efcc887e0d79f0cd65c83e1a1c804afb8751ceb9"
         ],
         "runtime/src/pipeline.rs": [
           33188,
@@ -65497,9 +65517,13 @@
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
         ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
+        ],
         "runtime/src/rule_names.rs": [
           33188,
-          "b5364092053ba02b1ef73e58a0e740948359bbd3f453632ffcccb75c598f7066"
+          "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6"
         ],
         "runtime/src/rule_stack.rs": [
           33188,
@@ -65508,6 +65532,10 @@
         "runtime/src/scope.rs": [
           33188,
           "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c"
+        ],
+        "runtime/src/selection.rs": [
+          33188,
+          "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c"
         ],
         "runtime/src/semantic.rs": [
           33188,
@@ -65549,13 +65577,17 @@
           33188,
           "f33deda776eb08957aef9cf3132b1fbdba803cfe7e2776775fcfe51498109bee"
         ],
+        "runtime/src/suggest.rs": [
+          33188,
+          "d614d7b2486f732c7dfbaad9e0fba4a173ff1aff265e32aed413ca7dc23590d2"
+        ],
         "runtime/src/token.rs": [
           33188,
-          "fbf85884e1054281ff307923fe92605de4c9c5ecc076d72113d3461a0359d560"
+          "913bdab20f77fa33412027ce95609bdf65b9981fe7027592cc304f04d54ea573"
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "7963ff553e5dc33bbe23df136be51062dacc3be6eacb65f39ff3e489403dc43c"
+          "ecc2361500579c41ac19d584cc3fdb177d7dfc04565c4728208f2e4767a50e3d"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -65733,6 +65765,10 @@
           33188,
           "289c5b0267b70efb2347bed3843ffa58cd6288dd6e4b54bdbc94efee6839ce18"
         ],
+        "runtime/src/diagnostic_format.rs": [
+          33188,
+          "6b013df0672f19a34a0caff6b2df7e195e5853e8524b131e53241c56e1c4c5d1"
+        ],
         "runtime/src/editor.rs": [
           33188,
           "1e5f51d8498038f4b39b4122ef38315ded5b42ce288e9b8a0c4c95d85ba73d87"
@@ -65751,7 +65787,7 @@
         ],
         "runtime/src/first.rs": [
           33188,
-          "6ff8f06dd2b7de24aa89cdc29a02a071177ed8995e6ed11e18fedc15e14ad723"
+          "6e67e65204bc86b02167e470c03c0d8c41dc5856ff1b8e38c04a0208597bdb91"
         ],
         "runtime/src/grapheme.rs": [
           33188,
@@ -65759,7 +65795,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "a8af31f06b8d7d09ca33fd477a038547f781f1756251bb463bdaa662308dae8a"
+          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -65779,7 +65815,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "a7e5602c126320ad5e5b5e752f101e32fd07ec4d39c3619e87395a043367d378"
+          "f8b7c1d5dfa51284cb899ca1d06191188ab46294519c4b69bf4825a506706147"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65795,7 +65831,7 @@
         ],
         "runtime/src/names.rs": [
           33188,
-          "2a174340bc41b59023d27f1102b8d3733b8f24fd42ea557fa1661d2d668a595a"
+          "4c724ca857966db565cccd98efcc887e0d79f0cd65c83e1a1c804afb8751ceb9"
         ],
         "runtime/src/pipeline.rs": [
           33188,
@@ -65809,9 +65845,13 @@
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
         ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
+        ],
         "runtime/src/rule_names.rs": [
           33188,
-          "b5364092053ba02b1ef73e58a0e740948359bbd3f453632ffcccb75c598f7066"
+          "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6"
         ],
         "runtime/src/rule_stack.rs": [
           33188,
@@ -65820,6 +65860,10 @@
         "runtime/src/scope.rs": [
           33188,
           "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c"
+        ],
+        "runtime/src/selection.rs": [
+          33188,
+          "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c"
         ],
         "runtime/src/semantic.rs": [
           33188,
@@ -65861,13 +65905,17 @@
           33188,
           "f33deda776eb08957aef9cf3132b1fbdba803cfe7e2776775fcfe51498109bee"
         ],
+        "runtime/src/suggest.rs": [
+          33188,
+          "d614d7b2486f732c7dfbaad9e0fba4a173ff1aff265e32aed413ca7dc23590d2"
+        ],
         "runtime/src/token.rs": [
           33188,
-          "fbf85884e1054281ff307923fe92605de4c9c5ecc076d72113d3461a0359d560"
+          "913bdab20f77fa33412027ce95609bdf65b9981fe7027592cc304f04d54ea573"
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "7963ff553e5dc33bbe23df136be51062dacc3be6eacb65f39ff3e489403dc43c"
+          "ecc2361500579c41ac19d584cc3fdb177d7dfc04565c4728208f2e4767a50e3d"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -66050,6 +66098,10 @@
           33188,
           "289c5b0267b70efb2347bed3843ffa58cd6288dd6e4b54bdbc94efee6839ce18"
         ],
+        "runtime/src/diagnostic_format.rs": [
+          33188,
+          "6b013df0672f19a34a0caff6b2df7e195e5853e8524b131e53241c56e1c4c5d1"
+        ],
         "runtime/src/editor.rs": [
           33188,
           "1e5f51d8498038f4b39b4122ef38315ded5b42ce288e9b8a0c4c95d85ba73d87"
@@ -66068,7 +66120,7 @@
         ],
         "runtime/src/first.rs": [
           33188,
-          "6ff8f06dd2b7de24aa89cdc29a02a071177ed8995e6ed11e18fedc15e14ad723"
+          "6e67e65204bc86b02167e470c03c0d8c41dc5856ff1b8e38c04a0208597bdb91"
         ],
         "runtime/src/grapheme.rs": [
           33188,
@@ -66076,7 +66128,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "a8af31f06b8d7d09ca33fd477a038547f781f1756251bb463bdaa662308dae8a"
+          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -66096,7 +66148,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "a7e5602c126320ad5e5b5e752f101e32fd07ec4d39c3619e87395a043367d378"
+          "f8b7c1d5dfa51284cb899ca1d06191188ab46294519c4b69bf4825a506706147"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66112,7 +66164,7 @@
         ],
         "runtime/src/names.rs": [
           33188,
-          "2a174340bc41b59023d27f1102b8d3733b8f24fd42ea557fa1661d2d668a595a"
+          "4c724ca857966db565cccd98efcc887e0d79f0cd65c83e1a1c804afb8751ceb9"
         ],
         "runtime/src/pipeline.rs": [
           33188,
@@ -66126,9 +66178,13 @@
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
         ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
+        ],
         "runtime/src/rule_names.rs": [
           33188,
-          "b5364092053ba02b1ef73e58a0e740948359bbd3f453632ffcccb75c598f7066"
+          "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6"
         ],
         "runtime/src/rule_stack.rs": [
           33188,
@@ -66137,6 +66193,10 @@
         "runtime/src/scope.rs": [
           33188,
           "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c"
+        ],
+        "runtime/src/selection.rs": [
+          33188,
+          "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c"
         ],
         "runtime/src/semantic.rs": [
           33188,
@@ -66178,13 +66238,17 @@
           33188,
           "f33deda776eb08957aef9cf3132b1fbdba803cfe7e2776775fcfe51498109bee"
         ],
+        "runtime/src/suggest.rs": [
+          33188,
+          "d614d7b2486f732c7dfbaad9e0fba4a173ff1aff265e32aed413ca7dc23590d2"
+        ],
         "runtime/src/token.rs": [
           33188,
-          "fbf85884e1054281ff307923fe92605de4c9c5ecc076d72113d3461a0359d560"
+          "913bdab20f77fa33412027ce95609bdf65b9981fe7027592cc304f04d54ea573"
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "7963ff553e5dc33bbe23df136be51062dacc3be6eacb65f39ff3e489403dc43c"
+          "ecc2361500579c41ac19d584cc3fdb177d7dfc04565c4728208f2e4767a50e3d"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -66423,6 +66487,10 @@
           33188,
           "289c5b0267b70efb2347bed3843ffa58cd6288dd6e4b54bdbc94efee6839ce18"
         ],
+        "runtime/src/diagnostic_format.rs": [
+          33188,
+          "6b013df0672f19a34a0caff6b2df7e195e5853e8524b131e53241c56e1c4c5d1"
+        ],
         "runtime/src/editor.rs": [
           33188,
           "1e5f51d8498038f4b39b4122ef38315ded5b42ce288e9b8a0c4c95d85ba73d87"
@@ -66441,7 +66509,7 @@
         ],
         "runtime/src/first.rs": [
           33188,
-          "6ff8f06dd2b7de24aa89cdc29a02a071177ed8995e6ed11e18fedc15e14ad723"
+          "6e67e65204bc86b02167e470c03c0d8c41dc5856ff1b8e38c04a0208597bdb91"
         ],
         "runtime/src/grapheme.rs": [
           33188,
@@ -66449,7 +66517,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "a8af31f06b8d7d09ca33fd477a038547f781f1756251bb463bdaa662308dae8a"
+          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -66469,7 +66537,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "a7e5602c126320ad5e5b5e752f101e32fd07ec4d39c3619e87395a043367d378"
+          "f8b7c1d5dfa51284cb899ca1d06191188ab46294519c4b69bf4825a506706147"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66485,7 +66553,7 @@
         ],
         "runtime/src/names.rs": [
           33188,
-          "2a174340bc41b59023d27f1102b8d3733b8f24fd42ea557fa1661d2d668a595a"
+          "4c724ca857966db565cccd98efcc887e0d79f0cd65c83e1a1c804afb8751ceb9"
         ],
         "runtime/src/pipeline.rs": [
           33188,
@@ -66499,9 +66567,13 @@
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
         ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
+        ],
         "runtime/src/rule_names.rs": [
           33188,
-          "b5364092053ba02b1ef73e58a0e740948359bbd3f453632ffcccb75c598f7066"
+          "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6"
         ],
         "runtime/src/rule_stack.rs": [
           33188,
@@ -66510,6 +66582,10 @@
         "runtime/src/scope.rs": [
           33188,
           "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c"
+        ],
+        "runtime/src/selection.rs": [
+          33188,
+          "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c"
         ],
         "runtime/src/semantic.rs": [
           33188,
@@ -66551,13 +66627,17 @@
           33188,
           "f33deda776eb08957aef9cf3132b1fbdba803cfe7e2776775fcfe51498109bee"
         ],
+        "runtime/src/suggest.rs": [
+          33188,
+          "d614d7b2486f732c7dfbaad9e0fba4a173ff1aff265e32aed413ca7dc23590d2"
+        ],
         "runtime/src/token.rs": [
           33188,
-          "fbf85884e1054281ff307923fe92605de4c9c5ecc076d72113d3461a0359d560"
+          "913bdab20f77fa33412027ce95609bdf65b9981fe7027592cc304f04d54ea573"
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "7963ff553e5dc33bbe23df136be51062dacc3be6eacb65f39ff3e489403dc43c"
+          "ecc2361500579c41ac19d584cc3fdb177d7dfc04565c4728208f2e4767a50e3d"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -66740,6 +66820,10 @@
           33188,
           "289c5b0267b70efb2347bed3843ffa58cd6288dd6e4b54bdbc94efee6839ce18"
         ],
+        "runtime/src/diagnostic_format.rs": [
+          33188,
+          "6b013df0672f19a34a0caff6b2df7e195e5853e8524b131e53241c56e1c4c5d1"
+        ],
         "runtime/src/editor.rs": [
           33188,
           "1e5f51d8498038f4b39b4122ef38315ded5b42ce288e9b8a0c4c95d85ba73d87"
@@ -66758,7 +66842,7 @@
         ],
         "runtime/src/first.rs": [
           33188,
-          "6ff8f06dd2b7de24aa89cdc29a02a071177ed8995e6ed11e18fedc15e14ad723"
+          "6e67e65204bc86b02167e470c03c0d8c41dc5856ff1b8e38c04a0208597bdb91"
         ],
         "runtime/src/grapheme.rs": [
           33188,
@@ -66766,7 +66850,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "a8af31f06b8d7d09ca33fd477a038547f781f1756251bb463bdaa662308dae8a"
+          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -66786,7 +66870,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "a7e5602c126320ad5e5b5e752f101e32fd07ec4d39c3619e87395a043367d378"
+          "f8b7c1d5dfa51284cb899ca1d06191188ab46294519c4b69bf4825a506706147"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66802,7 +66886,7 @@
         ],
         "runtime/src/names.rs": [
           33188,
-          "2a174340bc41b59023d27f1102b8d3733b8f24fd42ea557fa1661d2d668a595a"
+          "4c724ca857966db565cccd98efcc887e0d79f0cd65c83e1a1c804afb8751ceb9"
         ],
         "runtime/src/pipeline.rs": [
           33188,
@@ -66816,9 +66900,13 @@
           33188,
           "5803a1f8221d8c7303a9dade5cc6b94156875b971c264d7b29bcdb81314204b3"
         ],
+        "runtime/src/recipes.rs": [
+          33188,
+          "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c"
+        ],
         "runtime/src/rule_names.rs": [
           33188,
-          "b5364092053ba02b1ef73e58a0e740948359bbd3f453632ffcccb75c598f7066"
+          "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6"
         ],
         "runtime/src/rule_stack.rs": [
           33188,
@@ -66827,6 +66915,10 @@
         "runtime/src/scope.rs": [
           33188,
           "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c"
+        ],
+        "runtime/src/selection.rs": [
+          33188,
+          "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c"
         ],
         "runtime/src/semantic.rs": [
           33188,
@@ -66868,13 +66960,17 @@
           33188,
           "f33deda776eb08957aef9cf3132b1fbdba803cfe7e2776775fcfe51498109bee"
         ],
+        "runtime/src/suggest.rs": [
+          33188,
+          "d614d7b2486f732c7dfbaad9e0fba4a173ff1aff265e32aed413ca7dc23590d2"
+        ],
         "runtime/src/token.rs": [
           33188,
-          "fbf85884e1054281ff307923fe92605de4c9c5ecc076d72113d3461a0359d560"
+          "913bdab20f77fa33412027ce95609bdf65b9981fe7027592cc304f04d54ea573"
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "7963ff553e5dc33bbe23df136be51062dacc3be6eacb65f39ff3e489403dc43c"
+          "ecc2361500579c41ac19d584cc3fdb177d7dfc04565c4728208f2e4767a50e3d"
         ],
         "runtime/src/type_system.rs": [
           33188,

@@ -62,6 +62,17 @@ public abstract class WildCardInterleaveParser extends LazyZeroOrMore{
         concatted.add(token);
       }
     }
+    // Characters after the last interleave parser form a final run too (#849).
+    if(characters.length()>0) {
+      concatted.add(new Token(
+          TokenKind.consumed,
+          StringSource.createDetachedSource(
+              characters.toString(),
+              thisParserParsed.source.root()
+          ),
+          Parser.get(WildCardStringParser.class)
+      ));
+    }
     return concatted;
   }
 

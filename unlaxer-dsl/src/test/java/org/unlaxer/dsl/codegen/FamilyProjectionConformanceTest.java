@@ -47,8 +47,20 @@ public class FamilyProjectionConformanceTest extends PreferredAstConformanceTest
             Path dir=temporary.newFolder().toPath(), input=dir.resolve("grammar.ubnf"), output=dir.resolve("generated");
             Files.writeString(input,fixture.get("grammar").getAsString());
             String message=run(List.of(repo.resolve("rust/target/debug/unlaxer").toString(),"generate","--grammar",input.toString(),"--output",output.toString()),"",true,false);
-            assertTrue(message,message.contains(fixture.get("error").getAsString()));
+            String code = fixture.get(fixture.has("nativeError") ? "nativeError" : "error").getAsString();
+            assertTrue(message,message.contains(code));
             assertFalse(Files.exists(output.resolve("ast.rs")));
+            if (fixture.has("nativeError")) {
+                // CLI validation precedes the direct emitter's schema checks (#930).
+                assertTrue(message, message.startsWith(code + ":"));
+                Path javaOutput = dir.resolve("java-generated");
+                String javaMessage = run(List.of(org.unlaxer.dsl.TestProcesses.javaExecutable(),
+                    "-cp", System.getProperty("java.class.path"), "org.unlaxer.dsl.CodegenMain",
+                    "generate", "--target", "rust", "--grammar", input.toString(),
+                    "--output", javaOutput.toString()), "", false, false);
+                assertTrue(javaMessage, javaMessage.startsWith("Grammar validation failed:\n - " + code + ":"));
+                assertFalse(Files.exists(javaOutput));
+            }
         }
     }
 }

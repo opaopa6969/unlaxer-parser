@@ -26,6 +26,12 @@ fn feature_and_lexical_diagnostics_match_independent_oracle() {
     .unwrap();
     assert_eq!(84, priority.len(), "all mixed-error generate cases execute");
     cases.extend(priority);
+    let recursion: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../spec-corpus/feature-diagnostics/left-recursion-priority.json"
+    ))
+    .unwrap();
+    assert_eq!(13, recursion.len());
+    cases.extend(recursion);
     for case in cases {
         for (ending, separator) in [("LF", "\n"), ("CRLF", "\r\n")] {
             let source = case["source"].as_str().unwrap().replace('\n', separator);

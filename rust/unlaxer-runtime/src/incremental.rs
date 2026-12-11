@@ -244,6 +244,7 @@ pub fn grammar_is_snapshot_cacheable(rules: &[crate::Rule]) -> bool {
             | Expr::Repeat { child, .. }
             | Expr::JavaRepeat { child, .. }
             | Expr::Lookahead { child, .. }
+            | Expr::JavaNot(child)
             | Expr::RuleEffects { child, .. }
             | Expr::CaptureEquality { child, .. }
             | Expr::NamePredicate { child, .. }

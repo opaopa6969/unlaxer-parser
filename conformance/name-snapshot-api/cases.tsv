@@ -1,0 +1,65 @@
+# operation	argument	result
+id	a	ok
+prefix	a	ubnf.name.a.
+id	A1_./-	ok
+prefix	A1_./-	ubnf.name.A1_./-.
+id		!invalid name snapshot id
+prefix		!invalid name snapshot id
+id	1a	!invalid name snapshot id
+prefix	1a	!invalid name snapshot id
+id	_a	!invalid name snapshot id
+prefix	_a	!invalid name snapshot id
+id	a b	!invalid name snapshot id
+prefix	a b	!invalid name snapshot id
+id	a😀	!invalid name snapshot id
+prefix	a😀	!invalid name snapshot id
+id	a:b	!invalid name snapshot id
+prefix	a:b	!invalid name snapshot id
+id	é	!invalid name snapshot id
+prefix	é	!invalid name snapshot id
+id	abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb	ok
+prefix	abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb	ubnf.name.abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.
+id	abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc	!invalid name snapshot id
+prefix	abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc	!invalid name snapshot id
+version	1	ok
+version	v1.0	ok
+version	~!	ok
+version		!invalid name snapshot version
+version	 	!invalid name snapshot version
+version	a b	!invalid name snapshot version
+version	é	!invalid name snapshot version
+version	\t	!invalid name snapshot version
+version	abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb	ok
+version	abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc	!invalid name snapshot version
+name	x	ok
+name		!invalid snapshot name
+name	 x	!invalid snapshot name
+name	a b	!invalid snapshot name
+name	\u007f	!invalid snapshot name
+name	\u009f	!invalid snapshot name
+name	\u00a0	ok
+name	😀	ok
+name	Ab_1	ok
+name	😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀	ok
+name	😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀x	!invalid snapshot name
+name	\r\n	!invalid snapshot name
+bindings	a@1=T:Int,V:x	ubnf.name.a.type=Int;ubnf.name.a.value=x;ubnf.name.a.version=1
+bindings	a@1=	ubnf.name.a.type=;ubnf.name.a.value=;ubnf.name.a.version=1
+bindings	a@1=V:😀,T:Z,V:a	ubnf.name.a.type=Z;ubnf.name.a.value=a,😀;ubnf.name.a.version=1
+bindings	1a@1=T:x	!invalid name snapshot id
+bindings	a@ =T:x	!invalid name snapshot version
+bindings	a@1=T:a b	!invalid snapshot name
+bindings	a@1=T:x;b@2=V:x	ubnf.name.a.type=x;ubnf.name.a.value=;ubnf.name.a.version=1;ubnf.name.b.type=;ubnf.name.b.value=x;ubnf.name.b.version=2
+bindings	a@1=T:x;a@2=V:y	!duplicate name snapshot id
+bindings	many:64	ubnf.name.s0.type=;ubnf.name.s0.value=;ubnf.name.s0.version=1;ubnf.name.s1.type=;ubnf.name.s1.value=;ubnf.name.s1.version=1;ubnf.name.s10.type=;ubnf.name.s10.value=;ubnf.name.s10.version=1;ubnf.name.s11.type=;ubnf.name.s11.value=;ubnf.name.s11.version=1;ubnf.name.s12.type=;ubnf.name.s12.value=;ubnf.name.s12.version=1;ubnf.name.s13.type=;ubnf.name.s13.value=;ubnf.name.s13.version=1;ubnf.name.s14.type=;ubnf.name.s14.value=;ubnf.name.s14.version=1;ubnf.name.s15.type=;ubnf.name.s15.value=;ubnf.name.s15.version=1;ubnf.name.s16.type=;ubnf.name.s16.value=;ubnf.name.s16.version=1;ubnf.name.s17.type=;ubnf.name.s17.value=;ubnf.name.s17.version=1;ubnf.name.s18.type=;ubnf.name.s18.value=;ubnf.name.s18.version=1;ubnf.name.s19.type=;ubnf.name.s19.value=;ubnf.name.s19.version=1;ubnf.name.s2.type=;ubnf.name.s2.value=;ubnf.name.s2.version=1;ubnf.name.s20.type=;ubnf.name.s20.value=;ubnf.name.s20.version=1;ubnf.name.s21.type=;ubnf.name.s21.value=;ubnf.name.s21.version=1;ubnf.name.s22.type=;ubnf.name.s22.value=;ubnf.name.s22.version=1;ubnf.name.s23.type=;ubnf.name.s23.value=;ubnf.name.s23.version=1;ubnf.name.s24.type=;ubnf.name.s24.value=;ubnf.name.s24.version=1;ubnf.name.s25.type=;ubnf.name.s25.value=;ubnf.name.s25.version=1;ubnf.name.s26.type=;ubnf.name.s26.value=;ubnf.name.s26.version=1;ubnf.name.s27.type=;ubnf.name.s27.value=;ubnf.name.s27.version=1;ubnf.name.s28.type=;ubnf.name.s28.value=;ubnf.name.s28.version=1;ubnf.name.s29.type=;ubnf.name.s29.value=;ubnf.name.s29.version=1;ubnf.name.s3.type=;ubnf.name.s3.value=;ubnf.name.s3.version=1;ubnf.name.s30.type=;ubnf.name.s30.value=;ubnf.name.s30.version=1;ubnf.name.s31.type=;ubnf.name.s31.value=;ubnf.name.s31.version=1;ubnf.name.s32.type=;ubnf.name.s32.value=;ubnf.name.s32.version=1;ubnf.name.s33.type=;ubnf.name.s33.value=;ubnf.name.s33.version=1;ubnf.name.s34.type=;ubnf.name.s34.value=;ubnf.name.s34.version=1;ubnf.name.s35.type=;ubnf.name.s35.value=;ubnf.name.s35.version=1;ubnf.name.s36.type=;ubnf.name.s36.value=;ubnf.name.s36.version=1;ubnf.name.s37.type=;ubnf.name.s37.value=;ubnf.name.s37.version=1;ubnf.name.s38.type=;ubnf.name.s38.value=;ubnf.name.s38.version=1;ubnf.name.s39.type=;ubnf.name.s39.value=;ubnf.name.s39.version=1;ubnf.name.s4.type=;ubnf.name.s4.value=;ubnf.name.s4.version=1;ubnf.name.s40.type=;ubnf.name.s40.value=;ubnf.name.s40.version=1;ubnf.name.s41.type=;ubnf.name.s41.value=;ubnf.name.s41.version=1;ubnf.name.s42.type=;ubnf.name.s42.value=;ubnf.name.s42.version=1;ubnf.name.s43.type=;ubnf.name.s43.value=;ubnf.name.s43.version=1;ubnf.name.s44.type=;ubnf.name.s44.value=;ubnf.name.s44.version=1;ubnf.name.s45.type=;ubnf.name.s45.value=;ubnf.name.s45.version=1;ubnf.name.s46.type=;ubnf.name.s46.value=;ubnf.name.s46.version=1;ubnf.name.s47.type=;ubnf.name.s47.value=;ubnf.name.s47.version=1;ubnf.name.s48.type=;ubnf.name.s48.value=;ubnf.name.s48.version=1;ubnf.name.s49.type=;ubnf.name.s49.value=;ubnf.name.s49.version=1;ubnf.name.s5.type=;ubnf.name.s5.value=;ubnf.name.s5.version=1;ubnf.name.s50.type=;ubnf.name.s50.value=;ubnf.name.s50.version=1;ubnf.name.s51.type=;ubnf.name.s51.value=;ubnf.name.s51.version=1;ubnf.name.s52.type=;ubnf.name.s52.value=;ubnf.name.s52.version=1;ubnf.name.s53.type=;ubnf.name.s53.value=;ubnf.name.s53.version=1;ubnf.name.s54.type=;ubnf.name.s54.value=;ubnf.name.s54.version=1;ubnf.name.s55.type=;ubnf.name.s55.value=;ubnf.name.s55.version=1;ubnf.name.s56.type=;ubnf.name.s56.value=;ubnf.name.s56.version=1;ubnf.name.s57.type=;ubnf.name.s57.value=;ubnf.name.s57.version=1;ubnf.name.s58.type=;ubnf.name.s58.value=;ubnf.name.s58.version=1;ubnf.name.s59.type=;ubnf.name.s59.value=;ubnf.name.s59.version=1;ubnf.name.s6.type=;ubnf.name.s6.value=;ubnf.name.s6.version=1;ubnf.name.s60.type=;ubnf.name.s60.value=;ubnf.name.s60.version=1;ubnf.name.s61.type=;ubnf.name.s61.value=;ubnf.name.s61.version=1;ubnf.name.s62.type=;ubnf.name.s62.value=;ubnf.name.s62.version=1;ubnf.name.s63.type=;ubnf.name.s63.value=;ubnf.name.s63.version=1;ubnf.name.s7.type=;ubnf.name.s7.value=;ubnf.name.s7.version=1;ubnf.name.s8.type=;ubnf.name.s8.value=;ubnf.name.s8.version=1;ubnf.name.s9.type=;ubnf.name.s9.value=;ubnf.name.s9.version=1
+bindings	many:65	!name snapshot count exceeds 64
+context	ubnf.name.a.version=1;ubnf.name.a.type=Int,Str;ubnf.name.a.value=x	a@1=T:Int,T:Str,V:x
+context	ubnf.name.a.version=1	a@1=
+context	ubnf.name.b.version=1	-
+context	ubnf.name.a.version=1,2	!invalid name snapshot bindings
+context	ubnf.name.a.type=Int	!invalid name snapshot bindings
+context	ubnf.name.a.version=1;ubnf.name.a.type=x;ubnf.name.a.value=x	!duplicate snapshot name
+context	ubnf.name.a.version=1;ubnf.name.a.type=x,x	!duplicate snapshot name
+context	ubnf.name.a.version= ;ubnf.name.a.type=x	!invalid name snapshot version
+context	ubnf.name.a.version=1;ubnf.name.a.value=a b	!invalid snapshot name
+context	ubnf.name.a.version=1;ubnf.name.a.value=😀,\r\n	!invalid snapshot name
