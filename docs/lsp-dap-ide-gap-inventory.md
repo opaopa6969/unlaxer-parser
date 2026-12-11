@@ -16,7 +16,7 @@ IntelliJ IDEA と Eclipse JDT の編集・ナビゲーション・リファク�
 
 | 変更 | 現行の契約・検証 |
 |---|---|
-| full semantic tokens（#535） | [Java/Rust providerとlegend](classic-rust-lsp.md)。共通30-case corpus、実stdio、各7設定。既定は空、range/deltaは未対応 |
+| semantic tokens（#535、#1063） | [Java/Rust の文法からの自動色付けと full / delta / range](classic-rust-lsp.md#semantic-tokens)。共通30-case corpus（各7設定）と色付け15件・編集手順7つ・乱択80回を両版の実stdioで照合 |
 | lifecycleと構文診断（#549/#552） | [initialize/configure](classic-lsp-lifecycle.md)の59操作と[診断位置](classic-lsp-diagnostics.md)の20ケースを両生成serverで比較 |
 | snapshot cache（#546/#613） | [不変snapshot再利用](incremental-cache.md)。同じ文書/設定/stateだけ再利用し、変更時は全文解析。部分CST再解析とは別 |
 | 増分同期と編集要求（#1061） | [範囲つき didChange と rename/formatting/codeAction](classic-rust-lsp.md#増分同期と編集要求)。両生成サーバー。登録済み provider だけを広告し、変更後は全文解析 |
@@ -89,7 +89,7 @@ Java LSP4Jのcancellation機構があることと、利用者の同期provider�
 
 | # | IDE 機能 | IntelliJ / Eclipse での名前 | LSP の対応 | unlaxer Java の現状 | unlaxer Rust の現状 | 文法から自動生成 | 優先度 | 区分 |
 |---|---|---|---|---|---|---|---|---|
-| E1 | 意味的ハイライト | IJ: Semantic highlighting（Annotator）/ Ec: Semantic Highlighting | `textDocument/semanticTokens/full`・`/full/delta`・`/range` | 生成: 広告はするが legend は `valid`/`invalid`。hook `additionalSemanticTokenData` を override しなければ常に空（LSE:99-104, 444-449, 757-776）。UBNF: 10 種類（UBX:293-296, 317-321, 730; `semanticTokensProduceData`） | 開発版で full provider と legend hook を追加（#535）。既定dataは空、range/deltaと文法からの自動色付けは未対応。[共通wire corpus](classic-rust-lsp.md)でJavaと比較 | ◎ token 宣言・keyword literal（LSE:885）・`@declares`（declaration modifier）から | P1 | 1 |
+| E1 | 意味的ハイライト | IJ: Semantic highlighting（Annotator）/ Ec: Semantic Highlighting | `textDocument/semanticTokens/full`・`/full/delta`・`/range` | 生成: 広告はするが legend は `valid`/`invalid`。hook `additionalSemanticTokenData` を override しなければ常に空（LSE:99-104, 444-449, 757-776）。UBNF: 10 種類（UBX:293-296, 317-321, 730; `semanticTokensProduceData`） | 開発版で full provider と legend hook（#535）、文法からの自動色付けと range/delta（#1063）を両版に追加。`@declares` の modifier は未対応。[共通wire corpus](classic-rust-lsp.md#semantic-tokens)でJavaと比較 | ◎ token 宣言・keyword literal（LSE:885）・`@declares`（declaration modifier）から | P1 | 1 |
 | E2 | 補完（基本・文脈依存） | IJ: Basic / Smart Completion / Ec: Content Assist | `textDocument/completion` | 生成: 文法中のすべての keyword を位置と無関係に列挙し、catalog・editor hook・provider の結果を足す（LSE:97, 684-717, 387-414）。UBNF: trigger 文字あり、文脈別（UBX:302, 390; `completionOffersDeclaredRuleNames`） | keyword、`Backend::complete`、provider（RL:290-337） | ◎ カーソル位置で期待される token（`ParseFailureDiagnostics` の expected、Rust `editor_cst::literal_completions` = `rust/unlaxer-runtime/src/editor_cst.rs:300`。Playground では使用済み: `unlaxer-dsl/src/main/resources/playground/lib.rs:73`） | P1（文脈化） | 1 |
 | E3 | 補完 resolve・snippet 挿入 | IJ: Live Templates / Postfix Completion / Ec: Templates | `completionItem/resolve`、`InsertTextFormat.Snippet` | 生成: `resolveProvider=false`（LSE:96）。UBNF: annotation の snippet（`completionAfterAtOffersAnnotationSnippets`） | `resolveProvider:false`（RL:180） | ○ `@mapping(params=…)` から雛形を作れる | P3 | 1 |
 | E4 | パラメータ情報 | IJ: Parameter Info / Ec: Context Information | `textDocument/signatureHelp` | 生成: なし。UBNF: `@mapping` の中だけ（UBX:313-315, 695; `signatureHelpInsideMappingAnnotation`） | なし | △ 呼出しの構文は文法から分かるが、仮引数は意味論 | P3 | 1 |

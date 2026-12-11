@@ -59,6 +59,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- 生成 Classic LSP（Java/Rust）の semantic tokens に、文法からの自動色付けと `full/delta`・`range` を追加 (#1063)。既定の legend は `valid`・`invalid` の後ろに `keyword`・`operator`・`number`・`string`・`variable` が加わり、`additionalSemanticTokenData` を上書きしていない Java サーバーも token を返す。色付けしないままにするには空の配列を返す。Rust の `ParseOptions` に公開 field `editor_token_trace` を追加した（構造体を直接組み立てる利用箇所は `..Default::default()` を使う）。[契約](docs/classic-rust-lsp.md#semantic-tokens)。
 - 生成 Classic LSP（Java/Rust）に範囲つき didChange と、登録済み provider の rename / formatting / codeAction を追加 (#1061)。`textDocumentSync` は Full から Incremental に変わる。文書 service を独自に置き換えて全文だけを扱う Java サーバーは `configureAdditionalCapabilities` で Full を設定し、`languageQueryTransports()` を接続済み操作に狭める。受理後は全文を再解析する。[契約](docs/classic-rust-lsp.md)。
 
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。

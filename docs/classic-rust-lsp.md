@@ -108,14 +108,53 @@ Java の独自 document service が生成側の handler を置き換える場合
 [edits.json](fixtures/classic-lsp/edits.json) の同期25件・編集要求40件と乱択120件を `ClassicLspEditConformanceTest` が
 生成 Java/Rust の実 stdio に流し、各版の診断を同じ本文の新規 open（全文再解析）と照合する。
 
-## Semantic tokens full
+## Semantic tokens
 
-[#535](https://github.com/opaopa6969/unlaxer-parser/issues/535) adds
-`textDocument/semanticTokens/full` to both generated Rust hosts. The default
-`Backend::semantic_tokens_legend()` advertises `valid` / `invalid` with no
-modifiers, matching the Java generated server. `Backend::semantic_tokens()`
-returns an empty successful result by default. Neither default performs
-syntax coloring automatically.
+Both generated servers advertise `full: {"delta": true}` and `range: true`
+([#535](https://github.com/opaopa6969/unlaxer-parser/issues/535),
+[#1063](https://github.com/opaopa6969/unlaxer-parser/issues/1063)).
+
+### 文法からの自動色付け
+
+既定の token は文法の解析結果から作る。文書全体の解析で確定した終端を、その終端の種類だけで分類するので、
+文字列の中のキーワードのような、文脈の異なる同じ綴りを誤って色付けしない。
+
+| 終端 | 型 |
+|---|---|
+| literal・`CI('...')`（先頭が英字・`_`・非ASCII） | `keyword` |
+| literal（先頭がそれ以外） | `operator` |
+| 組み込み `NumberParser` | `number` |
+| 組み込み `IdentifierParser` | `variable` |
+| 組み込みの引用符つき文字列 | `string` |
+
+- legend は `valid`・`invalid`・`keyword`・`operator`・`number`・`string`・`variable`、modifier はなし。
+  先頭の2つは、以前の legend を使う provider の添字を変えないために残す。
+- 上の表にない終端（`token X ::= ...`、`UNTIL`、文字クラス、利用者の custom parser など）とコメントは色付けしない。
+  文字列の token は行末で分け、1 token を1行に収める。
+- **構文エラーが残る文書は `data: []`**。TextMate などの静的な色付けに戻り、直すと次の要求で復帰する。
+  解析1回の終端が 65,536 を超える文書も空になる。
+- Java は `additionalSemanticTokenData(uri, content)` の既定実装、Rust は `GrammarBackend` の `semantic_tokens` /
+  `semantic_tokens_legend` が担う。手書きの `Backend` は trait の既定（`valid` / `invalid`、空の data）のままで、
+  生成した `backend()` へ委譲すると同じ色付けになる。
+- 独自の legend を広告した場合、その legend に名前のない型は出さない。
+
+### full / delta / range
+
+- 開いている文書への full と delta は、成功するたびに server 全体で一意の `resultId` を返す。
+- delta の `previousResultId` が、その文書の最新の `resultId` なら `edits` を返す。編集は 5 整数の組を単位とする
+  高々1件で、共通の前後を除いた範囲だけを置き換える。差がなければ `edits: []`。
+- 古い・未知・別文書の `previousResultId`、close 後に開き直した文書、`unlaxer/configure` の後は、期限切れとして
+  全 data を返す。`previousResultId` がない delta は `-32602`。
+- provider の失敗と不正な data は `-32603`。前の `resultId` は有効なままで、復帰後の delta の起点に使える。
+- range は全体を計算し、範囲と交差する token だけを符号化し直す。`resultId` を返さず、delta の起点も変えない。
+  行末・文書末を越える位置は丸め、逆順の範囲は空になる。
+- 開いていない文書は、いずれも `resultId` のない `{"data":[]}`。
+
+[semantic-token-delta.json](fixtures/classic-lsp/semantic-token-delta.json) が両版共通の入力と独立期待値。
+`ClassicSemanticTokenDeltaConformanceTest` は、生成した Java と Rust の実 stdio に同じ15件の色付けと7つの編集手順を流し、
+さらに乱択80回の編集で、delta を適用した結果・full・range を照合する。
+
+### 独自の token
 
 Applications override both hooks for nonempty tokens:
 
@@ -144,9 +183,7 @@ This hook uses the existing Java `additionalSemanticTokenData(uri, content)`
 encoding, **not CP spans**: groups are `[deltaLine, deltaStart, UTF16Length,
 tokenTypeIndex, modifierBits]`. Java custom legends use
 `configureAdditionalCapabilities`; Rust legends use the public struct above.
-The legend selected at initialize validates subsequent data. Only `full: true`
-is advertised; range, delta, result IDs and automatic provider installation
-are outside this contract. Language profiles currently have no semantic-token
+The legend selected at initialize validates subsequent data. Language profiles currently have no semantic-token
 operation, so this hook remains available under a profile just as in Java.
 
 Tokens must be ordered. Zero-length tokens retain the existing Java raw-hook
@@ -169,10 +206,11 @@ the document and the ability to serve later requests. This differs from an
 unopened/closed document or a successful empty provider, which returns
 `{"data":[]}`. Java's legacy `null` hook result remains an empty success.
 
-The immutable Rust Snapshot supplies URI, text and accepted version. No token
-cache is kept: accepted full-sync changes reach the next hook call, while
+The immutable Rust Snapshot supplies URI, text and accepted version. Each
+request calls the hook again; only the latest result of an open document is
+kept, as the base of its next delta. Accepted changes reach the next call, while
 stale versions and rejected ranged edits preserve the old source. Close
-removes it; reopening may restart the version. Shutdown rejects full requests
+removes it; reopening may restart the version. Shutdown rejects these requests
 with -32600 before invoking hooks. Existing lifecycle behavior is retained:
 Both transports reject requests before initialize with -32002; see the
 [shared lifecycle and configure migration](classic-lsp-lifecycle.md).
@@ -197,7 +235,7 @@ Rust はさらに typed partial/source/version/range 不一致を検証する。
 ```sh
 CARGO_INCREMENTAL=0 cargo test --locked --manifest-path rust/Cargo.toml -p unlaxer-lsp
 mvn -pl unlaxer-common,unlaxer-dsl -am test \
-  -Dtest=ClassicLspProtocolConformanceTest,ClassicLspEditConformanceTest,ClassicSemanticTokensConformanceTest,LSPQueryConsumerTest,LSPNonBmpOffsetTest,LSPProfileInitializationTest,RustUbnfFrontendConformanceTest \
+  -Dtest=ClassicLspProtocolConformanceTest,ClassicLspEditConformanceTest,ClassicSemanticTokensConformanceTest,ClassicSemanticTokenDeltaConformanceTest,LSPQueryConsumerTest,LSPNonBmpOffsetTest,LSPProfileInitializationTest,RustUbnfFrontendConformanceTest \
   -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
 ```
 

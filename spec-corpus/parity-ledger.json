@@ -794,6 +794,10 @@
     "1061": {
       "state": "OPEN",
       "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
+    },
+    "1063": {
+      "state": "OPEN",
+      "title": "Classic LSP: semantic tokens の range/delta と文法由来の色付け"
     }
   },
   "entries": [
@@ -2125,17 +2129,19 @@
     },
     {
       "id": "semantic-token-range-delta",
-      "category": "unsupported",
+      "category": "contract",
       "title": "semanticTokens range/deltaと自動色付け",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        535
+        535,
+        1063
       ],
-      "observation": "#535 CLOSED はfull provider/legend hook。range/delta、文法からの自動色付けは未対応で、既定full dataは空。",
+      "observation": "生成server の既定は、全文解析で確定した終端を literal・CI・組み込みの数値/識別子/引用符つき文字列で分類する。それ以外の終端・コメントは色付けせず、構文エラーの間は空。full/delta は文書ごとに最新の resultId だけを起点とし、期限切れ・close後の再open・configure後は full を返す。provider失敗は -32603 で起点を保つ。range は全体から選び、起点を変えない。宣言token・custom parser の色と modifier（@declares）は両版とも付けない。UBNF authoring server は別契約。",
       "evidence": [
-        "docs/lsp-dap-ide-gap-inventory.md",
-        "docs/classic-rust-lsp.md"
+        "docs/classic-rust-lsp.md",
+        "docs/fixtures/classic-lsp/semantic-token-delta.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicSemanticTokenDeltaConformanceTest.java"
       ]
     },
     {
