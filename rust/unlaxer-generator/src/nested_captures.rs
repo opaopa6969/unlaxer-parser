@@ -333,6 +333,8 @@ pub fn shape(grammar: &GrammarDecl, atom: &AtomicElement, depth: usize) -> Resul
 /// of exponential in shared multi-element helpers. Java (`NestedCaptures.Expansion`) does the same.
 #[derive(Default)]
 struct Expansion {
+    /// Refuses container alternatives: outside a nested capture, and within CATCH.
+    strict: bool,
     stack: Vec<String>,
     memo: HashMap<(String, usize), Kind>,
 }
@@ -365,8 +367,14 @@ fn shape_in(
         | ElementKind::CaptureScope(v)
         | ElementKind::Commit { body: v, .. }
         | ElementKind::Label { body: v, .. }
-        | ElementKind::Catch { choice: v, .. }
         | ElementKind::Group(v) => body_shape_in(grammar, v, depth + 1, helpers)?,
+        ElementKind::Catch { choice: v, .. } => {
+            // Its operands stay ordinary parsers, so no boundary could classify a container.
+            let strict = std::mem::replace(&mut helpers.strict, true);
+            let result = body_shape_in(grammar, v, depth + 1, helpers);
+            helpers.strict = strict;
+            result?
+        }
         ElementKind::Terminal(_) | ElementKind::Replay { .. } => Kind::Text,
         ElementKind::RuleRef { name, .. } => {
             let token = grammar.tokens.iter().find(|t| &t.name == name);
@@ -586,6 +594,18 @@ fn is_helper(grammar: &GrammarDecl, name: &str) -> bool {
                     || !has_annotation(r, |k| matches!(k, AnnotationKind::Mapping { .. })))
         })
 }
+/// Whether a choice in a nested rule is a mixed sum. Container alternatives only count within a
+/// capture (`captured`); elsewhere the choice keeps its ordinary parser.
+pub(crate) fn mixed(grammar: &GrammarDecl, choice: &RuleBody, captured: bool) -> bool {
+    let mut helpers = Expansion {
+        strict: !captured,
+        ..Expansion::default()
+    };
+    matches!(
+        body_shape_in(grammar, choice, 0, &mut helpers),
+        Ok(Kind::Value)
+    )
+}
 pub fn body_shape(grammar: &GrammarDecl, body: &RuleBody, depth: usize) -> Result<Kind, String> {
     body_shape_in(grammar, body, depth, &mut Expansion::default())
 }
@@ -611,12 +631,15 @@ fn body_shape_in(
             Kind::Text
         };
         let current = if let Some(old) = &result {
-            if matches!(old, Kind::Nested { .. }) || matches!(current, Kind::Nested { .. }) {
-                return Err(
-                    "choice with container alternatives is not supported yet (#693)".into(),
-                );
+            let container =
+                matches!(old, Kind::Nested { .. }) || matches!(current, Kind::Nested { .. });
+            if container && helpers.strict {
+                return Err("CATCH with container alternatives is not supported".into());
             }
-            if old != &current || matches!(current, Kind::Node | Kind::Enum(_) | Kind::Value) {
+            if container
+                || old != &current
+                || matches!(current, Kind::Node | Kind::Enum(_) | Kind::Value)
+            {
                 Kind::Value
             } else {
                 current
@@ -654,52 +677,53 @@ pub fn field(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<Kind,
         containers,
     })
 }
-pub fn boundary(expression: Expression) -> Expression {
+/// `leaf` marks each scalar leaf of a mixed container alternative.
+pub fn boundary(expression: Expression, leaf: Option<&Kind>) -> Expression {
     let (kind, child) = match expression {
         Expression::Sequence(mut v) if v.len() == 1 => {
-            let Expression::CaptureBoundary { kind, child } = boundary(v.remove(0)) else {
+            let Expression::CaptureBoundary { kind, child } = boundary(v.remove(0), leaf) else {
                 unreachable!()
             };
             (kind, Expression::Sequence(vec![*child]))
         }
         Expression::OwnedCapture { name, child } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child) else {
+            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
                 unreachable!()
             };
             (kind, Expression::OwnedCapture { name, child })
         }
         Expression::CaptureScope(v) => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*v) else {
+            let Expression::CaptureBoundary { kind, child } = boundary(*v, leaf) else {
                 unreachable!()
             };
             (kind, Expression::CaptureScope(child))
         }
         Expression::Commit { child, message } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child) else {
+            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
                 unreachable!()
             };
             (kind, Expression::Commit { child, message })
         }
         Expression::Label { label, child } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child) else {
+            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
                 unreachable!()
             };
             (kind, Expression::Label { label, child })
         }
         Expression::Delimited(v) => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*v) else {
+            let Expression::CaptureBoundary { kind, child } = boundary(*v, leaf) else {
                 unreachable!()
             };
             (kind, Expression::Delimited(child))
         }
         Expression::OptionalExpr(v) => (
             BoundaryKind::Optional,
-            Expression::OptionalExpr(Box::new(boundary(*v))),
+            Expression::OptionalExpr(Box::new(boundary(*v, leaf))),
         ),
         Expression::Repeat { child, min, max } => (
             BoundaryKind::List,
             Expression::Repeat {
-                child: Box::new(boundary(*child)),
+                child: Box::new(boundary(*child, leaf)),
                 min,
                 max,
             },
@@ -707,14 +731,21 @@ pub fn boundary(expression: Expression) -> Expression {
         Expression::Separated { child, separator } => (
             BoundaryKind::List,
             Expression::Separated {
-                child: Box::new(boundary(*child)),
+                child: Box::new(boundary(*child, leaf)),
                 separator: Box::new(Expression::CaptureBoundary {
                     kind: BoundaryKind::Separator,
                     child: separator,
                 }),
             },
         ),
-        other => (BoundaryKind::Value, other),
+        other => (
+            BoundaryKind::Value,
+            match leaf {
+                Some(Kind::Text) => Expression::TextValue(Box::new(other)),
+                Some(Kind::Integer) => Expression::ValueBoundary(Box::new(other)),
+                _ => other,
+            },
+        ),
     };
     Expression::CaptureBoundary {
         kind,

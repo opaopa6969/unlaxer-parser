@@ -211,6 +211,15 @@ public class NestedMixedValueConformanceTest extends PreferredAstConformanceTest
             if(value instanceof NestedMixedAST.NestedValue.EnumMode item){var span=span(item);return array("enum","Mode",item.value().text(),span[0],span[1]);}
             if(value instanceof NestedMixedAST.NestedValue.EnumHeat item){var span=span(item);return array("enum","Heat",item.value().text(),span[0],span[1]);}
             """;
+        if(fixture.has("containers"))handlers=rust?handlers.replace("Self::Node(node)=>node.observe(),","""
+            Self::Node(node)=>node.observe(),
+             Self::Optional{value:None,..}=>format!("[\\\"vnone\\\",{},{}]",span.start,span.end),
+             Self::Optional{value:Some(value),..}=>format!("[\\\"vsome\\\",{},{},{}]",value.observe(),span.start,span.end),
+             Self::List{value,..}=>format!("[\\\"vlist\\\",[{}],{},{}]",value.iter().map(Observe::observe).collect::<Vec<_>>().join(","),span.start,span.end),
+            """):handlers+"""
+            if(value instanceof NestedMixedAST.NestedValue.Optional item){var span=span(item);return item.value().isEmpty()?array("vnone",span[0],span[1]):array("vsome",value(item.value().get()),span[0],span[1]);}
+            if(value instanceof NestedMixedAST.NestedValue.List item){var span=span(item);var children=new JsonArray();for(var child:item.value())children.add(value(child));return array("vlist",children,span[0],span[1]);}
+            """;
         String source=Files.readString(fixtures.resolve(rust?"rust-probe.rs.txt":"java-probe.java.txt"));
         if(fixture.has("family")) {
             if(rust)source=source.replace("let value=generated::evaluator::evaluate(&ast,&mut Eval);", "let value=generated::evaluator::evaluate(&ast,&mut Eval);assert_eq!(ast.common_root().unwrap().values.observe(),value);").replace("fn eval_root(&mut self,values:&__RUST_TYPE__,_span:Span)->String{values.observe()}","fn eval_first(&mut self,values:&__RUST_TYPE__,_span:Span)->String{values.observe()}\n fn eval_second(&mut self,values:&__RUST_TYPE__,_span:Span)->String{values.observe()}");

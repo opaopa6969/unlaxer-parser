@@ -35,7 +35,8 @@ pub fn generate(ir: &GrammarIr) -> GeneratedFile {
                                 leaf,
                                 containers,
                                 &format!("r#{}", field.name),
-                                0
+                                0,
+                                crate::has_nested_containers(ir)
                             )
                         )
                         .unwrap();
@@ -71,6 +72,9 @@ pub fn generate(ir: &GrammarIr) -> GeneratedFile {
             out.push_str("        },\n");
         }
         out.push_str("    }\n}\n");
+        if crate::has_nested_containers(ir) {
+            out.push_str(crate::nested::DAP_CONTAINERS);
+        }
     }
     out.push_str("\n/// Real committed terminal trace; a bounded metadata failure is never a CST fallback.\npub fn token_steps(source: &str) -> Result<Vec<unlaxer_dap::Step>, String> {\n    let options = unlaxer_runtime::ParseOptions::default().with_token_trace(unlaxer_runtime::token_trace::Limits::default());\n    let tree = super::parser::parse_tree_detailed_with_options(source, options).map_err(|error| unlaxer_dap::parse_error(source, &error))?;\n    unlaxer_dap::token_steps(&tree)\n}\n\npub fn backend() -> unlaxer_dap::ParserBackend {\n    unlaxer_dap::ParserBackend { mapper: steps, tokens: token_steps }\n}\n\npub fn serve_stdio() -> std::io::Result<()> {\n    unlaxer_dap::Server::new(backend()).serve_stdio()\n}\n");
     out.push_str("\n/// Explicit live evaluator entry; ordinary adapters remain structural inspection.\npub fn serve_live_stdio<E: unlaxer_dap::live::Evaluator>(evaluator: E) -> std::io::Result<()> {\n    unlaxer_dap::live::Session::new(evaluator).serve_stdio()\n}\n");

@@ -67,6 +67,9 @@ pub(super) fn helpers(ir: &GrammarIr) -> String {
     }
     if nested_values {
         out.push_str("\nfn typeof_nested_value(value: &NestedValue) -> &'static str {\n    match value {\n        NestedValue::Text { .. } => \"String\",\n        NestedValue::Integer { .. } => \"Integer\",\n        NestedValue::Node(node) => typeof_node(node),\n");
+        if crate::has_nested_containers(ir) {
+            out.push_str("        NestedValue::Optional { .. } => \"Optional\",\n        NestedValue::List { .. } => \"List\",\n");
+        }
         for rule in ir
             .rules
             .iter()
