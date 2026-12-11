@@ -385,5 +385,60 @@
       {"id":"other-branch","input":"a?","prefix":[true,2,2],"classic":[[true,2,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":null,"ruleStack":[null,null],"ast":{"type":"Root","span":[0,2],"fields":{"word":"a","empty":"?"}},"cst":"Root[0,2)"},
       {"id":"missing-word","input":"!x","prefix":[false,0,0],"classic":[[false,0,0],[true,0,0],[false,0,0],[true,0,0]],"classicCst":[null,"Root[0,0)",null,"Root[0,0)"],"classicFailure":[0,null,0,null],"diagnostic":{"kind":"syntax","offset":0,"expected":["ID"],"farthestOffset":0,"farthestExpected":["ID"]},"javaDiagnostic":{"kind":"syntax","offset":0,"expected":["!","ID"],"farthestOffset":0,"farthestExpected":["!","ID"]},"ruleStack":["0:Root@0|0",null],"ast":null,"cst":null}
     ]
+  },
+  {
+    "name":"EmptyTokenTrailing",
+    "grammar":"grammar EmptyTokenTrailing { @package: org.example.emptyliteral @ubnf: v2 token E = EMPTY token ID ::= CHAR_RANGE('a','z')+; @root @mapping(Root, params=[word, empty]) Root ::= ID @word [ '!' ] ( '?' | E ) @empty; }",
+    "cases":[
+      {"id":"unread-identifier","input":"a!x"},
+      {"id":"unread-supplementary","input":"a😀x"},
+      {"id":"unread-supplementary-after-literal","input":"a!😀x"},
+      {"id":"unread-crlf","input":"a!\r\n"},
+      {"id":"end","input":"a!"},
+      {"id":"other-branch","input":"a?"},
+      {"id":"missing-word","input":"!x"}
+    ]
+  },
+  {
+    "name":"EmptyTokenTrailingTrivia",
+    "grammar":"grammar EmptyTokenTrailingTrivia { @package: org.example.emptyliteral @ubnf: v2 @whitespace: javaStyle token E = EMPTY token ID ::= CHAR_RANGE('a','z')+; @root @mapping(Root, params=[word, empty]) Root ::= ID @word [ '!' ] ( '?' | E ) @empty; }",
+    "cases":[
+      {"id":"unread-identifier","input":"a! x"},
+      {"id":"unread-supplementary","input":"a /* é */ 😀x"},
+      {"id":"end","input":"a! "}
+    ]
+  },
+  {
+    "name":"EmptyTokenTrailingNoFailure",
+    "grammar":"grammar EmptyTokenTrailingNoFailure { @package: org.example.emptyliteral @ubnf: v2 token E = EMPTY @root @mapping(Root, params=[v]) Root ::= 'a' @v E; }",
+    "cases":[
+      {"id":"unread","input":"ax"},
+      {"id":"unread-supplementary","input":"a😀b"},
+      {"id":"end","input":"a"}
+    ]
+  },
+  {
+    "name":"EmptyTokenTrailingRule",
+    "grammar":"grammar EmptyTokenTrailingRule { @package: org.example.emptyliteral @ubnf: v2 token E = EMPTY @root @mapping(Root, params=[v]) Root ::= 'a' @v ( Q | E ); Q ::= '?' '!'; }",
+    "cases":[
+      {"id":"rule-fails-at-rest","input":"a😀x"},
+      {"id":"rule-fails-at-reach","input":"a?x"}
+    ]
+  },
+  {
+    "name":"LookaheadTriviaFrame",
+    "grammar":"grammar LookaheadTriviaFrame { @package: org.example.emptyliteral @ubnf: v2 @whitespace: javaStyle token AH = LOOKAHEAD('x😀z') @root @mapping(Root, params=[v]) Root ::= 'a' @v AH 'x' 'q'; }",
+    "cases":[
+      {"id":"fails-behind-lookahead","input":"ax😀z"},
+      {"id":"after-trivia","input":"a x😀z"},
+      {"id":"lookahead-fails","input":"axyz"}
+    ]
+  },
+  {
+    "name":"LookaheadTriviaTrailing",
+    "grammar":"grammar LookaheadTriviaTrailing { @package: org.example.emptyliteral @ubnf: v2 @whitespace: javaStyle token AH = LOOKAHEAD('x😀z') @root @mapping(Root, params=[v]) Root ::= 'a' @v AH 'x'; }",
+    "cases":[
+      {"id":"unread-behind-lookahead","input":"ax😀z"}
+    ]
   }
 ]

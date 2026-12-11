@@ -2176,7 +2176,7 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
             });
         }
         trailing_offset = Some(parser.code_point(parser.position));
-        parser.fail("end of input");
+        parser.fail_trailing_input();
     }
     if let Some(error) = parser.resource_failure.take() {
         return Err(unstacked(ParseDiagnostic {
@@ -3301,6 +3301,18 @@ impl<'a> ParseContext<'a> {
         {
             self.fail_without_expected();
         }
+    }
+
+    /// Input remains after the root (#1118): a failure at the consumed cursor, outside every
+    /// rule. As in Java, the matched reach (an `EMPTY` or a lookahead passed it) counts only
+    /// when no failure was recorded or one got that far.
+    #[cold]
+    fn fail_trailing_input(&mut self) {
+        let frontier = self.grammar_frontier;
+        self.grammar_frontier &=
+            !self.classic_failure_seen || self.farthest >= self.frontier(self.position);
+        self.fail("end of input");
+        self.grammar_frontier = frontier;
     }
 
     /// The successful Classic watermark at an implicit Classic entry (#838).
@@ -6307,6 +6319,17 @@ impl<'a> ParseContext<'a> {
     }
 
     fn skip(&mut self) {
+        self.skip_trivia();
+        if self.matched_position > self.position
+            && (self.whitespace || self.line_comments || self.lexical_trivia.is_some())
+        {
+            // Java's trivia parser fails its last attempt in a frame that starts at the
+            // matched reach a lookahead or a line terminator left (#1118).
+            self.fail_parser_frame();
+        }
+    }
+
+    fn skip_trivia(&mut self) {
         if let Some(definition) = &self.lexical_trivia {
             if let Some(session) = &mut self.lexing {
                 let end = session.skip(
