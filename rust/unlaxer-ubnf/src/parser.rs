@@ -1,13 +1,14 @@
 use crate::ast::*;
 use crate::lexer::{Kind, Token};
 use crate::lexical::{LexicalExpression as Lex, Op};
+use crate::source::SourceText;
 use crate::{diagnostic, Diagnostic, DiagnosticKind, MAX_NESTING};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
 mod recognition;
 
-pub(crate) fn parse(source: &str, tokens: Vec<Token>) -> Result<UbnfFile> {
+pub(crate) fn parse(source: crate::source::SourceRef<'_>, tokens: Vec<Token>) -> Result<UbnfFile> {
     let mut parser = Parser {
         source,
         scans: crate::params::prescan(&tokens),
@@ -31,7 +32,15 @@ pub(crate) fn parse(source: &str, tokens: Vec<Token>) -> Result<UbnfFile> {
     if let Some(error) = parser.pending_value {
         return Err(error);
     }
-    let span = Span::default().through(parser.current().span);
+    let span = Span {
+        byte_start: if matches!(source, crate::source::SourceRef::Scalar(_)) {
+            0
+        } else {
+            usize::MAX
+        },
+        ..Span::default()
+    }
+    .through(parser.current().span);
     // Expansion follows the complete syntax parse, as in the Java frontend.
     let grammars = grammars
         .into_iter()
@@ -42,7 +51,7 @@ pub(crate) fn parse(source: &str, tokens: Vec<Token>) -> Result<UbnfFile> {
 }
 
 struct Parser<'a> {
-    source: &'a str,
+    source: crate::source::SourceRef<'a>,
     tokens: Vec<Token>,
     pos: usize,
     depth: usize,
@@ -135,7 +144,7 @@ impl Parser<'_> {
             Err(self.error("expected ASCII identifier"))
         }
     }
-    fn quoted(&mut self) -> Result<String> {
+    fn quoted_text(&mut self) -> Result<SourceText> {
         if let Kind::Quoted(value) = &self.current().kind {
             let value = value.clone();
             self.pos += 1;
@@ -144,10 +153,24 @@ impl Parser<'_> {
             Err(self.error("expected single-quoted literal"))
         }
     }
+    fn quoted(&mut self) -> Result<String> {
+        let span = self.current().span;
+        let result = self
+            .quoted_text()?
+            .into_string()
+            .ok_or("unpaired UTF-16 surrogate in scalar grammar value");
+        Ok(self.value(span, result))
+    }
+
     fn class_quoted(&mut self) -> Result<String> {
         let span = self.current().span;
-        self.quoted()?;
-        let result = crate::codepoint_escapes::decode(&self.source[span.byte_start..span.byte_end]);
+        let storage = self.current().storage.clone();
+        self.quoted_text()?;
+        let quoted = self.source.scalar_slice(storage.start, storage.end);
+        let result = quoted
+            .as_deref()
+            .ok_or("unpaired UTF-16 surrogate in a character class")
+            .and_then(crate::codepoint_escapes::decode);
         Ok(self.value(span, result))
     }
     // Syntax accepts every ASCII digit run; validation owns the signed-32-bit limit.
@@ -178,11 +201,11 @@ impl Parser<'_> {
         let mut value = self.identifier()?;
         let mut contiguous = true;
         while self.is('.') {
-            if !contiguous || self.previous().byte_end != self.current().span.byte_start {
+            if !contiguous || self.previous().codepoint_end != self.current().span.codepoint_start {
                 return Err(self.error("namespace prefix must be contiguous"));
             }
             self.pos += 1;
-            contiguous = self.previous().byte_end == self.current().span.byte_start;
+            contiguous = self.previous().codepoint_end == self.current().span.codepoint_start;
             value.push('.');
             value.push_str(&self.identifier()?);
         }
@@ -218,7 +241,7 @@ impl Parser<'_> {
             self.pos += 2;
             let alias = self.identifier()?;
             self.word("from")?;
-            let path = self.quoted()?;
+            let path = self.quoted_text()?;
             imports.push(ImportDecl {
                 alias,
                 path,
@@ -238,7 +261,7 @@ impl Parser<'_> {
                     let start = self.current().span;
                     let key = self.identifier()?;
                     self.expect(':')?;
-                    let value = self.quoted()?;
+                    let value = self.quoted_text()?;
                     entries.push(KeyValuePair {
                         key,
                         value,
@@ -294,6 +317,7 @@ impl Parser<'_> {
     fn token_decl(&mut self, format_two: bool) -> Result<TokenDecl> {
         let start = self.current().span;
         self.word("token")?;
+        let name_span = self.current().span;
         let name = self.identifier()?;
         if self.current().kind == Kind::Define {
             self.pos += 1;
@@ -301,6 +325,7 @@ impl Parser<'_> {
             self.expect(';')?;
             return Ok(TokenDecl {
                 name,
+                name_span,
                 kind: TokenKind::Declarative { expression },
                 span: self.span_from(start),
             });
@@ -326,6 +351,7 @@ impl Parser<'_> {
             // token can escape parse(), reach expansion, or execute a pattern.
             return Ok(TokenDecl {
                 name,
+                name_span,
                 kind: TokenKind::Empty,
                 span: self.span_from(start),
             });
@@ -434,6 +460,7 @@ impl Parser<'_> {
         };
         Ok(TokenDecl {
             name,
+            name_span,
             kind,
             span: self.span_from(start),
         })
@@ -512,7 +539,7 @@ impl Parser<'_> {
     }
     fn lex_atom(&mut self) -> Result<Lex> {
         if matches!(self.current().kind, Kind::Quoted(_)) {
-            return Ok(Lex::leaf(Op::LITERAL, self.quoted()?));
+            return Ok(Lex::leaf(Op::LITERAL, self.quoted_text()?));
         }
         if self.eat('(') {
             let child = self.lex_expression()?;
@@ -548,7 +575,7 @@ impl Parser<'_> {
                     let text = self.identifier()?;
                     self.expect(',')?;
                     Lex {
-                        text,
+                        text: text.into(),
                         ..Lex::node(Op::CAPTURE, vec![self.lex_expression()?])
                     }
                 }
@@ -604,7 +631,7 @@ impl Parser<'_> {
     }
     /// True when the current token is '(' immediately after the previous token.
     fn adjacent_open(&self) -> bool {
-        self.is('(') && self.previous().byte_end == self.current().span.byte_start
+        self.is('(') && self.previous().codepoint_end == self.current().span.codepoint_start
     }
     fn rule(&mut self) -> Result<(RuleDecl, Option<Vec<crate::params::Param>>)> {
         let start = self.current().span;
@@ -668,7 +695,7 @@ impl Parser<'_> {
         // Java's annotation keywords are single words (`@leftAssoc`, `@mapping(`), while its
         // catch-all is `'@' IDENTIFIER` with ordinary trivia between: `@ leftAssoc` and an
         // argument keyword without its `(` are Simple annotations there (#715).
-        let spaced = self.current().span.byte_start != self.previous().byte_end;
+        let spaced = self.current().span.codepoint_start != self.previous().codepoint_end;
         let name = self.identifier()?;
         let bare = !self.is('(')
             && matches!(
@@ -741,14 +768,14 @@ impl Parser<'_> {
             "eval" => {
                 self.expect('(')?;
                 self.named_arg("kind")?;
-                let kind = self.quoted()?;
+                let kind = self.quoted_text()?;
                 let mut strategy = None;
                 let mut params: Vec<KeyValuePair> = Vec::new();
                 while self.eat(',') {
                     let arg_start = self.current().span;
                     let key = self.identifier()?;
                     self.expect('=')?;
-                    let value = self.quoted()?;
+                    let value = self.quoted_text()?;
                     if (key == "kind"
                         || params.iter().any(|p| p.key == key)
                         || key == "strategy" && strategy.is_some())
@@ -771,7 +798,7 @@ impl Parser<'_> {
                 self.expect(')')?;
                 AnnotationKind::Eval {
                     kind,
-                    strategy: strategy.unwrap_or_else(|| "default".to_owned()),
+                    strategy: strategy.unwrap_or_else(|| "default".into()),
                     params,
                 }
             }
@@ -832,7 +859,7 @@ impl Parser<'_> {
             "catalog" => {
                 self.expect('(')?;
                 self.named_arg("context")?;
-                let context = self.quoted()?;
+                let context = self.quoted_text()?;
                 self.expect(')')?;
                 AnnotationKind::Catalog { context }
             }
@@ -846,7 +873,7 @@ impl Parser<'_> {
             }
             "doc" => {
                 self.expect('(')?;
-                let text = self.quoted()?;
+                let text = self.quoted_text()?;
                 self.expect(')')?;
                 AnnotationKind::Doc { text }
             }
@@ -1180,7 +1207,8 @@ impl Parser<'_> {
                 "CAPTURE" | "SAME_AS" | "CAPTURE_SCOPE" | "COMMIT" | "LABEL" | "CATCH" | "ERROR"
             ))
             && self.tokens.get(self.pos + 1).is_some_and(|t| {
-                t.kind == Kind::Symbol('(') && self.current().span.byte_end == t.span.byte_start
+                t.kind == Kind::Symbol('(')
+                    && self.current().span.codepoint_end == t.span.codepoint_start
             })
     }
 
@@ -1229,7 +1257,8 @@ impl Parser<'_> {
         matches!(&self.current().kind, Kind::Identifier(name)
             if matches!(name.as_str(), "CAPTURE" | "SAME_AS" | "CAPTURE_SCOPE" | "COMMIT" | "LABEL" | "CATCH"))
             && self.tokens.get(self.pos + 1).is_some_and(|t| {
-                t.kind == Kind::Symbol('(') && self.current().span.byte_end == t.span.byte_start
+                t.kind == Kind::Symbol('(')
+                    && self.current().span.codepoint_end == t.span.codepoint_start
             })
     }
 
@@ -1256,7 +1285,7 @@ impl Parser<'_> {
     fn leaf(&mut self) -> Result<AtomicElement> {
         let start = self.current().span;
         let kind = if matches!(self.current().kind, Kind::Quoted(_)) {
-            ElementKind::Terminal(self.quoted()?)
+            ElementKind::Terminal(self.quoted_text()?)
         } else if self.word_is("ERROR")
             && self
                 .tokens

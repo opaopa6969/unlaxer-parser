@@ -122,13 +122,15 @@ fn body_words(body: &RuleBody, out: &mut Vec<String>) {
 }
 fn atom_words(atom: &AtomicElement, out: &mut Vec<String>) {
     match &atom.kind {
-        ElementKind::Terminal(word)
-            if !word.is_empty()
-                && (word.as_bytes()[0].is_ascii_alphabetic() || word.starts_with('_'))
-                && word.chars().all(text::word) =>
-        {
-            if !out.contains(word) {
-                out.push(word.clone());
+        ElementKind::Terminal(word) => {
+            if let Some(word) = word.as_str() {
+                if !word.is_empty()
+                    && (word.as_bytes()[0].is_ascii_alphabetic() || word.starts_with('_'))
+                    && word.chars().all(text::word)
+                    && !out.iter().any(|candidate| candidate == word)
+                {
+                    out.push(word.into());
+                }
             }
         }
         ElementKind::Group(b) | ElementKind::Optional(b) | ElementKind::Repeat(b) => {
@@ -249,13 +251,13 @@ pub fn completion(
                 continue;
             }
             if whitespace
-                && (!symbol.detail.contains("::=")
+                && (!symbol.detail.java_utf8_stream().contains("::=")
                     || name.eq_ignore_ascii_case("none")
                     || name.eq_ignore_ascii_case("javaStyle"))
             {
                 continue;
             }
-            items.push(json!({"label":name,"kind":if symbol.kind=="token" {21}else{7},"detail":format!("{} · {}",symbol.kind,symbol.origin),"documentation":markdown(format!("```ubnf\n{}\n```",symbol.detail)),"textEdit":{"range":text::range(source,start,offset),"newText":name}}));
+            items.push(json!({"label":name,"kind":if symbol.kind=="token" {21}else{7},"detail":format!("{} · {}",symbol.kind,symbol.origin),"documentation":markdown(format!("```ubnf\n{}\n```",symbol.detail.java_utf8_stream())),"textEdit":{"range":text::range(source,start,offset),"newText":name}}));
         }
     }
     Value::Array(items)
@@ -315,7 +317,7 @@ pub fn hover(
                 } else {
                     local.saturating_sub(1)
                 };
-                return json!({"contents":markdown(format!("**{} {}**\n\n```ubnf\n{}\n```\n\n{}\n\n{} reference(s) in this document",symbol.kind,symbol.name,symbol.detail,symbol.origin,refs))});
+                return json!({"contents":markdown(format!("**{} {}**\n\n```ubnf\n{}\n```\n\n{}\n\n{} reference(s) in this document",symbol.kind,symbol.name,symbol.detail.java_utf8_stream(),symbol.origin,refs))});
             }
         }
     }

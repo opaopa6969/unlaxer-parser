@@ -806,26 +806,19 @@ Unicode scalar の送信だけは上記の NFC/percent encoding を行う。非 
 #956 の transport 診断契約と #958 の credentials 場所選択も変更しない。
 この単位の path 診断は self-hosted Linux / JDK17・21 の境界で検証する。
 
-本文を実際に UBNF として読む場合は、package 型だけでは Rust の `&str` frontend、String の AST、
-source snapshot と生成出力まで UTF-16 units を保持できない。Java の成功する comment や未使用 literal を
-U+FFFD / `?` / 私用文字に置換して解析する方法は採らず、**この残差は #959 に分離する**。
-Rust はその読取り境界で `E-PACKAGE: package source contains unpaired UTF-16 surrogate` を返す。
-resolve と未使用本文はこの拒否の対象ではない。Java では使用する literal が解析を通っても生成ファイルの
-UTF-8 書込みで `Input length = 1`（exit 4、部分生成物あり）になるため、JSON 拒否と同一視しない。
-Java の `ubnf/packageSource` も、内部 UTF-16 String と stdio encoder が `?` を出す実 wire を区別して測る。
-元の13 gap のうち10件は一致し、3 comment の resolve も一致する。残る3件の load と追加した実読取りの
-計18件は #959 の host 別期待値で実行し、完了扱いにしない。
+#939 で導入した package 型から UBNF frontend・AST・source snapshot への接続は
+[UTF-16 本文の source 契約](#utf-16-本文の-source-契約959)で扱う。
 
 正常な対の HTTPS host / userinfo の診断と path の request target は #960 で上記の共通契約へ揃えた。
 package JSON corpus にあった4診断差と2 request target差の host 別期待値は削除し、共通期待値で実行する。
 
 共通 `spec-corpus/package-json-acceptance.json` は481件（既存400＋#939 の81）。両実 stdio では全件を実行し、
 本文の代表では definition の UTF-16 range・packageSource・後続 request も照合する。
-既存400件の生成は維持し、追加81件は `generate: true` の13形だけで Java-host Rust / native Rust / Java flag CLI の
+既存400件の生成は維持し、追加81件は `generate: true` の24形で Java-host Rust / native Rust / Java flag CLI の
 生成を比較する（失敗段階・正常対・未使用本文・read-only HTTPS を含む）。manifest / artifact と resolve 対象 lock は
 両 `deps resolve` に既存 snapshot の有無両方で与え、成功時の raw lock/cache bytes と失敗時の snapshot 不変を比較する。
 HTTPS の新規ケースはローカル TLS server のみを使い、固定 cache の生成中は request 0、非 scalar URL の resolve も
-request 0を必須とする。資格情報・header 値は出力しない。生成失敗の新規ケースでは Java の部分出力も観測する。
+request 0を必須とする。資格情報・header 値は出力しない。生成失敗のケースでは両 Rust 対象 CLI の部分出力を照合する。
 
 #941 は空文書・非 object・BOM・配列/object の深さ境界、深い単独サロゲート・不正 escape・末尾余剰入力・
 上書きされる深い値・files の非文字列を含む。8 MiB の入れ子はテスト内で生成し、巨大な fixture を保存しない。
@@ -869,7 +862,7 @@ lock の出力には検証済みの文字列参照だけを既存の辞書順 JS
 raw bytes の reader・hash・UTF-8 の順序は変えない。この表現は package 入力だけに限定し、
 DAP / LSP の一般 JSON、UBNF parser のホットパスには適用しない。credentials は #943 で
 この reader を共用するが、JsonElement の受理と固定 field の検査を別経路で行う。
-#939 は上記 Text により file/entry/HTTPS を復元する。実読取りの未修正差は #959、通常 Unicode URL は #960 の上記契約で検査する。
+#939 は上記 Text により file/entry/HTTPS を復元する。UBNF 本文の実読取りは #959、通常 Unicode URL は #960 の契約で検査する。
 
 #941 の再測定（Linux x86_64、Rust 1.85.0、`deps resolve`、各3回の中央値、時間 s / peak RSS MiB）。
 基点は #946 merge 後の `a40c7513`。比較には同じ入力と固定した standalone binary を使う。
@@ -1418,3 +1411,43 @@ CLI と stdio の network fixture は loopback listener への接続が0であ�
 JDK17/21 は C.UTF-8 で比較し、JVM のパス変換制約・生 bytes 名・C ロケールの表示は
 #991 / #966 の恒久差として引き続き区別する。Java 製品コード、公開済み3.3.0、
 parser ホットパス（#197）、依存 crate と CI の2 shard / self-hosted 設定は変更しない。
+
+### UTF-16 本文の source 契約（#959）
+
+Rust の `unlaxer_ubnf::source::SourceText` は通常入力を UTF-8 の `Scalar`、
+単独サロゲートを含む入力を元の UTF-16 units の `Units` として保持する。
+`SourcePoint` は Unicode scalar と単独サロゲートを区別し、正常なペアだけを
+1 CP として読む。これは Java `String.codePoints` / `offsetByCodePoints` と同じ境界である。
+U+FFFD・`?`・私用文字・NUL は元の文字として保持し、代理文字には使わない。
+
+`SourcePosition` は元の CP と UTF-16 offset、および CRLF を1改行とした
+1始まりの行・CP列を持つ。`slice` の引数は CP 境界であり、正常なペアを途中で分割しない。
+非 scalar 本文には UTF-8 byte offset が存在しないため、既存 `Span.byte_*` と
+同一視しない。source ID と複数ファイルへの位置伝播は #1065 の範囲である。
+
+package resolver の `read_source` は元の本文をこの型で返す。既存の `read` は
+scalar 専用の互換入口として、非 scalar 本文の明示拒否を維持する。
+Java の SourceReader / FileSystemPort と受理集合は変更しない。
+通常の `parse(&str)` と runtime parser の入力も変更せず、変更範囲を
+package 本文・frontend の追加入口・AST 文字列値・source snapshot・出力境界に限定する。
+
+module loader は `parse_source(SourceText)` で元の CP を字句解析する。行コメント内の単独 unit は
+trivia として読み、source に保持する。引用値の AST は import path・literal・設定ブロック・
+ドキュメント等で `SourceText` を保持する。非 scalar 本文に対する `Span.byte_*` は
+`usize::MAX` とし、CP offset と `LosslessSourceSnapshot::slice` で元位置・元の units を得る。
+字句の隣接判定は両入力とも CP 境界を使う。通常のディスク本文は借用 UTF-8 と byte offset を使う。
+
+| 観測する境界 | Java / Rust の共通動作 |
+| --- | --- |
+| 未使用本文・行コメント・未使用 literal | 通常どおり resolve と generate が成功する。raw cache と lock は入力 bytes を検証する |
+| 使用した非 scalar literal | 生成した UTF-16 本文を UTF-8 ファイルへ書く段階で `Input length = 1`、exit 4。Rust 対象では `mod.rs` と `ast.rs` が書かれ、`parser.rs` の書込みに失敗する |
+| 非 scalar の相対 import 名 | Linux のパス変換で `Malformed input or input contains unmappable characters`。generate/inspect は exit 3、Java flag は exit 4。変換失敗時は生成物なし |
+| `deps inspect` | 生成ファイルを書かずに AST と module を確かめる。使用 literal が UTF-8 の生成出力にできない場合も inspect は成功し、stdout に Java と同じ文字列を出す |
+| authoring の定義位置と `ubnf/packageSource` | 保存済みの検証済み snapshot を参照する。定義 range は元の UTF-16 位置。JSON の文字列 escape と単独 unit の `?` は Java stdio の wire 表現で、内部の snapshot は元 units を保持する |
+
+`spec-corpus/package-source-utf16/positions.tsv` で units、CP、元位置、AST の引用値を両 frontend に
+照合する。`trivia.tsv` で名前空間の空白と annotation の境界を検査する。`block-comment.tsv` は
+strict frontend の現行の拒否を確認する。構文としての block comment は #1069 で扱う。
+package JSON の本文18件は共通の CLI と実 stdio の期待値で検証する。使用 literal の途中出力のパスと
+内容、`deps inspect` の stdout、`packageSource` の実フレーム、後続 request、既存 snapshot 有無での
+cache と lock の内容を比較する。

@@ -122,7 +122,7 @@ pub fn terminals(grammar: &GrammarDecl) -> Result<Vec<(String, bool, LexicalExpr
                 true,
                 LexicalExpression {
                     op: Op::LITERAL,
-                    text: s,
+                    text: unlaxer_codegen::lexical::Text::Scalar(s),
                     min: 0,
                     max: 0,
                     children: vec![],
@@ -148,8 +148,10 @@ fn body(value: &RuleBody, literals: &mut Vec<String>, references: &mut HashSet<S
 fn element(e: &AtomicElement, literals: &mut Vec<String>, references: &mut HashSet<String>) {
     match &e.kind {
         ElementKind::Terminal(t) => {
-            if !literals.contains(t) {
-                literals.push(t.clone());
+            if let Some(text) = t.as_str() {
+                if !literals.iter().any(|literal| literal == text) {
+                    literals.push(text.into());
+                }
             }
         }
         ElementKind::RuleRef { name, .. } => {

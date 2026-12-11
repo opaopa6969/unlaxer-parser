@@ -94,6 +94,7 @@ fn generate_ast_with_protocols(
     if multiple {
         // Publish the index only after every child module has been written.
         files.push(unlaxer_codegen::GeneratedFile {
+            content_utf16: None,
             relative_path: "mod.rs".into(),
             content: index,
         });
@@ -160,6 +161,9 @@ pub(crate) fn generate_grammar(
         .unwrap()
         .content
         .push_str(&embedded::api(grammar, &ir)?);
+    for file in &mut files {
+        file.finish_utf16();
+    }
     Ok(files)
 }
 

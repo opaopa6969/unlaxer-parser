@@ -1,0 +1,6 @@
+# outcome	id	grammar after the non-scalar CRLF line comment
+ok	qualified	grammar G { @root R ::= A.B; }
+ok	qualified-final-space	grammar G { @root R ::= A. B; }
+ok	annotation-space	grammar G { @ leftAssoc R ::= 'a'; }
+error	qualified-prefix-space	grammar G { @root R ::= A .B; }
+error	qualified-inner-space	grammar G { @root R ::= A. B.C; }

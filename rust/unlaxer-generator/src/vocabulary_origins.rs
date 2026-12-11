@@ -22,14 +22,16 @@ pub fn inspect_resolved(
     let mut modules = Vec::new();
     for grammar in &ast.grammars {
         for imported in &grammar.imports {
-            let target = resolver.import_path(path, &imported.path)?;
-            let text = resolver.read(&target)?;
-            let module = unlaxer_ubnf::parse(&text).map_err(|e| e.to_string())?;
-            let definitions: Vec<Value> = module.grammars[0].tokens.iter().map(|token| {
+            let specifier = crate::modules::import_specifier(&imported.path)?;
+            let target = resolver.import_path(path, specifier)?;
+            let source_text = resolver.read_source(&target)?;
+            let module = unlaxer_ubnf::parse_source(source_text).map_err(|e| e.to_string())?;
+            let text = module.source().java_utf8_stream();
+            let definitions: Vec<Value> = module.ast().grammars[0].tokens.iter().map(|token| {
                 json!({"end":token.span.codepoint_end,"name":token.name,"start":token.span.codepoint_start})
             }).collect();
             modules.push(json!({"alias":imported.alias,"grammar":grammar.name,"identity":resolver.identity(&target)?,
-                "source":imported.path,"text":text,"definitions":definitions}));
+                "source":specifier,"text":text,"definitions":definitions}));
         }
     }
     let mut whitespace = Vec::new();

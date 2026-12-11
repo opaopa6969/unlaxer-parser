@@ -621,7 +621,7 @@ struct Lowering<'a> {
     comparisons: Vec<Option<String>>,
     skips: Vec<bool>,
     operators: Vec<Option<Operator>>,
-    catalogs: Vec<Option<String>>,
+    catalogs: Vec<Option<unlaxer_codegen::lexical::Text>>,
     longest_choices: Vec<bool>,
     unique_longest_choices: Vec<bool>,
     predictive_choices: Vec<bool>,
@@ -787,8 +787,10 @@ impl Lowering<'_> {
     ) {
         match &atom.kind {
             ElementKind::Terminal(value) => {
-                if !tokens.contains(value) {
-                    tokens.push(value.clone());
+                if let Some(value) = value.as_str() {
+                    if !tokens.iter().any(|token| token == value) {
+                        tokens.push(value.into());
+                    }
                 }
             }
             ElementKind::OwnedCapture { body: inner, .. }
@@ -1139,7 +1141,10 @@ impl Lowering<'_> {
                         }
                     }
                     AnnotationKind::Catalog { context } => {
-                        if catalog.replace(context.clone()).is_some() {
+                        if catalog
+                            .replace(crate::lexical::lower_text(context))
+                            .is_some()
+                        {
                             return Err(format!("duplicate @catalog on {}", rule.name));
                         }
                     }
@@ -1455,7 +1460,7 @@ impl Lowering<'_> {
                     .iter()
                     .filter_map(|annotation| {
                         if let AnnotationKind::Doc { text } = &annotation.kind {
-                            Some(text.clone())
+                            Some(crate::lexical::lower_text(text))
                         } else {
                             None
                         }
@@ -1839,23 +1844,24 @@ impl Lowering<'_> {
     #[inline(never)]
     fn atomic_inner(&self, atom: &ast::AtomicElement) -> Result<Expression> {
         Ok(match &atom.kind {
-            // Java emits WordParser(""), which never matches, unless lexical
-            // literals are enabled; then its literal parser accepts zero width.
-            ElementKind::Terminal(text)
-                if text.is_empty()
-                    && !crate::token_stream::enabled(self.grammar)
-                    && !crate::lexical_contexts::enabled(self.grammar) =>
-            {
-                Expression::EmptyWordToken
+            ElementKind::Terminal(text) => {
+                let lexical = crate::token_stream::enabled(self.grammar)
+                    || crate::lexical_contexts::enabled(self.grammar);
+                match text {
+                    unlaxer_ubnf::SourceText::Scalar(text) if text.is_empty() && !lexical => {
+                        // Java WordParser("") never matches; lexical empty literals do.
+                        Expression::EmptyWordToken
+                    }
+                    unlaxer_ubnf::SourceText::Scalar(text) if !text.is_empty() && lexical => {
+                        Expression::LexicalLiteral(text.to_string())
+                    }
+                    unlaxer_ubnf::SourceText::Scalar(text) => Expression::Literal(text.to_string()),
+                    unlaxer_ubnf::SourceText::Units(units) => Expression::Utf16Literal {
+                        units: units.clone(),
+                        lexical,
+                    },
+                }
             }
-            ElementKind::Terminal(text)
-                if !text.is_empty()
-                    && (crate::token_stream::enabled(self.grammar)
-                        || crate::lexical_contexts::enabled(self.grammar)) =>
-            {
-                Expression::LexicalLiteral(text.clone())
-            }
-            ElementKind::Terminal(text) => Expression::Literal(text.clone()),
             ElementKind::RuleRef { namespace, name } => {
                 if namespace.is_some() {
                     return Err("unsupported qualified rule reference".into());
@@ -3413,7 +3419,11 @@ fn enum_literals(rule: &ast::RuleDecl) -> Result<Vec<String>> {
         let ElementKind::Terminal(text) = &element.element.kind else {
             return Err("E-ENUM: requires literal alternatives".into());
         };
-        result.push(text.clone());
+        result.push(
+            text.as_str()
+                .ok_or("E-ENUM: unencodable literal name")?
+                .to_owned(),
+        );
     }
     Ok(result)
 }

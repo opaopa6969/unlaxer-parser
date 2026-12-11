@@ -17,13 +17,13 @@ pub fn generate(ir: &GrammarIr, name: &str) -> GeneratedFile {
                     .iter()
                     .map(|name| quote(name))
                     .collect::<Vec<_>>();
-                catalog.push_str(&format!("        unlaxer_lsp::CatalogTarget {{ rule: {}, context: {}, captures: &[{}] }},\n", quote(&rule.name), quote(&spec.context), captures.join(", ")));
+                catalog.push_str(&format!("        unlaxer_lsp::CatalogTarget {{ rule: {}, context: {}, captures: &[{}] }},\n", quote(&rule.name), crate::quote_text(&spec.context), captures.join(", ")));
             }
         }
         catalog.push_str("    ];\n    server.with_catalog(TARGETS, |source| {\n        super::parser::parse_editor_cst(source, &[], unlaxer_runtime::editor_cst::Options { max_fragments: 0, max_attempts: 0 })\n    })\n}\n");
         server = "server()".to_owned();
     }
-    GeneratedFile { relative_path: "lsp.rs".into(), content: format!("{HEADER}\n/// Intrinsic Classic grammar adapter; implement Backend for additional typed/provider queries.\npub fn backend() -> unlaxer_lsp::GrammarBackend {{\n    unlaxer_lsp::GrammarBackend {{\n        name: {}.into(), entry: {}.into(),\n        grammar: std::sync::Arc::clone(super::parser::grammar()),\n        root: {}, whitespace: {},\n        keywords: vec![{}],\n    }}\n}}\n{catalog}\npub fn serve_stdio() -> std::io::Result<()> {{\n    {server}.serve_stdio()\n}}\n\n/// Stdio mains apply this status; this function never exits the host process.\npub fn serve_stdio_status() -> std::io::Result<i32> {{\n    let mut server = {server};\n    server.serve_stdio()?;\n    Ok(server.exit_code())\n}}\n", quote(name),quote(&ir.rules[ir.root].name),ir.root,ir.java_whitespace,keywords.iter().map(|k| format!("{}.into()",quote(k))).collect::<Vec<_>>().join(", ")) }
+    GeneratedFile { content_utf16: None, relative_path: "lsp.rs".into(), content: format!("{HEADER}\n/// Intrinsic Classic grammar adapter; implement Backend for additional typed/provider queries.\npub fn backend() -> unlaxer_lsp::GrammarBackend {{\n    unlaxer_lsp::GrammarBackend {{\n        name: {}.into(), entry: {}.into(),\n        grammar: std::sync::Arc::clone(super::parser::grammar()),\n        root: {}, whitespace: {},\n        keywords: vec![{}],\n    }}\n}}\n{catalog}\npub fn serve_stdio() -> std::io::Result<()> {{\n    {server}.serve_stdio()\n}}\n\n/// Stdio mains apply this status; this function never exits the host process.\npub fn serve_stdio_status() -> std::io::Result<i32> {{\n    let mut server = {server};\n    server.serve_stdio()?;\n    Ok(server.exit_code())\n}}\n", quote(name),quote(&ir.rules[ir.root].name),ir.root,ir.java_whitespace,keywords.iter().map(|k| format!("{}.into()",quote(k))).collect::<Vec<_>>().join(", ")) }
 }
 fn collect(expression: &Expression, keywords: &mut Vec<String>) {
     use Expression::*;

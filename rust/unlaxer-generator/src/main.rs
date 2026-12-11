@@ -376,7 +376,10 @@ fn write_playground(output: &Path, files: &[GeneratedFile], check: bool) -> io::
         for file in files {
             let destination = output.join(&file.relative_path);
             reject_symlink_ancestors(&destination)?;
-            if !destination.is_file() || read_output(&destination)? != file.content {
+            if !destination.is_file()
+                || read_output(&destination)? != file.content
+                || file.content_utf16.is_some()
+            {
                 return Err(invalid(format!(
                     "generated file differs: {}",
                     destination.display()
@@ -412,14 +415,13 @@ fn write_playground(output: &Path, files: &[GeneratedFile], check: bool) -> io::
         for file in files {
             let destination = staging.join(&file.relative_path);
             create_output_directories(destination.parent().unwrap())?;
+            let content = generated_utf8(file)?;
             let mut handle = OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .open(&destination)
                 .map_err(|e| path_error(&destination, e))?;
-            handle
-                .write_all(file.content.as_bytes())
-                .map_err(write_error)?;
+            handle.write_all(content.as_bytes()).map_err(write_error)?;
         }
         if output.exists() {
             return Err(invalid("output was created during generation"));
@@ -651,7 +653,10 @@ fn write_artifacts(output: &Path, files: &[GeneratedFile], check: bool) -> io::R
         let metadata = fs::metadata(&destination).ok();
         let regular = metadata.as_ref().is_some_and(fs::Metadata::is_file);
         if check {
-            if !regular || read_output(&destination)? != file.content {
+            if !regular
+                || read_output(&destination)? != file.content
+                || file.content_utf16.is_some()
+            {
                 return Err(invalid(format!(
                     "generated file differs: {}",
                     destination.display()
@@ -677,6 +682,7 @@ fn write_artifacts(output: &Path, files: &[GeneratedFile], check: bool) -> io::R
         // Java createDirectories(destination.getParent()) keeps out/. spelled as given.
         let directory = output_parent(&destination).unwrap();
         create_output_directories(&directory).map_err(|e| cannot_write(&destination, e))?;
+        let content = generated_utf8(file).map_err(|error| cannot_write(&destination, error))?;
         // Rename alone bypasses a read-only existing artifact. Check the same
         // write access as Java, without truncating it or following a raced link.
         let mut access = OpenOptions::new();
@@ -701,7 +707,7 @@ fn write_artifacts(output: &Path, files: &[GeneratedFile], check: bool) -> io::R
             use std::os::unix::fs::MetadataExt;
             m.nlink() > 1
         }) {
-            write_in_place(existing.unwrap(), &file.content)
+            write_in_place(existing.unwrap(), content)
                 .map_err(|e| cannot_write(&destination, e))?;
             continue;
         }
@@ -720,7 +726,7 @@ fn write_artifacts(output: &Path, files: &[GeneratedFile], check: bool) -> io::R
             // Only an existing, already opened writable file can use this fallback.
             // A collision or other I/O failure must retain the replacement contract.
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied && existing.is_some() => {
-                write_in_place(existing.unwrap(), &file.content)
+                write_in_place(existing.unwrap(), content)
                     .map_err(|e| cannot_write(&destination, e))?;
                 continue;
             }
@@ -741,9 +747,7 @@ fn write_artifacts(output: &Path, files: &[GeneratedFile], check: bool) -> io::R
                     .set_permissions(metadata.permissions())
                     .map_err(|e| path_error(&destination, e))?;
             }
-            handle
-                .write_all(file.content.as_bytes())
-                .map_err(write_error)?;
+            handle.write_all(content.as_bytes()).map_err(write_error)?;
             handle.sync_all().map_err(write_error)?;
             drop(handle);
             fs::rename(&temporary, &destination).map_err(|e| path_error(&destination, e))
@@ -757,6 +761,17 @@ fn write_artifacts(output: &Path, files: &[GeneratedFile], check: bool) -> io::R
 }
 
 // Reuse the non-following handle checked above; do not reopen a raced destination.
+fn generated_utf8(file: &GeneratedFile) -> io::Result<&str> {
+    if file.content_utf16.is_some() {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Input length = 1",
+        ))
+    } else {
+        Ok(&file.content)
+    }
+}
+
 fn write_in_place(mut handle: fs::File, content: &str) -> io::Result<()> {
     handle.set_len(0).map_err(write_error)?;
     handle.write_all(content.as_bytes()).map_err(write_error)
