@@ -1,0 +1,16 @@
+//! Shared fixture host for the Java-host and native Rust generators (#1133).
+mod generated;
+use unlaxer_runtime::{token::TokenKind, Expr, ParseContext, ParseResult};
+
+/// Consumes the input as a virtual token, which the consumed collectors remove.
+fn virtual_only(context: &mut ParseContext<'_>) -> ParseResult {
+    context.declare_complete_token_trace();
+    context.parse_with_token_mode(&Expr::Literal("😀"), TokenKind::VirtualConsumed, false)
+}
+
+fn main() {
+    match std::env::args().nth(1).as_deref() {
+        Some("lsp") => std::process::exit(generated::lsp::serve_stdio_status().unwrap()),
+        _ => generated::dap::serve_stdio().unwrap(),
+    }
+}

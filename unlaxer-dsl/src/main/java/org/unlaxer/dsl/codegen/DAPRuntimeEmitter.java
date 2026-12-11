@@ -43,14 +43,14 @@ class DAPRuntimeEmitter {
         w.line("Parser parser = " + parsersClass + ".getRootParser();");
         w.line("ParseContext context = new ParseContext(createRootSourceCompat(sourceContent));");
         w.line("Parsed result = parser.parse(context);");
+        // The consumed cursor, not the root token's text: a collector can drop a consumed token.
+        w.line("int consumedLength = result.isSucceeded()");
+        w.line("    ? codePointOffsetToStringOffset(context.getConsumedPosition().value()) : 0;");
         w.line("context.close();");
-        w.line("boolean fullParse = result.isSucceeded() &&");
-        w.line("    result.getConsumed().source.sourceAsString().length() == sourceContent.length();");
+        w.line("boolean fullParse = result.isSucceeded() && consumedLength == sourceContent.length();");
         w.line("if (!fullParse) {");
         w.indent();
-        w.line("int offset = result.isSucceeded()");
-        w.line("    ? result.getConsumed().source.sourceAsString().length() : 0;");
-        w.line("sendOutput(\"stderr\", \"Parse error at offset \" + offset + \"\\n\");");
+        w.line("sendOutput(\"stderr\", \"Parse error at offset \" + consumedLength + \"\\n\");");
         w.line("sendTerminated();");
         w.line("return false;");
         w.dedent();

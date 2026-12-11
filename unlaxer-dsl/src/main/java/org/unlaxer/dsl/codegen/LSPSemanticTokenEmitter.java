@@ -75,7 +75,7 @@ final class LSPSemanticTokenEmitter {
                 Parser parser = @@PARSERS@@.getRootParser();
                 try (ParseContext context = new ParseContext(createRootSourceCompat(content))) {
                     @@SCOPES@@Parsed result = parser.parse(context);
-                    if (!result.isSucceeded() || result.getConsumed().source.sourceAsString().length() != content.length()) return new int[0];
+                    if (!result.isSucceeded() || codePointOffsetToStringOffset(content, context.getConsumedPosition().value()) != content.length()) return new int[0];
                     return org.unlaxer.dsl.runtime.GrammarSemanticTokens.encode(content, result.getConsumed(),
                         semanticTokenLegend == null ? List.of() : semanticTokenLegend.getTokenTypes());
                 }

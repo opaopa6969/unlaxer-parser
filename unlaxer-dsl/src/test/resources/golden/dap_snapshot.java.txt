@@ -358,13 +358,12 @@ public abstract class SnapshotDebugAdapter implements IDebugProtocolServer {
         Parser parser = SnapshotParsers.getRootParser();
         ParseContext context = new ParseContext(createRootSourceCompat(sourceContent));
         Parsed result = parser.parse(context);
+        int consumedLength = result.isSucceeded()
+            ? codePointOffsetToStringOffset(context.getConsumedPosition().value()) : 0;
         context.close();
-        boolean fullParse = result.isSucceeded() &&
-            result.getConsumed().source.sourceAsString().length() == sourceContent.length();
+        boolean fullParse = result.isSucceeded() && consumedLength == sourceContent.length();
         if (!fullParse) {
-            int offset = result.isSucceeded()
-                ? result.getConsumed().source.sourceAsString().length() : 0;
-            sendOutput("stderr", "Parse error at offset " + offset + "\n");
+            sendOutput("stderr", "Parse error at offset " + consumedLength + "\n");
             sendTerminated();
             return false;
         }

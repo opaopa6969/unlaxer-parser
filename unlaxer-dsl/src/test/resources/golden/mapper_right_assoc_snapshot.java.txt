@@ -84,7 +84,7 @@ public class SnapshotRightAssocMapper {
         Parser rootParser = SnapshotRightAssocParsers.getRootParser();
         try (ParseContext context = ParseContext.withOptions(createRootSourceCompat(source), options)) {
             Parsed parsed = rootParser.parse(context);
-            int consumed = consumedLengthCompat(parsed.getConsumed());
+            int consumed = consumedLengthCompat(context, source);
             if (parsed.isSucceeded() && consumed == source.length()) {
                 var recoveries = org.unlaxer.parser.combinator.RecoveryDiagnostic.from(context);
                 if (!recoveries.isEmpty()) {
@@ -107,7 +107,7 @@ public class SnapshotRightAssocMapper {
         List<String> hints = nativeFailure.getExpectedTokens().stream().sorted().toList();
         int farthest = nativeFailure.getFarthestOffset();
         if (parsed.isSucceeded()) {
-            int offset = source.codePointCount(0, consumedLengthCompat(parsed.getConsumed()));
+            int offset = source.codePointCount(0, consumedLengthCompat(context, source));
             return new ParseDiagnostic("trailing_input", offset, List.of("end of input"), farthest, hints);
         }
         return new ParseDiagnostic("syntax", farthest, hints, farthest, hints);
@@ -342,7 +342,7 @@ public class SnapshotRightAssocMapper {
         } finally {
             context.close();
         }
-        int consumed = consumedLengthCompat(parsed.getConsumed());
+        int consumed = consumedLengthCompat(context, source);
         if (recovered) throw new IllegalArgumentException("cannot map recovered syntax");
         if ((!parsed.isSucceeded() || consumed != source.length())
                 && options.diagnostics() == ParseOptions.Diagnostics.DETAILED_ON_FAILURE) {
@@ -877,10 +877,9 @@ public class SnapshotRightAssocMapper {
         return null;
     }
 
-    static int consumedLengthCompat(Token token) {
-        guardVisit(token);
-        String text = tokenTextCompat(token);
-        return text == null ? 0 : text.length();
+    /** UTF-16 length up to the consumed cursor; a collector can drop a consumed token from the root token. */
+    static int consumedLengthCompat(ParseContext context, String source) {
+        return source.offsetByCodePoints(0, context.getConsumedPosition().value());
     }
 
     static int sourceSpanLengthCompat(Token token) {

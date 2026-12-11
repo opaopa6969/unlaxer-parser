@@ -112,7 +112,7 @@ public final class EditorCst {
         try (ParseContext context = ParseContext.withOptions(StringSource.createRootSource(source), options)) {
             Parsed parsed = parser.parse(context);
             if (parsed.isSucceeded() && parsed.getConsumed() != null && parsed.getConsumed().source != null
-                    && parsed.getConsumed().source.toString().length() == source.length()) {
+                    && context.allConsumed()) {
                 return new Attempt(parsed.getRootToken(false), source.codePointCount(0, source.length()));
             }
             return new Attempt(null, context.getParseFailureDiagnostics().getFarthestOffset());

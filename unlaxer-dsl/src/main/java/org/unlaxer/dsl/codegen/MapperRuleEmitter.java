@@ -1692,11 +1692,10 @@ class MapperRuleEmitter {
         w.line("}");
         w.blankLine();
 
-        w.line("static int consumedLengthCompat(Token token) {");
-        w.line("    guardVisit(token);");
+        w.line("/** UTF-16 length up to the consumed cursor; a collector can drop a consumed token from the root token. */");
+        w.line("static int consumedLengthCompat(ParseContext context, String source) {");
         w.indent();
-        w.line("String text = tokenTextCompat(token);");
-        w.line("return text == null ? 0 : text.length();");
+        w.line("return source.offsetByCodePoints(0, context.getConsumedPosition().value());");
         w.dedent();
         w.line("}");
         w.blankLine();

@@ -1,0 +1,25 @@
+package wire.complete;
+
+import org.unlaxer.*;
+import org.unlaxer.context.ParseContext;
+import org.unlaxer.parser.elementary.WordParser;
+
+/** Shared fixture host for the generated Java editor and debugger (#1133). */
+public final class JavaMain extends CompleteInputLspLauncher {
+    @Override protected CompleteInputLanguageServer createServer() { return new CompleteInputLanguageServer() {}; }
+    public static void main(String[] args) throws Exception {
+        if (args[0].equals("lsp")) System.exit(new JavaMain().launchStdio());
+        var server = new CompleteInputDebugAdapter() {};
+        var launcher = org.eclipse.lsp4j.debug.launch.DSPLauncher.createServerLauncher(server, System.in, System.out);
+        server.connect(launcher.getRemoteProxy());
+        launcher.startListening().get();
+    }
+}
+/** Consumes the input as a virtual token, which the consumed collectors remove. */
+class VirtualParser extends WordParser {
+    private static final long serialVersionUID = 1L;
+    public VirtualParser() { super("😀"); }
+    @Override public Parsed parse(ParseContext context, TokenKind kind, boolean invert) {
+        return super.parse(context, TokenKind.virtualTokenConsumed, invert);
+    }
+}
