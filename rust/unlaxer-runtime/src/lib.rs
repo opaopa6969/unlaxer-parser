@@ -4022,7 +4022,10 @@ impl<'a> ParseContext<'a> {
                 text: value
                     .source
                     .owned_shared()
-                    .filter(|text| !text.is_empty())
+                    .filter(|text| {
+                        !text.is_empty()
+                            || matches!(value.source, token::TokenSource::Projected { .. })
+                    })
                     .map(Box::new),
             })
         });
