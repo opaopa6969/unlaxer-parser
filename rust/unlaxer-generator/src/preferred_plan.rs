@@ -546,7 +546,8 @@ pub(crate) fn capture_contract(
         for s in &b.alternatives {
             let mut value = None;
             for a in &s.elements {
-                if a.capture.as_deref() == Some(name) {
+                // Java shapes every capture of the rule, so an unrelated one can refuse it.
+                if let Some(capture) = a.capture.as_deref() {
                     let captured = match &a.element.kind {
                         ElementKind::Optional(b) => {
                             captured_wrap(site_body(g, b, r)?, Count::Optional)
@@ -559,7 +560,9 @@ pub(crate) fn capture_contract(
                         }
                         _ => shape(g, &a.element, &mut HashSet::new(), r)?,
                     };
-                    value = join(value, Some(captured), true);
+                    if capture == name {
+                        value = join(value, Some(captured), true);
+                    }
                 }
                 value = join(value, atom(g, &a.element, name, r)?, true);
             }
