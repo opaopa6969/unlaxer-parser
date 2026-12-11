@@ -307,6 +307,13 @@ Java の受理に合わせる。Java の keyword は語の境界を要求しな�
 recognizer を先に動かし、受理なら原文の位置を保って識別子を区切り、拒否なら Java の文面を返す。
 共通34件を既存 syntax-status suite に追加した（全187件）。
 
+### UBNF authoring の意味診断（#893）
+
+Java `GrammarValidator.validate` の全検査を `validation::collect` に接続した。順序・文面・hint・rule の所属を Java に合わせ、
+Java class の判定は JVM を使わず索引で行う。[対応表](../docs/ubnf-authoring-lsp.md#validate-の呼出順と-rust-利用経路)、
+[共通ケース](../docs/ubnf-authoring-lsp.md#意味解析の共通ケース893)、[Java class の索引](../docs/ubnf-authoring-lsp.md#java-class-の索引893)を参照。
+生成の検査（`unlaxer check` / `generate`）の上限と受理は変えない。
+
 ### UBNF authoring の hover と編集権限の構文認識（#1050）
 
 Java の editor は同じ文書を独立に2回 parse する。構文診断と fallback hover は base LSP の parse、

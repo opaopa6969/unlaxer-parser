@@ -10,6 +10,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- Rust UBNF authoring LSP に Java の意味診断をすべて接続した（#893）。`@nestedCaptures`・`@namePredicate`・`@commonField`・`@enum` の検査と、final な Java class への token の束縛を、JVM を起動せず Java と同じ順序・文面・位置で報告する。Java class は同梱の索引で判定し、`UNLAXER_JAVA_CLASS_INDEX` で provider を足せる。手書き90件を LF・CRLF・非BMP で両実 stdio の全JSONで照合する。
+- Java の UBNF LSP が診断を出せなかった3つの文法を直した（#893）。共通の型解析が拒否する `@commonField`、`token NAME = XID_IDENTIFIER` などの組込みの宣言的 token、空白やコメントを含む `@whitespace(lib . GAP)`。
 - Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
 - Rust UBNF authoring LSP の構文・module 診断の共通ケース205件を、すべて全JSONで Java と照合する（#894）。hover だけを見ていた9件を全JSONへ移し、ディスク上の module の変更・削除、package cache の破損と復旧を、次の文書通知で再診断することを固定した。
 - Rust UBNF authoring LSP の構文認識を Java に揃える。構文診断と fallback hover は base LSP の parse、AST・検証・編集は `UBNFMapper` の parse に分ける。境界のない keyword、複数引数の parameterized 呼出し、mapper の値の失敗（Java と同じく `Valid UBNF`・診断なし・rename 拒否）、1024 frame を超える文書（Java と同じく保存も publish もしない）を共通17件の実 stdio で照合する（#1050）。通常 frontend と Java 製品は変更しない。
