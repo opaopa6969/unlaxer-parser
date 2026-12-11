@@ -57,15 +57,18 @@ public final class NestedCaptures {
                 if (annotation instanceof EvalAnnotation eval && EvalSchema.automatic(eval) && !EvalSchema.wholeValue(eval))
                     throw invalid(rule,"@eval(kind='"+eval.kind()+"') on a nested capture owner is not supported");
             if (rule.annotations().stream().anyMatch(a -> a instanceof CommonFieldAnnotation) && !mapping.paramNames().isEmpty())
-                throw invalid(rule,"@commonField on a nested owner with fields is not supported yet (#697)");
+                throw invalid(rule,"@commonField on a nested owner requires one captured group of mapped rules and no fields");
             for (var problem : TypeofConstraints.problems(rule))
                 throw new IllegalArgumentException(problem.code() + ": " + problem.message());
             if (associative(rule) && !TypeofConstraints.captures(rule).isEmpty())
                 throw invalid(rule,"@typeof in a nested associative rule is not supported");
             var sites = new CaptureBindingPlan(rule);
-            if (sites.allSites().size() != captureNames(rule).size()) throw invalid(rule,"mapping must name each unique outer capture");
+            var names=new java.util.LinkedHashSet<>(captureNames(rule));
+            // A grouped sum owner publishes its captured node itself, not a field (#697).
+            if (MappingShape.groupedSum(grammar,rule)) names.add(capturedGroup(rule).captureName().get());
+            if (sites.allSites().size() != names.size()) throw invalid(rule,"mapping must name each unique outer capture");
             boolean localTrivia=rule.annotations().stream().anyMatch(a -> a instanceof WhitespaceAnnotation || a instanceof InterleaveAnnotation);
-            for (String field : captureNames(rule)) {
+            for (String field : names) {
                 if (sites.sites(field).size() != 1) throw invalid(rule,"one capture site required for " + field);
                 var element=sites.sites(field).get(0).element();
                 shape(grammar, element, 0);
@@ -114,7 +117,13 @@ public final class NestedCaptures {
     private static List<String> capturedNames(SequenceBody body) {
         return body.elements().stream().flatMap(e -> e.captureName().stream()).toList();
     }
-    private static SequenceBody single(RuleBody body) {
+    /** The captured group that is the whole body of a nested owner, or null. */
+    static AnnotatedElement capturedGroup(RuleDecl rule) {
+        var top=enabled(rule)?single(rule.body()):null;
+        return top!=null && top.elements().size()==1 && top.elements().get(0).captureName().isPresent()
+            && top.elements().get(0).element() instanceof GroupElement ? top.elements().get(0) : null;
+    }
+    static SequenceBody single(RuleBody body) {
         return body instanceof SequenceBody s ? s : ((ChoiceBody)body).alternatives().size()==1 ? ((ChoiceBody)body).alternatives().get(0) : null;
     }
     /** Whether each occurrence of this capture is one item of the field's outer List. */
@@ -157,6 +166,9 @@ public final class NestedCaptures {
     }
     public static GrammarIR.NestedShape field(GrammarDecl grammar, RuleDecl rule, String name) {
         checkTraversal(rule.body(), 0);
+        // The captured group of a sum owner is the family node itself, whichever variant it holds (#697).
+        if (MappingShape.groupedSum(grammar,rule)) return new GrammarIR.NestedShape(Kind.NODE,null,List.of(),
+            grammar.name()+"AST."+MapperElementUtil.getMappingAnnotation(rule).orElseThrow().className());
         var shape=siteShape(grammar,rule,name);
         return repeated(rule,name) ? wrap(Cardinality.MANY,shape) : shape;
     }

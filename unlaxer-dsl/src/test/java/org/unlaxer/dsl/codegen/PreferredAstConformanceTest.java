@@ -179,11 +179,10 @@ public class PreferredAstConformanceTest {
                                                                                             sourceMap,
                                                                                             ast))
                                                                     .orElseThrow();
+                                            // A projected family node may start after its candidate token.
+                                            var at = want.size() > 5 ? want.get(5).getAsJsonArray().asList() : want.asList().subList(2, 4);
                                             assertArrayEquals(
-                                                    new int[] {
-                                                        want.get(2).getAsInt(),
-                                                        want.get(3).getAsInt()
-                                                    },
+                                                    new int[] {at.get(0).getAsInt(), at.get(1).getAsInt()},
                                                     span);
                                         } catch (ReflectiveOperationException e) {
                                             throw new AssertionError(e);
@@ -372,6 +371,10 @@ public class PreferredAstConformanceTest {
                         "];assert_eq!(snapshot.candidates().len(),expected.len());for(c,e) in"
                             + " snapshot.candidates().iter().zip(expected){assert_eq!((c.simple_name(),c.depth(),c.span().start,c.span().end,evaluate(c.ast(),&mut"
                             + " Eval).as_str()),(e.0,e.1,e.2,e.3,e.4));assert_eq!(snapshot.source_text(c.span()),Some(tree.text(c.span())));}");
+                for (int i = 0; i < row.getAsJsonArray("candidates").size(); i++) {
+                    var c = row.getAsJsonArray("candidates").get(i).getAsJsonArray();
+                    if (c.size() > 5) code.append("{let s=snapshot.candidates()[" + i + "].ast().span();assert_eq!([s.start,s.end]," + c.get(5) + ");}");
+                }
                 if (fixture.has("rustCheck")) code.append(fixture.get("rustCheck").getAsString());
                 if (fixture.has("ordinary")) code.append("assert_eq!(generated::mapper::map(&generated::parser::parse_tree(source).unwrap()).unwrap().canonical_json(),snapshot.select_default().ast().canonical_json());");
                 code.append(

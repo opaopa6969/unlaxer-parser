@@ -15,11 +15,6 @@
     "code": "E-NESTED-SHAPE"
   },
   {
-    "name": "grouped-sum-owner",
-    "grammar": "grammar Typeof {\n @package: typeofprobe\n @whitespace: none\n @nestedCaptures @mapping(Family) @commonField(text) Value ::= @typeof(value) (A | B) @value;\n@mapping(Family.A,params=[text]) A ::= 'a' @text;\n@mapping(Family.B,params=[text]) B ::= 'b' @text;\n @root @nestedCaptures @mapping(Pair,params=[left,right]) Root ::= Value @left '=' @typeof(left) Value @right;\n}",
-    "code": "E-COMMONFIELD-MISMATCH"
-  },
-  {
     "name": "private-mixed-reserved-type",
     "grammar": "grammar Typeof { @package: typeofprobe @whitespace: none token N = NumberParser @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(NestedValue,params=[text]) Leaf ::= '[' '😀' @text ']'; @mapping(Other,params=[text]) Other ::= '<' 'x' @text '>'; @root @nestedCaptures @mapping(Pair) Root ::= ('txt' | Mode | Heat | N | Leaf | Other) @left '=' @typeof(left) ('txt' | Mode | Heat | N | Leaf | Other) @right; }",
     "code": "E-NESTED-SHAPE"

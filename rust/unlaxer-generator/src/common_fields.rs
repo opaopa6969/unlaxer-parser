@@ -24,6 +24,44 @@ pub(crate) fn mapping(rule: &RuleDecl) -> Option<(&str, &[String])> {
         _ => None,
     })
 }
+/// The captured group that is the whole body of a nested owner.
+fn captured_group(rule: &RuleDecl) -> Option<(&str, &RuleBody)> {
+    if !crate::nested_captures::enabled(rule) {
+        return None;
+    }
+    let [sequence] = rule.body.alternatives.as_slice() else {
+        return None;
+    };
+    let [element] = sequence.elements.as_slice() else {
+        return None;
+    };
+    match (&element.capture, &element.element.kind) {
+        (Some(name), ElementKind::Group(body)) => Some((name, body)),
+        _ => None,
+    }
+}
+/// The alternatives of a mapped sum: the rule body, or the one captured group of a nested owner (#697).
+fn sum_body(rule: &RuleDecl) -> &RuleBody {
+    let Some((_, mut body)) = captured_group(rule) else {
+        return &rule.body;
+    };
+    while let [sequence] = body.alternatives.as_slice() {
+        let [element] = sequence.elements.as_slice() else {
+            break;
+        };
+        match &element.element.kind {
+            ElementKind::Group(inner) if element.capture.is_none() => body = inner,
+            _ => break,
+        }
+    }
+    body
+}
+/// `@nestedCaptures @mapping(Family) Value ::= ( A | B ) @value;`: the owner publishes the captured node.
+pub(crate) fn grouped_sum<'a>(grammar: &GrammarDecl, rule: &'a RuleDecl) -> Option<&'a str> {
+    captured_group(rule)
+        .filter(|_| is_sum(grammar, rule))
+        .map(|(name, _)| name)
+}
 fn variants<'a>(grammar: &'a GrammarDecl, rule: &RuleDecl) -> Vec<&'a RuleDecl> {
     let Some((name, params)) = mapping(rule) else {
         return vec![];
@@ -32,7 +70,7 @@ fn variants<'a>(grammar: &'a GrammarDecl, rule: &RuleDecl) -> Vec<&'a RuleDecl> 
         return vec![];
     }
     let mut result = Vec::new();
-    for sequence in &rule.body.alternatives {
+    for sequence in &sum_body(rule).alternatives {
         let [element] = sequence.elements.as_slice() else {
             return vec![];
         };

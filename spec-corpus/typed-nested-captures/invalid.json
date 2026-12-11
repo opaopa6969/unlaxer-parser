@@ -179,7 +179,7 @@
     "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @commonField(value) @nestedCaptures @mapping(Root, params=[value]) Root ::= 'a' @value; }",
     "startCP": 56,
     "endCP": 149,
-    "detail": "@commonField on a nested owner with fields is not supported yet (#697)"
+    "detail": "@commonField on a nested owner requires one captured group of mapped rules and no fields"
   },
   {
     "id": "token-stream",

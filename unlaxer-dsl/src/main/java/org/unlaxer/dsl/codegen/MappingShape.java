@@ -9,9 +9,12 @@ import java.util.Set;
 import org.unlaxer.dsl.bootstrap.UBNFAST.ChoiceBody;
 import org.unlaxer.dsl.bootstrap.UBNFAST.EnumAnnotation;
 import org.unlaxer.dsl.bootstrap.UBNFAST.GrammarDecl;
+import org.unlaxer.dsl.bootstrap.UBNFAST.GroupElement;
 import org.unlaxer.dsl.bootstrap.UBNFAST.MappingAnnotation;
+import org.unlaxer.dsl.bootstrap.UBNFAST.RuleBody;
 import org.unlaxer.dsl.bootstrap.UBNFAST.RuleDecl;
 import org.unlaxer.dsl.bootstrap.UBNFAST.RuleRefElement;
+import org.unlaxer.dsl.bootstrap.UBNFAST.SequenceBody;
 import org.unlaxer.dsl.bootstrap.UBNFAST.SkipAnnotation;
 
 /** Shared AST/mapper distinction between concrete zero-field nodes and mapped sums. */
@@ -40,9 +43,26 @@ final class MappingShape {
         return names;
     }
 
+    /** The alternatives of a mapped sum: the rule body, or the one captured group of a nested owner (#697). */
+    static RuleBody sumBody(RuleDecl rule) {
+        var group = NestedCaptures.capturedGroup(rule);
+        if (group == null) return rule.body();
+        RuleBody body = ((GroupElement) group.element()).body();
+        while (NestedCaptures.single(body) instanceof SequenceBody inner && inner.elements().size() == 1
+                && inner.elements().get(0).captureName().isEmpty() && inner.elements().get(0).element() instanceof GroupElement nested)
+            body = nested.body();
+        return body instanceof SequenceBody sequence ? new ChoiceBody(List.of(sequence)) : body;
+    }
+
+    /** {@code @nestedCaptures @mapping(Family) Value ::= ( A | B ) @value;}: the owner publishes the captured node. */
+    static boolean groupedSum(GrammarDecl grammar, RuleDecl rule) {
+        return NestedCaptures.capturedGroup(rule) != null && MapperElementUtil.getMappingAnnotation(rule)
+            .filter(mapping -> !sumVariants(grammar, rule, mapping).isEmpty()).isPresent();
+    }
+
     static List<RuleDecl> sumVariants(GrammarDecl grammar, RuleDecl rule, MappingAnnotation mapping) {
         if (!mapping.paramNames().isEmpty() || mapping.className().contains(".")
-                || !(rule.body() instanceof ChoiceBody choice) || choice.alternatives().isEmpty()) {
+                || !(sumBody(rule) instanceof ChoiceBody choice) || choice.alternatives().isEmpty()) {
             return List.of();
         }
         var variants = new ArrayList<RuleDecl>();

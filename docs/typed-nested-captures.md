@@ -88,13 +88,13 @@ Glyph ::= '😀' | 'a';
 | 循環（再帰）helper を経由する nested capture | 両版で位置付き拒否で確定（`nested capture through recursive helper X is not supported`） |
 | separated list | #646 で対応。[型・値・separator 境界の契約](nested-separated-captures.md)参照 |
 | 同一 mapping 型を共有する複数規則 | #637 で全 recursive shape / nominal leaf / opt-in が一致する場合に対応 |
-| nested family の `@commonField` | #637 で nested field の実 accessor と、field を持たない mapped sum の opt-in を検証。field を持つ nested owner 自身の `@commonField`（grouped sum owner）は両版で位置付き拒否、拡張は #697 |
+| nested family の `@commonField` | #637 で nested field の実 accessor と、field を持たない mapped sum の opt-in を検証。grouped sum owner（group 全体を 1 つ capture する sum）は [#697](nested-shared-fields.md#grouped-sum-owner697) で対応。field を持つ nested owner 自身の `@commonField` は sum ではないので両版で位置付き拒否 |
 | nested 規則の `@typeof` | #660で既存の浅い意味型比較へ接続。[private/forward・空位置・shared/mixed](nested-typeof.md)参照 |
 | nested 規則の `@leftAssoc` / `@rightAssoc` | #695 で対応。反復の各回を外側の List の 1 要素にする。[型と値](associative-projection.md#nested-capture-を所有する結合規則695)参照 |
 | nested 所有規則自身の `@eval`（literal / passthrough / `strategy='manual'` / 未知の kind） | #694 で対応。container 全体を 1 つの値として渡す。[意味](evaluation-strategies.md#nested-capture-owners)参照。`conditional` / `binary_arithmetic` / `variable_ref` は平らな scalar field を読む kind なので両版で位置付き拒否 |
 | nested 所有規則の `@skip` / `@enum` | 公開 mapping / 列挙値と nested field が両立しないため、両版で位置付き拒否で確定 |
 | token-stream と nested の併用 | #696 で対応。4 つの字句 mode で同じ型と境界を使う。[意味](token-stream.md#nested-capture-との併用696)参照 |
-| nested 値を扱う family commonField / preferred snapshot | #626 で直接 mapped family 葉の commonField と preferred を実検証。#583 は完了済みで、残る組合せは #697 と [台帳](parity-ledger.md) へ分離 |
+| nested 値を扱う family commonField / preferred snapshot | #626 で直接 mapped family 葉の commonField と preferred を実検証。grouped sum owner は #697 で対応。確定した拒否境界は [台帳](parity-ledger.md) |
 
 上表の「位置付き拒否」は Java（`NestedCaptures`）・Java host の Rust 生成・native Rust（`nested_captures.rs`）が同じ `E-NESTED-SHAPE` code、同じ規則 CP 範囲、同じ説明文で生成前に拒否し、出力を書かないことを意味する。説明文には追跡 issue 番号を含め、`spec-corpus/typed-nested-captures/invalid.json` の `detail` で 3 経路の一致を検査する。今後の拡張は各子 issue で扱う。
 
