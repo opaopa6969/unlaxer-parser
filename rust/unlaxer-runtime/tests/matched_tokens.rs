@@ -289,7 +289,10 @@ fn matched_tokens_leave_only_the_match() {
         .parse_matched_token("none", str::to_owned)
         .unwrap_err();
     assert_eq!(error.offset, 5);
-    assert!(error.expected.iter().any(|name| name == "matched token none"));
+    assert!(error
+        .expected
+        .iter()
+        .any(|name| name == "matched token none"));
 }
 
 /// An inner frame's tokens come first while it is open and join the outer ones after it.
