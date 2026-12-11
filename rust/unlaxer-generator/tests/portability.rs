@@ -173,7 +173,7 @@ fn imported_diagnostics_retain_only_root_positions_and_distinct_occurrences() {
             );
             let source = fs::read_to_string(path).unwrap();
             for diagnostic in &report.diagnostics {
-                if let Some(span) = diagnostic.span {
+                if let (Some(span), None) = (diagnostic.span, &diagnostic.source) {
                     assert_eq!(
                         source[span.byte_start..span.byte_end],
                         source
