@@ -376,7 +376,8 @@ fn within_query_budget<'a>(expressions: impl IntoIterator<Item = &'a Expr>) -> b
                 | Expr::JavaOptional(child)
                 | Expr::Repeat { child, .. }
                 | Expr::JavaRepeat { child, .. }
-                | Expr::Lookahead { child, .. } => std::slice::from_ref(&**child),
+                | Expr::Lookahead { child, .. }
+                | Expr::JavaNot(child) => std::slice::from_ref(&**child),
                 // `of` answers these without looking at any child. Listed without a wildcard so
                 // that a new variant must decide whether `of` recurses into it.
                 Expr::Lexical(..)
@@ -587,7 +588,7 @@ pub(crate) fn of(expression: &Expr, rules: &[FirstSet], budget: usize) -> FirstS
             set
         }
         // A lookahead consumes nothing, but its child still runs at this position.
-        Expr::Lookahead { child, .. } => {
+        Expr::Lookahead { child, .. } | Expr::JavaNot(child) => {
             if of(child, rules, budget).unknown {
                 FirstSet::UNKNOWN
             } else {
