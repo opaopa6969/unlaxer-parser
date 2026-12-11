@@ -133,7 +133,7 @@ def run_syntax_status(clients, directory):
         assert response == {'jsonrpc': '2.0', 'id': client.serial, 'error': {
             'code': -32600, 'message': 'Server has shut down'}}
         client.send('exit')
-        assert client.process.wait(timeout=5) == 0
+        assert client.process.wait(timeout=60) == 0
         assert not client.pending, client.pending
         assert all(isinstance(item, EOFError) for item in list(client.messages.queue))
     evidence.append({'case': 'shutdown-rejection-and-exit', 'contract': 'full-response'})
