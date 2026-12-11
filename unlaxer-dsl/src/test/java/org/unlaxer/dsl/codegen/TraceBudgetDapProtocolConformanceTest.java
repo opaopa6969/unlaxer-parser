@@ -43,7 +43,7 @@ public class TraceBudgetDapProtocolConformanceTest {
         Assume.assumeTrue("[assumption] trace budget DAP requires -DrustConformance=true", Boolean.getBoolean("rustConformance"));
         Files.deleteIfExists(EVIDENCE);
         cases = JsonParser.parseString(Files.readString(FIXTURE.resolve("cases.json"))).getAsJsonArray();
-        assertEquals(8, cases.size());
+        assertEquals(22, cases.size());
         var grammar = UBNFMapper.parse(Files.readString(FIXTURE.resolve("grammar.ubnf"))).grammars().get(0);
 
         Path classes = compileJava(grammar);
@@ -92,6 +92,7 @@ public class TraceBudgetDapProtocolConformanceTest {
                 try (var context = new ParseContext(StringSource.createRootSource(text(row, "input")))) {
                     var cursors = new IdentityHashMap<Token, String>();
                     TokenTraceConformanceTest.observeLeafCursors(context, cursors);
+                    observeCommittedCursors(context, cursors);
                     var parsed = parser.parse(context);
                     assertEquals(name, row.get("accepted").getAsBoolean(), parsed.isSucceeded());
                     assertEquals(name, row.get("consumed").getAsInt(), context.getConsumedPosition().value());
@@ -102,7 +103,7 @@ public class TraceBudgetDapProtocolConformanceTest {
                     var expected = new ArrayList<String>(); var expectedCursors = new ArrayList<String>();
                     for (var step : row.getAsJsonArray("steps")) {
                         var s = step.getAsJsonArray();
-                        expected.add(s.get(0).getAsString() + ",consumed," + s.get(2) + "," + s.get(3) + ","
+                        expected.add(label(s, false) + ",consumed," + s.get(2) + "," + s.get(3) + ","
                             + TokenTraceConformanceTest.encode(s.get(1).getAsString()));
                         expectedCursors.add(s.get(8).getAsString());
                     }
@@ -113,6 +114,22 @@ public class TraceBudgetDapProtocolConformanceTest {
                 }
             }
         }
+    }
+
+    /** A Choice returns the Parsed of the child it selected, so its own token is seen only where it is committed. */
+    private static void observeCommittedCursors(ParseContext context, Map<Token, String> cursors) {
+        context.addTransactionListener(Name.of("trace-commit"), new org.unlaxer.listener.TransactionListener() {
+            @Override public void setLevel(org.unlaxer.listener.OutputLevel level) {}
+            @Override public void onOpen(ParseContext c) {}
+            @Override public void onBegin(ParseContext c, Parser p) {}
+            @Override public void onCommit(ParseContext c, Parser p, TokenList tokens) {
+                for (Token token : tokens) if (token.filteredChildren.isEmpty()) {
+                    cursors.putIfAbsent(token, c.getConsumedPosition().value() + ":" + c.getMatchedPosition().value());
+                }
+            }
+            @Override public void onRollback(ParseContext c, Parser p, TokenList tokens) {}
+            @Override public void onClose(ParseContext c) {}
+        });
     }
 
     /** Rust's complete trace equals the Java run; no budget changes the syntax result. */
@@ -152,7 +169,7 @@ public class TraceBudgetDapProtocolConformanceTest {
                 var expected = new JsonArray();
                 for (var step : row.getAsJsonArray("steps")) {
                     var s = step.getAsJsonArray(); var leaf = new JsonObject();
-                    leaf.add("label", s.get(0)); leaf.addProperty("kind", "consumed");
+                    leaf.addProperty("label", label(s, true)); leaf.addProperty("kind", "consumed");
                     leaf.add("start", s.get(2)); leaf.add("end", s.get(3)); leaf.add("text", s.get(1)); leaf.add("cursor", s.get(8));
                     expected.add(leaf);
                 }
@@ -220,7 +237,7 @@ public class TraceBudgetDapProtocolConformanceTest {
         var first = wire.oneOf("stopped", "output");
         assertEquals(at + " " + first, "entry", first.getAsJsonObject("body").has("reason") ? text(first.getAsJsonObject("body"), "reason") : null);
         for (int i = 0; i < steps.size(); i++) {
-            var expected = steps.get(i).getAsJsonArray(); String label = expected.get(0).getAsString();
+            var expected = steps.get(i).getAsJsonArray(); String label = label(expected, !at.startsWith("java "));
             var frame = wire.request("stackTrace", Map.of("threadId", 1)).getAsJsonArray("stackFrames").get(0).getAsJsonObject();
             assertEquals(at, label + " (" + (i + 1) + "/" + steps.size() + ")", text(frame, "name"));
             assertEquals(at, program.toString(), text(frame.getAsJsonObject("source"), "path"));
@@ -253,6 +270,12 @@ public class TraceBudgetDapProtocolConformanceTest {
             out.put(text(item.getAsJsonObject(), "name"), item.getAsJsonObject());
         }
         return out;
+    }
+
+    /** {@code Java|Rust} where Java names a generated class; Rust names the base class (#1135). */
+    private static String label(JsonArray step, boolean rust) {
+        var names = step.get(0).getAsString().split("\\|");
+        return names[rust ? names.length - 1 : 0];
     }
 
     /** n-1/n/n+1 around what the case requires; retained totals below that are conservative Limits. */

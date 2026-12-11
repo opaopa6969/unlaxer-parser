@@ -48,6 +48,14 @@ class VirtualParser extends BothParser {
         return super.parse(context, TokenKind.virtualTokenConsumed, invert);
     }
 }
+/** One virtual leaf, also where the grammar skips whitespace. */
+class MarkParser extends WordParser {
+    private static final long serialVersionUID = 1L;
+    public MarkParser() { super("😀"); }
+    @Override public Parsed parse(ParseContext context, TokenKind kind, boolean invert) {
+        return super.parse(context, TokenKind.virtualTokenConsumed, invert);
+    }
+}
 /** Java has no declaration: its real leaves are the same as BothParser's. */
 class UndeclaredParser extends BothParser {
     private static final long serialVersionUID = 1L;

@@ -580,4 +580,54 @@ mod tests {
             Ok(vec!["LiteralParser", "WordParser"])
         );
     }
+
+    /// #1135: a Java collector that kept no child is a leaf; only an editor trace skips terminals,
+    /// so there the collector of a skipped terminal is not one.
+    #[test]
+    fn emptied_collectors_are_leaves_unless_the_editor_trace_skipped_their_terminals() {
+        let lookahead = Expr::JavaLookahead {
+            pattern: "a",
+            positive: true,
+        };
+        let trace = |expression, options| {
+            let rules = vec![crate::Rule {
+                name: "Root",
+                expression: Expr::Sequence(vec![expression, Expr::Literal("a")]),
+            }];
+            let tree = crate::parse_with_options(&rules, 0, false, "a", options).unwrap();
+            let leaves = tree.token_trace().unwrap().unwrap();
+            leaves
+                .iter()
+                .map(|leaf| (leaf.label, leaf.span().start, leaf.span().end))
+                .collect::<Vec<_>>()
+        };
+        let complete = ParseOptions::default().with_token_trace(Limits::default());
+        let editor = ParseOptions::default().with_editor_token_trace(Limits::default());
+        let word = ("WordParser", 0, 1);
+        for (expression, label) in [
+            (lookahead.clone().optional_java(), "Optional"),
+            (lookahead.clone().repeat_java(0, None), "ZeroOrMore"),
+            (lookahead.clone().repeat_java(1, None), "OneOrMore"),
+            (lookahead.clone().repeat_java(1, Some(2)), "Repeat"),
+            // The absent body keeps its leaf, with the Java class of its bounds.
+            (Expr::Literal("b").repeat_java(0, Some(2)), "Repeat"),
+            (Expr::Literal("b").repeat_java(0, None), "ZeroOrMore"),
+            // The innermost collector is the leaf.
+            (
+                Expr::Sequence(vec![lookahead.clone()]).optional_java(),
+                "Chain",
+            ),
+        ] {
+            assert_eq!(trace(expression, complete), vec![(label, 0, 0), word]);
+        }
+        // No collector of its own: the sequence already has another leaf.
+        assert_eq!(trace(lookahead.clone(), complete), vec![word]);
+        assert_eq!(
+            trace(
+                Expr::Sequence(vec![Expr::JavaEmpty]).optional_java(),
+                editor
+            ),
+            vec![word]
+        );
+    }
 }

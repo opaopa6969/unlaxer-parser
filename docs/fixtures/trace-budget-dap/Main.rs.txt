@@ -28,6 +28,11 @@ fn virtual_only(context: &mut ParseContext<'_>) -> ParseResult {
     context.declare_complete_token_trace();
     context.parse_with_token_mode(&pair(), TokenKind::VirtualConsumed, false)
 }
+/// One virtual leaf, also where the grammar skips whitespace.
+fn mark(context: &mut ParseContext<'_>) -> ParseResult {
+    context.declare_complete_token_trace();
+    context.parse_with_token_mode(&Expr::Literal("😀"), TokenKind::VirtualConsumed, false)
+}
 /// No declaration: the trace is Unsupported, never an invented or partial one.
 fn undeclared(context: &mut ParseContext<'_>) -> ParseResult {
     context.parse(&pair())
