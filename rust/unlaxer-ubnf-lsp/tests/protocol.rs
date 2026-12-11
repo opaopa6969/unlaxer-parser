@@ -11,7 +11,7 @@ fn authored_root_failure_json_and_consumed_prefix_hover() {
         .as_array()
         .unwrap()
         .iter()
-        .chain(fixture["hoverOnly"].as_array().unwrap())
+        .chain(fixture["statusFailures"].as_array().unwrap())
     {
         let mut server = Server::default();
         request(&mut server, "initialize", json!({"capabilities": {}}));

@@ -9,7 +9,7 @@ use unlaxer_ubnf::ast::{
 pub(crate) fn rust_name(name: &str) -> String {
     name.replace('.', "__")
 }
-fn mapping(rule: &RuleDecl) -> Option<(&str, &[String])> {
+pub(crate) fn mapping(rule: &RuleDecl) -> Option<(&str, &[String])> {
     if rule
         .annotations
         .iter()
@@ -96,6 +96,10 @@ fn collect(
     Ok(())
 }
 pub(crate) fn families(grammar: &GrammarDecl) -> Result<Vec<Family>, String> {
+    families_for(grammar, false)
+}
+/// The Java target compares Java types alone; Rust also compares nested representations (#832).
+pub(crate) fn families_for(grammar: &GrammarDecl, java: bool) -> Result<Vec<Family>, String> {
     let mut result = Vec::new();
     // Shared by every source type check of this grammar: the recursive analysis
     // is solved lazily once, and contributors keep declaration order.
@@ -231,7 +235,8 @@ pub(crate) fn families(grammar: &GrammarDecl) -> Result<Vec<Family>, String> {
                 }
                 // Source types are compared before eval/enum/ordinary lowering.
                 // Waiting for emit(ir) loses this error when lowering also fails.
-                let actual = source_contract(grammar, leaf, rules, field, &recursive, has_enum)?;
+                let actual =
+                    source_contract(grammar, leaf, rules, field, &recursive, has_enum, java)?;
                 if contract
                     .as_ref()
                     .is_some_and(|previous| previous != &actual)
@@ -255,13 +260,14 @@ pub(crate) fn families(grammar: &GrammarDecl) -> Result<Vec<Family>, String> {
 }
 
 /// `rules` are the non-skipped contributors of `mapped`, in declaration order.
-fn source_contract(
+pub(crate) fn source_contract(
     grammar: &GrammarDecl,
     mapped: &str,
     rules: &[&RuleDecl],
     field: &str,
     recursive: &crate::preferred_plan::RecursiveShapes<'_>,
     has_enum: bool,
+    java: bool,
 ) -> Result<(String, unlaxer_codegen::Cardinality), String> {
     let mut contract = None;
     let mut params = None;
@@ -310,7 +316,9 @@ fn source_contract(
         if nominal == "String" && semantic {
             nominal = "Object".into();
         }
-        if crate::nested_captures::enabled(rule) {
+        if java && crate::nested_captures::enabled(rule) {
+            (nominal, cardinality) = nested_java_type(grammar, sites[0])?;
+        } else if crate::nested_captures::enabled(rule) {
             // Nested inference normalizes containers and transparent groups. Its
             // leaf kind (including numeric/enum) and mapped nominal are the Java
             // contract; the ordinary source spelling is not part of that type.
@@ -336,6 +344,43 @@ fn source_contract(
     contract.ok_or_else(|| invalid(mapped, "missing variant"))
 }
 
+/// A nested field in the spelling of an ordinary one: its outer container and the type inside.
+fn nested_java_type(
+    grammar: &GrammarDecl,
+    site: &AtomicElement,
+) -> Result<(String, unlaxer_codegen::Cardinality), String> {
+    use unlaxer_codegen::Cardinality;
+    let (leaf, containers) = match crate::nested_captures::shape(grammar, site, 0)? {
+        Kind::Nested { leaf, containers } => (*leaf, containers),
+        leaf => (leaf, Vec::new()),
+    };
+    let mut nominal = match crate::nested_captures::nominal_leaf(grammar, site) {
+        Some(class) => format!("node:{class}"),
+        None => match leaf {
+            Kind::Text => "String".into(),
+            // A nested scalar number is boxed; inside a container an ordinary one is too.
+            Kind::Integer if containers.is_empty() => "Integer".into(),
+            Kind::Integer => "int".into(),
+            Kind::Enum(name) => format!("enum:{name}"),
+            other => format!("{other:?}"),
+        },
+    };
+    let mut cardinality = Cardinality::One;
+    for (depth, container) in containers.iter().enumerate().rev() {
+        if depth == 0 {
+            cardinality = *container;
+        } else {
+            let name = if *container == Cardinality::Optional {
+                "Optional"
+            } else {
+                "List"
+            };
+            nominal = format!("{name}<{nominal}>");
+        }
+    }
+    Ok((nominal, cardinality))
+}
+
 fn source_children<'a>(atom: &'a AtomicElement, out: &mut Vec<&'a unlaxer_ubnf::AnnotatedElement>) {
     match &atom.kind {
         ElementKind::OwnedCapture { body, .. }
@@ -355,7 +400,7 @@ fn source_children<'a>(atom: &'a AtomicElement, out: &mut Vec<&'a unlaxer_ubnf::
     }
 }
 
-fn source_nominal(
+pub(crate) fn source_nominal(
     grammar: &GrammarDecl,
     atom: &AtomicElement,
     has_enum: bool,
@@ -438,7 +483,7 @@ fn text_site_nominal(grammar: &GrammarDecl, atom: &AtomicElement) -> String {
 // EnumSchema.valueType: sequences discard raw text, choices retain it. An
 // active recursive alias is an unresolved value, joined with its productive
 // alternatives rather than prematurely assuming text.
-fn source_value_type(
+pub(crate) fn source_value_type(
     grammar: &GrammarDecl,
     atom: &AtomicElement,
     seen: &mut HashSet<String>,

@@ -55,6 +55,30 @@ equals `true` ignoring case. Strings are not trimmed by truthiness. Capture
 mapping has its existing trimming rules before evaluation. The shared fixture
 uses the same predicate in Rust; the application owns its chosen result type.
 
+## Nested capture owners
+
+An `@nestedCaptures` rule may carry `literal`, `passthrough`, `manual`, or an
+unknown kind (#694). The container tree is one value:
+
+| Nested `value` | `literal` | `passthrough` |
+|---|---|---|
+| scalar text, `i32`, or enum | convert the value | convert the value |
+| scalar mapped node | convert the node, without evaluating it | evaluate the node |
+| scalar mixed choice | convert the alternative | evaluate a mapped-node alternative; otherwise convert |
+| any Optional/List, including one inside a mixed alternative | convert the whole container | convert the whole container |
+
+A container is never flattened, unwrapped, or evaluated element by element, so an
+empty Optional, an empty List, and `Some(List())` remain distinguishable and one
+owner makes exactly one conversion call. The application chooses how to evaluate
+the nodes inside it. Java passes the generated field value (`Optional`, `List`,
+or the mixed sum `AST.NestedValue`) to `convertValue(Object)`; Rust passes the
+same tree as `EvalValue::Optional` / `EvalValue::Many`, with mixed alternatives
+converted to the corresponding `EvalValue` variant. `manual` and unknown kinds
+require the handwritten method, which receives the nested field types unchanged.
+
+`conditional`, `binary_arithmetic`, and `variable_ref` read fixed flat fields.
+All three hosts reject them on a nested owner with `E-NESTED-SHAPE` at the rule.
+
 ## Failure and order
 
 Java callback exceptions propagate immediately. Rust conditional/binary

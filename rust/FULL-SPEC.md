@@ -48,7 +48,7 @@ Java 公開 parser の宣言単位の棚卸しは [全API対応表](../docs/java
 | preferred AST snapshot | Java既存選択とRust source由来candidate APIを統一（#567）。名前・Java wrapper depth・CP開始位置・preorder tieを比較し原文とASTを保持 | [契約](../docs/preferred-ast-snapshots.md)。20文法25入力、実compile/eval・両host全生成物一致・保持/並行mapping・不正CST/資源上限・typeof差のfingerprint拒否。family/assoc候補は#592/#593で対応。nested containerも[対応形](../docs/typed-nested-captures.md)のpreferred snapshotを検証し、両版で拒否する組み合わせは#693〜#697 |
 | mapping-time typeof | Java/Rust両hostで`@typeof`の値型制約を実装（#542）。private/forward capture、複数制約、enum/family/scalar/container、mapped sumを対応 | [契約・IR移行](../docs/typeof-constraints.md)。32文法100入力×6設定、5負例、全Rust生成物一致、値・失敗stage・CP位置を比較。[nested typeof](../docs/nested-typeof.md)（#660）は23文法51入力×6設定×3consumerでprivate/shared/mixed/separated・保持snapshotを比較。学習用独立interpreterは明示拒否 |
 | UBNF source snapshot | Java `parseWithSource` / Rust `parse_with_source`。同じparseのowned AST・元入力・code-point位置、capture/typeofの範囲を保持（#318） | [契約と検証](../docs/ubnf-source-snapshot.md)。LF/CRLFの共通corpusで全ノードの位置・元textを比較。import展開後の複数ファイル由来は未対応 |
-| 移植可能性チェック | 両hostの `check --target rust` と位置付きJSON（#157）。未対応機能の全出現inventory、対応範囲内は構造検証 | [契約と検証](../docs/portability-check.md)。共通corpus/実P4/注入負例で結果・位置・exit一致、無書込み・外部class非実行。構造検証はfail-first、target Javaや完全移植の保証とは区別 |
+| 移植可能性チェック | 両hostの `check --target rust`（#157）・`check --target java`（#1068）と位置付きJSON。未対応機能の全出現inventory、対応範囲内は構造検証 | [契約と検証](../docs/portability-check.md)。共通corpus/実P4/注入負例で結果・位置・exit一致、無書込み・外部class非実行。構造検証はfail-first、target Javaや完全移植の保証とは区別 |
 | 公開ParseContext・custom parser | runtimeと生成入口を実装。生成grammarは`OnceLock<SharedGrammar>`で1回構築し、並行parseでは不変graphだけを共有（#185）。Java の名前参照・factory 構築は構築時の`RuleNames`で rule ID へ解決し、Java 6経路/Rust 5経路の共通corpusで固定（#845） | 共有入力・Unicode位置・typed状態・CST/captureのrollback、先読み、生成parser混在を継続検証。tinyexpressionでsetup/探索を分離して再測定 |
 | literal・参照・sequence・ordered choice・group | 生成済み | optional経由の再帰等も検証し、非消費ループを拒否 |
 | 空literal `''` | 通常grammarはJava `WordParser("")`（常に失敗）、tokenStream/lexicalContextはJava `Lexing.LiteralParser("")`（幅0成功）として両host生成（#713）。手書き`Expr::literal("")`のPEG成功は維持 | [契約](../docs/empty-literal.md)。19文法80入力でprefix両cursor・Classic4mode・診断6設定・rule stack（失敗時・入力残り）・AST/CST・rollback・非BMP/EOF・反復停止・COMMIT/LABEL/CATCH・@autoCommitとの組み合わせを、Java生成とJava/native両hostのRustを別compile/runして比較。`P-EMPTY-LITERAL`は廃止。非空literalのtokenStream Classic反転差は範囲外 |
@@ -102,13 +102,13 @@ Java 公開 parser の宣言単位の棚卸しは [全API対応表](../docs/java
 | scopeTree/declares/スコープ参照 | 両frontendから生成、Java capture-site選択も修正（#176）。mode/description metadata保持、CP位置、nested/repeated captureとrollbackを比較 | 両modeは解析時stack。評価時dynamic環境やclosure、LSP/DAP利用は未対応 |
 | skip | Java の存在しない AST 型参照を修正し、両hostの Rust 生成に AST subtree 投影境界を実装（#323） | [契約・移行・共通corpus](../docs/skip-ast-projection.md)。構文・capture・scope/rollback は保持し、明示captureはtext。rootのsyntax成功とASTなしのmapping失敗を区別 |
 | catalog/doc/simple等 | `@catalog` は両frontendから静的 `CatalogSpec` を生成（#180）。`@doc` も両Rust emitterが順序付き `RULE_DOCS` を保持。parser/AST/evaluatorには作用しない。Simple annotation（`@nestedCaptures`・`@autoCommit` 以外）はJavaと同じく両生成経路で受理して名前を使わず、`W-ANNOTATION-IGNORED` を同じcode・spanで報告（#715）。`@autoCommit` の解析はその rule を opaque として外す | [metadata契約](../docs/catalog-metadata.md)。catalog は #1058 の共通 stdio fixture で context/capture による自動選択を検証。残る annotation の Java 実動作は別途検証。Simple annotationは[共通corpus](../docs/simple-annotations.md)16文法で警告・生成物・CLIのstrictを3経路比較。一般のtyped/provider query対応とは区別 |
-| recovery | Java/Rust runtimeと両hostの`@recovery(sync/auto/skip)`生成、CP span/message付きCST marker（#331） | [契約・共通corpus・再現手順](../docs/error-recovery.md)。18文法43入力×6設定で回復情報、両cursor、rollback、正常ASTと回復時mapping拒否を比較。部分/error AST型と汎用伝播は未対応 |
+| recovery | Java/Rust runtimeと両hostの`@recovery(sync/auto/skip)`生成、CP span/message付きCST marker（#331） | [契約・共通corpus・再現手順](../docs/error-recovery.md)。18文法43入力×6設定で回復情報、両cursor、rollback、正常ASTと回復時mapping拒否を比較。部分/error ASTは`map_recovered`で明示的に得る（#1060、5文法24入力×6設定） |
 | incremental cache | 両版に上限付きsnapshot/chunk cacheと生成LSP無効化（#546）。未監査Exprは自動cache対象外（#613） | [契約](../docs/incremental-cache.md)。27編集/revision・21 LSP操作・11chunk分割で全再解析・位置・診断・回復・状態を比較。編集後は全文解析。部分CST再配置/接合は両版未実装 |
 | SafeFailures memoの保持窓 | Javaの保持窓に対応するRustのbucket解放と、両言語の遠距離backtrack後の再保存を実装（#290） | 共通6入力で受理・consumed/farthest位置を照合、各言語で窓OFF/ONの診断・hit数一致、32,000 CP人工負荷の追加heap peak約95.5%削減。任意文法のhit不変・時間計算量保証・stateful memo parityの完了は含まない |
 | memo key・resource・Classic mode | matched reset policy、rollback可能なstate version、grammar owner、純Classic modeと深さ制限を再利用に反映（#621/#629/#632/#634） | [reset policy](../docs/memo-reset-policy.md)、[stateful failure](../docs/stateful-failure-memo.md)、[Classic memo](../docs/classic-memo.md)。同入力のOFF/ON、実hit、失敗後状態、生成consumerを比較。既定OFF、任意custom/stateful成功を無条件cacheしない |
 | pure success memo | Rustにowned snapshotの安全な成功再利用を追加し、Javaのコピー隔離と比較（#624） | [契約](../docs/pure-success-memo.md)。状態rollback・生成consumer・diagnostic hint・Classic cursorを検証。保持件数/単体/合計chargeとJavaのコピー前判定・非再帰copyは [成功memo予算](../docs/success-memo-budget.md)（#652）。共通600構成/言語で検証、共有外部graphやRSS全体の上限ではない |
 | bounded failure memo | Java/Rustとも件数・単体/合計payloadの予算を設け、満杯時は通常解析へ戻る（#644） | [契約](../docs/failure-memo-budget.md)。600構成/言語で診断・実hit・状態epoch・Unicode・保持窓を検証。構造的chargeでありプロセスRSS上限ではない。成功memoの予算は [別契約](../docs/success-memo-budget.md)（#652）、実Tiny性能は#197。有限failure予算の飽和と再探索を[#663の対照profile](../benchmarks/tiny-classic/profiles/README.md)で再現し、#670で有限合計既定を両版32 MiBへ揃えた。欠省・不正値等25設定/言語と実Tiny全13入力×3consumer×3phaseを新既定で検証したが、最終性能deadlineの合格を意味しない。検証harnessは[#657の契約](../benchmarks/tiny-classic/README.md) |
-| UBNF authoring LSP | JVM 不要 `ubnf-language-server` と VSIX の Rust 明示選択。Java 既定を維持 | [固定 capability/request 表・共通実stdio 127＋39＋62件](../docs/ubnf-authoring-lsp.md)。起動/Full sync、completion/hover、生成警告、validator76文法、AST definition/references・rename・outline/folding・linked editing、readonly package source の元位置・hash・失敗/cache境界、initialize/configure・profile metadata・session（#895）。FQN quick fix、signatureHelp、semanticTokens/full を共通実 stdio 10ケースと両 backend の packaged VSIX で検証（#901）。grammarヘッダーの最遠失敗と全dataは#1024の段階実装（既存syntax/module suiteは114件中全JSON105件・hoverのみ9件）。本文診断#1048/import先本文#1049/hover一般化#1050と、残る validator #893、syntax/module #894、入力域/platform #902（親 #885/#886/#864）。一般生成 LSP の成功で完了としない |
+| UBNF authoring LSP | JVM 不要 `ubnf-language-server` と VSIX の Rust 明示選択。Java 既定を維持 | [固定 capability/request 表・共通実stdio 127＋39＋62件](../docs/ubnf-authoring-lsp.md)。起動/Full sync、completion/hover、生成警告、validator76文法、AST definition/references・rename・outline/folding・linked editing、readonly package source の元位置・hash・失敗/cache境界、initialize/configure・profile metadata・session（#895）。FQN quick fix、signatureHelp、semanticTokens/full を共通実 stdio 10ケースと両 backend の packaged VSIX で検証（#901）。grammarヘッダーの最遠失敗と全dataは#1024の段階実装（既存syntax/module suiteは205件すべて全JSON）。本文診断#1048・import先本文#1049は接続済み（syntax-status全187件）。hover一般化#1050も接続済み（全204件）。#894 で全205件が全JSONになった。残る validator #893、syntax/module #894、入力域/platform #902（親 #885/#886/#864）。一般生成 LSP の成功で完了としない |
 | LSP/DAP | Classic Rust stdio LSP と両host opt-in `--lsp` 生成を実装（#451）。full sync、profile、syntax diagnostics、keyword/typed/provider completion、provider hover/definition、full semantic-token provider（#535、3.3.0公開後）。[契約と共通 oracle](../docs/classic-rust-lsp.md) | Java/Rust生成serverの実framed通信18位置fixture、実provider6fixture、stale/invalid/update/closeを検証。semantic tokens は独立30-case corpusと両言語各7modeで検証。文法からの自動色付けと full / delta / range を両版の実stdioで対応（#1063、3.3.0公開後、共通の色付け15件・編集手順7つ＋乱択80回）。独自の色付けは legend/provider hook で置き換える。生成 stdio の要求単位の協調キャンセルは両版で対応（#1057、3.3.0公開後）。実行中・開始前・完了競合・終了cleanupを共通fixtureで検証。範囲つき didChange と登録済み provider の rename/formatting/codeAction を両版の実stdioで対応（#1061、3.3.0公開後、共通65件＋乱択120件）。下流Java VSIX起動はRust protocolの証拠にしない。DAPのAST/token inspectionは次行、明示 live evaluator は末尾の #1064 契約を参照 |
 | LSP初期化・再設定 | 両生成serverでinitialize前のrequest/通知、重複initialize、通知methodへのrequestを実行前に拒否（#549）。再設定は明示`unlaxer/configure` | [契約・移行と59-step実通信oracle](../docs/classic-lsp-lifecycle.md)。callback回数・文書/version保持・失敗設定復元・shutdown/exitを比較。通常clientへの動的能力登録は行わない |
 | VS Code起動・停止 | TinyCalcと生成拡張でJava/Rustのstdio実行ファイルを明示選択（#548、3.3.0公開後）。Java既定を維持し、standalone Java LSP mainと配布依存も修正 | [利用法と実VSIX試験](../docs/rust-vscode-launch.md)。Linux x86_64 / VS Code 1.96.4で両backendのLSP/DAP・設定不正・異常終了/再起動・子process終了を検証。全OS配布やlive evaluator制御の保証ではない |
@@ -215,9 +215,9 @@ Classicのparser生成は`Expr`combinator定義を生成し、共通runtimeで�
 
 ### UBNF authoring syntax / module の限定対応 (#894)
 
-Java固定参照 `d8af6d9be6ad45cdad5eddf0a040cd5ce80d0602` の診断生成を[欄別に棚卸し](../docs/ubnf-authoring-lsp.md#syntax-failure-の固定棚卸し894)した。nativeは失敗時だけ完了grammar prefixを再認識し、fallback hoverにUTF-16の消費長を返す。根のkeyword失敗はdataを含む全JSON、moduleのURI/最終link失敗は全文・先頭range・集約を揃える。共通114ケース中105は全JSON、9はhoverのみ（#1024のヘッダー29件を含む）。`incomplete-annotation`のhost別hover期待値を共通へ移した。
+Java固定参照 `d8af6d9be6ad45cdad5eddf0a040cd5ce80d0602` の診断生成を[欄別に棚卸し](../docs/ubnf-authoring-lsp.md#syntax-failure-の固定棚卸し894)した。nativeは失敗時だけ完了grammar prefixを再認識し、fallback hoverにUTF-16の消費長を返す。根のkeyword失敗はdataを含む全JSON、moduleのURI/最終link失敗は全文・先頭range・集約を揃える。共通205ケースはすべて全JSON（#1024・#1048・#1049・#1050の追加分を含む）。`incomplete-annotation`のhost別hover期待値を共通へ移した。
 
-通常frontend/Java製品/validator意味解析/公開3.3.0は変更しない。安全なresolverのlock/hash/依存/境界とlocal buffer overlayを維持する。深い構文失敗の最遠位置・期待集合・deepest/stack/data/relatedInformation、import先parse本文、mapper値エラー・parameterized stateを含む厳密なsyntax認識は#1024で継続する。URI全域/platformは#902、DTO型変換は#1005のまま。#894と親issueは未完了。
+通常frontend/Java製品/validator意味解析/公開3.3.0は変更しない。安全なresolverのlock/hash/依存/境界とlocal buffer overlayを維持する。深い構文失敗の全data、import先parse本文、mapper値エラー・parameterized stateは#1048/#1049/#1050で接続した。URI全域/platformは#902、DTO型変換は#1005で扱う。
 
 ### UBNF authoring JSON-RPC (#994)
 
@@ -261,8 +261,8 @@ triviaの失敗を記録し、深さ2の候補展開とinnermost terminal、同�
 29件はEOF・不正identifier/brace・keyword prefix・連続identifier・非ASCII末尾・コメント（CR単独終端を含む）・各改行・非BMP・
 複数grammarを含む。候補が20件を超える場合とinnermost terminalはrecognizerの独立unit testでも検査する。
 本文またはヘッダー内の改行なしコメントへ達したら未対応を返し、元のnative診断を保持する。
-本文の全provenanceは #1048、import先parse本文は #1049、hover構文認識の一般化は #1050。
-これらを完了扱いせず、#1024/#894と親issueは開いたままにする。
+本文の全provenanceは #1048、import先parse本文は #1049、hover構文認識の一般化は #1050（いずれも後述の節で接続済み。`failure/header.rs` は削除した）。
+#1024 の完了条件と根拠は [対応表](../docs/ubnf-authoring-lsp.md#syntax-failure-provenance-の完了条件1024) にまとめる。
 
 #1031: ClientCapabilities enum 全21欄（整数10・文字列11）の18入力と全6キー順を既存 jsonrpc
 suite 4104件で検証する。sources JAR 宣言と欄の Javadoc link から20 enum domain の reader/定数を
@@ -294,5 +294,23 @@ parameterized宣言は認識するが、基底LSPと同様にmapper用の事前�
 本文39ケースを既存の実stdio suiteへ追加し、全153ケースで診断の全JSONを比較する
 （既存のhover-only 9ケースは診断全体の証拠に数えない）。
 深さ1024の打切りは未完了のprovenanceを返さず、2 MiB stackでabortしないことを検査する。
-Java資源失敗時の文書状態・mapper値失敗時の成功状態は #1050、import先本文は #1049、
+Java資源失敗時の文書状態・mapper値失敗時の成功状態は #1050、import先本文は #1049（次の2節）、
 残るmodule/URIと親の監査は #894/#1024/#885/#886/#864 で継続する。
+
+### UBNF authoring の import 先の失敗本文（#1049）
+
+import 先を読む resolver（reader・lock・hash・依存・境界）はそのままで、本文の parse だけを差し替えられる
+`modules::resolve_ast` を追加し、editor は Java と同じく AST を link する。parse が失敗したときは、#1048 の
+graph replay を mapper の状態（`PARAMETERIZED_SYNTAX`）で動かして root の成否と消費長を求め、
+Java `UBNFMapper` の文面へ写す。値の失敗は syntax の成功後にだけ報告し、native だけの AST 上限は
+Java の受理に合わせる。Java の keyword は語の境界を要求しないため、綴りから可能性があるときだけ
+recognizer を先に動かし、受理なら原文の位置を保って識別子を区切り、拒否なら Java の文面を返す。
+共通34件を既存 syntax-status suite に追加した（全187件）。
+
+### UBNF authoring の hover と編集権限の構文認識（#1050）
+
+Java の editor は同じ文書を独立に2回 parse する。構文診断と fallback hover は base LSP の parse、
+AST を使う検証・索引・rename は `UBNFMapper` の parse が決める。native も `failure::document` で2つに分け、
+片方の成否をもう片方へ移さない。mapper の値の失敗は Java と同じく診断を出さず、hover は `Valid UBNF`、rename は拒否。
+複数引数の parameterized 呼出しは base だけが失敗する。1024 frame を超える文書は保存も publish もしない。
+共通17件を syntax-status suite に追加した（全204件）。

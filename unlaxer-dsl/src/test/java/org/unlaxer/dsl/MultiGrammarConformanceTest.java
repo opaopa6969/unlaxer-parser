@@ -145,6 +145,89 @@ public class MultiGrammarConformanceTest {
         Files.write(Path.of("target/multiple-grammars-rejections.tsv"), evidence);
     }
 
+    /** #931: validate every grammar before lowering the first, on both Rust hosts. */
+    @Test public void validatorErrorsOfAnyGrammarPrecedeLoweringErrors() throws Exception {
+        Path binary = binary();
+        var corpus = JsonParser.parseString(Files.readString(
+            repo.resolve("spec-corpus/multiple-grammars/diagnostic-order.json"))).getAsJsonObject();
+        var parts = corpus.getAsJsonObject("parts");
+        var cases = corpus.getAsJsonArray("cases");
+        assertEquals(58, cases.size());
+        var evidence = new ArrayList<>(List.of("grammars\tending\tfirst"));
+        for (var element : cases) {
+            var fixture = element.getAsJsonObject();
+            for (String newline : List.of("\n", "\r\n")) {
+                var source = new StringBuilder("// 😀" + newline);
+                var prefixes = new ArrayList<String>();
+                var inventory = new JsonArray();
+                var structure = new JsonArray();
+                var names = fixture.getAsJsonArray("grammars");
+                for (int index = 0; index < names.size(); index++) {
+                    var part = parts.getAsJsonObject(names.get(index).getAsString());
+                    char letter = (char) ('A' + index);
+                    String grammar = ("grammar " + letter + " {\n" + part.get("body").getAsString() + "\n}").replace("\n", newline);
+                    int start = source.codePointCount(0, source.length());
+                    if (part.has("check")) for (var row : part.getAsJsonArray("check")) {
+                        var check = row.getAsJsonArray();
+                        String code = check.get(0).getAsString(), text = check.get(2).getAsString().replace("\n", newline);
+                        int at = start + grammar.codePointCount(0, grammar.indexOf(text));
+                        // Schema rejections belong to the structural pass, not the inventory.
+                        (List.of("P-COMMONFIELD", "P-NESTED-SHAPE").contains(code) ? structure : inventory)
+                            .add(diagnostic(code, check.get(1).getAsString(), at, at + text.codePointCount(0, text.length())));
+                    } else if (!part.get("phase").isJsonNull()) {
+                        structure.add(diagnostic("P-STRUCTURE", "Rust structural constraints",
+                            start, start + grammar.codePointCount(0, grammar.length())));
+                    }
+                    prefixes.add("grammar " + letter + " [" + start + "," + (start + grammar.codePointCount(0, grammar.length())) + "): ");
+                    source.append(grammar).append(newline);
+                }
+                Path directory = temporary.newFolder().toPath();
+                Path input = Files.writeString(directory.resolve("input.ubnf"), source);
+                var expected = new JsonObject();
+                expected.addProperty("schemaVersion", 1);
+                expected.addProperty("target", "rust");
+                expected.addProperty("portable", false);
+                expected.addProperty("structure", inventory.isEmpty() ? "failed" : "blocked");
+                expected.add("diagnostics", inventory.isEmpty() ? structure : inventory);
+                int first = fixture.get("first").getAsInt();
+                var part = parts.getAsJsonObject(names.get(first).getAsString());
+                for (Path host : Arrays.asList(null, binary)) {
+                    String[] arguments = {"check", "--target", "rust", "--grammar", input.toString()};
+                    Run check = host == null ? javaRun(arguments) : nativeRun(host, arguments);
+                    assertEquals(fixture + check.text(), 3, check.code());
+                    assertEquals(fixture.toString(), expected, JsonParser.parseString(check.text()));
+                    Path output = directory.resolve("out");
+                    Run result = generate(host, input, output, false, false);
+                    assertEquals(fixture + result.text(), 3, result.code());
+                    assertFalse(fixture.toString(), Files.exists(output));
+                    if (host != null) {
+                        assertTrue(fixture + result.text(), result.text().startsWith(prefixes.get(first) + part.get("native").getAsString()));
+                    } else if (part.get("phase").getAsString().equals("validator")) {
+                        String line = result.text().split("\n")[1];
+                        assertTrue(fixture + result.text(), result.text().startsWith(prefixes.get(first)
+                            + "Grammar validation failed:\n - " + part.get("java").getAsString()));
+                        assertTrue(fixture + result.text(), line.contains("[code: " + part.get("javaCode").getAsString() + "]"));
+                    } else {
+                        assertTrue(fixture + result.text(), result.text().startsWith(prefixes.get(first) + part.get("java").getAsString()));
+                    }
+                }
+                evidence.add(names + "\t" + (newline.length() == 2 ? "CRLF" : "LF") + "\t" + first);
+            }
+        }
+        Files.write(Path.of("target/multiple-grammars-diagnostic-order.tsv"), evidence);
+    }
+    private static JsonObject diagnostic(String code, String subject, int start, int end) {
+        var result = new JsonObject();
+        result.addProperty("code", code);
+        result.addProperty("severity", "error");
+        var span = new JsonObject();
+        span.addProperty("start", start);
+        span.addProperty("end", end);
+        result.add("span", span);
+        result.addProperty("subject", subject);
+        return result;
+    }
+
     @Test public void nestedOutputPreflightAndDriftNeverTouchEarlierArtifacts() throws Exception {
         Path binary = binary();
         Path input = input(corpus().getAsJsonArray("valid").get(0).getAsJsonObject(), false);
