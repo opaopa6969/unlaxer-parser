@@ -197,6 +197,7 @@ fn generate_resolved(
     runtime!("pipeline.rs");
     runtime!("lexing.rs");
     runtime!("mapping.rs");
+    runtime!("mapping_recovered.rs");
     runtime!("first.rs");
     runtime!("lexical.rs");
     runtime!("unicode_xid.rs");
