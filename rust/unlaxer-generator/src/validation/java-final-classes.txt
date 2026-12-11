@@ -874,6 +874,7 @@ org.unlaxer.parser.combinator.ChoicePredictor.Quoted
 org.unlaxer.parser.combinator.NameResolutionScope
 org.unlaxer.parser.combinator.NonOrdered.CandidateBoundary
 org.unlaxer.parser.combinator.PegLookahead
+org.unlaxer.parser.combinator.PredicateAnyMatchForParsedParser.Boundary
 org.unlaxer.parser.combinator.RecoveryDiagnostic
 org.unlaxer.parser.combinator.RecoveryDiagnostic.Marker
 org.unlaxer.parser.combinator.SemanticPredicateScope
