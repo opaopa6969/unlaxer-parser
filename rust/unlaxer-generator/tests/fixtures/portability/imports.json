@@ -317,13 +317,21 @@
           {
             "code": "E-TOKEN-STREAM-TOKEN",
             "severity": "error",
-            "span": null,
+            "source": "parts/nested.ubnf",
+            "span": {
+              "start": 57,
+              "end": 84
+            },
             "subject": "ImportedLexical0"
           },
           {
             "code": "E-TOKEN-STREAM-TOKEN",
             "severity": "error",
-            "span": null,
+            "source": "parts/nested.ubnf",
+            "span": {
+              "start": 57,
+              "end": 84
+            },
             "subject": "ImportedLexical1"
           }
         ]
@@ -346,13 +354,21 @@
           {
             "code": "E-TOKEN-STREAM-TOKEN",
             "severity": "error",
-            "span": null,
+            "source": "parts/nested.ubnf",
+            "span": {
+              "start": 57,
+              "end": 84
+            },
             "subject": "ImportedLexical0"
           },
           {
             "code": "E-TOKEN-STREAM-TOKEN",
             "severity": "error",
-            "span": null,
+            "source": "parts/nested.ubnf",
+            "span": {
+              "start": 57,
+              "end": 84
+            },
             "subject": "ImportedLexical1"
           }
         ]

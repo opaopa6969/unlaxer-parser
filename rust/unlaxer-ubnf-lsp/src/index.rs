@@ -151,19 +151,18 @@ impl Index {
                 symbols: Vec::new(),
                 uses: Vec::new(),
             };
+            let exports_rules = exports_rules(grammar);
             for (name, kind, span, exported) in
                 std::iter::once((&grammar.name, "grammar", grammar.span, false))
-                    .chain(
-                        grammar
-                            .tokens
-                            .iter()
-                            .map(|t| (&t.name, "token", t.span, grammar.rules.is_empty())),
-                    )
+                    .chain(grammar.tokens.iter().map(|t| {
+                        let exported = grammar.rules.is_empty() || exports_rules;
+                        (&t.name, "token", t.span, exported)
+                    }))
                     .chain(
                         grammar
                             .rules
                             .iter()
-                            .map(|r| (&r.name, "rule", r.span, false)),
+                            .map(|r| (&r.name, "rule", r.span, exports_rules)),
                     )
             {
                 if let Some(symbol) = symbol(&shared_source, &code, uri, name, kind, span, exported)
@@ -231,11 +230,15 @@ impl Index {
                 result.import(i, uri, source, import, resolver.as_mut(), false);
             }
         }
+        let mut linked_file = None;
         if file.grammars.iter().any(|g| !g.imports.is_empty()) && !result.module_failed() {
             if let (Ok(path), Some(resolver)) = (path, resolver.as_mut()) {
                 // Like Java's editor, link the AST: no root grammar location is added.
-                match modules::resolve_ast(file.clone(), &path, resolver, &parse_module) {
-                    Ok(linked) => file = linked,
+                match modules::resolve_ast(file.clone(), source, &path, resolver, &parse_module) {
+                    Ok(linked) => {
+                        file = linked.ast().clone();
+                        linked_file = Some(linked);
+                    }
                     Err(error) => result.module_failure(source, error),
                 }
             }
@@ -251,10 +254,21 @@ impl Index {
                 result.diagnostics.push(json!({"range":text::range(source,start,end),"severity":2,"code":warning.code,"source":"ubnf-generator","message":warning.line()}));
             }
             for grammar in &file.grammars {
-                for issue in unlaxer_generator::validation::collect(grammar) {
-                    result
-                        .diagnostics
-                        .push(validation_diagnostic(source, &declarations, &issue));
+                for mut issue in unlaxer_generator::validation::collect(grammar) {
+                    // An imported rule has no text here: show the reference that imports it.
+                    let imported = linked_file
+                        .as_ref()
+                        .zip(issue.rule.as_deref())
+                        .and_then(|(linked, rule)| linked.imported_rule(grammar, rule));
+                    if let Some((_, position)) = &imported {
+                        issue.message += &format!(" (imported from {position})");
+                    }
+                    let mut diagnostic = validation_diagnostic(source, &declarations, &issue);
+                    if let Some((rule, _)) = imported {
+                        let span = rule.reference;
+                        diagnostic["range"] = text::range(source, span.byte_start, span.byte_end);
+                    }
+                    result.diagnostics.push(diagnostic);
                 }
             }
         }
@@ -310,7 +324,7 @@ impl Index {
                 grammars: vec![probe],
                 span: import.span,
             };
-            modules::resolve_ast(probe, &path, resolver, &parse_module)?;
+            modules::resolve_ast(probe, source, &path, resolver, &parse_module)?;
             let module = resolver.import_path(&path, modules::import_specifier(&import.path)?)?;
             let text = resolver.read_source(&module)?;
             let identity = resolver.identity(&module)?;
@@ -335,7 +349,9 @@ impl Index {
                 None => module_uri.clone(),
             };
             let parsed = failure::parse_module(text, &module)?;
-            Ok(parsed.ast().grammars[0]
+            let grammar = &parsed.ast().grammars[0];
+            let rules = module_rules(&parsed, grammar, &import.alias, &origin, &module_uri);
+            Ok(grammar
                 .tokens
                 .iter()
                 .map(|t| {
@@ -353,6 +369,7 @@ impl Index {
                     };
                     (format!("{}.{}", import.alias, t.name), symbol)
                 })
+                .chain(rules)
                 .collect())
         })();
         match loaded {
@@ -377,6 +394,54 @@ impl Index {
             .iter()
             .find(|s| s.start <= offset && offset <= s.end)
     }
+}
+/// Symbols of the rules that a rule module exports.
+fn module_rules(
+    parsed: &LosslessSourceSnapshot,
+    grammar: &GrammarDecl,
+    alias: &str,
+    origin: &str,
+    uri: &str,
+) -> Vec<(String, Symbol)> {
+    if grammar.rules.is_empty() {
+        return Vec::new();
+    }
+    // An unpaired surrogate and its substitute are both one code point and one UTF-16 unit.
+    let source = parsed.source().java_utf8_stream();
+    let code = text::mask(&source);
+    let byte = |codepoint: usize| {
+        let mut points = source.char_indices();
+        points.nth(codepoint).map_or(source.len(), |(at, _)| at)
+    };
+    let rules = grammar.rules.iter().filter_map(|rule| {
+        let span = Span {
+            byte_start: byte(rule.span.codepoint_start),
+            byte_end: byte(rule.span.codepoint_end),
+            ..rule.span
+        };
+        let start = declared_at(&code, &rule.name, "rule", span)?;
+        let end = start + rule.name.len();
+        let symbol = Symbol {
+            name: rule.name.clone(),
+            kind: "rule",
+            detail: parsed.slice(rule.span).expect("parser returned rule span"),
+            origin: origin.into(),
+            uri: uri.into(),
+            range: text::Range::new(&source, start, end),
+            start,
+            end,
+            exported: true,
+        };
+        Some((format!("{alias}.{}", rule.name), symbol))
+    });
+    rules.collect()
+}
+/// Other files may refer to these declarations, so this document alone cannot rename them.
+fn exports_rules(grammar: &GrammarDecl) -> bool {
+    grammar.settings.iter().any(|setting| {
+        setting.key == "feature"
+            && matches!(&setting.value, SettingValue::String(value) if value == modules::RULE_MODULES)
+    })
 }
 fn parse_module(source: SourceText, path: &Path) -> Result<UbnfFile, String> {
     failure::parse_module(source, path).map(LosslessSourceSnapshot::into_ast)

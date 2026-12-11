@@ -64,8 +64,8 @@ package のファイル群で解決し、境界外へ抜ける参照を拒否す
 `dependencies` で宣言した ID だけを参照できる。ローカルの推移的 artifact source は、
 その依存を宣言した artifact のディレクトリから解決する。
 
-共有する module の entry は従来どおり declarative token だけを持ち、rule / evaluator /
-host parser code を import できない。自動 skip の対象は non-nullable な lexical program
+共有する module の entry は declarative token を持ち、`@feature: ruleModulesV1` を書いた module は
+rule も export できる（#1065、[境界](ubnf-rule-modules.md)）。evaluator / host parser code は import できない。自動 skip の対象は non-nullable な lexical program
 でなければならない。manifest / lock / artifact は UTF-8 byte 数で各 8 MiB まで
 （ちょうどは受理、1 byte 超過は拒否）。artifact 内 128 ファイル、package graph
 128 package / 64 MiB、依存深さ64。生成時は解決した cache のファイルを仮想 source と
@@ -1369,6 +1369,7 @@ authoring LSP も同じ loader を使うため、import 宣言の range と `imp
 既存の正常 declarative token import の生成 bytes と `--check` は維持する。
 JVM がパスへ変換できない文字・生 bytes、および C ロケールの表示については、
 上記「JVM のファイル名変換制約」（#966 / PR #991）と同じ恒久差とする。
+`@feature: ruleModulesV1` を書いた module だけは rule を export できる（#1065、[rule module](ubnf-rule-modules.md)）。
 native の UTF-8 表示や利用可能なパスの読取りを故意に失敗させない。
 この非 ASCII module パスも C ロケールでは、両 JDK が module の読取り前に
 `Malformed input or input contains unmappable characters: ?? space/part.ubnf`

@@ -116,13 +116,13 @@ public class JavaTargetCheckConformanceTest {
             JsonObject row = element.getAsJsonObject();
             for (String ending : List.of("\n", "\r\n")) {
                 Path directory = temporary.newFolder().toPath();
-                List<int[]> spans = new ArrayList<>();
-                Files.writeString(directory.resolve("main.ubnf"),
-                    unmark(row.get("source").getAsString().replace("\n", ending), spans));
+                Map<String, List<int[]>> sources = new TreeMap<>();
+                Files.writeString(directory.resolve("main.ubnf"), unmark(
+                    row.get("source").getAsString().replace("\n", ending), sources, "main.ubnf"));
                 if (row.has("modules"))
                     for (var module : row.getAsJsonObject("modules").entrySet())
-                        Files.writeString(directory.resolve(module.getKey()),
-                            module.getValue().getAsString().replace("\n", ending));
+                        Files.writeString(directory.resolve(module.getKey()), unmark(
+                            module.getValue().getAsString().replace("\n", ending), sources, module.getKey()));
                 JsonArray diagnostics = new JsonArray();
                 for (JsonElement value : row.getAsJsonArray("diagnostics")) {
                     JsonArray fields = value.getAsJsonArray();
@@ -131,11 +131,14 @@ public class JavaTargetCheckConformanceTest {
                     diagnostic.addProperty("severity", "error");
                     JsonElement span = JsonNull.INSTANCE;
                     if (!fields.get(2).isJsonNull()) {
+                        int[] marked = sources.get(fields.size() > 3 ? fields.get(3).getAsString() : "main.ubnf")
+                            .get(fields.get(2).getAsInt());
                         JsonObject range = new JsonObject();
-                        range.addProperty("start", spans.get(fields.get(2).getAsInt())[0]);
-                        range.addProperty("end", spans.get(fields.get(2).getAsInt())[1]);
+                        range.addProperty("start", marked[0]);
+                        range.addProperty("end", marked[1]);
                         span = range;
                     }
+                    if (fields.size() > 3) diagnostic.add("source", fields.get(3));
                     diagnostic.add("span", span);
                     diagnostic.add("subject", fields.get(1));
                     diagnostics.add(diagnostic);
@@ -154,7 +157,9 @@ public class JavaTargetCheckConformanceTest {
     }
 
     /** Removes the {@code ⟦ ⟧} marks and records the marked code point ranges in opening order. */
-    private static String unmark(String source, List<int[]> spans) {
+    private static String unmark(String source, Map<String, List<int[]>> sources, String name) {
+        List<int[]> spans = new ArrayList<>();
+        sources.put(name, spans);
         StringBuilder text = new StringBuilder();
         ArrayDeque<int[]> open = new ArrayDeque<>();
         int length = 0;

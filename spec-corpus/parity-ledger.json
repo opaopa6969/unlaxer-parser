@@ -791,6 +791,10 @@
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
     },
+    "1065": {
+      "state": "OPEN",
+      "title": "UBNF: 複数ソース provenance と一般 grammar import を扱う"
+    },
     "1062": {
       "state": "OPEN",
       "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
@@ -2230,18 +2234,21 @@
     },
     {
       "id": "provenance-imports",
-      "category": "unsupported",
-      "title": "複数file source provenance と一般import合成",
+      "category": "contract",
+      "title": "複数source provenance と rule import",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        318
+        318,
+        1065
       ],
-      "observation": "source snapshotは単一file。token module/packageに対応し、import展開後のroot位置は#776で保持する。import先のsource識別子・位置の公開、rule/evaluator/host-code importと一般grammar合成は未対応。同一fileの複数grammar生成差は #714 に分離。",
+      "observation": "#1065で、`@feature: ruleModulesV1` のmoduleからのrule importと、source ID・元CP/UTF-16位置のAST・診断・生成物への伝播を両hostへ実装した。evaluator・host code・文法全体の設定はimportせず、位置付きの同じE-MODULEで拒否するのが契約。API形はhost別（Javaはnode同一性のsnapshot、Rustはspanから`LinkedFile::origin`）。検証失敗の本文はRust target生成が`note:`行、Java flag生成が文末の`(imported from ...)`で出典を示す。同一fileの複数grammar生成差は #714 に分離。",
       "evidence": [
+        "docs/ubnf-rule-modules.md",
         "docs/ubnf-source-snapshot.md",
         "docs/ubnf-packages.md",
-        "rust/FULL-SPEC.md"
+        "rust/FULL-SPEC.md",
+        "spec-corpus/rule-modules/corpus.json"
       ]
     },
     {

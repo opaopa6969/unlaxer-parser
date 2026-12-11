@@ -33,29 +33,27 @@ pub mod warnings;
 /// Parse and validate the complete grammar before producing any artifacts.
 pub fn generate(source: &str) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
     let file = unlaxer_ubnf::parse(source).map_err(|error| error.to_string())?;
-    generate_ast(&file)
+    generate_ast(&file, None, false, false)
 }
 
 pub fn generate_file(
     path: &std::path::Path,
 ) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
-    generate_ast(&modules::load(path)?)
+    let linked = modules::load_linked(path)?;
+    generate_ast(linked.ast(), Some(&linked), false, false)
 }
 
 fn generate_ast(
     file: &unlaxer_ubnf::UbnfFile,
-) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
-    generate_ast_with_protocols(file, false, false)
-}
-
-fn generate_ast_with_protocols(
-    file: &unlaxer_ubnf::UbnfFile,
+    linked: Option<&modules::LinkedFile>,
     lsp: bool,
     dap: bool,
 ) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
     grammar_files::validate(file)?;
     let multiple = file.grammars.len() > 1;
     let located = |grammar: &unlaxer_ubnf::GrammarDecl, error: String| {
+        let notes = linked.map_or_else(String::new, |linked| linked.import_notes(grammar));
+        let error = error + &notes;
         if multiple {
             format!(
                 "grammar {} [{},{}): {error}",
@@ -80,6 +78,9 @@ fn generate_ast_with_protocols(
     for grammar in &file.grammars {
         let mut generated = (|| -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
             let mut generated = generate_grammar(grammar)?;
+            if let Some(linked) = linked {
+                emit_imported_rules(linked, grammar, &mut generated);
+            }
             if lsp || dap {
                 let ir = lowering::lower(grammar)?;
                 if lsp {
@@ -113,6 +114,44 @@ fn generate_ast_with_protocols(
     }
     Ok(files)
 }
+
+/// The table of `(rule, source ID, code-point start, end)` in a parser with imported rules.
+fn emit_imported_rules(
+    linked: &modules::LinkedFile,
+    grammar: &unlaxer_ubnf::GrammarDecl,
+    files: &mut [unlaxer_codegen::GeneratedFile],
+) {
+    let mut rows = String::new();
+    for rule in linked.imported_rules() {
+        if rule.grammar != grammar.name {
+            continue;
+        }
+        let Some(origin) = linked.origin(rule.span) else {
+            continue;
+        };
+        rows += &format!(
+            "    ({}, {}, {}, {}),\n",
+            unlaxer_codegen::quote(&rule.rule),
+            unlaxer_codegen::quote(&origin.source.id),
+            origin.span.codepoint_start,
+            origin.span.codepoint_end
+        );
+    }
+    if rows.is_empty() {
+        return;
+    }
+    let table = format!(
+        "\n/// UBNF rules imported from other sources: (rule, source ID, code-point start, end).\npub const UBNF_IMPORTED_RULES: &[(&str, &str, usize, usize)] = &[\n{rows}];\n"
+    );
+    let parser = files.iter_mut().find(|f| f.relative_path == "parser.rs");
+    let parser = parser.expect("generated parser");
+    if let Some(units) = &mut parser.content_utf16 {
+        units.extend(table.encode_utf16());
+    } else {
+        parser.content += &table;
+    }
+}
+
 pub(crate) fn generate_grammar(
     grammar: &unlaxer_ubnf::GrammarDecl,
 ) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
@@ -222,6 +261,6 @@ pub fn generate_file_with_errors(
     lsp: bool,
     dap: bool,
 ) -> Result<Vec<unlaxer_codegen::GeneratedFile>, input::FileError> {
-    let file = modules::load_with_errors(path)?;
-    generate_ast_with_protocols(&file, lsp, dap).map_err(Into::into)
+    let linked = modules::load_with_errors(path)?;
+    generate_ast(linked.ast(), Some(&linked), lsp, dap).map_err(Into::into)
 }

@@ -20,8 +20,14 @@ import org.unlaxer.dsl.codegen.rust.RustGrammarLowering;
 public final class PortabilityCheck {
     private PortabilityCheck() {}
 
-    public record Diagnostic(String code, Span span, String subject) {
+    /** {@code source} is the source ID of a {@code span} in an imported grammar, otherwise null (#1065). */
+    public record Diagnostic(String code, Span span, String subject, String source) {
+        public Diagnostic(String code, Span span, String subject) { this(code, span, subject, null); }
         public String severity() { return "error"; }
+        @Override public String toString() {
+            return "Diagnostic[code=" + code + (source == null ? "" : ", source=" + source) + ", span=" + span
+                + ", subject=" + subject + "]";
+        }
     }
     public record Result(boolean portable, String structure, List<Diagnostic> diagnostics) {}
     /** Generation target; the one-argument entry points keep analyzing Rust. */
@@ -73,7 +79,6 @@ public final class PortabilityCheck {
         try {
             var linked = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.resolveWithSource(
                 snapshot, path, org.unlaxer.dsl.bootstrap.UBNFPackageResolver.diskReader());
-            // Only root identities (including rebuilt nodes) have positions in this snapshot.
             return check(linked, linked.ast(), target);
         } catch (IllegalArgumentException | java.io.IOException error) {
             return new Result(false, "blocked", List.of(new Diagnostic("P-MODULE", null, "UBNF module resolution")));
@@ -127,14 +132,20 @@ public final class PortabilityCheck {
     static Result result(boolean portable, String structure, List<Diagnostic> diagnostics) {
         Set<Diagnostic> unique = new LinkedHashSet<>(diagnostics);
         List<Diagnostic> ordered = new ArrayList<>(unique);
-        ordered.sort(Comparator.comparingInt((Diagnostic d) -> d.span() == null ? Integer.MAX_VALUE : d.span().start())
+        // Root positions first, then each imported source, then unlocated diagnostics. Source IDs
+        // are ordered by code point, as the native check orders UTF-8 strings.
+        ordered.sort(Comparator.comparing((Diagnostic d) -> d.span() == null)
+            .thenComparing(d -> d.source() == null ? new int[0] : d.source().codePoints().toArray(), java.util.Arrays::compare)
+            .thenComparingInt(d -> d.span() == null ? Integer.MAX_VALUE : d.span().start())
             .thenComparingInt(d -> d.span() == null ? Integer.MAX_VALUE : d.span().end())
             .thenComparing(Diagnostic::code).thenComparing(Diagnostic::subject));
         return new Result(portable, structure, List.copyOf(ordered));
     }
 
     static void add(List<Diagnostic> out, String code, UBNFSourceSnapshot snapshot, Object node, String subject) {
-        out.add(new Diagnostic(code, snapshot.spanOf(node).orElse(null), subject));
+        var imported = snapshot.importedOriginOf(node);
+        if (imported.isPresent()) out.add(new Diagnostic(code, imported.get().span(), subject, imported.get().source().id()));
+        else out.add(new Diagnostic(code, snapshot.spanOf(node).orElse(null), subject));
     }
 
     private static void scanGrammar(GrammarDecl grammar, UBNFSourceSnapshot snapshot, List<Diagnostic> out) {
