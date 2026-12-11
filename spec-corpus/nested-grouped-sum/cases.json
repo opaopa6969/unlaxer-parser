@@ -2,7 +2,7 @@
   {
     "name": "Grouped",
     "grammar": "grammar Grouped { @package: preferredprobe @whitespace: none @nestedCaptures @mapping(Family) @commonField(text) Value ::= @typeof(value) ( A | B ) @value; @mapping(Family.A,params=[text]) A ::= ('a' | '😀') @text; @mapping(Family.B,params=[text]) B ::= ('b' | 'é') @text; @root @nestedCaptures @mapping(Duo,params=[left,right]) Root ::= Value @left '=' [ { Value } ] @right; }",
-    "java": "private String common(GroupedAST.Family v){return v.text();} protected String evalDuo(GroupedAST.Duo n){return common(n.left())+eval(n.left())+\"/\"+n.right().map(l->String.join(\",\",l.stream().map(v->common(v)+eval(v)).toList())).orElse(\"none\");} protected String evalFamilyA(GroupedAST.Family.A n){return \"A\";} protected String evalFamilyB(GroupedAST.Family.B n){return \"B\";}",
+    "java": "private String common(GroupedAST.Family v){return String.valueOf(v.text());} protected String evalDuo(GroupedAST.Duo n){return common(n.left())+eval(n.left())+\"/\"+n.right().map(l->String.join(\",\",l.stream().map(v->common(v)+eval(v)).toList())).orElse(\"none\");} protected String evalFamilyA(GroupedAST.Family.A n){return \"A\";} protected String evalFamilyB(GroupedAST.Family.B n){return \"B\";}",
     "rust": "fn eval_duo(&mut self,left:&Box<Ast>,right:&Option<Vec<Box<Ast>>>,_:unlaxer_runtime::Span)->String{let mut one=|v:&Ast|format!(\"{}{}\",v.common_family().unwrap().r#text,evaluate(v,self));format!(\"{}/{}\",one(left),right.as_ref().map_or(\"none\".to_owned(),|l|l.iter().map(|v|one(v)).collect::<Vec<_>>().join(\",\")))} fn eval_family__a(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"A\".to_owned()} fn eval_family__b(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"B\".to_owned()}",
     "ordinary": true,
     "cases": [
@@ -137,7 +137,11 @@
             0,
             0,
             22,
-            "2/-3:a,😀"
+            "2/-3:a,😀",
+            [
+              1,
+              22
+            ]
           ],
           [
             "Two",
@@ -350,7 +354,7 @@
   {
     "name": "Alone",
     "grammar": "grammar Alone { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Box,params=[value]) Root ::= '(' Only @value ')'; @nestedCaptures @mapping(Only) @commonField(text) Only ::= @typeof(v) ( Leaf ) @v; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
-    "java": "private String common(AloneAST.Only v){return v.text();} protected String evalBox(AloneAST.Box n){return common(n.value())+eval(n.value());} protected String evalLeaf(AloneAST.Leaf n){return String.valueOf(n.text());} ",
+    "java": "private String common(AloneAST.Only v){return String.valueOf(v.text());} protected String evalBox(AloneAST.Box n){return common(n.value())+eval(n.value());} protected String evalLeaf(AloneAST.Leaf n){return String.valueOf(n.text());} ",
     "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_box(&mut self,value:&Box<Ast>,_:unlaxer_runtime::Span)->String{format!(\"{}{}\",value.common_only().unwrap().text,evaluate(value,self))}",
     "ordinary": true,
     "cases": [
