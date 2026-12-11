@@ -413,7 +413,6 @@ impl<'a> Source<'a> {
         }
         let mut mapped = HashSet::new();
         let (mut lefts, mut rights) = (HashSet::new(), HashSet::new());
-        let mut direct = true;
         for other in family {
             if !folds(other) || mapping(other).unwrap().1 != ["left", "op", "right"] {
                 return Err(invalid(
@@ -446,13 +445,10 @@ impl<'a> Source<'a> {
             rights.insert(right.1);
             for operand in operands {
                 self.mapped_operands(operand, &mut mapped);
-                direct &= matches!(&operand.kind, ElementKind::RuleRef { name, .. }
-                    if self.indices.get(name.as_str())
-                        .is_some_and(|id| mapping(&self.grammar.rules[*id]).is_some()));
             }
         }
-        let compatible = lefts.len() == 1 && rights.len() == 1;
-        if mapped.contains(class) || !mapped.is_empty() && (!direct || !compatible) || compatible {
+        // Mapped operands always have a common AST type; plain ones must agree.
+        if !mapped.is_empty() || lefts.len() == 1 && rights.len() == 1 {
             Ok(())
         } else {
             Err(invalid("incompatible scalar operand types"))
