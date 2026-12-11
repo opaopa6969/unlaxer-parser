@@ -128,6 +128,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- 生成した Rust parser の全入力診断で、`EMPTY` や `LOOKAHEAD` が matched cursor を進めた後の位置を Java に揃えた (#1118)。入力が余ったときの farthest は、記録済みの最遠の失敗を使う（失敗がなければ従来どおり先読みの到達）。空白を読む文法では、先読みの後ろで失敗した構文位置も Java と同じになる（例: javaStyle の `'a' LOOKAHEAD('xyz') 'x' 'q'` に `axyz` は CP2 から CP4）。受理と AST は変わらない。[位置の規則](docs/prior-matched-diagnostics.md#入力の余りと-trivia-の失敗位置1118)。
 - `@tokenStream: enabled` と `@lexicalContext` の文法で、`token E = EMPTY` が Rust だけ次の 1 文字を matched cursor で先読みしていた (#1111)。Java と同じく何も読まない空一致にした。どちらも使わない文法の `EMPTY` は変わらない。[意味](docs/token-stream.md#対応する-profile)。
 - Java の `PredicateAnyMatchForParsedParser` が条件に合わないときに位置と token を戻さない欠陥、parser の配下の探索（`addTagRecurciveChildrenOnly` など）と token の縮約が再帰する文法で `StackOverflowError` になる欠陥、`TokenPredicators` の前後・包含の判定が部分 source の中の位置を比べる欠陥を直した (#851)。
 - Java の `Slicer` が負の添字を UTF-16 の長さで数え、非BMP の文字を含む word で位置がずれる欠陥、token の predicate で作った `MatchedTokenParser` の `slice` / `effect` が `NullPointerException` になる欠陥、`OldMatchedTokenParser` が rollback 済みの token を使い続ける欠陥を直した。再照合する token がない失敗も、Java / Rust とも cursor の位置で報告する (#852)。

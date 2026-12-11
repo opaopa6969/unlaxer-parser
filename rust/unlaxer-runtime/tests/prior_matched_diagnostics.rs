@@ -1361,3 +1361,116 @@ fn actual_success_memo_hits_do_not_resurrect_discarded_assertion_hints() {
         }
     }
 }
+
+fn rules(expression: Expr) -> Vec<unlaxer_runtime::Rule> {
+    vec![unlaxer_runtime::Rule {
+        name: "R0",
+        expression,
+    }]
+}
+
+/// Input left after the root is a failure at the consumed cursor (#1118). As in Java, the
+/// matched reach of `EMPTY` counts only without an earlier recorded failure, and a trivia
+/// attempt behind a lookahead fails at that reach.
+#[test]
+fn trailing_input_and_trivia_measure_the_java_frontier() {
+    let empty_after = |alternative: Option<&'static str>| {
+        let empty = match alternative {
+            Some(literal) => Expr::Choice(vec![Expr::literal(literal), Expr::JavaEmpty]),
+            None => Expr::JavaEmpty,
+        };
+        rules(Expr::sequence([Expr::literal("a"), empty]))
+    };
+    let behind_lookahead = rules(Expr::sequence([
+        Expr::literal("a"),
+        Expr::JavaLookahead {
+            pattern: "x😀z",
+            positive: true,
+        },
+        Expr::literal("x"),
+        Expr::literal("q"),
+    ]));
+    for memo in [Memoization::Off, Memoization::SafeFailures] {
+        for diagnostics in [
+            Diagnostics::Auto,
+            Diagnostics::Detailed,
+            Diagnostics::DetailedOnFailure,
+        ] {
+            let options = options(memo, diagnostics);
+            let label = format!("{memo:?}/{diagnostics:?}");
+            // (rules, whitespace, input, kind, offset, farthest, expected)
+            for (grammar, whitespace, input, kind, offset, farthest, expected) in [
+                // The failed '?' at CP1 stays the farthest failure.
+                (
+                    empty_after(Some("?")),
+                    false,
+                    "a😀x",
+                    "trailing_input",
+                    1,
+                    1,
+                    vec!["?", "end of input"],
+                ),
+                // Nothing failed: the reach EMPTY matched (CP2).
+                (
+                    empty_after(None),
+                    false,
+                    "a😀x",
+                    "trailing_input",
+                    1,
+                    2,
+                    vec!["end of input"],
+                ),
+                // The trivia after EMPTY fails at the reach, which wins over '?'; the
+                // remaining input is named there too.
+                (
+                    empty_after(Some("?")),
+                    true,
+                    "a😀x",
+                    "trailing_input",
+                    1,
+                    2,
+                    vec!["end of input"],
+                ),
+                // 'x' consumes behind the lookahead; the trivia before 'q' fails at CP4.
+                (
+                    behind_lookahead.clone(),
+                    true,
+                    "ax😀z",
+                    "syntax",
+                    4,
+                    4,
+                    vec![],
+                ),
+                (
+                    behind_lookahead.clone(),
+                    false,
+                    "ax😀z",
+                    "syntax",
+                    2,
+                    2,
+                    vec!["q"],
+                ),
+            ] {
+                let failure = unlaxer_runtime::parse_detailed_with_options(
+                    &grammar, 0, whitespace, input, options,
+                )
+                .unwrap_err();
+                assert_eq!(
+                    (
+                        failure.kind,
+                        failure.offset,
+                        failure.farthest.offset,
+                        failure.farthest.expected.clone()
+                    ),
+                    (
+                        kind,
+                        offset,
+                        farthest,
+                        expected.into_iter().map(String::from).collect::<Vec<_>>()
+                    ),
+                    "{label} {input:?} whitespace={whitespace}"
+                );
+            }
+        }
+    }
+}
