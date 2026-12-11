@@ -1,0 +1,205 @@
+[
+  {
+    "input": "s(onoff)",
+    "value": [
+      "list",
+      [
+        [
+          "enum",
+          "Mode",
+          "on"
+        ],
+        [
+          "enum",
+          "Mode",
+          "off"
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      8
+    ]
+  },
+  {
+    "input": "s(n(😀))",
+    "value": [
+      "node",
+      "😀"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "s(raw)",
+    "value": "raw",
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "s()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "s(8)",
+    "value": [
+      "some",
+      8
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      4
+    ]
+  },
+  {
+    "input": "p(on)",
+    "value": [
+      "enum",
+      "Mode",
+      "on"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "p(n(a))",
+    "value": "evaluated:a",
+    "events": [
+      "node:a"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "p()",
+    "value": [
+      "list",
+      []
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "p(raw,raw)",
+    "value": [
+      "list",
+      [
+        [
+          "list",
+          [
+            "raw",
+            "raw"
+          ]
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "w()",
+    "value": [
+      "manual",
+      [
+        "list",
+        []
+      ]
+    ],
+    "events": [
+      "manual"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "w(onn(a)offon)",
+    "value": [
+      "manual",
+      [
+        "list",
+        [
+          [
+            "list",
+            [
+              [
+                "enum",
+                "Mode",
+                "on"
+              ]
+            ]
+          ],
+          [
+            "node",
+            "a"
+          ],
+          [
+            "list",
+            [
+              [
+                "enum",
+                "Mode",
+                "off"
+              ],
+              [
+                "enum",
+                "Mode",
+                "on"
+              ]
+            ]
+          ]
+        ]
+      ]
+    ],
+    "events": [
+      "manual"
+    ],
+    "span": [
+      0,
+      14
+    ]
+  }
+]

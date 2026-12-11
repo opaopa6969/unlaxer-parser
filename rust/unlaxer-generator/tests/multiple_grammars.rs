@@ -64,3 +64,83 @@ fn invalid_programmatic_grammar_name_is_a_diagnostic() {
     assert!(!report.portable);
     assert_eq!("P-GRAMMAR-NAME", report.diagnostics[0].code);
 }
+
+/// #931: every grammar's validator phase precedes the first grammar's lowering.
+#[test]
+fn validator_errors_of_any_grammar_precede_lowering_errors() {
+    let corpus: Value = serde_json::from_str(include_str!(
+        "../../../spec-corpus/multiple-grammars/diagnostic-order.json"
+    ))
+    .unwrap();
+    let cases = corpus["cases"].as_array().unwrap();
+    assert_eq!(58, cases.len(), "all authored combinations execute");
+    for case in cases {
+        for newline in ["\n", "\r\n"] {
+            let mut source = String::from("// 😀\n");
+            let mut spans = Vec::new();
+            let mut blocked = Vec::new();
+            let mut structure = Vec::new();
+            for (index, name) in case["grammars"].as_array().unwrap().iter().enumerate() {
+                let part = &corpus["parts"][name.as_str().unwrap()];
+                let width = |text: &str| text.replace('\n', newline).chars().count();
+                let start = width(&source);
+                let letter = char::from(b'A' + index as u8);
+                let body = part["body"].as_str().unwrap();
+                let grammar = format!("grammar {letter} {{\n{body}\n}}");
+                let end = start + width(&grammar);
+                let row = |code: &str, subject: &str, start: usize, end: usize| {
+                    serde_json::json!({"code": code, "severity": "error",
+                        "span": {"start": start, "end": end}, "subject": subject})
+                };
+                for check in part["check"].as_array().into_iter().flatten() {
+                    let text = |at: usize| check[at].as_str().unwrap();
+                    let from = start + width(&grammar[..grammar.find(text(2)).unwrap()]);
+                    let diagnostic = row(text(0), text(1), from, from + width(text(2)));
+                    // Schema rejections belong to the structural pass, not the inventory.
+                    if ["P-COMMONFIELD", "P-NESTED-SHAPE"].contains(&text(0)) {
+                        structure.push(diagnostic);
+                    } else {
+                        blocked.push(diagnostic);
+                    }
+                }
+                if part["phase"].is_string() && part["check"].is_null() {
+                    structure.push(row(
+                        "P-STRUCTURE",
+                        "Rust structural constraints",
+                        start,
+                        end,
+                    ));
+                }
+                spans.push(format!("grammar {letter} [{start},{end}): "));
+                source.push_str(&grammar);
+                source.push('\n');
+            }
+            let source = source.replace('\n', newline);
+            let first = case["first"].as_u64().unwrap() as usize;
+            let name = case["grammars"][first].as_str().unwrap();
+            let expected = format!(
+                "{}{}",
+                spans[first],
+                corpus["parts"][name]["native"].as_str().unwrap()
+            );
+            let actual = generate(&source).unwrap_err();
+            assert!(actual.starts_with(&expected), "{case}: {actual}");
+            let state = if blocked.is_empty() {
+                "failed"
+            } else {
+                "blocked"
+            };
+            let diagnostics = if blocked.is_empty() {
+                structure
+            } else {
+                blocked
+            };
+            assert_eq!(
+                serde_json::json!({"schemaVersion": 1, "target": "rust", "portable": false,
+                    "structure": state, "diagnostics": diagnostics}),
+                serde_json::from_str::<Value>(&check(&source).to_json()).unwrap(),
+                "{case}"
+            );
+        }
+    }
+}

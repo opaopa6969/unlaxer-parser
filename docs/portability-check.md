@@ -6,8 +6,8 @@ Issue: [#157](https://github.com/opaopa6969/unlaxer-parser/issues/157)
 
 UBNF を Rust backend へ渡す前に、未対応の token・annotation・型指定などを
 ソース位置付きで列挙する。Java host と native Rust host に同じ CLI / JSON 契約を提供する。
-**host が Java/Rust の二つであり、生成 target は現在 `rust` のみ**。
-Java 向け生成の可否を調べる `--target java` は未実装で、引数エラーになる。
+host（検査を実行する側）と target（生成先）はどちらも Java / Rust の二つで、4 通りすべてを使える。
+以下は `--target rust` の契約で、`--target java` は[最後の章](#java-向け生成の検査1068)に書く。
 
 `portable: true` は、現在の Rust backend の対応範囲・構造検証を通ったという意味。
 同じ入力の Rust 生成も構造エラーなく成功することを契約とする（出力先の I/O エラーや
@@ -37,7 +37,7 @@ java -cp "unlaxer-dsl/target/classes:$(tr -d '\n' < unlaxer-dsl/target/rust-clas
   --grammar unlaxer-dsl/src/test/resources/evolution/3/Evolution.ubnf --format json
 ```
 
-- `--target rust` と `--grammar` は必須。`--format json` は省略可能。
+- `--target <java|rust>` と `--grammar` は必須。`--format json` は省略可能。
 - `check --help` はヘルプを表示する。未知・重複・不完全な option は拒否する。
 - `--output` は受け付けない。既存の **`generate ... --check` は生成物の差分検査**であり、
   この移植可能性検査とは異なる。
@@ -214,7 +214,7 @@ CRLF は `{start:14,end:72}` となる。Rust 生成も従来どおり `E-COMMON
 Java 向け生成の受理条件は変更しない。この入力は Java 向けには生成できる。
 現行の Java CLI は `--grammar ... --output ... --generators Parser,AST,Mapper,Evaluator` を使い、
 `generate --target java` という構文は持たない。ここでの拒否は Rust target の契約であり、
-Java 向けの適否を表すものではない。
+Java 向けの適否は [`check --target java`](#java-向け生成の検査1068) で調べる。
 
 現在、nested leaf と通常 leaf を直接混ぜて Rust の field 型が一致する組合せはない。
 正常例として、両 leaf の nested schema が等しい family、nested な sum 規則の下に通常 leaf を
@@ -307,3 +307,31 @@ mvn -B -pl unlaxer-common,unlaxer-dsl -am test \
 `target/rust-portability-tiny.tsv` に記録する。CI artifact はそれぞれ
 `rust-conformance` と `tiny-portability-conformance`。素の `mvn test` は Rust 比較を skip し、
 実 P4 テストには上記 property も必要。skip を一致の証拠にしない。
+
+## Java 向け生成の検査（#1068）
+
+`check --target java` は、Java の生成 CLI（`--generators AST,Parser,Mapper,Evaluator`）がその文法を
+受理するかを、何も書き出さずに答える。`portable: true` は、その生成が成功するという意味。
+生成した Java のコンパイルと、手書き部分の実装は保証しない。Java host と native Rust host は同じ JSON と
+終了コードを返す。native Rust は JVM も class も使わない。
+
+JSON は `target` が `java` になるほかは Rust target と同じ形で、`schemaVersion` は 1 のまま。
+検査は次の順に進み、診断が出た段で止まる。段の中の診断は範囲・code・subject の順に並ぶ。
+
+| 段 | 診断 | `structure` |
+|---|---|---|
+| 構文・字句・module | Rust target と同じ（`P-SYNTAX`・`P-MODULE` など） | `unavailable` / `blocked` |
+| 出力先の配置 | `P-GRAMMAR-COUNT` / `P-GRAMMAR-NAME` / `P-OUTPUT-COLLISION` | `blocked` |
+| 全 grammar の `GrammarValidator` | ERROR の code。範囲と subject は規則、規則に属さないものは grammar。警告は出さない | `failed` |
+| 全 grammar の生成 | `P-STRUCTURE`「Java structural constraints」。範囲は grammar | `failed` |
+
+- 出力先は package と、大文字小文字を区別しない grammar 名で決まる。package が違う同名 grammar は、
+  Rust target では衝突し、Java target では通る。
+- Rust target だけの制限（外部 token の Rust 対応、Rust の予約語や module 名の衝突など）は報告しない。
+- `E-JAVA-TOKEN-FINAL` は、Unlaxer に含まれる parser（`org.unlaxer.parser.*`・`org.unlaxer.dsl.runtime.*`）だけを
+  報告する。それ以外の class は、検査を動かす環境の classpath によって答えが変わるので、どちらの host でも調べない。
+  含まれる final class の一覧は `rust/unlaxer-generator/src/validation/java-final-classes.json` にあり、
+  Java のテストが実際の class と一致することを確かめる。
+
+共通の期待値は [`spec-corpus/java-target-check`](../spec-corpus/java-target-check/README.md) にある。
+Java のテストは、同じ文法を実際の生成 CLI にも渡して、答えと生成の成否が一致することを確かめる。

@@ -50,17 +50,19 @@ fn observe_field(context: &mut ParseContext<'_>) -> ParseResult {
     here(context)
 }
 
-/// A host projection "Z" / "" whose logical start is 0, away from the cursor; it consumes nothing.
+/// A host projection "Z" / "" of the caller's kind whose logical start is 0, away from the cursor; it
+/// consumes nothing.
 fn projected<const EMPTY: bool>(context: &mut ParseContext<'_>) -> ParseResult {
     let span = Span {
         start: 0,
         end: usize::from(!EMPTY),
     };
     let text = if EMPTY { "" } else { "Z" };
+    let kind = context.token_mode().kind;
     let id = context
         .add_token_node(
             0,
-            TokenKind::Consumed,
+            kind,
             TokenSource::Projected {
                 span,
                 text: text.into(),
@@ -229,6 +231,46 @@ fn host_at_zero_consuming(context: &mut ParseContext<'_>) -> ParseResult {
     })
 }
 
+/// hvx / hmx: a host that returns an empty token of the virtual consumed / match-only kind over the
+/// input at 0, away from the cursor, and consumes nothing.
+fn host_empty_at_zero<const MATCH_ONLY: bool>(context: &mut ParseContext<'_>) -> ParseResult {
+    let at = context.position();
+    let kind = if MATCH_ONLY {
+        TokenKind::MatchOnly
+    } else {
+        TokenKind::VirtualConsumed
+    };
+    let id = context
+        .add_token_node(0, kind, TokenSource::Input(Span { start: 0, end: 0 }))
+        .ok_or_else(|| context.error("token"))?;
+    Ok(ParseMatch {
+        span: Span { start: at, end: at },
+        nodes: vec![id.index()],
+        captures: vec![],
+    })
+}
+
+/// hvc: a host that returns a token of the virtual consumed kind over 'c' at the cursor without
+/// consuming it.
+fn host_c_virtual(context: &mut ParseContext<'_>) -> ParseResult {
+    let start = context.position();
+    let span = Span {
+        start,
+        end: start + 1,
+    };
+    if context.text(span) != Some("c") {
+        return Err(context.error("c"));
+    }
+    let id = context
+        .add_token_node(0, TokenKind::VirtualConsumed, TokenSource::Input(span))
+        .ok_or_else(|| context.error("token"))?;
+    Ok(ParseMatch {
+        span: Span { start, end: start },
+        nodes: vec![id.index()],
+        captures: vec![],
+    })
+}
+
 /// LX: Java LexicalTokenParser("LX", z?), which matches nothing here.
 fn lexical_optional_z() -> Expr {
     use unlaxer_runtime::lexical::{LexicalExpression, Op};
@@ -285,6 +327,9 @@ fn shape_into(name: &str, rules: &mut Vec<Expr>) -> Expr {
             "h1" => Expr::Custom(host_c::<true>),
             "hc" => Expr::Custom(host_c::<false>),
             "hxc" => Expr::Custom(host_at_zero_consuming),
+            "hvx" => Expr::Custom(host_empty_at_zero::<false>),
+            "hmx" => Expr::Custom(host_empty_at_zero::<true>),
+            "hvc" => Expr::Custom(host_c_virtual),
             "EL" => Expr::JavaEmptyLiteral,
             "LX" => lexical_optional_z(),
             _ => Expr::literal(Box::leak(name.to_owned().into_boxed_str())),
@@ -326,6 +371,8 @@ fn shape_into(name: &str, rules: &mut Vec<Expr>) -> Expr {
             unlaxer_runtime::capture_tree::Kind::Value,
             Box::new(children.remove(0)),
         ),
+        "Cap" => children.remove(0).capture("g"),
+        "MOW" => children.remove(0).match_only(),
         "Cmt" => children.remove(0).commit(),
         "Lbl" => children.remove(0).label("l"),
         "SI" => children.remove(0).stop_invert(),
@@ -662,6 +709,72 @@ fn empty_tokens_start_the_capture_less_spans() {
     );
 }
 
+/// A value boundary collects in its caller's kind whatever its child's kind, and collects a host
+/// projection; a host of another kind returns its token wherever its input is (#1023).
+#[test]
+fn boundaries_and_hosts_of_another_kind_return_their_source_on_every_entry() {
+    check_table(
+        include_str!("../../../conformance/collector-source/boundary-token.tsv"),
+        1005,
+        true,
+    );
+}
+
+/// The same boundaries and hosts in the four caller kinds of the low-level Classic entry (#1023).
+#[test]
+fn boundaries_and_hosts_return_their_source_in_every_caller_kind() {
+    let rows: Vec<Vec<&str>> =
+        include_str!("../../../conformance/collector-source/boundary-kinds.tsv")
+            .lines()
+            .filter(|row| !row.starts_with('#'))
+            .map(|row| row.split('\t').collect())
+            .collect();
+    assert_eq!(rows.len(), 912);
+    let bindings = always();
+    for row in rows {
+        let kind = match row[0] {
+            "consumed" => TokenKind::Consumed,
+            "matchOnly" => TokenKind::MatchOnly,
+            "virtualTokenConsumed" => TokenKind::VirtualConsumed,
+            "virtualTokenMatchOnly" => TokenKind::VirtualMatchOnly,
+            other => panic!("{other}"),
+        };
+        let prefix = match row[1] {
+            "0" => "",
+            "1" => "p",
+            "3" => "😀\r\n",
+            other => panic!("{other}"),
+        };
+        for options in options() {
+            let label = format!("{row:?} {options:?}");
+            let (shaped, bodies) = shape(row[2]);
+            let observed_capture =
+                Expr::sequence([shaped.capture_owned("w"), Expr::Custom(observe_capture)]);
+            let grammar = grammar(scoped(observed_capture), bodies);
+            RULES.with(|rules| *rules.borrow_mut() = Some(grammar));
+            let input = format!("{prefix}c");
+            let mut context = ParseContext::with_semantic_predicates(&input, &bindings, options);
+            if !prefix.is_empty() {
+                context.parse(&Expr::literal(prefix)).expect(&label);
+            }
+            set_observed("unreached\t-".into());
+            // A shape that fails leaves the observer unreached, as in Java.
+            let _ = context.parse_with_token_mode(&Expr::Custom(enter_rules), kind, false);
+            assert_eq!(observed(), format!("{}\t{}", row[3], row[4]), "{label}");
+        }
+    }
+}
+
+/// The capture-less spans of the shapes of boundary-token.tsv (#1023).
+#[test]
+fn boundaries_and_hosts_of_another_kind_return_the_capture_less_spans() {
+    check_boundary_table(
+        include_str!("../../../conformance/collector-source/boundary-token-boundary.tsv"),
+        1005,
+        true,
+    );
+}
+
 /// Checks every row of a capture-less span table with memo 2 x diagnostics 3, under a root scope
 /// of t when `scope` (see [`run`]).
 fn check_boundary_table(table: &str, expected_rows: usize, scope: bool) {
@@ -781,7 +894,9 @@ fn check_boundary_table(table: &str, expected_rows: usize, scope: bool) {
             let parsed = context
                 .parse(&Expr::Custom(enter_rules))
                 .map_or("fail".into(), |matched| span(matched.span));
-            assert_eq!(parsed, row[4], "{label} whole context");
+            // A sixth column is Rust's consumed range where Java's origin is a projection's.
+            let expected = row.get(5).unwrap_or(&row[4]);
+            assert_eq!(parsed, *expected, "{label} whole context");
         }
     }
 }
@@ -1000,6 +1115,35 @@ fn value_boundary_over_a_classic_child_is_the_consumed_collection() {
                     .find_map(|&id| boundary_span(&context, id, rule));
                 assert_eq!(span, Some(Span { start, end }), "{label} context");
             }
+        }
+    }
+}
+
+/// An @f site over a child of another kind keeps its field "" at the consumed cursor in the CST,
+/// as the Java site's empty token does, although the rule boundary drops the child (#1023).
+#[test]
+fn field_over_a_child_of_another_kind_stays_in_the_tree() {
+    for name in ["MO", "Opt[MO]", "Choice[MO]", "Rule[MO]", "vci"] {
+        for options in options() {
+            let (shaped, bodies) = shape(name);
+            let expression = Expr::sequence([
+                Expr::literal("p"),
+                shaped.capture("f"),
+                Expr::literal("c").optional(),
+            ]);
+            let tree = unlaxer_runtime::parse_detailed_shared_with_options(
+                &grammar(expression, bodies),
+                0,
+                false,
+                "pc",
+                options,
+            )
+            .unwrap();
+            let captures = &tree.nodes[tree.root].captures;
+            let at = if name == "vci" { 2 } else { 1 };
+            assert_eq!(captures.len(), 1, "{name} {options:?}");
+            assert_eq!(captures[0].name, "f");
+            assert_eq!(captures[0].span, Span { start: at, end: at }, "{name}");
         }
     }
 }

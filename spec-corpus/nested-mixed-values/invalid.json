@@ -1,10 +1,10 @@
 [
   {
-    "name": "container-choice",
-    "grammar": "grammar Invalid { @package: invalid @whitespace: none @root @nestedCaptures @mapping(Root,params=[values]) Root ::= { (Mode | [Leaf]) } @values; @enum Mode ::= 'sync' | 'auto'; @mapping(Leaf,params=[text]) Leaf ::= 'a' @text;  }",
+    "name": "container-choice-helper",
+    "grammar": "grammar Invalid { @package: invalid @whitespace: none @root @nestedCaptures @mapping(Root,params=[values]) Root ::= { (Mode | Alias) } @values; Alias ::= [Leaf]; @enum Mode ::= 'sync' | 'auto'; @mapping(Leaf,params=[text]) Leaf ::= 'a' @text;  }",
     "rule": "Root",
     "startCP": 54,
-    "endCP": 144
+    "endCP": 143
   },
   {
     "name": "mixed-sequence",
@@ -47,5 +47,19 @@
     "rule": "First",
     "startCP": 117,
     "endCP": 243
+  },
+  {
+    "name": "container-choice-catch",
+    "grammar": "grammar Invalid { @package: invalid @whitespace: none @root @nestedCaptures @mapping(Root,params=[values]) Root ::= { CATCH([LABEL(L, Leaf)], Mode, L) } @values; @enum Mode ::= 'sync' | 'auto'; @mapping(Leaf,params=[text]) Leaf ::= 'a' @text; }",
+    "rule": "Root",
+    "startCP": 54,
+    "endCP": 161
+  },
+  {
+    "name": "container-choice-sequence",
+    "grammar": "grammar Invalid { @package: invalid @whitespace: none @root @nestedCaptures @mapping(Root,params=[values]) Root ::= { ((Mode | [Leaf]) 'x') } @values; @enum Mode ::= 'sync' | 'auto'; @mapping(Leaf,params=[text]) Leaf ::= 'a' @text; }",
+    "rule": "Root",
+    "startCP": 54,
+    "endCP": 150
   }
 ]
