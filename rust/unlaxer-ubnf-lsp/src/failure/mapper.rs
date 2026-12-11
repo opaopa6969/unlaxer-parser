@@ -415,7 +415,7 @@ mod tests {
             let parsed = parse_module(source.into(), Path::new("$DIR/t.ubnf"));
             let expected = case["errors"][0].as_str();
             let expected = expected.map(|error| error.strip_prefix("import m: ").unwrap());
-            if id == "parse-two-grammars" {
+            if matches!(id, "parse-two-grammars" | "value-native-depth") {
                 // A complete parse; the module loader rejects it.
                 assert!(parsed.is_ok());
             } else {

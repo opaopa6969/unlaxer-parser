@@ -25,7 +25,7 @@ class MapperRuleEmitter {
     private MapperRuleEmitter() {}
 
     /** One mapping generation retained independently of the mutable mapping memos. */
-    static String emitMappedTree(String astClass, boolean hasSkippedRules) {
+    static String emitMappedTree(String astClass, boolean hasSkippedRules, String depthStep) {
         return """
                 /**
                  * One token-tree mapping with a frozen identity-based source map.
@@ -106,11 +106,11 @@ class MapperRuleEmitter {
                             mapped.getClass().getSimpleName(), mapped));
                     }
                     for (Token child : token.filteredChildren) {
-                        collectMappedTreeCandidates(child, depth + 1, candidates);
+                        collectMappedTreeCandidates(child, depth + %3$s, candidates);
                     }
                 }
 
-            """.formatted(astClass, hasSkippedRules ? " || isSkippedRuleToken(token)" : "");
+            """.formatted(astClass, hasSkippedRules ? " || isSkippedRuleToken(token)" : "", depthStep);
     }
 
     /**
@@ -219,7 +219,7 @@ class MapperRuleEmitter {
     /**
      * findBestMappedToken 関連メソッドと MappingCandidate 内部クラスを生成する。
      */
-    static String emitFindBestMappedToken(String astClass, String parsersClass, List<String> skippedRules) {
+    static String emitFindBestMappedToken(String astClass, String parsersClass, List<String> skippedRules, String depthStep) {
         IndentedWriter w = new IndentedWriter(1);
         if (!skippedRules.isEmpty()) {
             w.line("private static boolean isSkippedRuleToken(Token token) {");
@@ -297,7 +297,7 @@ class MapperRuleEmitter {
         w.line("}");
         w.line("for (Token child : token.filteredChildren) {");
         w.indent();
-        w.line("best = findBestMappedToken(child, depth + 1, best, preferredAstSimpleName);");
+        w.line("best = findBestMappedToken(child, depth + " + depthStep + ", best, preferredAstSimpleName);");
         w.dedent();
         w.line("}");
         w.line("return best;");
@@ -333,7 +333,7 @@ class MapperRuleEmitter {
         w.line("MappingCandidate subtree = bestMappedInSubtree(child);");
         w.line("if (subtree != null) {");
         w.indent();
-        w.line("best = betterCandidate(best, subtree.atDepth(1));");
+        w.line("best = betterCandidate(best, subtree.atDepth(" + depthStep + "));");
         w.dedent();
         w.line("}");
         w.dedent();
@@ -912,15 +912,27 @@ class MapperRuleEmitter {
             RuleDecl rule, CaptureBindingPlan bindings, String capture, String param, String type) {
         String id=ParserCodegenUtil.escapeString(bindings.sites(capture).get(0).id());
         w.line("var nestedSites_"+param+" = findCaptureOccurrences(token, java.util.Set.of(\""+id+"\"));");
-        w.line("if (nestedSites_"+param+".size()!=1) throw new IllegalArgumentException(\"expected one nested capture "+param+"\");");
-        w.line("var nestedValue_"+param+" = nestedSnapshot(nestedSites_"+param+".get(0).token());");
+        boolean repeated=NestedCaptures.repeated(rule,capture);
+        if(!repeated) w.line("if (nestedSites_"+param+".size()!=1) throw new IllegalArgumentException(\"expected one nested capture "+param+"\");");
         var nestedShape=NestedCaptures.field(grammar,rule,capture);
+        String site="nestedSites_"+param+".get(0)";
+        if(repeated) {
+            // Each occurrence of the fold's repetition is one item of the outer List.
+            nestedShape=new org.unlaxer.dsl.codegen.rust.GrammarIR.NestedShape(nestedShape.leaf(),nestedShape.enumName(),nestedShape.containers().subList(1,nestedShape.containers().size()),nestedShape.javaLeafType());
+            site="nestedSite_"+param;
+            w.line(type+" "+param+" = new ArrayList<>();");
+            w.line("for (var "+site+" : nestedSites_"+param+") {");
+            w.indent();
+        }
+        w.line("var nestedValue_"+param+" = nestedSnapshot("+site+".token());");
         String projection=nestedShape.leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.VALUE ? "candidate -> mapNestedValue(candidate)"
             : nestedShape.leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.NODE ? "candidate -> mapToken(candidate)"
             : nestedShape.leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.ENUM ? "candidate -> candidate.parser instanceof "+parsersClass+"."+nestedShape.enumName()+"Parser ? "+nestedShape.javaLeafType()+".fromText(tokenTextCompat(candidate)) : null" : null;
-        if(projection!=null) w.line("var nestedSources_"+param+" = nestedSourceNodes(nestedSites_"+param+".get(0).token()).iterator();");
-        w.line(type+" "+param+" = "+NestedMapperEmitter.mapped(nestedShape,"nestedValue_"+param,0,"nestedSources_"+param,projection)+";");
+        if(projection!=null) w.line("var nestedSources_"+param+" = nestedSourceNodes("+site+".token()).iterator();");
+        String mapped=NestedMapperEmitter.mapped(nestedShape,"nestedValue_"+param,0,"nestedSources_"+param,projection);
+        w.line(repeated?param+".add("+mapped+");":type+" "+param+" = "+mapped+";");
         if(projection!=null) w.line("if (nestedSources_"+param+".hasNext()) throw new IllegalArgumentException(\"unmapped original nested leaf\");");
+        if(repeated) { w.dedent(); w.line("}"); }
     }
 
     private static void emitTypeofChecks(IndentedWriter w, GrammarDecl grammar, String parsersClass,

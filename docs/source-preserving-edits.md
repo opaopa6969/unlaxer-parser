@@ -155,8 +155,8 @@ that intersects transport support, the selected profile and registered providers
 | Snapshot-bound edit query policies and partial-state preservation | Implemented | Implemented |
 | Language-specific formatting policy / multi-document UI | Caller-supplied / not provided | Same |
 | Playground rename/format/codeAction display, query and checked host edits | Implemented | Implemented (native-generated WASM) |
-| LSP capability display | Implemented; edit transports advertise false | Same |
-| LSP rename/format/codeAction transport | Not implemented | Not implemented |
+| LSP capability display | Implemented; registered and allowed operations only | Same |
+| LSP rename/format/codeAction transport | Implemented in generated Classic LSP ([contract](classic-rust-lsp.md)) | Same |
 
 Both implementations consume `docs/fixtures/source-edits/`: the same piece
 inventory, seven edit acceptance/expected-text cases, and two independently

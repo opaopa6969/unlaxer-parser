@@ -9,6 +9,8 @@ pub struct Diagnostic {
     pub code: &'static str,
     pub subject: String,
     pub span: Option<Span>,
+    /// Source ID when `span` is a position of an imported grammar (#1065).
+    pub source: Option<String>,
 }
 
 impl Diagnostic {
@@ -60,8 +62,11 @@ impl Report {
                         )
                     },
                 );
+                let source = d.source.as_ref().map_or_else(String::new, |source| {
+                    format!(",\"source\":{}", quote(source))
+                });
                 format!(
-                    "{{\"code\":{},\"severity\":\"error\",\"span\":{},\"subject\":{}}}",
+                    "{{\"code\":{},\"severity\":\"error\"{source},\"span\":{},\"subject\":{}}}",
                     quote(d.code),
                     span,
                     quote(&d.subject)
@@ -107,6 +112,7 @@ pub fn check_for(source: &str, target: Target) -> Report {
                     code: "E-REGEX-RETIRED",
                     subject: "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into(),
                     span: Some(error.span),
+                    source: None,
                 }],
             }
         }
@@ -118,6 +124,7 @@ pub fn check_for(source: &str, target: Target) -> Report {
                     code: parameterized_code(&error.message).unwrap(),
                     subject: error.message,
                     span: Some(error.span),
+                    source: None,
                 }],
             }
         }
@@ -129,6 +136,7 @@ pub fn check_for(source: &str, target: Target) -> Report {
                     code: "P-SYNTAX",
                     subject: "UBNF syntax".into(),
                     span: None,
+                    source: None,
                 }],
             }
         }
@@ -178,8 +186,8 @@ pub fn check_file_for(path: &std::path::Path, target: Target) -> Report {
             _ => return check_for(&source, target),
         }
     }
-    match crate::modules::load_for_check(path) {
-        Ok(file) => check_ast_for(&file, target),
+    match crate::modules::load_linked(path) {
+        Ok(linked) => check_linked_for(&linked, target),
         Err(_) => Report {
             portable: false,
             structure: "blocked",
@@ -187,6 +195,7 @@ pub fn check_file_for(path: &std::path::Path, target: Target) -> Report {
                 code: "P-MODULE",
                 subject: "UBNF module resolution".into(),
                 span: None,
+                source: None,
             }],
         },
     }
@@ -197,8 +206,23 @@ pub fn check_ast(file: &UbnfFile) -> Report {
 }
 
 pub fn check_ast_for(file: &UbnfFile, target: Target) -> Report {
+    report(file, target, |_| None)
+}
+
+/// Like [`check_ast`], locating the diagnostics of imported rules in their own source.
+pub fn check_linked(linked: &crate::modules::LinkedFile) -> Report {
+    check_linked_for(linked, Target::Rust)
+}
+
+pub fn check_linked_for(linked: &crate::modules::LinkedFile, target: Target) -> Report {
+    report(linked.ast(), target, |span| {
+        linked.imported_source(span).map(str::to_owned)
+    })
+}
+
+fn report(file: &UbnfFile, target: Target, source: impl Fn(Span) -> Option<String>) -> Report {
     if target == Target::Java {
-        return check_java(file);
+        return check_java(file, source);
     }
     let mut inventory = Inventory {
         diagnostics: Vec::new(),
@@ -247,11 +271,11 @@ pub fn check_ast_for(file: &UbnfFile, target: Target) -> Report {
     } else {
         "blocked"
     };
-    inventory.report(structure)
+    inventory.report(structure, source)
 }
 
 /// #1068: the Java generators' verdict. See `java_target` for the checks themselves.
-fn check_java(file: &UbnfFile) -> Report {
+fn check_java(file: &UbnfFile, source: impl Fn(Span) -> Option<String>) -> Report {
     let mut inventory = Inventory {
         diagnostics: Vec::new(),
     };
@@ -283,7 +307,7 @@ fn check_java(file: &UbnfFile) -> Report {
         }
     }
     if !inventory.diagnostics.is_empty() {
-        return inventory.report("blocked");
+        return inventory.report("blocked", source);
     }
     for grammar in &file.grammars {
         match crate::java_target::validator(grammar) {
@@ -314,7 +338,7 @@ fn check_java(file: &UbnfFile) -> Report {
     } else {
         "failed"
     };
-    inventory.report(structure)
+    inventory.report(structure, source)
 }
 
 /// Validator codes are a small fixed vocabulary; keep the public field's static type.
@@ -335,20 +359,32 @@ struct Inventory {
 }
 
 impl Inventory {
-    fn report(mut self, structure: &'static str) -> Report {
-        // Normalize provenance before ordering/dedup: root occurrences remain distinct;
-        // imported or unknown occurrences with the same code/subject may still collapse.
+    fn report(
+        mut self,
+        structure: &'static str,
+        source: impl Fn(Span) -> Option<String>,
+    ) -> Report {
         for diagnostic in &mut self.diagnostics {
-            if diagnostic.span == Some(crate::modules::NON_ROOT_SPAN) {
-                diagnostic.span = None;
+            diagnostic.source = diagnostic.span.and_then(&source);
+            // A report names positions by source and code points alone.
+            if diagnostic.source.is_some() {
+                if let Some(span) = &mut diagnostic.span {
+                    (span.byte_start, span.byte_end) = (usize::MAX, usize::MAX);
+                }
             }
         }
+        // Root positions first, then each imported source, then unlocated diagnostics.
         self.diagnostics.sort_by(|a, b| {
-            let key = |d: &Diagnostic| {
-                d.span.map_or((usize::MAX, usize::MAX), |s| {
-                    (s.codepoint_start, s.codepoint_end)
+            fn key(d: &Diagnostic) -> (bool, Option<&str>, usize, usize) {
+                d.span.map_or((true, None, 0, 0), |s| {
+                    (
+                        false,
+                        d.source.as_deref(),
+                        s.codepoint_start,
+                        s.codepoint_end,
+                    )
                 })
-            };
+            }
             key(a)
                 .cmp(&key(b))
                 .then_with(|| a.code.cmp(b.code))
@@ -366,6 +402,7 @@ impl Inventory {
             code,
             subject: subject.into(),
             span: Some(span),
+            source: None,
         });
     }
     fn grammar(&mut self, grammar: &GrammarDecl) {

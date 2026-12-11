@@ -69,15 +69,16 @@ final class CodegenRunner {
     ) throws IOException {
         String source = fs.readGrammar(Path.of(config.grammarFile()));
         var snapshot = UBNFMapper.parseWithSource(source);
-        UBNFFile file = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.resolve(
+        var linked = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.resolveWithSource(
             snapshot, Path.of(config.grammarFile()), new org.unlaxer.dsl.bootstrap.UBNFModuleLoader.SourceReader() {
                 @Override public String read(Path path) throws IOException { return fs.readModule(path); }
                 @Override public String readPackage(Path path) throws IOException { return fs.readPackage(path); }
             });
+        UBNFFile file = linked.ast();
 
         Map<String, CodeGenerator> generatorMap = generatorMap(config.javaRelease());
 
-        List<ReportJsonWriter.ValidationIssueRow> validationRows = collectValidationRows(file, snapshot);
+        List<ReportJsonWriter.ValidationIssueRow> validationRows = collectValidationRows(file, snapshot, linked);
         validationRows.addAll(javaOutputCollisions(file, snapshot, config.generators()));
         List<ReportJsonWriter.ValidationIssueRow> sortedRows = sortValidationRows(validationRows);
 
@@ -267,7 +268,9 @@ final class CodegenRunner {
                 }
 
                 try {
-                    plannedSources.add(gen.generate(grammar));
+                    var generated = gen.generate(grammar);
+                    plannedSources.add(key.equals("Parser")
+                        ? org.unlaxer.dsl.codegen.ImportedRules.withJavaTable(generated, grammar, linked) : generated);
                 } catch (RuntimeException error) {
                     throw org.unlaxer.dsl.codegen.GrammarFileLayout.failure(file, index, snapshot, error);
                 }
@@ -446,7 +449,7 @@ final class CodegenRunner {
     }
 
     private static List<ReportJsonWriter.ValidationIssueRow> collectValidationRows(UBNFFile file,
-            org.unlaxer.dsl.bootstrap.UBNFSourceSnapshot snapshot) {
+            org.unlaxer.dsl.bootstrap.UBNFSourceSnapshot snapshot, org.unlaxer.dsl.bootstrap.UBNFSourceSnapshot linked) {
         List<ReportJsonWriter.ValidationIssueRow> validationRows = new ArrayList<>();
         // The validator sees the rewritten AST, where @autoCommit is gone: the generation warnings
         // of the entry source come from the shared collector, and their message is the same
@@ -467,14 +470,16 @@ final class CodegenRunner {
             for (GrammarValidator.ValidationIssue issue : issues) {
                 // Reported above from GenerationWarnings, with the CP span (#777).
                 if (org.unlaxer.dsl.codegen.GlobalComment.IGNORED.equals(issue.code())) continue;
+                String message = issue.message()
+                    + org.unlaxer.dsl.codegen.ImportedRules.suffix(grammar, issue.rule(), linked);
                 validationRows.add(new ReportJsonWriter.ValidationIssueRow(
                     grammar.name(),
                     issue.rule(),
                     issue.code(),
                     issue.severity(),
                     issue.category(),
-                    file.grammars().size() == 1 ? issue.message()
-                        : "grammar " + grammar.name() + org.unlaxer.dsl.codegen.GrammarFileLayout.position(snapshot, index) + ": " + issue.message(),
+                    file.grammars().size() == 1 ? message
+                        : "grammar " + grammar.name() + org.unlaxer.dsl.codegen.GrammarFileLayout.position(snapshot, index) + ": " + message,
                     issue.hint()
                 ));
             }

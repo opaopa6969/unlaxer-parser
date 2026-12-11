@@ -19,6 +19,13 @@ pub(crate) fn ty(leaf: &Kind, containers: &[Cardinality]) -> String {
     }
     value
 }
+/// Each op/right occurrence of an associative rule is one item of the field's outer list (#695).
+pub(crate) fn repeated(rule: &crate::Rule, field: &crate::Field) -> bool {
+    rule.operator
+        .is_some_and(|op| op.associativity != crate::Associativity::None)
+        && matches!(field.name.as_str(), "op" | "right")
+        && matches!(&field.kind, Kind::Nested { containers, .. } if containers.first() == Some(&Cardinality::Many))
+}
 pub(crate) fn json(leaf: &Kind, containers: &[Cardinality], value: &str, depth: usize) -> String {
     let Some((container, tail)) = containers.split_first() else {
         return if *leaf == Kind::Integer {

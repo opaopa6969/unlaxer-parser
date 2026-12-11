@@ -13,6 +13,15 @@ public final class NestedCaptures {
     public static boolean enabled(RuleDecl rule) {
         return rule.annotations().stream().anyMatch(a -> a instanceof SimpleAnnotation s && s.name().equals("nestedCaptures"));
     }
+    /** A nested capture may read trivia around its values: the values then exclude it. */
+    public static boolean readsTrivia(GrammarDecl grammar) {
+        return grammar.rules().stream().anyMatch(NestedCaptures::enabled)
+            && (grammar.settings().stream().anyMatch(s -> s.key().equals("comment") || s.key().equals("whitespace")
+                    && !(s.value() instanceof StringSettingValue v && v.value().trim().equalsIgnoreCase("none")))
+                || grammar.rules().stream().flatMap(rule -> rule.annotations().stream())
+                    .anyMatch(a -> a instanceof InterleaveAnnotation || a instanceof WhitespaceAnnotation w
+                        && !w.style().map(style -> style.equalsIgnoreCase("none")).orElse(false)));
+    }
     public static void requireValid(GrammarDecl grammar) {
         var issues=problems(grammar);
         if (!issues.isEmpty()) throw new IllegalArgumentException(issues.get(0).message());
@@ -41,22 +50,25 @@ public final class NestedCaptures {
                 throw invalid(rule,"@skip/@enum rules cannot own nested captures");
             var mapping = MapperElementUtil.getMappingAnnotation(rule).orElseThrow(() -> invalid(rule,"@mapping required"));
             // Each unsupported combination names its tracking issue; native Rust uses the same order and text.
-            if (rule.annotations().stream().anyMatch(a -> a instanceof LeftAssocAnnotation || a instanceof RightAssocAnnotation))
-                throw invalid(rule,"@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)");
+            if (associative(rule) && (spine(rule)==null || !mapping.paramNames().equals(List.of("left","op","right"))))
+                throw invalid(rule,rightAssociative(rule)?"nested @rightAssoc requires left { op Self } with params=[left, op, right]":"nested @leftAssoc requires left { op right } with params=[left, op, right]");
             // These kinds read fixed flat fields (condition, name, left/op/right); a container has no such meaning.
             for (var annotation : rule.annotations())
                 if (annotation instanceof EvalAnnotation eval && EvalSchema.automatic(eval) && !EvalSchema.wholeValue(eval))
                     throw invalid(rule,"@eval(kind='"+eval.kind()+"') on a nested capture owner is not supported");
             if (rule.annotations().stream().anyMatch(a -> a instanceof CommonFieldAnnotation) && !mapping.paramNames().isEmpty())
-                throw invalid(rule,"@commonField on a nested owner with fields is not supported yet (#697)");
-            if (TokenStreamGrammar.enabled(grammar))
-                throw invalid(rule,"token stream with nested captures is not supported yet (#696)");
+                throw invalid(rule,"@commonField on a nested owner requires one captured group of mapped rules and no fields");
             for (var problem : TypeofConstraints.problems(rule))
                 throw new IllegalArgumentException(problem.code() + ": " + problem.message());
+            if (associative(rule) && !TypeofConstraints.captures(rule).isEmpty())
+                throw invalid(rule,"@typeof in a nested associative rule is not supported");
             var sites = new CaptureBindingPlan(rule);
-            if (sites.allSites().size() != captureNames(rule).size()) throw invalid(rule,"mapping must name each unique outer capture");
+            var names=new java.util.LinkedHashSet<>(captureNames(rule));
+            // A grouped sum owner publishes its captured node itself, not a field (#697).
+            if (MappingShape.groupedSum(grammar,rule)) names.add(capturedGroup(rule).captureName().get());
+            if (sites.allSites().size() != names.size()) throw invalid(rule,"mapping must name each unique outer capture");
             boolean localTrivia=rule.annotations().stream().anyMatch(a -> a instanceof WhitespaceAnnotation || a instanceof InterleaveAnnotation);
-            for (String field : captureNames(rule)) {
+            for (String field : names) {
                 if (sites.sites(field).size() != 1) throw invalid(rule,"one capture site required for " + field);
                 var element=sites.sites(field).get(0).element();
                 shape(grammar, element, 0);
@@ -71,8 +83,55 @@ public final class NestedCaptures {
                         throw invalid(rule,"NestedValue is reserved for the nested mixed sum type");
                 }
             }
+            // Both sides of a left fold have one element type; a right fold's right side is the rule itself.
+            if (associative(rule) && !rightAssociative(rule) && !siteShape(grammar,rule,"left").equals(siteShape(grammar,rule,"right")))
+                throw invalid(rule,"nested @leftAssoc requires the same shape for left and right");
             // Captures hidden by an enclosing quantifier would need an implicit container.
-            requireOuter(rule, rule.body(), false);
+            requireOuter(rule, rule.body(), false, spine(rule));
+    }
+    private static boolean associative(RuleDecl rule) {
+        return rule.annotations().stream().anyMatch(a -> a instanceof LeftAssocAnnotation || a instanceof RightAssocAnnotation);
+    }
+    private static boolean rightAssociative(RuleDecl rule) {
+        return rule.annotations().stream().anyMatch(a -> a instanceof RightAssocAnnotation);
+    }
+    /**
+     * The repetition {@code op right} that an associative rule folds over; its occurrences are the
+     * outer List of both fields (#695). Null when the rule is not associative or has another shape.
+     */
+    private static RepeatElement spine(RuleDecl rule) {
+        if (!associative(rule)) return null;
+        boolean right=rightAssociative(rule);
+        var top=single(rule.body());
+        if (top==null || right && top.elements().size()!=2 || !capturedNames(top).equals(List.of("left"))) return null;
+        boolean left=false;
+        for (var e:top.elements()) {
+            left|=e.captureName().isPresent();
+            if (!left || e.captureName().isPresent() || !(e.element() instanceof RepeatElement repeat)) continue;
+            var tail=single(repeat.body());
+            if (tail==null || !capturedNames(tail).equals(List.of("op","right"))) continue;
+            if (!right || tail.elements().size()==2 && tail.elements().get(1).element() instanceof RuleRefElement self && self.name().equals(rule.name())) return repeat;
+        }
+        return null;
+    }
+    private static List<String> capturedNames(SequenceBody body) {
+        return body.elements().stream().flatMap(e -> e.captureName().stream()).toList();
+    }
+    /** The captured group that is the whole body of a nested owner, or null. */
+    static AnnotatedElement capturedGroup(RuleDecl rule) {
+        var top=enabled(rule)?single(rule.body()):null;
+        return top!=null && top.elements().size()==1 && top.elements().get(0).captureName().isPresent()
+            && top.elements().get(0).element() instanceof GroupElement ? top.elements().get(0) : null;
+    }
+    static SequenceBody single(RuleBody body) {
+        return body instanceof SequenceBody s ? s : ((ChoiceBody)body).alternatives().size()==1 ? ((ChoiceBody)body).alternatives().get(0) : null;
+    }
+    /** Whether each occurrence of this capture is one item of the field's outer List. */
+    static boolean repeated(RuleDecl rule, String capture) {
+        return (capture.equals("op") || capture.equals("right")) && enabled(rule) && spine(rule)!=null;
+    }
+    private static GrammarIR.NestedShape siteShape(GrammarDecl grammar, RuleDecl rule, String name) {
+        return shape(grammar,new CaptureBindingPlan(rule).sites(name).get(0).element(),0);
     }
     // Recursive containers share their explicit leaf type and complete container shape.
     private static void requireSharedShape(GrammarDecl grammar,RuleDecl owner,MappingAnnotation mapping) {
@@ -83,31 +142,35 @@ public final class NestedCaptures {
                 throw invalid(owner,"shared nested mapping requires identical opt-in and parameters: "+candidate.name());
             var sites=new CaptureBindingPlan(candidate);
             for(String name:mapping.paramNames()) {
-                if(sites.sites(name).size()!=1 || !field(grammar,owner,name).equals(shape(grammar,sites.sites(name).get(0).element(),0)))
+                if(sites.sites(name).size()!=1 || !field(grammar,owner,name).equals(field(grammar,candidate,name)))
                     throw invalid(owner,"shared nested mapping requires identical shape for "+name+" on "+candidate.name());
             }
         }
     }
-    private static void requireOuter(RuleDecl rule, RuleBody body, boolean inside) {
-        if (body instanceof ChoiceBody c) { for (var s : c.alternatives()) requireOuter(rule,s,inside); }
+    private static void requireOuter(RuleDecl rule, RuleBody body, boolean inside, RepeatElement spine) {
+        if (body instanceof ChoiceBody c) { for (var s : c.alternatives()) requireOuter(rule,s,inside,spine); }
         else for (var e : ((SequenceBody)body).elements()) {
             if (e.captureName().isPresent()) {
                 if (inside) throw invalid(rule,"capture must own its complete container");
             }
-            visitOuter(rule,e.element(),inside || e.captureName().isPresent());
+            visitOuter(rule,e.element(),inside || e.captureName().isPresent(),spine);
         }
     }
-    private static void visitOuter(RuleDecl rule, AtomicElement e, boolean inside) {
-        if (e instanceof TransparentElement g) requireOuter(rule,g.body(),inside);
-        else if (e instanceof OptionalElement o) requireOuter(rule,o.body(),true);
-        else if (e instanceof RepeatElement r) requireOuter(rule,r.body(),true);
-        else if (e instanceof OneOrMoreElement r) visitOuter(rule,r.body(),true);
-        else if (e instanceof BoundedRepeatElement r) visitOuter(rule,r.body(),true);
-        else if (e instanceof SeparatedElement r) { visitOuter(rule,r.element(),true);visitOuter(rule,r.separator(),true); }
+    private static void visitOuter(RuleDecl rule, AtomicElement e, boolean inside, RepeatElement spine) {
+        if (e instanceof TransparentElement g) requireOuter(rule,g.body(),inside,spine);
+        else if (e instanceof OptionalElement o) requireOuter(rule,o.body(),true,spine);
+        else if (e instanceof RepeatElement r) requireOuter(rule,r.body(),inside || r!=spine,spine);
+        else if (e instanceof OneOrMoreElement r) visitOuter(rule,r.body(),true,spine);
+        else if (e instanceof BoundedRepeatElement r) visitOuter(rule,r.body(),true,spine);
+        else if (e instanceof SeparatedElement r) { visitOuter(rule,r.element(),true,spine);visitOuter(rule,r.separator(),true,spine); }
     }
     public static GrammarIR.NestedShape field(GrammarDecl grammar, RuleDecl rule, String name) {
         checkTraversal(rule.body(), 0);
-        return shape(grammar,new CaptureBindingPlan(rule).sites(name).get(0).element(),0);
+        // The captured group of a sum owner is the family node itself, whichever variant it holds (#697).
+        if (MappingShape.groupedSum(grammar,rule)) return new GrammarIR.NestedShape(Kind.NODE,null,List.of(),
+            grammar.name()+"AST."+MapperElementUtil.getMappingAnnotation(rule).orElseThrow().className());
+        var shape=siteShape(grammar,rule,name);
+        return repeated(rule,name) ? wrap(Cardinality.MANY,shape) : shape;
     }
     // Bound preparatory capture/typeof visitors before constructing their recursive plans.
     private static void checkTraversal(Object value, int depth) {

@@ -49,7 +49,7 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 | `initialize`, `initialized`, `shutdown`, `exit` | Full sync、UTF-16、初期化前/終了後 request を拒否 | 実 stdio 共通 fixture |
 | `textDocument/didOpen`, `didChange`, `didClose`, `didSave` | open buffer を索引化し import 元を更新。Full change、close 後は disk に戻る | 実 stdio 共通 fixture |
 | `$/setTrace`, `$/cancelRequest`, workspace configuration / watched files | 標準通知（基準 server の no-op を含む） | no-op、同期処理 |
-| `textDocument/publishDiagnostics` | parse `ULX-PARSE-001`、GrammarValidator、GenerationWarnings、module error | syntax / generation warnings / module error、validatorの接続済み範囲は後述（残りは #893） |
+| `textDocument/publishDiagnostics` | parse `ULX-PARSE-001`、GrammarValidator、GenerationWarnings、module error | syntax / generation warnings / module error、validator は[対応表](#validate-の呼出順と-rust-利用経路)のとおり全検査（#893） |
 | `hoverProvider`: `textDocument/hover` | catalog/annotation、宣言・由来・文書内参照数、parse status | catalog/annotation、ローカル/直接 import token の hover、共通 fixture |
 | `completionProvider`: `textDocument/completion` | resolve=false、trigger `@`, `=`, `.`。annotation/FQN/snippet、lexical/whitespace/scope別候補と textEdit | 同じ data と scope/直接 import 候補、共通 fixture |
 | `definitionProvider`: `textDocument/definition` | AST の binding、外部 token / package URI | #886 第一単位、共通実 stdio / packaged VSIX |
@@ -67,7 +67,7 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 将来機能の formatting、workspace 全体索引、completion resolve、semantic delta は今回の parity 条件に混ぜない。
 未知 request は `-32601 Unsupported request method: <method>`、lsp4j 宣言済み未実装 request は `-32603 Internal error.`（#994）。全診断/profile は [#885](https://github.com/opaopa6969/unlaxer-parser/issues/885)、
 navigation/編集支援/packageSource/native 配布の親は [#886](https://github.com/opaopa6969/unlaxer-parser/issues/886)。
-AST navigation と編集支援を検証し、入力域/platform/起動失敗は [#902](https://github.com/opaopa6969/unlaxer-parser/issues/902) で継続する。
+AST navigation と編集支援に続いて、入力域・文書 URI・起動失敗を [#902](#入力の境界902) で検証した。Linux x64 以外は [#1116](https://github.com/opaopa6969/unlaxer-parser/issues/1116)。
 
 ## FQN 修正候補・署名ヘルプ・セマンティックトークン（#901）
 
@@ -84,7 +84,7 @@ Java の編集支援は `465b434eb7b1321bc5450600401869fde7a18e13` を参照し�
 `cd rust && RUSTUP_TOOLCHAIN=1.85.0 cargo build -p unlaxer-ubnf-lsp --release` で
 `target/release/ubnf-language-server` を作る。stdin/stdout は既存 `unlaxer-lsp` の framed JSON-RPC を使い、JVM を起動しない。
 VSIX は `ubnfLsp.server.backend=rust` と `ubnfLsp.server.rustPath`（実行ファイルの絶対パス）で選択する。
-既定は Java。変更後は Reload Window。native executable の配布/同梱方針は後述。実際の同梱とクロスプラットフォーム検証は未完了 #902。
+既定は Java。変更後は Reload Window。native executable は VSIX に同梱しない（[方針](#native-artifact-の方針配布公開は行わない)）。
 Playground の生成は従来どおり Java/Node/Rust toolchain を使う。
 
 import は既存 `modules::resolve` / `packages::Resolver` を通す。package の lock/hash/依存/境界を検証し、
@@ -110,8 +110,7 @@ completion は順序・snippet・documentation・textEdit を含む全 JSON、�
 `Character.isLetterOrDigit`（UTF-16 単位なので補助文字は単語に含めない）に合わせ、修飾子は Java の
 `([A-Za-z_]\w*\.)\w*$` と同じく最後の `alias.` だけを使う（先頭が `.` なら修飾なし）。共通 fixture の
 `past-line-end`・`non-ascii-prefix`・`leading-dot`・`nested-qualifier`・`supplementary-letter-hover` で固定した。
-残差: サロゲートペアの内側を指す位置は Rust が `-32602` で拒否し、Java は UTF-16 の途中 offset のまま処理する。
-BMP 内の Unicode 分類は `char::is_alphanumeric` による近似で、結合文字（Mn/Mc）と Nl/No は未照合（#902、親 #886）。
+サロゲートペアの内側の位置と、BMP の文字分類は[入力の境界](#入力の境界902)で揃えた。
 同じ version 以下の `didChange` も Java と同じく適用する（#885 の診断76文法で検証）。
 
 構文エラーと module error も、診断の全 JSON を両 server で比べる（#1024）。第一段では、構文エラーは両方が拒否することだけを、
@@ -122,7 +121,7 @@ module error は一部のキーだけを見ていた。構文エラーの各欄�
 package の固定 hash/由来、hash 不一致・lock 欠落・package 境界逸脱の拒否を検証する。
 virtual package path に開いた偽 buffer が検証済み source を置換できないこと、
 server が manifest/lock/cache を書き換えないことも両版で検証する。
-現時点の native file URI は Linux のローカル絶対パスを検証対象とし、UNC/Windows 等は #902（親 #886）に残す。
+file URI の読み方は[文書 URI](#文書-uri902) にまとめた。
 
 CI は `ubnf-authoring` 必須契約の12メソッドと、基準135件・navigation39件・local import 17件・package metadata 27件・artifact 39件・artifact UTF-8 29件・JSON-RPC 558件の実行件数を別々に検査する。
 packaged VSIX は従来 Java smoke を保持し、別の隔離 profile で Java executable を不存在に設定して
@@ -172,35 +171,35 @@ Rust の byte span を UTF-16 に変換し、CRLF と非BMPの後、複数 gramm
 ### validate の呼出順と Rust 利用経路
 
 以下は全呼出先の棚卸しであり、全行の完全一致宣言ではない。`接続` は実装済み、
-`残差` は受け入れ条件付き #893 で未完了。個別入力の完全一致は上の corpus の範囲に限る。
+#893 で未接続の行はなくなった。個別入力の完全一致は corpus と[意味解析の共通ケース](#意味解析の共通ケース893)の範囲に限る。
 `W-` の severity は Warning (=2)、その他（`P-` を含む）は Error (=1)。source は `ubnf-validator`。
 message は Java の `message + " — " + hint`。hint を捨てたり、CLI の短い message に置換したりしない。
 
 | 順序・Java 検査 | code / Rust 利用経路 | 状態 |
 |---|---|---|
-| RegexRetirement | `E-REGEX-RETIRED` / `validation::collect` | AST 接続。旧構文の frontend 拒否との合成は未検証 #893 |
-| LeftRecursionAnalysis.requireValid | `E-LEFT-RECURSION`, `E-LEFT-RECURSION-LIMIT` / `validation::recursion` | 接続。lowering は全 cycle を公開しないため source-level query を移植。token 優先、nullable、256深さ/1M work を維持 |
-| NestedCaptures.problems | `E-NESTED-SHAPE` / 既存 `nested_captures::validate` は fail-fast | 残差。rule ごとの収集、共有 schema、hint/所属が未接続 #893 |
-| validateScalarRanges / validateCaseInsensitiveTokens | `E-TOKEN-RANGE-SURROGATE`, `E-CI-EMPTY`, `E-CI-SCALAR` | 範囲/empty は接続。不対 surrogate を表せない Rust AST 入力の照合は残差 #893 |
-| LexicalCompiler.compile | `E-LEXICAL` / `lexical::compile_syntax` | 接続。Java message の `E-LEXICAL:` prefix を付ける。duplicate/undefined/cycle/version/SAME_AS を比較 |
+| RegexRetirement | `E-REGEX-RETIRED` / `validation::collect` | 接続。Java の mapper は `REGEX(...)`・`RegexTokenParser` を値の失敗として先に拒否するので、editor では両方とも診断なしになる（#1050）。検証まで届くのは AST を直接作る呼出しだけ |
+| LeftRecursionAnalysis.requireValid | `E-LEFT-RECURSION`, `E-LEFT-RECURSION-LIMIT` / `validation::recursion` | 接続。token 優先、nullable、256深さ/1M work を維持。編集診断は Java と同じく1択の本体も段に数える（#893）。生成の検査は Java の Rust backend と同じく、深さの超過を構造解析が報告するため従来の数え方のまま |
+| NestedCaptures.problems | `E-NESTED-SHAPE` / `validation::nested` | 接続（#893）。rule ごとに最初の失敗を集め、失敗が1件もないときだけ共有 schema を比べる。shape・所有の判定は `nested_captures` を再利用 |
+| validateScalarRanges / validateCaseInsensitiveTokens | `E-TOKEN-RANGE-SURROGATE`, `E-CI-EMPTY`, `E-CI-SCALAR` | 接続。不対 surrogate を含む文書は両 server とも受け取らず前の文書を保つので、`E-CI-SCALAR` は editor では出ない（#893） |
+| LexicalCompiler.compile | `E-LEXICAL` / `lexical::compile_syntax` | 接続。Java message の `E-LEXICAL:` prefix を付ける。duplicate/undefined/cycle/version/SAME_AS を比較。宣言的 token だけを宣言順に調べる（#893） |
 | TokenAdapterRegistry.build | `P-ADAPTER-{DEFINITION,DUPLICATE,UNKNOWN,VERSION}` / `adapters::AdapterRegistry::from_grammar` | 接続。宣言検査に加え Java と同じく各 `ADAPTER(...)` token 参照も検査し、span なしの Java と同じ code→subject（UTF-16順）で整列。空白だけの `context`・NBSP は #897 で Java の isBlank/trim に適合 |
 | TokenContractRegistry.build | `P-TOKEN-CONTRACT-{VERSION,DEFINITION,DUPLICATE}` / `adapters::token_contract_diagnostics` | 接続。span なしの Java と同じ code 順に整列し、重複した `token` key は最初の値を subject にする（#897 で生成器・check と共有し、authoring 専用補正を削除）。空白だけの `context`・NBSP は #897 で Java の isBlank/trim に適合 |
 | UBNFFeatures.validate | `E-FEATURE-{VERSION,UNKNOWN,DUPLICATE}` / `adapters::feature_diagnostics` | 接続。VERSION/UNKNOWN subject は `feature`、非v2を最優先する。#910 で生成器との共有関数へ統一し、authoring 専用補正を削除。check の inventory は Java と同じく feature を意味検査せず、構造検査で報告する |
 | TokenStreamGrammar.problems | `E-TOKEN-STREAM-{SETTING,VERSION,TRIVIA,TOKEN,ANNOTATION}` / `token_stream::problems` | 接続 |
 | GlobalComment.problems / warnings | `E-COMMENT-{SETTING,WHITESPACE}` / `global_comment::problems` | 接続。`W-COMMENT-IGNORED` は Java LSP と同じく GenerationWarnings だけから出す |
-| LexicalContexts.requireValid | `E-LEXICAL-CONTEXT[-VERSION,-DUPLICATE,-TOKEN,-LITERAL,-LIMIT]` / `lexical_contexts::validate` | 接続。既存 lexical error を合成した message の全入力域は #893 |
-| NamePredicates.requireValid | `E-NAME-PREDICATE-{DUPLICATE,IDENTITY,KIND,CONFLICT,CAPTURE,VERSION,LIMIT,LEFT-RECURSION}` / 既存 lowering の capture shape 検査 | 残差。独立した collect 経路なし #893 |
+| LexicalContexts.requireValid | `E-LEXICAL-CONTEXT[-VERSION,-DUPLICATE,-TOKEN,-LITERAL,-LIMIT]` / `lexical_contexts::validate` | 接続。rule 順、rule 内は literal → token（#916、#893 で fixture 化） |
+| NamePredicates.requireValid | `E-NAME-PREDICATE-{DUPLICATE,IDENTITY,KIND,CONFLICT,CAPTURE,VERSION,LIMIT,LEFT-RECURSION}` / `lowering::validate_name_predicates` | 接続（#893）。`@predicate` の有無によらず調べる。CAPTURE の本文は `rule:name`。rule 内の無関係な capture の形の失敗も報告する |
 | EmbeddedGrammarEmitter.declarations | `E-EMBEDDING` / `embedded::validate` | 接続 |
 | RaisingOperators.problems | `E-COMMIT-EMPTY-MESSAGE`, `E-CATCH-{EMPTY,DUPLICATE-LABEL,UNKNOWN-LABEL}`, `E-RAISING-REPETITION` / `raising::problems` | 接続。Java LSP は message に CP suffix を含めない。Rust CLI 用 `Problem::message` を流用せず code/rule/subject から組み立てる |
 | validateGlobalWhitespace | `E-WHITESPACE-GLOBAL-{DUPLICATE,STYLE}` / `validation::globals` + 既存 lexical compiler | 接続 |
 | validateUbnfFormat / validateMemoSafeTokens | `E-UBNF-VERSION[-DUPLICATE]`, `E-MEMO-SAFE-TOKEN-{VALUE,DUPLICATE,UNDEFINED,KIND}` / `validation::globals` + builtin registry | 接続 |
 | validateRootPresence | `W-GENERAL-NO-ROOT` / `validation::globals` | 接続。Java LSP の declarative token library 例外を保持 |
-| validateTokens | `W-TOKEN-UNRESOLVED` / `validation::tokens` | bundled候補は接続。Java の同梱5 packageのclass一覧を必須Javaテストで照合。追加classpath候補は #893 |
-| validateJavaTokenBindings | `E-JAVA-TOKEN-FINAL` / 対応経路なし | 残差。任意class resolution/final/nested canonical名 #893 |
+| validateTokens | `W-TOKEN-UNRESOLVED` / `validation::tokens` + `JavaClasses` | 接続。候補は[Java class の索引](#java-class-の索引893)から出す |
+| validateJavaTokenBindings | `E-JAVA-TOKEN-FINAL` / `JavaClasses::final_bindings` | 接続（#893）。[Java class の索引](#java-class-の索引893)で判定し、JVM を起動しない |
 | validateRuleTokenParserNameCollisions / validateAdapterTokenParserNameCollisions | `E-RULE-TOKEN-NAME-COLLISION`, `E-TOKEN-ADAPTER-NAME-COLLISION` / `validation::tokens` | 接続 |
 | validateBoundedRepeatElements | `E-BOUNDED-{OVERFLOW,INVALID}` / `validation::rules::bounded` | 接続。dead zero-count内部も走査 |
-| validateCommonFields | `E-COMMONFIELD-MISMATCH` / 既存 `common_fields::families` | 残差。schema exceptionのruleと全message接続 #893 |
-| validateEnumRules | `E-ENUM` / 既存 lowering enum validator | 残差。Javaの検査順・literal名・root projection・共有schemaが未接続 #893 |
+| validateCommonFields | `E-COMMONFIELD-MISMATCH` / `validation::schema` + `validation::types` | 接続（#893）。型の推論は Java `ASTGenerator.inferType` と同じ順序。`missing field` と `missing capture` を分ける |
+| validateEnumRules | `E-ENUM` / `validation::schema` | 接続（#893）。Java `EnumSchema.validate` の順に最初の1件 |
 | rule whitespace / mapping | `E-WHITESPACE-RULE-{STYLE,DUPLICATE}`, `E-MAPPING-{DUPLICATE-PARAM,MISSING-CAPTURE,UNLISTED-CAPTURE}` / `validation::rules::collect` | 接続。capture/typeofを含め収集 |
 | validateAssoc | `E-ASSOC-{BOTH,NO-MAPPING,MAPPING-PARAM,MISSING-CAPTURE,NO-REPEAT}`, `E-RIGHTASSOC-NONCANONICAL` / 同上 | 接続。欠落した3captureを個別に報告 |
 | choice profiles | `E-UNIQUE-LONGEST-{DUPLICATE,SHAPE,LIMIT,CONFLICT}`, `E-LONGEST-CHOICE-{DUPLICATE,SHAPE,ASSOC}`, `E-PREDICTIVE-CHOICE-{DUPLICATE,SHAPE,ASSOC,CONFLICT}` / 同上 | 接続 |
@@ -211,19 +210,71 @@ message は Java の `message + " — " + hint`。hint を捨てたり、CLI の
 | validateUndefinedRuleRefs | `E-RULE-UNDEFINED` / 同上 | 接続。宣言順の候補、UTF-16 Levenshtein<=2、重複参照抑制。Java legacy query が postfix/separated を辿らない点も保持 |
 | unique-longest cycle branch / detectLeftRecursionIssues | `E-UNIQUE-LONGEST-LEFT-RECURSION`, `W-LEFT-RECURSION[-LIMIT]` / `validation::recursion` + `collect` | 接続。advisoryは最後に追加 |
 
-レビュー（PR #896）で見つけた、再利用した共有解析・frontend 表現に由来する残差は #893 に追記した。
-空白だけの `context`/NBSP の判定は #897 で共有関数へ修正を集約した。残る対象は `E-LEXICAL` の最初の報告 token、lexical-context の件数上限と字句エラーの優先順、
-左再帰の深さ・作業量の数え方（Java は1択の本体にも `ChoiceBody` 段を数える）、`{2147483647}` の raising 検査、
-`@whitespace(...)` 内の区切り・コメントの表記、legacy `RegexTokenParser` の Simple token。
 range 付きの `didChange` は両版とも先頭の text を全文として適用する（#895）。空 change は文書を変えない。
 
 `validateRustDeclarations` は生成器向け別APIであり、この Java LSP は呼ばない。
 単なる rule 名重複（従来 `duplicate` fixture）では Java validator は診断しないため、独自の重複エラーを足さない。
 このfixtureは両serverで `[]` を確認し、以前の `validatorGap` ラベルだけを完全一致へ変更した。
 
+### 意味解析の共通ケース（#893）
+
+`spec-corpus/ubnf-authoring-lsp/validator.json` の手書き91件を、LF・CRLF・非BMP を含むコメント付きの3通りで
+両実 stdio へ送り、診断の全 JSON を期待値と比べる。期待値は Java のソースの文面と順序から書き、応答から作らない。
+runner が補うのは位置だけで、規則名の綴りから UTF-16 の範囲を計算する。各ケースで open → 修正 → 元の誤り → save →
+close を行う。ほかに次の5件を同じ suite で検査する。
+
+| ケース | 確かめること |
+|---|---|
+| import 先の buffer | module を壊すと importer の意味診断が `E-MODULE` に替わり、直す・閉じると意味診断に戻る |
+| 不対サロゲート | 両 server とも前の文書を保つ（Java は例外、native は `-32700` も返す） |
+| provider 3件 | 下の索引なし・あり・壊れた索引 |
+
+- **順序**: 1つの検査の失敗は次の検査を隠さない。`@nestedCaptures` は rule ごと、common field・enum・名前述語は
+  それぞれ最初の1件を報告する。複数 grammar は grammar ごとに検証と左再帰の警告を出してから次へ進む。
+- **例外にしない**: 共通の型解析が grammar を拒否すると（`Incompatible shared mapping schema …`、
+  `Mapped semantic separator is unsupported` など）、Java の `GrammarValidator.validate` は例外を投げ、
+  Java server は診断を何も出せなかった。editor だけが使う `validateForEditor` で、同じ文面を
+  `E-COMMONFIELD-MISMATCH`（rule なし）として報告する。CLI と生成の挙動は変えていない。
+- **`@whitespace(lib . GAP)`**: Java の mapper が区切りの空白・コメントごと名前にして、正しい指定を拒否していた。
+  `@whitespace: lib . GAP` と同じく識別子だけをつなぐ。
+- **`token NAME = XID_IDENTIFIER`**: 宣言的な式を持たない組込み token で Java の索引作りが例外になり、
+  文書全体の診断が出なかった。式のない宣言には参照がないものとして扱う。
+- **深い入れ子**: editor 用の解析だけ規則本体を256段まで組み立てる。公開の `parse` / `parse_source` と生成の
+  上限128は変えない。深い文書でも止まらないよう、`ubnf-language-server` は16 MiB の stack で動く。
+
+探索として、repository 内の文法3,000件、それらを機械的に変えた8,000件、型の組合せ4,000件、名前述語3,000件も
+両 server へ送り、差がないことを確かめた（独立 oracle の代わりにはしない）。
+
+### Java class の索引（#893）
+
+Java server は class path から `Class.forName` で調べる。native は JVM を起動しないので、索引で同じ答えを出す。
+
+| class | 判定 |
+|---|---|
+| 同梱の索引にある final class | `E-JAVA-TOKEN-FINAL`。入れ子の class は `Outer.Inner` の名前で調べる |
+| 同梱の索引にある5 package の parser | 短い名前の `W-TOKEN-UNRESOLVED` に候補を出す |
+| 索引にない class（未知の FQN を含む） | 何も報告しない。Java の class path にない class と同じ |
+| `ADAPTER(...)` の `java` class | 宣言した FQN を同じ索引で調べる |
+
+同梱の索引は、Unlaxer の jar（`unlaxer-common`・`unlaxer-dsl`・LSP server）と JDK 21 の `java.base` の
+公開 `java.*` を対象とする（`java-classes.json`、`java-final-classes.txt`）。必須の Java テスト
+`bundledFinalClassesMatchJavaClasspath` が、索引の class が final であること、`org.unlaxer.parser` と `java.base` の
+final class に漏れがないことを照合する。足りない名前はテストの失敗に出るので、その行を足す。
+
+利用者の provider は、起動前に環境変数 `UNLAXER_JAVA_CLASS_INDEX` へ次の形のファイルを渡して足す。
+
+```text
+# 1行に1つ。final でない class は class と書く
+class com.example.OpenTokenParser
+final com.example.Provider.SealedTokenParser
+```
+
+同梱の class と同じ名前は無視する（class path の先頭にあるのと同じ）。読めないとき・形が違うときは stderr に知らせ、
+同梱の索引だけで動く。どの経路でも class の読込み・JVM の起動・通信・lock の更新はしない。
+
 ### 分割と残る受け入れ条件
 
-- [#893](https://github.com/opaopa6969/unlaxer-parser/issues/893): 上表の未接続意味解析・Java classpath・表現境界を含む validator 全診断。
+- [#893](https://github.com/opaopa6969/unlaxer-parser/issues/893): 意味解析・Java classpath・表現境界を接続した（下の2節）。
 - [#894](https://github.com/opaopa6969/unlaxer-parser/issues/894): `ULX-PARSE-001` の expected/stack/data/relatedInformation、consumedLength hover、module全文/複数失敗/URI位置。
 - [#895](https://github.com/opaopa6969/unlaxer-parser/issues/895): initialize options と `unlaxer/configure`、experimental profile / languageQueryConsumer、cache/lifecycle を共通62件で接続・検証。
 - [#994](https://github.com/opaopa6969/unlaxer-parser/issues/994): JSON-RPC 層を共通168ケースで検証。params 自体の欠落・型違い、document version の Gson 型変換、publishDiagnostics の `version: 0`、未知/未実装 method の応答（後述）。
@@ -261,10 +312,8 @@ Java/Rust の同じ stdio fixture を、`UbnfAuthoringProtocolConformanceTest#na
   references の重複は Java と同じく保持する。COMMIT / LABEL / CATCH / CAPTURE / CAPTURE_SCOPE と
   `@autoCommit` が挿入する COMMIT の中の参照は、group と同じく両版で use に含める。
   以前は Java も辿らず、rename が中の参照を残して文法を壊していたため、PR #903 のレビューで両版を直した。
-- native frontend は `a .N` / `a. b.N` を受理するが Java の namespace prefix は連続した文字列を要求する。
-  authoring 側で AST の元位置を検査し、この形を回復索引へ落として編集を拒否する。`a. N` は受理する。
-  frontend 自体と parser ホットパスは変えない。消去済みの未使用 parameterized 宣言を含む元入力全体や
-  他の frontend 制約は #902 に残す。構文診断全文/expected/data の parity は既存 #894。
+- `a .N` / `a. b.N` は両版とも構文エラーになる（#986）。Java の namespace prefix は連続した文字列だからである。
+  `a. N` は受理する。未使用の parameterized rule の中でも同じ（`input-boundaries.json` の `spellings`）。
 - documentSymbol は grammar に token/rule を入れ子にし、各宣言名を selectionRange にする。
   不完全入力は masked source の非重複検索で回復し、その grammar range は文書全体になる。
   folding は Java の行単位 heuristic を維持する。comment 中の `::=`/`;` も対象になり、
@@ -283,10 +332,9 @@ snapshot の検索だけを行い、URI を resolver に渡さず、ファイル
 
 VSIX は既存の file-only selector と `ubnf-package` content provider を保持する。両 backend で
 実際に定義先を開き、readonly provider の元 source・hash・range を確認する。
-特殊な `ubnf-package:` 文書を wire で直接 didOpen した場合、Java は reader の `Path.of(URI)` で
-`Provider "ubnf-package" not installed` となり importer に E-MODULE を返す一方、Rust は非file bufferを
-除外して検証済み source を保持する。この入力域の差は #902 に明示し、通常の packaged IDE 成功を
-全 URI の同等性と扱わない。completion/hover のサロゲート内部位置・BMP分類等も #902 の残件である。
+特殊な `ubnf-package:` 文書を wire で直接 didOpen しても、importer の検証済み source は置き換わらない。
+以前の Java は、開いている文書の URI を順に path へ変える途中で `Provider "ubnf-package" not installed` となり、
+importer が E-MODULE になっていた。今は両版とも、file でない文書を読取りの候補から外す（#902）。
 
 ## native artifact の方針（配布・公開は行わない）
 
@@ -296,27 +344,91 @@ Java 既定、Rust は明示選択のままとする。Rust 選択時に Java �
 
 | platform / target triple | artifact 名を採用する場合の規約 | 現段階 |
 |---|---|---|
-| Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | 自環境でbuild、外部path、packaged IDE検証 |
-| Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約でtarget tripleを置換 | 未提供・未検証 #902 |
-| macOS arm64/x64 / `aarch64-apple-darwin`, `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証 #902 |
-| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | 未提供・未検証、drive/UNC URIも #902 |
+| Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | **検証済み**: build、実 stdio、外部 path での packaged IDE、起動失敗 |
+| Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約で target triple を置換 | 未提供・未検証（#1116）。URI の規則は同じ |
+| macOS arm64/x64 / `aarch64-apple-darwin`, `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証（#1116）。URI の規則は同じ Unix だが、大文字小文字と NFD の扱いは未確認 |
+| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | 非対応（#1116）。file URI を path に変えず、import を E-MODULE で断る。Java server を使う |
 
-将来同梱する場合も target ごとに隔離し、revision/target/SHA-256 と実行可能bitを検査し、
-対応する OS 上の JVM 不在・全広告 capability・URI・起動失敗・終了処理の検証を受け入れ条件にする。
-未対応platformは外部pathを明示するかJava既定を使い、自動downloadを導入しない。
-これは方針であり artifact 配布の完了ではない。公開済み3.3.0、Central、GitHub Releaseは変更しない。
+確定した扱いは次のとおり。
 
-Linux の再現は `cd rust && RUSTUP_TOOLCHAIN=1.85.0 cargo build --locked -p unlaxer-ubnf-lsp --release`、
-生成した実行ファイルの絶対パスを `ubnfLsp.server.rustPath` に設定する。
-protocol fixture では Rust process の PATH を空、JAVA_HOME を不存在にして起動する。
-packaged IDE では `server.javaPath=/nonexistent-java` で起動する。
-配布方針を全 platform で検証したとはせず、#902 と親 #886/#864 を open のまま維持する。
+| 項目 | 決めたこと |
+|---|---|
+| 配布物 | 作らない。名前の規約だけを上の表で決める。公開済み 3.3.0・Central・GitHub Release は変えない |
+| VSIX | native binary を同梱しない。どの platform でも同じ VSIX で、Java が既定 |
+| 選択 | `ubnfLsp.server.backend=rust` と `ubnfLsp.server.rustPath`。絶対パスを勧める。既定値の `ubnf-language-server` は PATH から探す |
+| hash の確認 | 自分で build したものは、下の再現コマンドで作り、`sha256sum` で記録する。将来配布するときは、`<artifact 名>.sha256` を並べ、展開の前に照合する |
+| 実行 bit | 拡張は付けない。`cargo build` の出力には付いている。ない場合は起動失敗になる |
+| 起動失敗 | `UBNF language server failed to start (rust). Check ubnfLsp.server.rustPath. …` を表示し、原因を出力 `UBNF LSP` に残す。子 process は残らず、Java へ自動で切り替えない。文書は編集できる |
+| 非対応 platform | Java の既定を使う。自動で取得・更新しない |
+
+```sh
+cd rust
+RUSTUP_TOOLCHAIN=1.85.0 cargo build --locked -p unlaxer-ubnf-lsp --release
+sha256sum target/release/ubnf-language-server
+```
+
+できた実行ファイルの絶対パスを `ubnfLsp.server.rustPath` に設定する。将来同梱するときは、target ごとに隔離し、
+その OS の上で、JVM のない設定の全 capability・URI・起動失敗・終了処理を検証することを受け入れ条件にする。
+
+packaged IDE の検査は、ほかに起動できない 3 つの設定を別々の profile で開く（`vsix-launch-failure.cjs`）。
+存在しない `rustPath`、実行 bit のない `rustPath`、存在しない `javaPath` について、上の表示・子 process がないこと・
+文書を編集できること・終了処理が失敗しないことを確かめる。起動しなかった client を止めようとして終了処理が
+失敗していたので、拡張を直した。
 
 #886 第一単位の mutation は、公開tokenの編集許可、AST安全条件の除去、UTF-16→CP誤変換、
 package snapshotの欠落、namespace回復の除去、CRLF foldingの変更、rename固有の拒否除去、
 任意file URIの読み取り追加という8変異を、共通実stdioがすべて検出することを確認した。
 navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven成功後にopt-in契約が失敗する。
 復元後、4必須メソッドと両suiteを再実行する。これらは既存parserの性能作業ではない。
+
+## 入力の境界（#902）
+
+手書きの149件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
+両版の JSON の一致を確かめる。期待値は Java のソースと Unicode 15 の文字分類から書き、応答から作らない。
+
+### 位置と文字
+
+| 入力 | 両版の扱い |
+|---|---|
+| サロゲートペアの内側の位置 | 拒否しない。completion は、その位置に幅 0 で挿入する。hover は文書の状態を返す |
+| 負の行・character、必須引数の欠落 | [#1005](#gson--dto-受理域の追補1005) の表のとおり。共通 fixture は `jsonrpc.json` |
+| 単語の範囲（completion の置換、hover） | Java `Character.isLetterOrDigit(char)` = Lu・Ll・Lt・Lm・Lo・Nd の BMP 文字。Mn・Mc・Me・Nl・No と補助文字は単語に入らない |
+| 回復索引の語の境界（`\b`） | ASCII の単語文字に加え、文字か数字に付いた Mn を単語の続きと見る（JDK の正規表現と同じ） |
+| 行の中の CR・U+0085・U+2028・U+2029 | 正規表現の `.` と `$` に合わせる。annotation の補完は区切りの後では出ず、修飾子は行末の 1 文字の前でも認める |
+| ASCII でない空白（U+00A0・U+3000 など） | 空白と見なさない |
+| `@ typeof(…)`・`@ import …` | `@` と語の間が空くと、ふつうの capture・annotation として読む（CLI も同じ。native の frontend を直した） |
+
+文字分類は JDK 21（Unicode 15.0）の表を `rust/unlaxer-ubnf-lsp/src/java-unicode.txt` に置く。必須の Java テスト
+`nativeCharacterCategoriesMatchReferenceJdk` が、実際の JDK から作り直して照合する。Rust の標準ライブラリの
+新しい Unicode 版には従わない。
+
+### 文書 URI（#902）
+
+`URI.create` と `Path.of(URI)`（Unix）の規則を native に移した。エラーは、規則の中で最初に見つかるものを、
+UTF-16 の位置つきで E-MODULE として出す。import のない文書では、URI は読まない。
+
+| URI | 両版の扱い |
+|---|---|
+| `file:///a/%E3%81%82.ubnf` | percent を復号した byte 列を path にする。UTF-8 でない `%e9` も byte のまま使う |
+| `file:///a/あ.ubnf`（復号前の非 ASCII） | `Bad escape`。VS Code は percent-encode して送る |
+| `file:/a/あ.ubnf`・`FILE:///…` | Java は `java.io.File` を通すので、UTF-8 の文字として読む。native も同じ |
+| 予約文字 `#` `?` `%` `[` | path に入れるときは percent-encode が要る。`;=&$+,!'()*~@:` はそのままでよい |
+| 空白・制御文字・ASCII でない空白 | `Illegal character in <部品> at index <位置>` |
+| `%00` | `Nul character not allowed` |
+| `file://host/…`（UNC を含む）・query・fragment・相対・scheme なし | それぞれの理由で拒否する |
+| `file:///C:/…` | Unix では、ふつうの `/C:/…` という path |
+| `file:///`（directory がない） | `URI does not name a file`。以前は、Java は NPE の文面、native は異常終了だった |
+| file 以外の scheme（`ubnf-package:`・`untitled:`・`http:`・`jar:`・`jrt:` など） | `Provider "<scheme>" not installed`。以前の Java は、JDK が持つ `jar:`・`jrt:` の中を開こうとした |
+
+file 以外の URI の文書を開いても、ほかの文書の import は変わらない。`ubnf/packageSource` は、索引作成で検証済みの
+source だけを返し、URI を開かない。
+
+**残る差**: `file://[/…`・`file://a]/…` のように、authority に壊れた角括弧がある URI は、両版とも拒否するが文面が違う。
+native は IPv6 の表記を解析せず、`URI has an authority component` と答える。
+
+探索として、位置・文字を散らした文書 400 件（要求 35,200 件）と URI 1,500 件を両 server へ送り、上の残る差だけで
+あることを確かめた（独立 oracle の代わりにはしない）。19種の変異（位置・文字分類・語の境界・行の区切り・
+URI の各規則・`@` の後の空白）を、この suite がすべて検出する。
 
 ## #890: local import の有限読取り
 
@@ -601,7 +713,7 @@ module の書換え・削除・復旧、package cache の hash 不一致と復�
 lock と cache を書き換えないことを `disk-module-and-package-refresh` で固定する。
 
 深い構文の最遠位置は #1048、import 先の本文は #1049、構文認識の一般化は #1050 で接続した。
-URIの任意Unicode/percent-decoding/platformと特殊非file bufferの既存差は#902、DTO受理域は#1005。
+URIの任意Unicode/percent-decodingと特殊非file bufferは[入力の境界](#入力の境界902)、DTO受理域は#1005。
 #893のvalidator意味解析・#901のcapabilityには手を入れていない。
 
 ### grammar ヘッダーの失敗 provenance（#1024 の段階実装）
@@ -830,8 +942,7 @@ native は通常 frontend の `行:列: message` を載せていた。`failure/m
 | parameterized 規則 | `E-PARAM-…: … (line L, column C)` | frontend の展開エラー |
 | frame 上限 | `ULX-PARSE-DEPTH-LIMIT: active parser frames exceed 1024 at code-point offset N` | replay の 1025 個目の frame の位置 |
 
-値の失敗は全文の syntax が成功した後だけ報告する。native だけの AST 上限（入れ子128）に達しても Java は
-規則を組み立てて「declarative token だけを import できる」と拒否するので、その文面にする。
+値の失敗は全文の syntax が成功した後だけ報告する。
 Java の keyword は語の境界を要求しない。`grammarT{…}`・`tokenA ::= …` は受理され、`ANYoot R ::= …` は
 拒否される。native が1つの名前と読み、Java が keyword で切る可能性のある綴り（`token…` の宣言、`= ANY…`／`EOF…`／`EMPTY…`、
 `@predicate…`／`@namePredicate…`）があるとき、または括弧の入れ子が深いときだけ、成功した場合も recognizer を動かす。受理なら `parse_source_with_breaks` が原文の位置のまま識別子を区切る。
@@ -844,8 +955,8 @@ editor は Java と同じく AST を link するので、複数 grammar の位�
 文面から書き、応答から生成しない。期待値を書いた後の探索として、壊した import 4,000件と手書き130件も両 server へ
 送り、差がないことを確かめた（独立 oracle の代わりにはしない）。
 
-残り: 入れ子129段以上の parameterized 呼出しを持つ import では、Java は `E-PARAM-LIMIT`、native は
-規則を持つ module の拒否になる（AST の上限の差。#893 の表現境界で扱う）。
+editor 用の解析は規則本体の入れ子を256段まで組み立てる（#893）。Java の 1024 frame の上限はそれより浅いので、
+native だけの上限には届かない。
 
 ### hover と編集権限の構文認識（#1050）
 
@@ -859,8 +970,7 @@ Java の editor は1つの文書を独立に2回 parse する。native も `fail
 
 そのため、値だけが失敗した文書は診断なし・hover `Valid UBNF`・rename 拒否になる。失敗の本文を知らせないのは
 親切とは言えないが、Java の editor と同じ応答にする。import 先の同じ失敗は `E-MODULE` に載る（#1049）。
-複数引数の呼出しは構文診断と検証診断の両方が出る。native だけの AST 上限（入れ子128、#893）に達したときは、
-黙って編集できなくなるのを避けるため native の診断を残す。
+複数引数の呼出しは構文診断と検証診断の両方が出る。
 
 - **keyword の境界**: Java の keyword は語の境界を要求しない。`grammarA{}`・`tokenX ::= …` を受理し、
   `token A = ANYoot` を拒否する。`@root` などの引数なし annotation は境界を検査するので `@rootR` は1つの名前である。
@@ -909,4 +1019,4 @@ release build、20周の warmup 後 200周、master `ce26e979` と同じ入力�
 recognizer を必要としない文書で増えるのは、字句の走査だけである。parameterized の文書は、base LSP の parse を
 別に行うため、この処理の分だけ時間が増える。通常の parser（`unlaxer_ubnf::parse`）に処理は加えていない。
 
-ここで扱わない差は、native だけの AST 上限（入れ子128段、#893）、`@ typeof` のような綴りと URI の全域（#902）である。
+`@ typeof` のような綴りと URI の全域は[入力の境界](#入力の境界902)で扱う。

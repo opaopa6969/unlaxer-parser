@@ -471,7 +471,7 @@ def main():
     parser.add_argument('--classpath', required=True)
     parser.add_argument('--rust', required=True)
     parser.add_argument('--output', required=True)
-    parser.add_argument('--suite', choices=['baseline', 'navigation', 'editing', 'local-imports', 'package-documents', 'package-artifacts', 'package-artifact-utf8', 'package-grammar-paths', 'package-json', 'configuration', 'jsonrpc', 'syntax-status'], default='baseline')
+    parser.add_argument('--suite', choices=['baseline', 'navigation', 'editing', 'local-imports', 'package-documents', 'package-artifacts', 'package-artifact-utf8', 'package-grammar-paths', 'package-json', 'configuration', 'jsonrpc', 'syntax-status', 'validator', 'input-boundaries'], default='baseline')
     args = parser.parse_args()
     # The 64 MiB boundary needs more than 4 GiB; bound each test JVM instead of
     # letting host-wide ergonomics reserve ~22 GiB per concurrently live JVM.
@@ -483,6 +483,25 @@ def main():
             if args.suite == 'syntax-status':
                 from ubnf_authoring_syntax_status import run_syntax_status
                 evidence = run_syntax_status([java, native], Path(directory))
+            elif args.suite == 'validator':
+                from ubnf_authoring_validator import run_validator
+                initialize(java, native)
+                evidence = run_validator(
+                    [java, native], Path(directory),
+                    # The native client clears PATH, so `env` is named by its location.
+                    lambda extra: Client(['/usr/bin/env', *(f'{k}={v}' for k, v in extra.items()), args.rust], native=True))
+                for client in [java, native]:
+                    assert client.result('shutdown') is None
+                    client.send('exit')
+                    assert client.process.wait(timeout=5) == 0
+            elif args.suite == 'input-boundaries':
+                from ubnf_authoring_boundaries import run_boundaries
+                initialize(java, native)
+                evidence = run_boundaries([java, native], Path(directory))
+                for client in [java, native]:
+                    assert client.result('shutdown') is None
+                    client.send('exit')
+                    assert client.process.wait(timeout=60) == 0
             elif args.suite == 'jsonrpc':
                 from ubnf_authoring_jsonrpc import run_jsonrpc
                 evidence = run_jsonrpc([java, native], Path(directory), OMIT_PARAMS)

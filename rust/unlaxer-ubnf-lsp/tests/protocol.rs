@@ -169,7 +169,7 @@ fn transport_recovers_from_invalid_json_and_requires_shutdown_before_exit() {
     );
 }
 #[test]
-fn positions_past_line_or_document_end_clamp_like_java() {
+fn positions_outside_the_characters_read_like_java() {
     let mut server = Server::default();
     assert!(request(&mut server, "initialize", json!({}))["result"].is_object());
     let uri = "file:///clamp.ubnf";
@@ -180,6 +180,8 @@ fn positions_past_line_or_document_end_clamp_like_java() {
         json!({"textDocument":{"uri":uri,"version":1,"text":text}}),
     );
     for position in [
+        // Between the two halves of the surrogate pair.
+        json!({"line":1,"character":9}),
         json!({"line":1,"character":99}),
         json!({"line":9,"character":0}),
     ] {
@@ -189,9 +191,4 @@ fn positions_past_line_or_document_end_clamp_like_java() {
         let completion = request(&mut server, "textDocument/completion", params);
         assert!(completion["result"].is_array(), "{completion}");
     }
-    let inside_pair = json!({"textDocument":{"uri":uri},"position":{"line":1,"character":9}});
-    assert_eq!(
-        request(&mut server, "textDocument/hover", inside_pair)["error"]["code"],
-        -32602
-    );
 }

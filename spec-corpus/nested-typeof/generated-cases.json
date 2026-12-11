@@ -1134,5 +1134,63 @@
         }
       }
     ]
+  },
+  {
+    "name": "grouped-sum-owner",
+    "grammar": "grammar Typeof {\n @package: typeofprobe\n @whitespace: none\n @nestedCaptures @mapping(Family) @commonField(text) Value ::= @typeof(value) (A | B) @value;\n@mapping(Family.A,params=[text]) A ::= 'a' @text;\n@mapping(Family.B,params=[text]) B ::= 'b' @text;\n @root @nestedCaptures @mapping(Pair,params=[left,right]) Root ::= Value @left '=' @typeof(left) Value @right;\n}",
+    "javaMethods": "@Override protected Integer evalPair(TypeofAST.Pair node){return 42;}\n@Override protected Integer evalFamilyA(TypeofAST.Family.A node){return 11;} @Override protected Integer evalFamilyB(TypeofAST.Family.B node){return 11;}",
+    "rustMethods": "fn eval_pair(&mut self,_left:&Box<Ast>,_right:&Box<Ast>,_span:Span)->i32{42}\nfn eval_family__a(&mut self,_text:&str,_span:Span)->i32{11}\nfn eval_family__b(&mut self,_text:&str,_span:Span)->i32{11}",
+    "cases": [
+      {
+        "input": "a=a",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Pair",
+            "span": [
+              0,
+              3
+            ],
+            "fields": {
+              "left": {
+                "type": "Family__A",
+                "span": [
+                  0,
+                  1
+                ],
+                "fields": {
+                  "text": "a"
+                }
+              },
+              "right": {
+                "type": "Family__A",
+                "span": [
+                  2,
+                  3
+                ],
+                "fields": {
+                  "text": "a"
+                }
+              }
+            }
+          },
+          "eval": 42
+        }
+      },
+      {
+        "input": "a=b",
+        "expected": {
+          "status": "map_error",
+          "message": "@typeof constraint violated: right must be same type as left, expected A but got B at CP 2:3"
+        }
+      },
+      {
+        "input": "?",
+        "expected": {
+          "status": "syntax",
+          "offset": 0
+        }
+      }
+    ]
   }
 ]

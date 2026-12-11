@@ -15,7 +15,8 @@ const FINAL_PARSERS: &str = include_str!("validation/java-final-classes.json");
 pub(crate) fn validator(grammar: &GrammarDecl) -> Result<Vec<(String, Option<String>)>, String> {
     let mut errors: Vec<_> = crate::validation::collect(grammar)
         .into_iter()
-        .filter(|issue| !issue.code.starts_with("W-"))
+        // `final_classes` narrows Java bindings to the parsers that ship with Unlaxer.
+        .filter(|issue| !issue.code.starts_with("W-") && issue.code != "E-JAVA-TOKEN-FINAL")
         .map(|issue| (issue.code, issue.rule))
         .collect();
     for rule in crate::nested_captures::problem_rules(grammar) {

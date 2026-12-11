@@ -19,21 +19,35 @@ try {
   // The historical .vscodeignore excluded all runtime dependencies. Loading the
   // extracted VSIX (not this checkout's node_modules) makes that failure visible.
   const rust = process.env.UBNF_TEST_BACKEND === 'rust';
+  const tests = (suite, profile, env = {}) => runTests({
+    extensionDevelopmentPath: packaged,
+    extensionTestsPath: path.join(root, 'scripts', suite),
+    extensionTestsEnv: {UBNF_PACKAGED_ROOT: packaged, ...env},
+    launchArgs: ['--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
+      '--no-sandbox', '--password-store=basic', '--user-data-dir', path.join(scratch, profile), '--extensions-dir', path.join(scratch, 'extensions')]
+  });
+  const configure = async (profile, settings) => {
+    await mkdir(path.join(scratch, profile, 'User'), {recursive: true});
+    await writeFile(path.join(scratch, profile, 'User/settings.json'), JSON.stringify(settings));
+  };
   if (rust) {
     assert.ok(path.isAbsolute(process.env.UBNF_TEST_RUST_PATH ?? ''), 'absolute native server path required');
-    await mkdir(path.join(scratch, 'user/User'), {recursive: true});
-    await writeFile(path.join(scratch, 'user/User/settings.json'), JSON.stringify({
-      'ubnfLsp.server.backend': 'rust', 'ubnfLsp.server.rustPath': process.env.UBNF_TEST_RUST_PATH,
-      'ubnfLsp.server.javaPath': '/nonexistent-java'
-    }));
+    const native = rustPath => ({'ubnfLsp.server.backend': 'rust', 'ubnfLsp.server.rustPath': rustPath,
+      'ubnfLsp.server.javaPath': '/nonexistent-java'});
+    await configure('user', native(process.env.UBNF_TEST_RUST_PATH));
+    await tests('vsix-rust-suite.cjs', 'user');
+    // A launch that cannot succeed (#902): each has its own profile and extension host.
+    const plain = path.join(scratch, 'not-executable');
+    await writeFile(plain, 'not a program', {mode: 0o644});
+    for (const [profile, rustPath] of [['missing', path.join(scratch, 'missing-server')], ['plain', plain]]) {
+      await configure(profile, native(rustPath));
+      await tests('vsix-launch-failure.cjs', profile, {UBNF_EXPECTED_BACKEND: 'rust'});
+    }
+  } else {
+    await tests('vsix-suite.cjs', 'user');
+    await configure('missing', {'ubnfLsp.server.javaPath': path.join(scratch, 'missing-java')});
+    await tests('vsix-launch-failure.cjs', 'missing', {UBNF_EXPECTED_BACKEND: 'java'});
   }
-  await runTests({
-    extensionDevelopmentPath: packaged,
-    extensionTestsPath: path.join(root, rust ? 'scripts/vsix-rust-suite.cjs' : 'scripts/vsix-suite.cjs'),
-    extensionTestsEnv: {UBNF_PACKAGED_ROOT: packaged},
-    launchArgs: ['--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
-      '--no-sandbox', '--password-store=basic', '--user-data-dir', path.join(scratch, 'user'), '--extensions-dir', path.join(scratch, 'extensions')]
-  });
 } finally {
   // Only the directory created above: never touches a user's editor profile.
   await rm(scratch, {recursive: true, force: true});
