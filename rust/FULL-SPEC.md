@@ -284,3 +284,15 @@ double の厳密な int 往復を受理し、params 先行の JsonTreeReader は
 ### Classic live evaluator（#1064）
 
 Java の生成 `liveSession` と Java-host/native Rust の生成 `serve_live_stdio` から、明示 evaluator を協調実行できる。停止・再開・step/pause、行 breakpoint、変数・evaluate・source の hook と capability、原文 CP→UTF-16、実行中と失敗後の状態を [共通実 stdio fixture](../docs/fixtures/live-dap/README.md) で比較する。AST/token inspection の入口は維持する。scope/AOT の自動接続、conditional/function/data breakpoint、複数 frame は提供しない。共有 trace の #866 修正後の最終検証は #1076。
+
+### UBNF authoring 本文の syntax provenance（#1048）
+
+ヘッダーに限定していた失敗時 replay を、Java bootstrap の全364 parserノードへ拡張した。
+通常frontendの最初のerrorを置換せず、LSP専用経路で代替試行・rollback・反復・否定・quote/commentを追う。
+Javaの構造から出力した固定graphは実測応答やfixtureから生成せず、必須Javaテストで構造の一致を検査する。
+parameterized宣言は認識するが、基底LSPと同様にmapper用の事前走査状態は設定しない。lexical bodyのsyntax-only認識も含む。
+本文39ケースを既存の実stdio suiteへ追加し、全153ケースで診断の全JSONを比較する
+（既存のhover-only 9ケースは診断全体の証拠に数えない）。
+深さ1024の打切りは未完了のprovenanceを返さず、2 MiB stackでabortしないことを検査する。
+Java資源失敗時の文書状態・mapper値失敗時の成功状態は #1050、import先本文は #1049、
+残るmodule/URIと親の監査は #894/#1024/#885/#886/#864 で継続する。

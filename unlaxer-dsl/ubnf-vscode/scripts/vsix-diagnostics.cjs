@@ -1,6 +1,7 @@
 const vscode = require('vscode');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 
 // Run the same consumer assertions against each actual packaged backend.
 exports.verify = async function () {
@@ -48,6 +49,24 @@ exports.verify = async function () {
     {code:'ULX-PARSE-001',severity:vscode.DiagnosticSeverity.Error,source:'unlaxer',
       message:headerMessage,range:[0,13,0,15]}
   ]);
+  await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), "grammar G { @root Start ::= 'x'; }"));
+  await diagnostics(0);
+  // #1048: the packaged consumers use the same independently authored body oracle.
+  const fixture = JSON.parse(fs.readFileSync(path.join(__dirname,
+    '../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json'), 'utf8'));
+  for (const id of ['body-mapping-name-crlf', 'body-quoted-text-crlf', 'body-invalid-nonbmp-crlf']) {
+    const test = fixture.bodyFailures.find(c => c.id === id);
+    assert.ok(test, id);
+    await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), test.source));
+    const expected = test.diagnostics[0];
+    const actual = await diagnostics(1, values => values[0].message === expected.message);
+    assert.deepEqual(actual.map(d => ({code:d.code, severity:d.severity, source:d.source, message:d.message,
+      range:[d.range.start.line,d.range.start.character,d.range.end.line,d.range.end.character]})), [
+      {code:expected.code, severity:vscode.DiagnosticSeverity.Error, source:expected.source,
+        message:expected.message, range:[expected.range.start.line, expected.range.start.character,
+          expected.range.end.line, expected.range.end.character]}
+    ], id);
+  }
   await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), "grammar G { @root Start ::= 'x'; }"));
   await diagnostics(0);
   await document.save();

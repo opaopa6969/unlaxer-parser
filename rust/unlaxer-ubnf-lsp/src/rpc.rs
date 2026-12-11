@@ -735,10 +735,11 @@ fn string_int(value: &str) -> Option<i32> {
     for (i, c) in value.chars().enumerate() {
         if i == 0 && matches!(c, '+' | '-') {
             normalized.push(c);
-        } else if let Some(zero) = ZEROES.iter().find(|&&z| (z..z + 10).contains(&(c as u32))) {
-            normalized.push(char::from(b'0' + (c as u32 - zero) as u8));
         } else {
-            return None;
+            let zero = ZEROES
+                .iter()
+                .find(|&&z| (z..z + 10).contains(&(c as u32)))?;
+            normalized.push(char::from(b'0' + (c as u32 - zero) as u8));
         }
     }
     normalized.parse().ok()

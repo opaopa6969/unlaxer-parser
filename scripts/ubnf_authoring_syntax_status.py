@@ -1,10 +1,11 @@
-"""#894/#1024: full root/header/module JSON; body syntax remains explicitly pending.
+"""#894/#1024/#1048: root/header/body/module JSON and explicit hover-only gaps.
 
 The oracle is authored from the fixed Java source, never from observed replies.
 Only URI/path substitution and LF/CRLF coordinate conversion are mechanical.
 """
 import hashlib
 import json
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,12 +46,15 @@ def run_syntax_status(clients, directory):
     assert len(fixture['rootFailures']) == 14 and len(fixture['hoverOnly']) == 9
     assert len(fixture['modules']) == 30
     assert len(fixture['headerFailures']) == 29
+    assert len(fixture['bodyFailures']) == 39
     config = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/configuration.json').read_text())
     evidence = []
     for host, client in zip(('java', 'rust'), clients):
         assert client.result('initialize', {'capabilities': {}}) == config['expected']['default'][host]
         client.send('initialized')
-    for case in fixture['rootFailures'] + fixture['headerFailures']:
+    body_elapsed = 0.0
+    for case in fixture['rootFailures'] + fixture['headerFailures'] + fixture['bodyFailures']:
+        started = time.monotonic()
         uri = (directory / (case['id'] + '.ubnf')).as_uri()
         for client in clients:
             client.fixture = 'syntax-root/' + case['id']
@@ -58,8 +62,11 @@ def run_syntax_status(clients, directory):
             if 'hover' in case:
                 hover(client, uri, case['source'], case['hover'])
             client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
-        evidence.append({'case': case['id'], 'contract': 'header-full-diagnostic-json'
+        evidence.append({'case': case['id'], 'contract': 'body-full-diagnostic-json' if case in fixture['bodyFailures'] else 'header-full-diagnostic-json'
                          if case in fixture['headerFailures'] else 'root-full-json-and-hover'})
+        if case in fixture['bodyFailures']:
+            body_elapsed += time.monotonic() - started
+    print(f'#1048 本文39ケース: {body_elapsed:.3f} 秒', flush=True)
     for case in fixture['hoverOnly']:
         uri = (directory / (case['id'] + '.ubnf')).as_uri()
         for client in clients:

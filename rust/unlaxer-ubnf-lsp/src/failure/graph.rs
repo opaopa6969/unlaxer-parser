@@ -1,0 +1,326 @@
+//! Bootstrap parser-graph replay. The graph records structure, not wire replies.
+//! Kept separate from the native frontend and from editor AST authorization.
+use super::{diagnostic, text};
+use serde_json::Value;
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
+struct Node {
+    name: String,
+    kind: String,
+    children: Vec<usize>,
+    terminal: bool,
+    hints: Vec<String>,
+    word: String,
+    ranges: Vec<(u32, u32)>,
+    min: usize,
+    max: usize,
+    terminator: Option<usize>,
+}
+
+fn nodes() -> &'static [Node] {
+    static GRAPH: OnceLock<Vec<Node>> = OnceLock::new();
+    GRAPH.get_or_init(|| {
+        let value: Value = serde_json::from_str(include_str!("bootstrap-graph.json")).unwrap();
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| Node {
+                name: n["name"].as_str().unwrap().into(),
+                kind: n["kind"].as_str().unwrap().into(),
+                children: n["children"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_u64().unwrap() as usize)
+                    .collect(),
+                terminal: n["terminal"].as_bool().unwrap(),
+                hints: n["hints"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().into())
+                    .collect(),
+                word: n["word"].as_str().unwrap_or("").into(),
+                ranges: n["ranges"]
+                    .as_array()
+                    .map(|rs| {
+                        rs.iter()
+                            .map(|r| (r[0].as_u64().unwrap() as u32, r[1].as_u64().unwrap() as u32))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                min: n["min"].as_u64().unwrap_or(0) as usize,
+                max: n["max"].as_u64().unwrap_or(0) as usize,
+                terminator: n["terminator"].as_u64().map(|i| i as usize),
+            })
+            .collect()
+    })
+}
+
+#[derive(Clone, Default)]
+struct Failure {
+    at: usize,
+    depth: usize,
+    deepest: usize,
+    expected: BTreeSet<String>,
+}
+
+struct Replay<'a> {
+    source: &'a str,
+    at: usize,
+    stack: Vec<usize>,
+    failure: Failure,
+}
+
+impl Replay<'_> {
+    fn hints(id: usize, depth: usize, out: &mut BTreeSet<String>) {
+        let node = &nodes()[id];
+        out.extend(node.hints.iter().cloned());
+        if !node.terminal && depth < 2 {
+            for &child in &node.children {
+                Self::hints(child, depth + 1, out);
+            }
+        }
+    }
+
+    fn failed(&mut self, id: usize) {
+        if self.at < self.failure.at {
+            return;
+        }
+        if self.at > self.failure.at {
+            self.failure = Failure {
+                at: self.at,
+                ..Failure::default()
+            };
+        }
+        if self.stack.len() > self.failure.depth {
+            self.failure.depth = self.stack.len();
+            self.failure.deepest = id;
+        }
+        let mut hints = BTreeSet::new();
+        Self::hints(id, 0, &mut hints);
+        if hints.is_empty() {
+            hints.insert(nodes()[id].name.clone());
+        }
+        self.failure.expected.extend(hints);
+        if let Some(&terminal) = self.stack.iter().rev().find(|&&i| nodes()[i].terminal) {
+            self.failure
+                .expected
+                .extend(nodes()[terminal].hints.iter().cloned());
+        }
+    }
+
+    /// None means the replay cannot establish a complete provenance contract.
+    /// Never promote a partially replayed attempt to an exact diagnostic.
+    fn run(&mut self, id: usize, invert: bool) -> Option<bool> {
+        if self.stack.len() >= 1024 {
+            return None;
+        }
+        self.stack.push(id);
+        let start = self.at;
+        let node = &nodes()[id];
+        let success = match node.kind.as_str() {
+            "word" => {
+                let matches = self.source[self.at..].starts_with(&node.word);
+                let end = self.source[self.at..]
+                    .char_indices()
+                    .nth(node.word.chars().count())
+                    .map_or(self.source.len(), |(i, _)| self.at + i);
+                if matches ^ invert {
+                    self.at = end;
+                    true
+                } else {
+                    false
+                }
+            }
+            "character" => {
+                if let Some(c) = self.source[self.at..].chars().next().filter(|c| {
+                    node.ranges
+                        .iter()
+                        .any(|&(lo, hi)| lo <= *c as u32 && *c as u32 <= hi)
+                        ^ invert
+                }) {
+                    self.at += c.len_utf8();
+                    true
+                } else {
+                    false
+                }
+            }
+            "chain" => {
+                let mut success = true;
+                for &child in &node.children {
+                    if !self.run(child, invert)? {
+                        self.at = start;
+                        success = false;
+                        break;
+                    }
+                }
+                success
+            }
+            "choice" => {
+                let mut success = false;
+                for &child in &node.children {
+                    if self.run(child, invert)? {
+                        success = true;
+                        break;
+                    }
+                }
+                success
+            }
+            "repeat" => {
+                let mut count = 0;
+                while count < node.max {
+                    if let Some(terminator) = node.terminator {
+                        let before = self.at;
+                        let stopped = self.run(terminator, false)?;
+                        self.at = before;
+                        if stopped {
+                            break;
+                        }
+                    }
+                    let before = self.at;
+                    if !self.run(node.children[0], invert)? {
+                        break;
+                    }
+                    count += 1;
+                    if self.at == before {
+                        break;
+                    }
+                }
+                if count < node.min {
+                    self.at = start;
+                    false
+                } else {
+                    true
+                }
+            }
+            "zero" => {
+                let matched = self.run(node.children[0], invert)?;
+                self.at = start;
+                !matched
+            }
+            "not" => {
+                let before = self.failure.clone();
+                let matches = self.run(node.children[0], invert)?;
+                self.at = start;
+                if !matches {
+                    self.failure = before;
+                }
+                !matches
+            }
+            "invert" => self.run(node.children[0], !invert)?,
+            "wrapper" => self.run(node.children[0], false)?,
+            "look" => {
+                let matches = self.run(node.children[0], invert)?;
+                self.at = start;
+                matches
+            }
+            "adjacent" => {
+                if self.source[..start]
+                    .chars()
+                    .next_back()
+                    .is_some_and(text::word)
+                    && self.source[start..].starts_with('(')
+                {
+                    self.at += 1;
+                    true
+                } else {
+                    false
+                }
+            }
+            // Base LSP doParse creates a fresh ParseContext without the mapper's
+            // PARAMETERIZED_SYNTAX state. Calls therefore remain a reference plus
+            // a group, even when the file declares a parameterized rule.
+            "parameterized" => false,
+            "lexical" => {
+                if let Some(end) = super::lexical::end(self.source, self.at).filter(|_| !invert) {
+                    self.at = end;
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => return None,
+        };
+        if !success {
+            self.failed(id);
+        }
+        self.stack.pop();
+        Some(success)
+    }
+}
+
+pub(super) fn replay(source: &str) -> Option<super::Replay> {
+    let mut r = Replay {
+        source,
+        at: 0,
+        stack: vec![],
+        failure: Failure::default(),
+    };
+    let success = r.run(0, false)?;
+    let consumed = if success { r.at } else { 0 };
+    let complete = success && consumed == source.len();
+    let expected = r
+        .failure
+        .expected
+        .iter()
+        .filter(|s| !s.trim().is_empty())
+        .take(20)
+        .collect::<Vec<_>>();
+    let root_diagnostic = (!complete).then(|| {
+        diagnostic(
+            source,
+            r.failure.at.max(consumed),
+            consumed,
+            &expected,
+            &nodes()[r.failure.deepest].name,
+        )
+    });
+    Some(super::Replay {
+        consumed: source[..consumed].encode_utf16().count(),
+        complete,
+        root_diagnostic,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replay_resource_boundary() {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let source = format!("grammar Deep {{ @root Start ::= {}", "(".repeat(200));
+                assert!(replay(&source).is_none());
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    #[test]
+    fn root_and_header_oracles() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
+        ))
+        .unwrap();
+        for section in ["rootFailures", "headerFailures", "bodyFailures"] {
+            for case in fixture[section].as_array().unwrap() {
+                let source = case["source"].as_str().unwrap();
+                {
+                    let actual = replay(source).expect("complete replay");
+                    assert_eq!(
+                        actual.root_diagnostic.as_ref(),
+                        case["diagnostics"].as_array().unwrap().first(),
+                        "{}",
+                        case["id"]
+                    );
+                }
+            }
+        }
+    }
+}

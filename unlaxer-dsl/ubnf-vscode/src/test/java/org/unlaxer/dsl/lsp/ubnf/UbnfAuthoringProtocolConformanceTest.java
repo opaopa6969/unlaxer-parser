@@ -14,6 +14,9 @@ public class UbnfAuthoringProtocolConformanceTest {
     @Test public void authoringDataMatchesTheJavaReference() throws Exception {
         var data = JsonParser.parseString(Files.readString(root().resolve("rust/unlaxer-ubnf-lsp/src/authoring-data.json"))).getAsJsonObject();
         var gson = new Gson();
+        assertEquals("failure replay graph must follow the Java parser structure",
+            new BootstrapFailureGraph().export(),
+            JsonParser.parseString(Files.readString(root().resolve("rust/unlaxer-ubnf-lsp/src/failure/bootstrap-graph.json"))));
         assertEquals(gson.toJsonTree(UBNFLanguageServerExt.ANNOTATIONS), data.get("annotations"));
         assertEquals(gson.toJsonTree(UBNFLanguageServerExt.BLOCK_SNIPPETS), data.get("snippets"));
         assertEquals(gson.toJsonTree(UBNFLanguageServerExt.KNOWN_PARSER_CLASSES), data.get("parsers"));
@@ -89,7 +92,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=120000) public void nativeAndJavaServersShareSyntaxStatusAndModuleFixtures() throws Exception {
-        runProtocol("syntax-status", 114);
+        runProtocol("syntax-status", 153);
     }
 
     private void runProtocol(String suite, int count) throws Exception {

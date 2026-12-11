@@ -1,6 +1,8 @@
 //! LSP-only replay, called after the ordinary frontend has failed. It never
 //! changes that frontend's first-error contract or adds work to successful parses.
+mod graph;
 mod header;
+mod lexical;
 
 use crate::text;
 use serde_json::{json, Value};
@@ -82,6 +84,9 @@ fn grammar_end(source: &str, start: usize) -> Option<usize> {
 }
 
 pub fn replay(source: &str) -> Replay {
+    if let Some(replay) = graph::replay(source) {
+        return replay;
+    }
     let mut consumed = 0;
     let mut at = trivia(source, 0);
     while source[at..].starts_with("grammar") {
