@@ -1624,5 +1624,936 @@
       }
     ],
     "leafType": "Node"
+  },
+  {
+    "name": "container-choice",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' ( Leaf+ | Mode | [ N ] ) @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "NestedMixedAST.NestedValue",
+    "rustType": "NestedValue",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[]",
+        "expected": {
+          "value": [
+            "vnone",
+            1,
+            1
+          ],
+          "rootSpan": [
+            0,
+            2
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[42]",
+        "expected": {
+          "value": [
+            "vsome",
+            [
+              "integer",
+              42,
+              1,
+              3
+            ],
+            1,
+            3
+          ],
+          "rootSpan": [
+            0,
+            4
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              4
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[sync]",
+        "expected": {
+          "value": [
+            "enum",
+            "Mode",
+            "sync",
+            1,
+            5
+          ],
+          "rootSpan": [
+            0,
+            6
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[<a><😀>]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "node",
+                "Leaf",
+                "a",
+                1,
+                4
+              ],
+              [
+                "node",
+                "Leaf",
+                "😀",
+                4,
+                7
+              ]
+            ],
+            1,
+            7
+          ],
+          "rootSpan": [
+            0,
+            8
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              8
+            ],
+            [
+              "Leaf",
+              1,
+              4
+            ],
+            [
+              "Leaf",
+              4,
+              7
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[2147483648]",
+        "stage": "map",
+        "expected": {
+          "stage": "map"
+        }
+      },
+      {
+        "input": "[auto",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      },
+      {
+        "input": "[<a>hot]",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      }
+    ]
+  },
+  {
+    "name": "list-of-containers",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' { ( Leaf{2} | 'x' % ',' | Mode ) } @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "java.util.List<NestedMixedAST.NestedValue>",
+    "rustType": "Vec<NestedValue>",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[]",
+        "expected": {
+          "value": [
+            "list",
+            []
+          ],
+          "rootSpan": [
+            0,
+            2
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[x,x,xsync<a><😀>]",
+        "expected": {
+          "value": [
+            "list",
+            [
+              [
+                "vlist",
+                [
+                  [
+                    "text",
+                    "x",
+                    1,
+                    2
+                  ],
+                  [
+                    "text",
+                    "x",
+                    3,
+                    4
+                  ],
+                  [
+                    "text",
+                    "x",
+                    5,
+                    6
+                  ]
+                ],
+                1,
+                6
+              ],
+              [
+                "enum",
+                "Mode",
+                "sync",
+                6,
+                10
+              ],
+              [
+                "vlist",
+                [
+                  [
+                    "node",
+                    "Leaf",
+                    "a",
+                    10,
+                    13
+                  ],
+                  [
+                    "node",
+                    "Leaf",
+                    "😀",
+                    13,
+                    16
+                  ]
+                ],
+                10,
+                16
+              ]
+            ]
+          ],
+          "rootSpan": [
+            0,
+            17
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              17
+            ],
+            [
+              "Leaf",
+              10,
+              13
+            ],
+            [
+              "Leaf",
+              13,
+              16
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[x]",
+        "expected": {
+          "value": [
+            "list",
+            [
+              [
+                "vlist",
+                [
+                  [
+                    "text",
+                    "x",
+                    1,
+                    2
+                  ]
+                ],
+                1,
+                2
+              ]
+            ]
+          ],
+          "rootSpan": [
+            0,
+            3
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[<a>]",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      }
+    ]
+  },
+  {
+    "name": "nested-choice",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' [ ( ( Heat | N+ ) | [ { Leaf } ] ) ] @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "java.util.Optional<NestedMixedAST.NestedValue>",
+    "rustType": "Option<NestedValue>",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[]",
+        "expected": {
+          "value": [
+            "some",
+            [
+              "vsome",
+              [
+                "vlist",
+                [],
+                1,
+                1
+              ],
+              1,
+              1
+            ]
+          ],
+          "rootSpan": [
+            0,
+            2
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[cold]",
+        "expected": {
+          "value": [
+            "some",
+            [
+              "enum",
+              "Heat",
+              "cold",
+              1,
+              5
+            ]
+          ],
+          "rootSpan": [
+            0,
+            6
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[7]",
+        "expected": {
+          "value": [
+            "some",
+            [
+              "vlist",
+              [
+                [
+                  "integer",
+                  7,
+                  1,
+                  2
+                ]
+              ],
+              1,
+              2
+            ]
+          ],
+          "rootSpan": [
+            0,
+            3
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[<😀>]",
+        "expected": {
+          "value": [
+            "some",
+            [
+              "vsome",
+              [
+                "vlist",
+                [
+                  [
+                    "node",
+                    "Leaf",
+                    "😀",
+                    1,
+                    4
+                  ]
+                ],
+                1,
+                4
+              ],
+              1,
+              4
+            ]
+          ],
+          "rootSpan": [
+            0,
+            5
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              5
+            ],
+            [
+              "Leaf",
+              1,
+              4
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[x]",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      }
+    ]
+  },
+  {
+    "name": "mixed-items",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' ( (Mode | N | 'é\\r\\n' | Leaf)+ | { 'z' } ) @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "NestedMixedAST.NestedValue",
+    "rustType": "NestedValue",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[]",
+        "expected": {
+          "value": [
+            "vlist",
+            [],
+            1,
+            1
+          ],
+          "rootSpan": [
+            0,
+            2
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[zz]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "text",
+                "z",
+                1,
+                2
+              ],
+              [
+                "text",
+                "z",
+                2,
+                3
+              ]
+            ],
+            1,
+            3
+          ],
+          "rootSpan": [
+            0,
+            4
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              4
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[é\r\nsync12<😀>]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "text",
+                "é\r\n",
+                1,
+                4
+              ],
+              [
+                "enum",
+                "Mode",
+                "sync",
+                4,
+                8
+              ],
+              [
+                "integer",
+                12,
+                8,
+                10
+              ],
+              [
+                "node",
+                "Leaf",
+                "😀",
+                10,
+                13
+              ]
+            ],
+            1,
+            13
+          ],
+          "rootSpan": [
+            0,
+            14
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              14
+            ],
+            [
+              "Leaf",
+              10,
+              13
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[99999999999]",
+        "stage": "map",
+        "expected": {
+          "stage": "map"
+        }
+      },
+      {
+        "input": "[zsync]",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      }
+    ]
+  },
+  {
+    "name": "equal-containers",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' ( 'a'+ | 'b'+ | [ 'c' ] ) @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "NestedMixedAST.NestedValue",
+    "rustType": "NestedValue",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[]",
+        "expected": {
+          "value": [
+            "vnone",
+            1,
+            1
+          ],
+          "rootSpan": [
+            0,
+            2
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[aa]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "text",
+                "a",
+                1,
+                2
+              ],
+              [
+                "text",
+                "a",
+                2,
+                3
+              ]
+            ],
+            1,
+            3
+          ],
+          "rootSpan": [
+            0,
+            4
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              4
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[b]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "text",
+                "b",
+                1,
+                2
+              ]
+            ],
+            1,
+            2
+          ],
+          "rootSpan": [
+            0,
+            3
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[c]",
+        "expected": {
+          "value": [
+            "vsome",
+            [
+              "text",
+              "c",
+              1,
+              2
+            ],
+            1,
+            2
+          ],
+          "rootSpan": [
+            0,
+            3
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[ab]",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      }
+    ]
+  },
+  {
+    "name": "general-wrappers",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: none token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' ( CAPTURE_SCOPE(Leaf+) | ( [ Mode ] ) ) @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "NestedMixedAST.NestedValue",
+    "rustType": "NestedValue",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[]",
+        "expected": {
+          "value": [
+            "vnone",
+            1,
+            1
+          ],
+          "rootSpan": [
+            0,
+            2
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[hot]",
+        "stage": "parse",
+        "expected": {
+          "stage": "parse"
+        }
+      },
+      {
+        "input": "[auto]",
+        "expected": {
+          "value": [
+            "vsome",
+            [
+              "enum",
+              "Mode",
+              "auto",
+              1,
+              5
+            ],
+            1,
+            5
+          ],
+          "rootSpan": [
+            0,
+            6
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[<a>]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "node",
+                "Leaf",
+                "a",
+                1,
+                4
+              ]
+            ],
+            1,
+            4
+          ],
+          "rootSpan": [
+            0,
+            5
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              5
+            ],
+            [
+              "Leaf",
+              1,
+              4
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "whitespace",
+    "grammar": "grammar NestedMixed { @package: nestedmixed @whitespace: javaStyle token N = NumberParser @root @nestedCaptures @mapping(Root,params=[values]) Root ::= '[' ( Leaf+ | N | [ Mode ] ) @values ']'; @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | '😀') @text '>'; }",
+    "mixed": true,
+    "containers": true,
+    "javaType": "NestedMixedAST.NestedValue",
+    "rustType": "NestedValue",
+    "valid": "[]",
+    "cases": [
+      {
+        "input": "[ <a> <😀> ]",
+        "expected": {
+          "value": [
+            "vlist",
+            [
+              [
+                "node",
+                "Leaf",
+                "a",
+                2,
+                6
+              ],
+              [
+                "node",
+                "Leaf",
+                "😀",
+                6,
+                10
+              ]
+            ],
+            2,
+            10
+          ],
+          "rootSpan": [
+            0,
+            11
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              11
+            ],
+            [
+              "Leaf",
+              2,
+              6
+            ],
+            [
+              "Leaf",
+              6,
+              10
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[ 42 ]",
+        "expected": {
+          "value": [
+            "integer",
+            42,
+            2,
+            4
+          ],
+          "rootSpan": [
+            0,
+            6
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              6
+            ]
+          ]
+        }
+      },
+      {
+        "input": "[ sync ]",
+        "expected": {
+          "value": [
+            "vsome",
+            [
+              "enum",
+              "Mode",
+              "sync",
+              2,
+              6
+            ],
+            2,
+            6
+          ],
+          "rootSpan": [
+            0,
+            8
+          ],
+          "dap": [
+            [
+              "Root",
+              0,
+              8
+            ]
+          ]
+        }
+      }
+    ]
   }
 ]

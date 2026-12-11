@@ -93,6 +93,8 @@ final class TypeofEmitter {
                         + "        NestedValue::Text { .. } => \"String\",\n"
                         + "        NestedValue::Integer { .. } => \"Integer\",\n"
                         + "        NestedValue::Node(node) => typeof_node(node),\n");
+            if (NestedEmitter.hasContainers(ir))
+                out.append("        NestedValue::Optional { .. } => \"Optional\",\n        NestedValue::List { .. } => \"List\",\n");
             for (Rule rule : ir.rules())
                 if (!rule.enumLiterals().isEmpty())
                     out.append("        NestedValue::Enum")

@@ -1,0 +1,21 @@
+# grammar	input	kind	result	rule stack	unconsumed input rule stack  (stack: frames|omitted)
+list	(é(😀))é	consumed	ok	~|0	~|0
+list	(é(😀))é	matchOnly	ok	~|0	List@0>Elem@7|0
+list		consumed	ok	~|0	~|0
+list		matchOnly	ok	~|0	~|0
+list	(é	consumed	ok	~|0	List@0>Elem@0>List@1>Elem@2|0
+list	(é	matchOnly	ok	~|0	List@0>Elem@0>List@1>Elem@2|0
+list	é!	consumed	ok	~|0	List@0>Elem@1|0
+list	é!	matchOnly	ok	~|0	List@0>Elem@1|0
+list	x	consumed	ok	~|0	List@0>Elem@0|0
+list	x	matchOnly	ok	~|0	List@0>Elem@0|0
+top	(é(😀))é	consumed	fail	Top@0>List@0>Elem@7|0	~|0
+top	(é(😀))é	matchOnly	fail	Top@0>List@0>Elem@7|0	~|0
+top		consumed	fail	Top@0>List@0>Elem@0|0	~|0
+top		matchOnly	fail	Top@0>List@0>Elem@0|0	~|0
+top	(é	consumed	fail	Top@0>List@0>Elem@0>List@1>Elem@2|0	~|0
+top	(é	matchOnly	fail	Top@0>List@0>Elem@0>List@1>Elem@2|0	~|0
+top	é!	consumed	ok	~|0	~|0
+top	é!	matchOnly	ok	~|0	Top@0>List@0>Elem@1|0
+top	x	consumed	fail	Top@0>List@0>Elem@0|0	~|0
+top	x	matchOnly	fail	Top@0>List@0>Elem@0|0	~|0

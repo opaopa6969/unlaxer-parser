@@ -1,0 +1,19 @@
+package org.example.nestedeval;
+import java.util.*;
+import com.google.gson.*;
+public final class Probe extends NestedEvalEvaluator<Object>{
+    private final List<String> events=new ArrayList<>();
+    private Object value(Object value){
+        if(value instanceof NestedEvalAST.Mode mode)return List.of("enum","Mode",mode.text());
+        if(value instanceof NestedEvalAST.Node n)return List.of("node",n.text());
+        if(value instanceof Optional<?> o)return o.isPresent()?List.of("some",value(o.get())):List.of("none");
+        if(value instanceof List<?> l)return List.of("list",l.stream().map(this::value).toList());
+        return value;
+    }
+    @Override protected Object convertValue(Object value){events.add("convert");if("fail".equals(value))throw new IllegalStateException("requested failure");return value(value);}
+    @Override protected Object evalNode(NestedEvalAST.Node node){events.add("node:"+node.text());if(node.text().equals("fail"))throw new IllegalStateException("requested failure");return "evaluated:"+node.text();}
+    @Override protected Object evalManual(NestedEvalAST.Manual node){events.add("manual");return List.of("manual",value(node.value()));}
+    @Override protected Object evalUnknown(NestedEvalAST.Unknown node){events.add("unknown");return List.of("unknown",value(node.flags()),value(node.number()));}
+    private JsonObject observe(NestedEvalAST ast){events.clear();var out=new JsonObject();Object value;try{value=eval(ast);}catch(IllegalStateException e){value=List.of("error",e.getMessage());}out.add("value",new Gson().toJsonTree(value));out.add("events",new Gson().toJsonTree(events));return out;}
+    public static JsonObject run(NestedEvalAST ast){var p=new Probe();var first=p.observe(ast);var again=p.observe(ast);if(!first.equals(again))throw new AssertionError("evaluator state "+first+" "+again);return first;}
+}

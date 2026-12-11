@@ -1,20 +1,32 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-pub fn position(text: &str, byte: usize) -> Value {
-    let (mut line, mut character) = (0, 0);
-    for c in text[..byte].chars() {
-        if c == '\n' {
-            line += 1;
-            character = 0;
-        } else {
-            character += c.len_utf16();
+/// UTF-16 line/character bounds of a declaration, as JSON only when it is sent.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Range {
+    start: (usize, usize),
+    end: (usize, usize),
+}
+impl Range {
+    pub fn new(text: &str, start: usize, end: usize) -> Self {
+        Self {
+            start: coordinates(text, start),
+            end: coordinates(text, end),
         }
     }
-    json!({"line":line,"character":character})
+    pub fn json(self) -> Value {
+        let point = |(line, character)| json!({"line":line,"character":character});
+        json!({"start":point(self.start),"end":point(self.end)})
+    }
+}
+fn coordinates(text: &str, byte: usize) -> (usize, usize) {
+    let before = &text[..byte];
+    let line = before.bytes().filter(|&b| b == b'\n').count();
+    let last = before.rfind('\n').map_or(0, |at| at + 1);
+    (line, before[last..].encode_utf16().count())
 }
 pub fn range(text: &str, start: usize, end: usize) -> Value {
-    json!({"start":position(text,start),"end":position(text,end)})
+    Range::new(text, start, end).json()
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Position {
@@ -22,9 +34,9 @@ pub(crate) struct Position {
     pub character: i32,
 }
 
-pub(crate) fn source_range(source: &unlaxer_ubnf::SourceText, span: unlaxer_ubnf::Span) -> Value {
+pub(crate) fn source_range(source: &unlaxer_ubnf::SourceText, span: unlaxer_ubnf::Span) -> Range {
     if let Some(text) = source.as_str() {
-        return range(text, span.byte_start, span.byte_end);
+        return Range::new(text, span.byte_start, span.byte_end);
     }
     let mut line = 0;
     let mut character = 0;
@@ -38,11 +50,12 @@ pub(crate) fn source_range(source: &unlaxer_ubnf::SourceText, span: unlaxer_ubnf
                 character += point.utf16_len();
             }
         }
-        json!({"line":line,"character":character})
+        (line, character)
     };
-    let start = advance(span.codepoint_start);
-    let end = advance(span.codepoint_end - span.codepoint_start);
-    json!({"start":start,"end":end})
+    Range {
+        start: advance(span.codepoint_start),
+        end: advance(span.codepoint_end - span.codepoint_start),
+    }
 }
 /// LSP position to byte offset. As in the LSP spec and Java `UbnfEditorIndex.offset`,
 /// a line past the end is the document end and a character past the line end is the
@@ -98,14 +111,14 @@ pub fn word(c: char) -> bool {
 pub fn java_letter_or_digit(c: char) -> bool {
     c.len_utf16() == 1 && c.is_alphanumeric()
 }
-#[derive(Clone, Debug)]
-pub struct Lexeme {
-    pub text: String,
+#[derive(Clone, Copy, Debug)]
+pub struct Lexeme<'a> {
+    pub text: &'a str,
     pub start: usize,
     pub end: usize,
 }
 /// Editor recovery only. Strings/comments never become declarations or references.
-pub fn scan(text: &str) -> Vec<Lexeme> {
+pub fn scan(text: &str) -> Vec<Lexeme<'_>> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < text.len() {
@@ -146,7 +159,7 @@ pub fn scan(text: &str) -> Vec<Lexeme> {
             }
         }
         out.push(Lexeme {
-            text: text[start..i].into(),
+            text: &text[start..i],
             start,
             end: i,
         });
