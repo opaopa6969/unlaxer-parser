@@ -736,7 +736,9 @@ fn string_int(value: &str) -> Option<i32> {
         if i == 0 && matches!(c, '+' | '-') {
             normalized.push(c);
         } else {
-            let zero = ZEROES.iter().find(|&&z| (z..z + 10).contains(&(c as u32)))?;
+            let zero = ZEROES
+                .iter()
+                .find(|&&z| (z..z + 10).contains(&(c as u32)))?;
             normalized.push(char::from(b'0' + (c as u32 - zero) as u8));
         }
     }
