@@ -371,6 +371,7 @@ fn shape_into(name: &str, rules: &mut Vec<Expr>) -> Expr {
             unlaxer_runtime::capture_tree::Kind::Value,
             Box::new(children.remove(0)),
         ),
+        "Cap" => children.remove(0).capture("g"),
         "MOW" => children.remove(0).match_only(),
         "Cmt" => children.remove(0).commit(),
         "Lbl" => children.remove(0).label("l"),
@@ -714,7 +715,7 @@ fn empty_tokens_start_the_capture_less_spans() {
 fn boundaries_and_hosts_of_another_kind_return_their_source_on_every_entry() {
     check_table(
         include_str!("../../../conformance/collector-source/boundary-token.tsv"),
-        615,
+        1005,
         true,
     );
 }
@@ -724,7 +725,7 @@ fn boundaries_and_hosts_of_another_kind_return_their_source_on_every_entry() {
 fn boundaries_and_hosts_of_another_kind_return_the_capture_less_spans() {
     check_boundary_table(
         include_str!("../../../conformance/collector-source/boundary-token-boundary.tsv"),
-        615,
+        1005,
         true,
     );
 }

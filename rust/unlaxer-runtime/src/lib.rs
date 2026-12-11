@@ -4204,16 +4204,13 @@ impl<'a> ParseContext<'a> {
                             | Expr::InvertMatch(_)
                             | Expr::Rule(_)
                             | Expr::JavaUntil(_)
+                            | Expr::Capture(_, _)
                             | Expr::TextValue(_)
                             | Expr::ValueBoundary(_)
                     ))
             {
                 if let Some(fragment) = &result {
-                    self.collect_classic_trace(
-                        &checkpoint.token_trace,
-                        expression,
-                        &fragment.nodes,
-                    );
+                    self.collect_classic_trace(&checkpoint.token_trace, &fragment.nodes);
                 }
             }
             if self.token_mode.is_none() {
@@ -4773,12 +4770,9 @@ impl<'a> ParseContext<'a> {
                     return None;
                 }
                 let tracing = self.token_trace.is_some();
-                let scope = if tracing {
+                if tracing {
                     self.trace_custom_contracts.push(false);
-                    self.open_trace_scope()
-                } else {
-                    None
-                };
+                }
                 // A callback can re-enter a grammar through any public parser entry.
                 // Carry the active rule depth across that API boundary.
                 let previous_depth = self.call_depth;
@@ -4790,7 +4784,6 @@ impl<'a> ParseContext<'a> {
                     self.raised = None;
                 }
                 if tracing {
-                    self.close_trace_scope(scope);
                     if !self.trace_custom_contracts.pop().unwrap() && result.is_ok() {
                         self.unsupported_trace(
                             "custom parser without explicit terminal trace contract",
@@ -5585,14 +5578,19 @@ impl<'a> ParseContext<'a> {
             return None;
         }
         if !owned && self.token_mode.is_some() {
-            // Java の @f は LazyChain なので、現在の kind の子だけを収集する。
-            // 直接の LOOKAHEAD（match-only）は consumed の @f では幅0になる（#742）。
+            // Java の @f（__CaptureSite）は LazyChain なので、現在の kind の子だけを収集した token を
+            // 返す。直接の LOOKAHEAD（match-only）は consumed の @f では幅0になる（#742、#1023）。
+            fragment.clear_parsed_source();
             let kind = self.token_mode().kind;
-            if fragment.source.as_deref().is_some_and(|source| {
-                source.classic && source.kind != kind && source.text.is_none() && !source.generated
-            }) {
-                fragment = self.collect_classic_fragment(fragment, kind);
-            }
+            let mut site = self.classic_meta_node(fragment, kind, "__CaptureSite");
+            let span = site.source.as_deref().expect("Classic collection").span;
+            self.captures.push(name, span);
+            site.captures.push(Capture {
+                name,
+                span,
+                nodes: self.nodes[site.nodes[0]].children.clone(),
+            });
+            return Some(site);
         }
         // As Java NamedCapture, a Classic success that returned no token (a PEG assertion, or a
         // Choice that selected one) records the empty input at the cursor, whatever its kind.
@@ -5631,15 +5629,10 @@ impl<'a> ParseContext<'a> {
                 span,
                 nodes: fragment.nodes.clone(),
             });
-            // @f は consumed の収集境界。外側の owned capture へ Parsed 原文を渡さない。
+            // @f は収集境界（Java の __CaptureSite は LazyChain）。外側の owned capture へ Parsed 原文を
+            // 渡さず、収集した値を返す（#1023）。
             fragment.clear_parsed_source();
-            if fragment
-                .source
-                .as_deref()
-                .is_some_and(|source| !source.classic)
-            {
-                fragment.source = None;
-            }
+            self.collect_native_child(&mut fragment, start);
             return Some(fragment);
         }
         let source = match source {

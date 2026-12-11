@@ -301,6 +301,7 @@ public class CollectorSourceTest {
             case "Val":
             case "VB":
                 return CaptureBoundaryParser.value(children.get(0));
+            case "Cap":
             case "IB":
                 return CaptureBoundaryParser.input(CaptureBoundaryParser.Kind.VALUE, children.get(0));
             case "MOW":
@@ -459,12 +460,12 @@ public class CollectorSourceTest {
      * of another kind returns its token wherever its input is (#1023).
      */
     @Test public void boundariesAndHostsOfAnotherKindReturnTheirSource() throws java.io.IOException {
-        checkTable("boundary-token.tsv", 615, true);
+        checkTable("boundary-token.tsv", 1005, true);
     }
 
     /** The capture-less origins of the shapes of boundary-token.tsv; a sixth column is Rust's only (#1023). */
     @Test public void boundariesAndHostsOfAnotherKindReturnTheCaptureLessOrigins() throws java.io.IOException {
-        checkBoundaryTable("boundary-token-boundary.tsv", 615, true);
+        checkBoundaryTable("boundary-token-boundary.tsv", 1005, true);
     }
 
     /** Under a root SemanticPredicateScope(["t"]) when {@code scoped}, whose predicate t always holds. */
