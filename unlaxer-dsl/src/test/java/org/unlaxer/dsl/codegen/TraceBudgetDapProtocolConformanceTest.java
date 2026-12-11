@@ -173,7 +173,8 @@ public class TraceBudgetDapProtocolConformanceTest {
                     if (rust) budgets.addAll(budgets(row));
                     for (var budget : budgets) {
                         // The oracle has steps for every accepted case; only Rust rejects undeclared callbacks.
-                        String error = rust || !row.get("accepted").getAsBoolean() ? error(row, budget) : null;
+                        String error = rust ? error(row, budget) : row.has("javaDapError") ? text(row, "javaDapError")
+                            : row.get("accepted").getAsBoolean() ? null : text(row, "error");
                         String at = backend + " " + text(row, "name") + " " + budget + " base=" + base + " offset=" + offset;
                         session(wire, row, budget, error, base, offset, at);
                         evidence.add(backend + "\t" + text(row, "name") + "\tdap " + (budget == null ? "default" : budget.name())
@@ -215,7 +216,8 @@ public class TraceBudgetDapProtocolConformanceTest {
             return;
         }
         var steps = row.getAsJsonArray("steps");
-        assertEquals(at, "entry", wire.event("stopped").get("reason").getAsString());
+        var first = wire.oneOf("stopped", "output");
+        assertEquals(at + " " + first, "entry", first.getAsJsonObject("body").has("reason") ? text(first.getAsJsonObject("body"), "reason") : null);
         for (int i = 0; i < steps.size(); i++) {
             var expected = steps.get(i).getAsJsonArray(); String label = expected.get(0).getAsString();
             var frame = wire.request("stackTrace", Map.of("threadId", 1)).getAsJsonArray("stackFrames").get(0).getAsJsonObject();

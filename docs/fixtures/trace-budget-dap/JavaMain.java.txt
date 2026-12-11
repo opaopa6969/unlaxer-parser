@@ -27,11 +27,14 @@ class BothParser extends Chain {
     private static final long serialVersionUID = 1L;
     public BothParser() { super(new WordParser("😀"), new WordParser("\r\n")); }
 }
-/** The first leaf is recognized but not returned. */
+/** The first leaf is recognized but not returned; the token still covers both inputs. */
 class LastParser extends BothParser {
     private static final long serialVersionUID = 1L;
     @Override public Token collect(List<Token> tokens, TokenKind kind, Predicate<Token> filter) {
-        return tokens.get(tokens.size() - 1);
+        // The generated adapter measures a complete parse by the root token's source, so a
+        // collector that drops a leaf keeps the real input extent.
+        Source extent = TokenList.of(tokens).toSource(Source.SourceKind.subSource);
+        return new Token(kind, extent, this, TokenList.of(tokens.get(tokens.size() - 1)));
     }
 }
 /** Returned leaves which the consumed collectors remove. */

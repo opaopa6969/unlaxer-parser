@@ -16,8 +16,8 @@ fn both(context: &mut ParseContext<'_>) -> ParseResult {
 /// The first leaf is recognized but not returned.
 fn last(context: &mut ParseContext<'_>) -> ParseResult {
     context.declare_complete_token_trace();
-    context.parse(&Expr::Literal("😀"))?;
-    context.parse(&Expr::Literal("\r\n"))
+    context.parse_with_token_mode(&Expr::Literal("😀"), TokenKind::Consumed, false)?;
+    context.parse_with_token_mode(&Expr::Literal("\r\n"), TokenKind::Consumed, false)
 }
 /// Returned leaves which the consumed collectors remove.
 fn hidden(context: &mut ParseContext<'_>) -> ParseResult {

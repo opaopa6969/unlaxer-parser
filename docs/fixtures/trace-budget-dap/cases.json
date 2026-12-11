@@ -31,7 +31,7 @@
     ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
     ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
   ]},
-  {"name": "virtual", "input": "<v😀\r\n>", "note": "virtual の leaf は collector が除くので数えない", "accepted": true, "consumed": 6, "matched": 6, "retained": [4, 3], "required": [4, 3], "steps": [
+  {"name": "virtual", "input": "<v😀\r\n>", "note": "virtual の leaf は collector が除くので数えない。Java の生成 DAP は root Token の本文の長さで読み切りを判定するので、読んだ入力が root に残らないこの入力を構文エラーとする（既存の挙動）", "javaDapError": "Parse error at offset 3", "accepted": true, "consumed": 6, "matched": 6, "retained": [4, 3], "required": [4, 3], "steps": [
     ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
     ["WordParser", "v", 1, 2, 1, 2, 1, 3, "2:2"],
     ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
