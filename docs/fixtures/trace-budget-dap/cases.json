@@ -1,0 +1,56 @@
+[
+  {"name": "returned", "input": "<b😀\r\n>", "note": "callback の leaf をすべて保持する", "accepted": true, "consumed": 6, "matched": 6, "retained": [6, 9], "required": [6, 9], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "b", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", "😀", 2, 3, 1, 3, 1, 5, "3:3"],
+    ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "unreturned", "input": "<u😀\r\n>", "note": "返さない 😀 は最終 trace に残らないが、callback の完了までは数える（#866 の保守的な契約）", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 5], "required": [5, 8], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "u", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "unreturned-repeat", "input": "<w😀\r\n😀\r\n😀\r\n>", "note": "callback ごとに数え戻すので、途中の最大は最後の callback の中の bytes だけが保持量を超える", "accepted": true, "consumed": 12, "matched": 12, "retained": [7, 9], "required": [7, 12], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "w", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
+    ["WordParser", "\r\n", 6, 8, 2, 3, 3, 1, "8:8"],
+    ["WordParser", "\r\n", 9, 11, 3, 3, 4, 1, "11:11"],
+    ["WordParser", ">", 11, 12, 4, 1, 4, 2, "12:12"],
+    ["EndOfSourceParser", "", 12, 12, 4, 2, 4, 2, "12:12"]
+  ]},
+  {"name": "hidden", "input": "<h😀\r\n>", "note": "match-only の leaf は collector が除くので数えない", "accepted": true, "consumed": 6, "matched": 6, "retained": [6, 9], "required": [6, 9], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "h", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", "😀", 2, 3, 1, 3, 1, 5, "3:3"],
+    ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "virtual", "input": "<v😀\r\n>", "note": "virtual の leaf は collector が除くので数えない。Java の生成 DAP は root Token の本文の長さで読み切りを判定するので、読んだ入力が root に残らないこの入力を構文エラーとする（既存の挙動）", "javaDapError": "Parse error at offset 3", "accepted": true, "consumed": 6, "matched": 6, "retained": [4, 3], "required": [4, 3], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "v", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "choice-loser", "input": "<c😀\r\n>", "note": "敗者の callback の leaf・Limit・Unsupported は残らない", "accepted": true, "consumed": 6, "matched": 6, "retained": [5, 9], "required": [5, 9], "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "c", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", "😀\r\n", 2, 5, 1, 3, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]},
+  {"name": "rejected", "input": "<b😀\r\n?", "note": "予算にかかわらず同じ構文エラー", "accepted": false, "consumed": 0, "matched": 0, "retained": [0, 0], "required": [0, 0], "error": "Parse error at offset 0", "steps": []},
+  {"name": "undeclared", "input": "<x😀\r\n>", "note": "Java は leaf を表示し、Rust は宣言がないので拒否する", "accepted": true, "consumed": 6, "matched": 6, "retained": [6, 9], "required": [6, 9], "error": "token trace Unsupported", "steps": [
+    ["WordParser", "<", 0, 1, 1, 1, 1, 2, "1:1"],
+    ["WordParser", "x", 1, 2, 1, 2, 1, 3, "2:2"],
+    ["WordParser", "😀", 2, 3, 1, 3, 1, 5, "3:3"],
+    ["WordParser", "\r\n", 3, 5, 1, 5, 2, 1, "5:5"],
+    ["WordParser", ">", 5, 6, 2, 1, 2, 2, "6:6"],
+    ["EndOfSourceParser", "", 6, 6, 2, 2, 2, 2, "6:6"]
+  ]}
+]

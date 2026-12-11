@@ -2987,6 +2987,7 @@ impl<'a> ParseContext<'a> {
                 self.token_trace.as_mut(),
                 expression,
                 self.token_mode,
+                !self.rules.is_empty(),
             ),
             state,
         }
@@ -4245,8 +4246,15 @@ impl<'a> ParseContext<'a> {
                     self.collect_classic_trace(&checkpoint.token_trace, &fragment.nodes);
                 }
             }
-            if self.token_mode.is_none() {
+            if self.token_mode.is_none() && self.token_trace.is_some() {
                 self.trace_expression(expression, checkpoint.position);
+                // A native callback's terminals it does not return leave the trace, and its
+                // scope ends, as the Java collector of its caller does (#1076).
+                if let (Expr::Custom(_) | Expr::CustomWith { .. }, Some(fragment)) =
+                    (expression, &result)
+                {
+                    self.collect_classic_trace(&checkpoint.token_trace, &fragment.nodes);
+                }
             }
             self.commit_checkpoint(checkpoint);
         }

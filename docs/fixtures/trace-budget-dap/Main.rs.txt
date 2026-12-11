@@ -1,0 +1,127 @@
+//! Shared fixture host for the Java-host and native Rust generators (#1076).
+mod generated;
+use serde_json::{json, Value};
+use unlaxer_runtime::{
+    token::TokenKind, token_trace::Limits, Expr, ParseContext, ParseOptions, ParseResult,
+};
+
+fn pair() -> Expr {
+    Expr::Sequence(vec![Expr::Literal("😀"), Expr::Literal("\r\n")])
+}
+/// Every recognized leaf is returned.
+fn both(context: &mut ParseContext<'_>) -> ParseResult {
+    context.declare_complete_token_trace();
+    context.parse(&pair())
+}
+/// The first leaf is recognized but not returned.
+fn last(context: &mut ParseContext<'_>) -> ParseResult {
+    context.declare_complete_token_trace();
+    context.parse_with_token_mode(&Expr::Literal("😀"), TokenKind::Consumed, false)?;
+    context.parse_with_token_mode(&Expr::Literal("\r\n"), TokenKind::Consumed, false)
+}
+/// Returned leaves which the consumed collectors remove.
+fn hidden(context: &mut ParseContext<'_>) -> ParseResult {
+    context.declare_complete_token_trace();
+    context.parse_with_token_mode(&pair(), TokenKind::MatchOnly, false)
+}
+fn virtual_only(context: &mut ParseContext<'_>) -> ParseResult {
+    context.declare_complete_token_trace();
+    context.parse_with_token_mode(&pair(), TokenKind::VirtualConsumed, false)
+}
+/// No declaration: the trace is Unsupported, never an invented or partial one.
+fn undeclared(context: &mut ParseContext<'_>) -> ParseResult {
+    context.parse(&pair())
+}
+
+fn limits(arguments: &Value) -> Option<Limits> {
+    Some(Limits {
+        leaves: arguments["traceLeaves"].as_u64()? as usize,
+        source_bytes: arguments["traceBytes"].as_u64()? as usize,
+    })
+}
+
+struct Backend;
+impl unlaxer_dap::Backend for Backend {
+    fn supports_token_trace(&self) -> bool {
+        true
+    }
+    fn steps(
+        &mut self,
+        snapshot: &unlaxer_runtime::source::Snapshot,
+        arguments: &Value,
+    ) -> Result<Vec<unlaxer_dap::Step>, String> {
+        let Some(limits) = limits(arguments) else {
+            // The unmodified generated adapter and its default budget.
+            return unlaxer_dap::Backend::steps(&mut generated::dap::backend(), snapshot, arguments);
+        };
+        let tree = generated::parser::parse_tree_detailed_with_options(
+            &snapshot.text,
+            ParseOptions::default().with_token_trace(limits),
+        )
+        .map_err(|error| unlaxer_dap::parse_error(&snapshot.text, &error))?;
+        unlaxer_dap::token_steps(&tree)
+    }
+    fn resolve_source(
+        &mut self,
+        _: &str,
+        original: &str,
+        arguments: &Value,
+    ) -> Result<unlaxer_dap::DebugSource, String> {
+        Ok(unlaxer_dap::DebugSource {
+            text: arguments["sourceText"].as_str().unwrap_or(original).into(),
+            line_offset: arguments["lineOffset"].as_u64().unwrap_or(0) as usize,
+        })
+    }
+}
+
+/// One request per line: `{"input", "traceLeaves", "traceBytes"}`.
+fn dump(request: &Value) -> Value {
+    let input = request["input"].as_str().unwrap();
+    let options = ParseOptions::default();
+    let options = match limits(request) {
+        Some(limits) => options.with_token_trace(limits),
+        None => options,
+    };
+    let mut context = ParseContext::with_options(input, options);
+    let result = generated::parser::parse_context(&mut context);
+    let tree = result
+        .as_ref()
+        .ok()
+        .and_then(|matched| context.tree(matched.root_node()?));
+    let trace = match context.token_trace() {
+        None => Value::Null,
+        Some(Err(error)) => json!(error.to_string()),
+        Some(Ok(leaves)) => leaves
+            .iter()
+            .map(|leaf| {
+                let kind = match leaf.kind {
+                    TokenKind::Consumed => "consumed",
+                    TokenKind::MatchOnly => "matchOnly",
+                    TokenKind::VirtualConsumed => "virtualTokenConsumed",
+                    TokenKind::VirtualMatchOnly => "virtualTokenMatchOnly",
+                };
+                json!({
+                    "label": leaf.label, "kind": kind,
+                    "start": leaf.span().start, "end": leaf.span().end,
+                    "text": leaf.text(input).unwrap(),
+                    "cursor": format!("{}:{}", leaf.consumed, leaf.matched),
+                })
+            })
+            .collect(),
+    };
+    json!({
+        "accepted": result.is_ok(), "consumed": context.position(),
+        "matched": context.matched_position(), "trace": trace,
+        "syntax": format!("{result:?} {tree:?}"),
+    })
+}
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("dump") {
+        for line in std::io::stdin().lines() {
+            println!("{}", dump(&serde_json::from_str(&line.unwrap()).unwrap()));
+        }
+    } else {
+        unlaxer_dap::Server::new(Backend).serve_stdio().unwrap();
+    }
+}

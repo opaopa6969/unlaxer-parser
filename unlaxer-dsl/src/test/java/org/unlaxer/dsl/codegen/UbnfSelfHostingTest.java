@@ -34,7 +34,7 @@ public class UbnfSelfHostingTest {
         var diagnostics = new StringWriter();
         try (var files = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8); var paths = Files.list(sources)) {
             boolean success = compiler.getTask(diagnostics, files, null,
-                List.of("--release", "21", "-classpath", System.getProperty("java.class.path"), "-d", output.toString()), null,
+                List.of("--release", GeneratedJavaRelease.EVALUATOR_RELEASE_OPTION, "-classpath", System.getProperty("java.class.path"), "-d", output.toString()), null,
                 files.getJavaFileObjectsFromPaths(paths.toList())).call();
             assertTrue(diagnostics.toString(), success);
         }
@@ -43,7 +43,8 @@ public class UbnfSelfHostingTest {
     @AfterClass public static void close() throws Exception { if (loader != null) loader.close(); }
 
     private static Map<String, String> java(GrammarDecl grammar) {
-        return java.util.stream.Stream.of(new ASTGenerator(), new ParserGenerator(), new MapperGenerator(), new EvaluatorGenerator())
+        return java.util.stream.Stream.of(new ASTGenerator(), new ParserGenerator(), new MapperGenerator(),
+                GeneratedJavaRelease.evaluatorGenerator())
             .map(generator -> generator.generate(grammar))
             .collect(Collectors.toMap(CodeGenerator.GeneratedSource::className, CodeGenerator.GeneratedSource::source));
     }

@@ -100,6 +100,10 @@ pub(crate) struct Scope {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Retains {
     Any,
+    /// A callback of a non-Classic grammar (#1076). Its caller is a consumed collector that
+    /// drops input-backed tokens of another kind from the CST, so from the trace too. A
+    /// callback's own generated or projected tokens stay, as they do in that CST.
+    Native,
     Only(TokenKind),
     /// Two nested collectors of different kinds: no leaf below can survive both.
     Nothing,
@@ -124,14 +128,26 @@ impl Scope {
         };
         let retains = match self.retains {
             Retains::Any => Retains::Only(kind),
+            Retains::Native if kind == TokenKind::Consumed => Retains::Only(kind),
             Retains::Only(only) if only == kind => self.retains,
             _ => Retains::Nothing,
         };
         Self { retains }
     }
-    fn hides(self, kind: TokenKind) -> bool {
+    fn enter_native(self, expression: &Expr) -> Self {
+        match (self.retains, expression) {
+            (Retains::Any, Expr::Custom(_) | Expr::CustomWith { .. }) => Self {
+                retains: Retains::Native,
+            },
+            _ => self,
+        }
+    }
+    fn hides(self, kind: TokenKind, source: &TokenSource) -> bool {
         match self.retains {
             Retains::Any => false,
+            Retains::Native => {
+                kind != TokenKind::Consumed && matches!(source, TokenSource::Input(_))
+            }
             Retains::Only(only) => only != kind,
             Retains::Nothing => true,
         }
@@ -190,19 +206,27 @@ impl Mark {
             },
         )
     }
-    /// The checkpoint of an expression entry. Only an enabled Classic trace enters
-    /// the expression's collector scope; the mark keeps the enclosing one.
+    /// The checkpoint of an expression entry. Only an enabled trace enters the expression's
+    /// collector scope (Classic) or callback scope (a grammar without a token mode); the mark
+    /// keeps the enclosing one.
     pub(crate) fn enter(
         trace: Option<&mut Trace>,
         expression: Option<&Expr>,
         mode: Option<ParseMode>,
+        in_grammar: bool,
     ) -> Self {
         match trace {
             None => Self::of(None),
             Some(t) => {
                 let mark = Self::of(Some(t));
-                if let (Some(expression), Some(mode)) = (expression, mode) {
-                    t.scope = t.scope.enter(expression, mode.kind);
+                match (expression, mode) {
+                    (Some(expression), Some(mode)) => {
+                        t.scope = t.scope.enter(expression, mode.kind);
+                    }
+                    (Some(expression), None) if in_grammar => {
+                        t.scope = t.scope.enter_native(expression);
+                    }
+                    _ => {}
                 }
                 mark
             }
@@ -308,7 +332,7 @@ impl ParseContext<'_> {
             None => {}
             // The active collectors remove this node, so its leaf never takes budget
             // and generated text is not copied (#866).
-            Some(trace) if trace.scope.hides(kind) => {}
+            Some(trace) if trace.scope.hides(kind, source) => {}
             Some(_) => self.record_trace_leaf(label, kind, source, Some(node)),
         }
     }

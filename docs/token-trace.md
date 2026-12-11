@@ -40,6 +40,13 @@ AST value node（`TextValue` / `ValueBoundary`）と `@f`（`Expr::Capture`）�
 
 callback が認識したが返さない terminal の leaf は、Rust の trace 予算の契約として保守的に扱う（#866 で確定）。どの node を返すかは callback が戻るまで分からないので、collector がその leaf を除くまでは件数・bytes に数える。そのため、途中の最大値が予算を超えると、最終 trace が予算内でも `Error::Limit` になりうる（不完全な trace は返さない）。除いた後の leaf には、戻した件数・bytes が使われる。これより精密にはできない。callback の中で予算を超えた時点では、すでに記録した leaf（例の `b`）が残るかどうかが決まっていない。その leaf の代わりに後の leaf（例の `c`）を保持するには、予算を超える一時 buffer か再認識が要り、どちらも予算の契約（hard ceiling・既定 OFF）に反する。保守的な Limit は受理・両 cursor・CST・capture・state を変えず、真の Limit と同じく DAP は部分表示しない。Java には trace 予算 API が無いので、Java の実 leaf と cursor を保持 trace の基準とし、予算の境界は Rust で検証する（`rust/unlaxer-runtime/tests/token_trace.rs` の `unreturned`。予算 2 は Limit、3 は完全な trace）。
 
+生成 parser の callback も同じ境界に従う（[#1076](https://github.com/opaopa6969/unlaxer-parser/issues/1076)）。生成 parser は通常、token mode のない文法として動く。その規則から呼ばれる callback では、次の2つを Java の collector（consumed）と同じく trace から外す。
+
+- 入力由来で consumed 以外の leaf（`parse_with_token_mode(.., MatchOnly / VirtualConsumed / VirtualMatchOnly, ..)` など）。CST の規則が除く node と同じで、最初から記録せず、予算にも数えない。callback が登録した generated / projected の leaf は、CST と同じく残す。
+- callback が返さなかった node の leaf。callback の終わりに外し、件数・bytes を戻す。終わるまでは上の段落と同じく保守的に数える。
+
+node を作らない認識（token mode の外の `Expr::Literal` など）には「返さない」という表し方がないので、leaf はすべて残る。`Expr::Literal` を2つ続けて読む callback は、Java の2要素の Chain と同じ2つの leaf になる。
+
 `Expr::Custom` / `CustomWith` は成功時に `declare_complete_token_trace()` を明示しない限り `Unsupported` となる。一部の通常 Expr を呼んだだけでは対応と見なさない。宣言は「この callback の全認識が trace 対応 Expr / TokenExpr / 明示 terminal・generated token 登録で記録され、raw cursor 移動を隠さない」という実装者の契約である。返す node は、その callback 自身の認識で得たものに限る。入れ子 callback は個別に宣言する。誤った宣言を自動証明するAPIではない。未知 adapter を黙って trace 対応と見なさない。
 
 既存 failure memo は trace の成功結果をキャッシュしない。失敗時の trace rollback 後に memo を保存し、hit で失敗候補の leaf を復活させない。共通fixtureで OFF の hit=0 / ON の実 hit=1 を確認する。Java の leaf cursor 観測は observer を付けると memo が無効になるため、memoを使う2回の実行と、独立 callback で各 leaf cursor を測る3回目を分ける。Rust の観測 accessor はその context の failure memo hit 数のみを返す。
@@ -93,6 +100,7 @@ continue が空の breakpoint 集合でも失敗するのは Java の既存挙�
 - [`leaves.tsv`](../conformance/token-trace/leaves.tsv): 40入力。Java実Token / Rust実traceで source・kind・CP span・text・最終両cursor・各leaf両cursorを照合する。再実行、4種、consume/invert、sequence/choice/longest/predictive/lookahead、Number/Identifier/quoted、空要素、失敗rollback、memo hit を含む。
 - [`generated.tsv`](../conformance/token-trace/generated.tsv): generated virtual の anchor/text/kind/cursor を3入力で独立比較。
 - [`budget.tsv`](../conformance/token-trace/budget.tsv)（#866）: 23入力。Java 実 Token の leaf・両 cursor・各 leaf の cursor を基準に、Rust の十分な予算の trace を照合する。4種・invert・reset、CRLF・非BMP、MatchOnly・stopper・choice 敗者・`Not`/先読み・外側失敗・複合 Number、異なる kind の collector の入れ子、root の MatchOnly を含む。Rust はさらに保持件数・UTF-8 bytes の n-1/n/n+1、Rule・`TextValue`・`ValueBoundary` 経由、memo Off/SafeFailures で、受理・cursor・CST が予算に依存しないことを確かめる。Rust 単体テストは custom callback・generated text・context の再利用、DAP protocol テストは真の Limit/Unsupported で step を表示しないことを確かめる。
+- [`trace-budget-dap`](fixtures/trace-budget-dap/README.md)（#1076）: 生成文法の custom callback の8入力。生成 Java の実 leaf・両 cursor・原文位置を基準に、Java-host / native の生成 Rust の完全な trace を照合し、Rust の件数・UTF-8 bytes の n-1/n/n+1 と未宣言 callback を実 stdio DAP で検証する。
 - [`classic-token-dap`](fixtures/classic-token-dap/): 8入力、0/1基底、source offset 0/7、実Java/Rust stdio DAP。UTF-16、CRLF、EOF、breakpoint/next/continue、variables、無効request、失敗relaunchを確認。両host生成6ファイルのbyte一致も検証。
 - [`generated-token-dap/cases.json`](fixtures/generated-token-dap/cases.json): 6入力、計20 leaf × 0/1基底 × source offset 0/7 = 各版80停止点。各 step は `[label, raw text, start CP, end CP, line, column, endLine, endColumn]` の独立期待値。空文字・ASCII・非BMP/結合文字・CRLF・同anchorの複数leaf・通常入力との混在・anchorの逆順を含む。実 initialize/launch/configurationDone/stackTrace/scopes/variables/next/continue/disconnect、終了後の状態と breakpoint を照合する。[`rollback.json`](fixtures/generated-token-dap/rollback.json) の5ケースは Java 実 Token と Rust 実 trace で committed / choice 敗者 / 正負先読み / 外側失敗を比較する。
 
@@ -105,9 +113,9 @@ continue が空の breakpoint 集合でも失敗するのは Java の既存挙�
 
 ```sh
 mvn -B -pl unlaxer-common,unlaxer-dsl -am test \
- -Dtest=TokenTraceConformanceTest,GeneratedTokenDapProtocolConformanceTest,ProjectedTokenDapProtocolConformanceTest,ClassicTokenDapProtocolConformanceTest,ClassicDapProtocolConformanceTest,RustUbnfFrontendConformanceTest,PlaygroundCommandTest \
+ -Dtest=TokenTraceConformanceTest,TraceBudgetDapProtocolConformanceTest,GeneratedTokenDapProtocolConformanceTest,ProjectedTokenDapProtocolConformanceTest,ClassicTokenDapProtocolConformanceTest,ClassicDapProtocolConformanceTest,RustUbnfFrontendConformanceTest,PlaygroundCommandTest \
  -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
 cargo +1.85.0 test --locked --manifest-path rust/Cargo.toml --workspace
 ```
 
-CI は `target/token-trace.tsv`、`target/classic-token-dap-protocol.tsv`、`target/generated-token-dap-protocol.tsv`、`target/projected-token-dap-protocol.tsv`、`target/projected-token-dap-overflow.tsv` を必須にし、`token-trace.tsv` に budget.tsv の全行分の Java と Rust の行があることも確かめる。Generated の3メソッドと Projected の4メソッドも `.github/optin-test-contracts.json` で skip・欠落を拒否する。通常 Maven test だけで Rust 比較済みとは扱わない。性能freeze・root-retry最適化・一般positive assertionの既存差は変更しない。
+CI は `target/token-trace.tsv`、`target/classic-token-dap-protocol.tsv`、`target/generated-token-dap-protocol.tsv`、`target/projected-token-dap-protocol.tsv`、`target/projected-token-dap-overflow.tsv`、`target/trace-budget-dap-protocol.tsv` を必須にし、`token-trace.tsv` に budget.tsv の全行分の Java と Rust の行があることも確かめる。Generated の3メソッドと Projected の4メソッドも `.github/optin-test-contracts.json` で skip・欠落を拒否する。通常 Maven test だけで Rust 比較済みとは扱わない。性能freeze・root-retry最適化・一般positive assertionの既存差は変更しない。
