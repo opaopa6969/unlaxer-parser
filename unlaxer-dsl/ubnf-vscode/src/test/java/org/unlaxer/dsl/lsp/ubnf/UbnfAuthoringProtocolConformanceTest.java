@@ -52,7 +52,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareNavigationFixtures() throws Exception {
-        runProtocol("navigation", 39);
+        runProtocol("navigation", 41);
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareEditingFixtures() throws Exception {
