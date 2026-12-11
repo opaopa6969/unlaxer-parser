@@ -1366,11 +1366,9 @@ fn split_typeof(elements: &mut Vec<AnnotatedElement>) {
             continue;
         }
         let mut items = group.alternatives.iter().flat_map(|s| &s.elements);
+        // Java `extractIdentifierFromGroup` keeps the name without its namespace.
         let reference = items.find_map(|item| match &item.element.kind {
-            ElementKind::RuleRef { namespace, name } => Some(match namespace {
-                Some(namespace) => format!("{namespace}.{name}"),
-                None => name.clone(),
-            }),
+            ElementKind::RuleRef { name, .. } => Some(name.clone()),
             _ => None,
         });
         let end = elements.remove(at + 1).element.span;
