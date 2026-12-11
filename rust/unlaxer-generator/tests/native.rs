@@ -635,6 +635,19 @@ fn empty_literals_follow_the_java_parser_each_grammar_mode_generates() {
     assert!(!lexical.contains("Expr::JavaEmptyWord"));
     let context = parser("grammar C { @ubnf: v2 token N ::= CHAR_RANGE('a','z')+; @root @mapping(Value, params=[value]) @lexicalContext(tokens=['N']) Root ::= N @value ''; }");
     assert!(context.contains("Expr::JavaEmptyLiteral"));
+    // Java EMPTY is the same LiteralParser("") there (#1111), and EmptyParser everywhere else.
+    for (settings, annotation, lexical) in [
+        ("", "", false),
+        ("@tokenStream: enabled", "", true),
+        ("", "@lexicalContext(tokens=['N'])", true),
+    ] {
+        let empty = parser(&format!("grammar E {{ @ubnf: v2 {settings} token N ::= CHAR_RANGE('a','z')+; token E = EMPTY @root @mapping(Value, params=[value]) {annotation} Root ::= N @value [ E ] {{ E }}; }}"));
+        assert_eq!(empty.contains("Expr::JavaEmptyLiteral"), lexical);
+        assert_eq!(
+            empty.contains("Expr::JavaEmpty,") || empty.contains("Expr::JavaEmpty."),
+            !lexical
+        );
+    }
     assert!(
         unlaxer_generator::portability::check(
             "grammar W { @root @mapping(Value, params=[value]) Root ::= '' @value; }"

@@ -3700,5 +3700,373 @@
         ]
       }
     ]
+  },
+  {
+    "name": "empty-before-unread-input",
+    "grammar": "grammar Input {\n @ubnf: v2\n @package: example.lexing\n @tokenStream: enabled\n @whitespace: none\n token E = EMPTY\n token ID ::= CHAR_RANGE('a','z')+;\n @root @mapping(Doc, params=[word,empty])\n Root ::= ID @word [ '!' ] ( '?' | E ) @empty;\n}",
+    "cases": [
+      {
+        "name": "unread-identifier",
+        "input": "a!x",
+        "accepted": false,
+        "consumed": 2,
+        "matched": 2,
+        "farthest": 2,
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "token",
+            "name": "!",
+            "span": [
+              1,
+              2
+            ],
+            "text": "!"
+          },
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              2,
+              3
+            ],
+            "text": "x"
+          }
+        ]
+      },
+      {
+        "name": "unread-supplementary",
+        "input": "a😀x",
+        "accepted": false,
+        "consumed": 1,
+        "matched": 1,
+        "farthest": 1,
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "error",
+            "name": "",
+            "span": [
+              1,
+              2
+            ],
+            "text": "😀"
+          },
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              2,
+              3
+            ],
+            "text": "x"
+          }
+        ]
+      },
+      {
+        "name": "end",
+        "input": "a!",
+        "accepted": true,
+        "ast": {
+          "type": "Doc",
+          "span": [
+            0,
+            2
+          ],
+          "fields": {
+            "word": "a",
+            "empty": ""
+          }
+        },
+        "captures": [
+          {
+            "name": "word",
+            "span": [
+              0,
+              1
+            ]
+          },
+          {
+            "name": "empty",
+            "span": [
+              2,
+              2
+            ]
+          }
+        ],
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "token",
+            "name": "!",
+            "span": [
+              1,
+              2
+            ],
+            "text": "!"
+          }
+        ]
+      },
+      {
+        "name": "other-branch",
+        "input": "a?",
+        "accepted": true,
+        "ast": {
+          "type": "Doc",
+          "span": [
+            0,
+            2
+          ],
+          "fields": {
+            "word": "a",
+            "empty": "?"
+          }
+        },
+        "captures": [
+          {
+            "name": "word",
+            "span": [
+              0,
+              1
+            ]
+          },
+          {
+            "name": "empty",
+            "span": [
+              1,
+              2
+            ]
+          }
+        ],
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "token",
+            "name": "?",
+            "span": [
+              1,
+              2
+            ],
+            "text": "?"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "empty-in-lexical-context",
+    "grammar": "grammar Input {\n @ubnf: v2\n @package: example.lexing\n @tokenStream: enabled\n @whitespace: none\n token E = EMPTY\n token ID ::= CHAR_RANGE('a','z')+;\n @root @mapping(Doc, params=[word,empty]) @lexicalContext(tokens=['ID'], literals=['!','?'])\n Root ::= ID @word [ '!' ] ( '?' | E ) @empty;\n}",
+    "cases": [
+      {
+        "name": "unread-identifier",
+        "input": "a!x",
+        "accepted": false,
+        "consumed": 2,
+        "matched": 2,
+        "farthest": 2,
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "token",
+            "name": "!",
+            "span": [
+              1,
+              2
+            ],
+            "text": "!"
+          },
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              2,
+              3
+            ],
+            "text": "x"
+          }
+        ]
+      },
+      {
+        "name": "unread-supplementary",
+        "input": "a😀x",
+        "accepted": false,
+        "consumed": 1,
+        "matched": 1,
+        "farthest": 1,
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "error",
+            "name": "",
+            "span": [
+              1,
+              2
+            ],
+            "text": "😀"
+          },
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              2,
+              3
+            ],
+            "text": "x"
+          }
+        ]
+      },
+      {
+        "name": "end",
+        "input": "a!",
+        "accepted": true,
+        "ast": {
+          "type": "Doc",
+          "span": [
+            0,
+            2
+          ],
+          "fields": {
+            "word": "a",
+            "empty": ""
+          }
+        },
+        "captures": [
+          {
+            "name": "word",
+            "span": [
+              0,
+              1
+            ]
+          },
+          {
+            "name": "empty",
+            "span": [
+              2,
+              2
+            ]
+          }
+        ],
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "token",
+            "name": "!",
+            "span": [
+              1,
+              2
+            ],
+            "text": "!"
+          }
+        ]
+      },
+      {
+        "name": "other-branch",
+        "input": "a?",
+        "accepted": true,
+        "ast": {
+          "type": "Doc",
+          "span": [
+            0,
+            2
+          ],
+          "fields": {
+            "word": "a",
+            "empty": "?"
+          }
+        },
+        "captures": [
+          {
+            "name": "word",
+            "span": [
+              0,
+              1
+            ]
+          },
+          {
+            "name": "empty",
+            "span": [
+              1,
+              2
+            ]
+          }
+        ],
+        "lexemes": [
+          {
+            "kind": "token",
+            "name": "ID",
+            "span": [
+              0,
+              1
+            ],
+            "text": "a"
+          },
+          {
+            "kind": "token",
+            "name": "?",
+            "span": [
+              1,
+              2
+            ],
+            "text": "?"
+          }
+        ]
+      }
+    ]
   }
 ]

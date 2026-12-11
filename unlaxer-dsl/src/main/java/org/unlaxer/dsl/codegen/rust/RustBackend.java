@@ -497,6 +497,9 @@ public final class RustBackend {
         if (expression instanceof EmptyToken ignored) {
             return "Expr::JavaEmpty";
         }
+        if (expression instanceof EmptyLiteralToken ignored) {
+            return "Expr::JavaEmptyLiteral";
+        }
         if (expression instanceof CaseInsensitiveToken ci) {
             return "Expr::CaseInsensitive(" + quote(ci.word()) + ")";
         }
