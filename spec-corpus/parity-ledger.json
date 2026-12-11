@@ -790,6 +790,14 @@
     "930": {
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
+    },
+    "931": {
+      "state": "OPEN",
+      "title": "parity(generator): 複数 grammar のファイルで native generate が前の grammar の lowering エラーを後の grammar の validator エラーより先に返す（#918 レビュー由来）"
+    },
+    "1068": {
+      "state": "OPEN",
+      "title": "両 CLI の check に --target java を追加する"
     }
   },
   "entries": [
@@ -1143,9 +1151,10 @@
         832,
         869,
         917,
-        930
+        930,
+        931
       ],
-      "observation": "nativeError/nativeMessage/javaGeneratorError は構造検証の fail-first 順序・説明文を区別する。例: family cyclic-sum の Java generator は E-LEFT-RECURSION、schema validator は E-COMMONFIELD-MISMATCH。受理してよい差ではなく、両経路の拒否を固定する。公開 check の共通診断契約とは区別する。 #825では公開checkをJava-hostの優先順位に揃える。syntax/module/inventoryで前段が失敗したら構造検証しない。grammarごとにbounded/precedence/nested検証がcommonField schemaに先行し、schemaエラーはeval/enum/embedding/通常lowering/IR検証より先に問題ruleのCP spanで返す。schemaの宣言順と複数grammarの診断順を固定し、単一エラーとJSON schemaVersion 1は維持する。共通structure-priority.jsonの114ケースをLF/CRLFでJSON全体・終了コードに照合する。issue #825はPR #831でmerge済み/CLOSED。#833/#834/#835のroot有無・参照・mappingとcommonField競合の7入力も同じ公開check契約で検証する。 #843の残る宣言診断7入力のrootあり/なし14変種も、変更前のcheck JSONを固定して検証する。 #832ではJava-hostのcheckとRust emitterがnested representationとIR fieldの型比較を共有し、直接混在の不一致をnativeと同じP-COMMONFIELD・rule span・subject・終了コード3で拒否する。Java向け生成は維持する。8入力を追加し、LF/CRLFのJSON全体・診断順、7入力のRust生成の可否、正常な3構成の全5ファイル一致、5入力のJava生成成功を固定する。直接混在でRust field型が一致する例は現行契約にないため、同じnested schema・nested sumと通常leaf・通常leafから同じnested node参照を正常例とする。issue #832はPR #868でmerge済み/CLOSED。 #869ではnativeのnested型比較を正規化したshapeとmapped nominalに揃え、通常groupの子の名義型を生成時に再比較しない。3再現例は両hostともpassed・終了コード0に揃え、通常leafの容器の綴り違いとnestedの数値/text不一致は拒否を維持する。14入力（再現例・順反転・非BMP各3、拒否3、mapped nodeの受理と名義型違いの拒否）をLF/CRLFで検証し、成功する10入力は全5生成ファイルのbyte一致と両生成物のcompile・AST型/値/CP span・無効入力拒否を固定する。issue #869はレビュー・merge待ち。 #930ではnative generateのソース左再帰解析をregex直後へ接続し、宣言・schema・loweringエラーより先にJavaと同じE-LEFT-RECURSIONを返す。13文法をLF/CRLFで両CLIの先頭エラー・終了3・無出力とcheck JSON全体へ照合する。checkのinventory/schema優先順位は維持する。 循環sumのnative CLIもE-LEFT-RECURSIONを先に返す。Java/Rustの直接emitterにおけるE-COMMONFIELD-MISMATCHとの層の違いは維持し、family-projectionの共通拒否fixtureで両CLIの先頭診断を照合する。",
+      "observation": "nativeError/nativeMessage/javaGeneratorError は構造検証の fail-first 順序・説明文を区別する。例: family cyclic-sum の Java generator は E-LEFT-RECURSION、schema validator は E-COMMONFIELD-MISMATCH。受理してよい差ではなく、両経路の拒否を固定する。公開 check の共通診断契約とは区別する。 #825では公開checkをJava-hostの優先順位に揃える。syntax/module/inventoryで前段が失敗したら構造検証しない。grammarごとにbounded/precedence/nested検証がcommonField schemaに先行し、schemaエラーはeval/enum/embedding/通常lowering/IR検証より先に問題ruleのCP spanで返す。schemaの宣言順と複数grammarの診断順を固定し、単一エラーとJSON schemaVersion 1は維持する。共通structure-priority.jsonの114ケースをLF/CRLFでJSON全体・終了コードに照合する。issue #825はPR #831でmerge済み/CLOSED。#833/#834/#835のroot有無・参照・mappingとcommonField競合の7入力も同じ公開check契約で検証する。 #843の残る宣言診断7入力のrootあり/なし14変種も、変更前のcheck JSONを固定して検証する。 #832ではJava-hostのcheckとRust emitterがnested representationとIR fieldの型比較を共有し、直接混在の不一致をnativeと同じP-COMMONFIELD・rule span・subject・終了コード3で拒否する。Java向け生成は維持する。8入力を追加し、LF/CRLFのJSON全体・診断順、7入力のRust生成の可否、正常な3構成の全5ファイル一致、5入力のJava生成成功を固定する。直接混在でRust field型が一致する例は現行契約にないため、同じnested schema・nested sumと通常leaf・通常leafから同じnested node参照を正常例とする。issue #832はPR #868でmerge済み/CLOSED。 #869ではnativeのnested型比較を正規化したshapeとmapped nominalに揃え、通常groupの子の名義型を生成時に再比較しない。3再現例は両hostともpassed・終了コード0に揃え、通常leafの容器の綴り違いとnestedの数値/text不一致は拒否を維持する。14入力（再現例・順反転・非BMP各3、拒否3、mapped nodeの受理と名義型違いの拒否）をLF/CRLFで検証し、成功する10入力は全5生成ファイルのbyte一致と両生成物のcompile・AST型/値/CP span・無効入力拒否を固定する。issue #869はレビュー・merge待ち。 #930ではnative generateのソース左再帰解析をregex直後へ接続し、宣言・schema・loweringエラーより先にJavaと同じE-LEFT-RECURSIONを返す。13文法をLF/CRLFで両CLIの先頭エラー・終了3・無出力とcheck JSON全体へ照合する。checkのinventory/schema優先順位は維持する。 循環sumのnative CLIもE-LEFT-RECURSIONを先に返す。Java/Rustの直接emitterにおけるE-COMMONFIELD-MISMATCHとの層の違いは維持し、family-projectionの共通拒否fixtureで両CLIの先頭診断を照合する。 #931では複数grammarのnative generateもJavaと同じく全grammarのvalidator段階を先に終えてからloweringする。58通りの並びをLF/CRLFで両CLIの先頭エラー（grammar名とCP範囲の前置き）・終了3・無出力とcheck JSON全体へ照合する。",
       "evidence": [
         "docs/portability-check.md",
         "spec-corpus/associative-projection/invalid-cases.json",
@@ -1157,7 +1166,8 @@
         "rust/unlaxer-generator/tests/fixtures/portability/structure-priority.json",
         "rust/unlaxer-generator/tests/portability.rs",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/RustPortabilityConformanceTest.java",
-        "spec-corpus/feature-diagnostics/left-recursion-priority.json"
+        "spec-corpus/feature-diagnostics/left-recursion-priority.json",
+        "spec-corpus/multiple-grammars/diagnostic-order.json"
       ]
     },
     {
@@ -1391,7 +1401,7 @@
       "issues": [
         583
       ],
-      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。拡張予定の5組合せは #693〜#697 に分離し、閉じた #583 に残課題を隠さない。",
+      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693は実装済み。残る拡張予定の4組合せは #694〜#697 に分離し、閉じた #583 に残課題を隠さない。",
       "evidence": [
         "docs/typed-nested-captures.md",
         "spec-corpus/typed-nested-captures/invalid.json",
@@ -1832,7 +1842,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃った。全宣言の現在の内訳はdocs/java-api-rust-parity.mdを参照。",
+      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃った。 #851で parser tag・meta node・縮約 CST・解析後の条件の共通検証（conformance/cst-tags）が揃った。全宣言の現在の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",
@@ -1997,17 +2007,20 @@
     },
     {
       "id": "nested-container-choice",
-      "category": "unsupported",
+      "category": "contract",
       "title": "containerを選択肢に持つnested choice",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         693,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#693で両版に実装した。Optional/Listの選択肢を含むchoiceはNestedValueのOptional / List variantになり、要素もNestedValueで持つ。CATCHの選択肢・多要素groupの中・helper経由のcontainer choiceは両版で同じcodeと位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "docs/nested-mixed-values.md",
+        "spec-corpus/nested-mixed-values/cases.json",
+        "spec-corpus/nested-mixed-values/invalid.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedMixedValueConformanceTest.java"
       ]
     },
     {
@@ -2226,16 +2239,20 @@
     },
     {
       "id": "java-target-check",
-      "category": "unsupported",
+      "category": "contract",
       "title": "check --target java",
       "hosts": "Java CLI / Rust native CLI",
       "issues": [
         111,
-        157
+        157,
+        1068
       ],
-      "observation": "両CLIのportability checkはRust target用。Java targetの可否検査は引数エラーで、Javaコード生成が存在しないという意味ではない。",
+      "observation": "#1068で両hostの`check --target java`を実装した。Javaの生成CLI（AST/Parser/Mapper/Evaluator）がその文法を受理するかを、生成物を書かずに同じJSON・終了コードで答える。契約として残る差はなく、Unlaxerに含まれないtoken classのfinal判定はclasspathに依存するため両hostとも報告しない。",
       "evidence": [
-        "docs/portability-check.md"
+        "docs/portability-check.md",
+        "spec-corpus/java-target-check/cases.json",
+        "rust/unlaxer-generator/tests/java_target.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/JavaTargetCheckConformanceTest.java"
       ]
     },
     {
@@ -2773,7 +2790,7 @@
         851,
         1023
       ],
-      "observation": "#1006: `@predicate('name')` は Java 生成 parser・Java-host Rust・native Rust の3 consumer を別々に compile・実行し、semantic-predicate/corpus.json の手書き期待値（8文法38ケース。wrapper class 名が規則・token class と重なる文法、astral・家族絵文字・CRLF の後ろで start が 0 でない候補、CP 3 の LOOKAHEAD / NEGATIVE_LOOKAHEAD / nullable 規則の true・false fallback・syntax 失敗、CP 3 の複数代替規則 `Checked ::= LOOKAHEAD('c') | 'z'` が返す \"c\" で callback が代替を選ぶ2ケースを含む）で prefix cursor・候補 text/CP span 集合・AST 全field/node span・診断 kind/offset/期待名を診断 mode 3種と memo OFF/ON で照合する。候補は rule-local trivia を含む原文で AST source span と同じ範囲、nullable は空 span。false は通常失敗、未登録（未到達 rule 分を含む）・callback 例外/Err/unwind panic・投影/生成 source（空 text を含む）は sticky の predicate_missing / predicate_error / predicate_source。token を返さない成功（PegLookahead / node なし match）は cursor 区間、Java ContainerParser の空 token は入力上の幅0 view で評価し、Java Choice / 生成規則の LazyChoice と Rust Classic Choice/rule は返した Parsed 原文を候補にし（Rust は述語の子の評価中だけ返却 source を記録）、virtual 種別で何も収集しない collector は生成 source として predicate_source、生成・空 text の位置は子の開始、空でない投影は論理開始とすることを、両 runtime が同じ手書き表 conformance/semantic-predicate-source/{classic,full}.tsv（4 token 種別×27形の108行、full-input 37形）と Java 実測の virtual-input.tsv（prefix 0/1/3×4 token 種別×29形の348行）で照合する。token 種別と由来は独立で、入力由来の空 virtual token は直接・Choice 越しに全種別で候補になり、それを収集した virtual collector だけが生成 \"\"（Rust は種別と span から推定せず collector が公開した token の由来で判定）。UBNF lowering は PEG assertion・生成 token・container・virtual 種別に届かないため、これらは corpus 外。収集 wrapper 内の生成 token は wrapper の収集 source に寄与しない両言語共通の限界を契約文書に記す。invalid.json の24件は両 frontend が生成前に拒否し、Java validator と native validation の最初の error code、および Java 生成器・Java-host・native 生成の文言（nativeMessage を含む）が一致する。@embedding/@embedded との併用も E-PREDICATE-COMBINATION、不正な @namePredicate / @lexicalContext が並ぶ文法はそれぞれの code を先に出す。Java の wrapper class 名は文法だけから衝突しない名前（_1 等の接尾辞）を決め、拒否しない。意図した差: Rust 低水準 ParseContext に registry を install しない場合、scope は sticky 失敗を残さず失敗し semantic_predicate_failure() は None（Java の SemanticPredicateBindings.failure は predicate_missing）。生成 API と full-input API は両言語とも predicate_missing で一致する。Rust は panic=abort では callback panic を捕捉できない。Java の規則 class・getRootSyntaxParser() の直接利用は述語を通らない（Rust は失敗する）低水準の差で、生成 mapper の解析入口は両言語とも述語を通る。Rust の非 Classic collector（full-input 入口と Classic にならない ParseContext::parse の Sequence / NonOrdered / repeat_java / optional_java / recover、@f、値境界、本体が Choice 系でない規則）は Java の consumed collector（Chain・Optional・ZeroOrMore・回復・NonOrdered・LazyChain）と同じく、種別の違う Classic の子（MatchOnly 等）を寄与させず、host の投影を出現順に収集する（#1023 A/B。Classic collector も空の投影だけを集めたときは投影の \"\" を返す）。consumed 種別の Classic の子が消費区間と違う収集（virtual の子を落とした後の cursor の \"\"）を返したときはその収集を集める。Java 実測の共通表 conformance/collector-source/full.tsv（prefix 0/1/3×104形の312行。proj・Chain[proj]・Opt[MO]・MO・vc を規則と規則参照だけの規則で包んだ形、UBNF 形 Rule[Chain[Rule[proj]]]、LazyChoice の対照、collector で包んだ Chain[vc] を含む）を Java と Rust の4入口（full-input・.stop_consume() root・ParseContext::parse・明示 Classic）で照合し、owned capture の由来/text/CP span・cursor・Replay の受理・述語の候補/失敗・@f span・InputCaptureBoundary の受理が memo 2種×診断 3種で一致する。値境界の node span は Java CaptureBoundaryParser.value の実測24形と照合する。入力由来で別種別の host token（native custom が add_token_node で返す VirtualConsumed / MatchOnly / VirtualMatchOnly の入力 token）は、その種別の Classic の子と同じく種別で除外し、それより前の consumed 種別の Classic の子（Optional(MatchOnly)・規則）が返した空の token は収集の開始になる（Java の consumed cursor から読む host と同じ値。native の Choice 系は別種別の Classic の子を選んだときだけ、選んだ子の source を返却 source に退避して自身の収集を consumed cursor の \"\" にする。共通表 conformance/collector-source/virtual-input.tsv の Java 実測129行を同じ4入口で照合）。任意 terminator 付き反復（Rust repeat_java_until、Java Occurs）も native の consumed collector で、body と commit した terminator を収集する（共通表 conformance/collector-source/terminated.tsv の Java 実測177行。空幅・min/max・rollback を含む）。Java の collector（Chain・NonOrdered・Choice 系・Optional・ZeroOrMore・規則・回復・値境界・EmptyParser）は空でも consumed 種別の token を返し、親の収集はその位置から始まる。何も読まなかった lexical の葉（Lexing.LiteralParser(\"\")・LexicalTokenParser、Rust JavaEmptyLiteral・Expr::Lexical）も空の token を返す。PEG assertion は token を返さず、NamedCapture・CaptureScope・Commit・Label・InvertMatchPropagationStopper・SemanticPredicateParser・SemanticPredicateScope・NameResolutionScope（どれも CollectingParser ではない）は子が返したものを返す。host は返したものを返し、それより前の子が返した CST の根のうち入力上の consumed token（Java の空の Token(consumed, peek(cursor, 0)) や host が消費しなかった入力）を出現順にその位置で集める（先に collector の token があればそちらが先。token を返さない host は cursor の \"\"）。native の Sequence・NonOrdered は、何も消費しなかった子の後で収集が始まるときだけ、それより前の子の Expr でこの区別をする（失敗した Optional の Chain[Opt[z],vci] は p 位置の \"\"、Chain[&c,vci] は cursor の \"\"。通常経路の確保と field は増えない）。native の規則 node は本体を1子の consumed collector として集めた値になり、node を持たない plain な入力も含む（Rule[Chain[MO,c]] は 'c'）。共通表 conformance/collector-source/empty-token.tsv の Java 実測906行を同じ4入口で、capture なしの値境界・InputCaptureBoundary・@f・ParseContext::parse の span を empty-token-boundary.tsv の Java 実測618行で照合する。wrapper（SP・SPS・CS・NRS・SC など）と host（空の consumed token を返す h0・返さない hn・空の virtual token の hv・'c' を消費せずに返す hc・位置 0 の hx・'c' を返す h1）の形は共通表 conformance/collector-source/returned-token.tsv と returned-token-boundary.tsv（Java 実測915行、全列を root の SemanticPredicateScope([\"t\"]) の下で測る）、lexical の葉は lexical-token.tsv と lexical-token-boundary.tsv（Java 実測189行、Java は unlaxer-dsl LexicalCollectorSourceTest）で同じ4入口・観測で照合する。host が消費と違う入力の token を返す形（位置 0 の hx、'c' を消費せずに返す hc、'c' を消費して位置 0 の token を返す hxc）は、Java の Parsed(token) と同じくその token の source を返す。Rust Custom は consumed 種別の root token が1つで、その TokenInfo の入力区間が ParseMatch の span と違うときだけ、それを返却 source にする（単独の hx・hc、Chain[hc,c] の投影 'cc'、collector より前の hx の Chain[hx,Opt[z],vc] は位置 0）。共通表 conformance/collector-source/host-token.tsv と host-token-boundary.tsv（Java 実測1065行・1062行）、lexical の葉と並ぶ形は host-token-lexical.tsv と host-token-lexical-boundary.tsv（72行・72行、Java は unlaxer-dsl LexicalCollectorSourceTest）で同じ4入口・観測で照合する。host の後や前の投影を包む値境界の node span（Chain[h0,proj]、prefix 0 の Chain[hx,proj] など）と、MatchOnly の下の値境界（ParseContext::parse、MatchOnly('c') も同じ）は base から同じ差で、表から外して #1023 に残す。空の候補は Java の emptyAt と同じく子の開始に置く。生成器は Classic wrapper を出力しないので UBNF からは届かない。低水準 Classic 入口の capture_owned も述語と同じく種別から生成を推定せず、入力由来の空 virtual token・token を返さない PEG 成功を Java NamedCapture と同じ cursor 位置の入力として記録する（#1023 C の owned 部分、共通表 conformance/owned-capture-virtual/classic.tsv の Java 実測516行）。virtual 種別で本体が Choice の規則（Java LazyChoice）は選んだ子の source を入力 capture 境界・@f に返し、規則参照だけの本体（Java の 1 要素 LazyChain）は自身の収集を返す（#1023 C の境界部分、共通表 conformance/input-capture-virtual/classic.tsv の Java 実測624行）。規則参照だけの本体（Java の 1 要素 LazyChain、Rust の本体 Expr::Rule）は owned・述語・入力 capture 境界・@f に自身の収集を返し、本体が Sequence[規則参照]（UBNF の生成形）の規則と同じ値になる（#1023、共通表 conformance/owned-capture-virtual/rule-reference.tsv の Java 実測420行）。UBNF の生成 grammar は規則参照だけの規則を Sequence[Rule] にするので、この形は手書きの Expr からだけ届く。生成 anchor・virtual Chain[生成 \"g\"] の収集 text の差は、host が token を transaction に足さないことと detached source の座標の有無による意図した差として確定した（owned-generated-collection、#1023 D）。任意 CST predicate は #851 の範囲で、この text API で完了扱いにしない。性能は未測定（#197 凍結）。",
+      "observation": "#1006: `@predicate('name')` は Java 生成 parser・Java-host Rust・native Rust の3 consumer を別々に compile・実行し、semantic-predicate/corpus.json の手書き期待値（8文法38ケース。wrapper class 名が規則・token class と重なる文法、astral・家族絵文字・CRLF の後ろで start が 0 でない候補、CP 3 の LOOKAHEAD / NEGATIVE_LOOKAHEAD / nullable 規則の true・false fallback・syntax 失敗、CP 3 の複数代替規則 `Checked ::= LOOKAHEAD('c') | 'z'` が返す \"c\" で callback が代替を選ぶ2ケースを含む）で prefix cursor・候補 text/CP span 集合・AST 全field/node span・診断 kind/offset/期待名を診断 mode 3種と memo OFF/ON で照合する。候補は rule-local trivia を含む原文で AST source span と同じ範囲、nullable は空 span。false は通常失敗、未登録（未到達 rule 分を含む）・callback 例外/Err/unwind panic・投影/生成 source（空 text を含む）は sticky の predicate_missing / predicate_error / predicate_source。token を返さない成功（PegLookahead / node なし match）は cursor 区間、Java ContainerParser の空 token は入力上の幅0 view で評価し、Java Choice / 生成規則の LazyChoice と Rust Classic Choice/rule は返した Parsed 原文を候補にし（Rust は述語の子の評価中だけ返却 source を記録）、virtual 種別で何も収集しない collector は生成 source として predicate_source、生成・空 text の位置は子の開始、空でない投影は論理開始とすることを、両 runtime が同じ手書き表 conformance/semantic-predicate-source/{classic,full}.tsv（4 token 種別×27形の108行、full-input 37形）と Java 実測の virtual-input.tsv（prefix 0/1/3×4 token 種別×29形の348行）で照合する。token 種別と由来は独立で、入力由来の空 virtual token は直接・Choice 越しに全種別で候補になり、それを収集した virtual collector だけが生成 \"\"（Rust は種別と span から推定せず collector が公開した token の由来で判定）。UBNF lowering は PEG assertion・生成 token・container・virtual 種別に届かないため、これらは corpus 外。収集 wrapper 内の生成 token は wrapper の収集 source に寄与しない両言語共通の限界を契約文書に記す。invalid.json の24件は両 frontend が生成前に拒否し、Java validator と native validation の最初の error code、および Java 生成器・Java-host・native 生成の文言（nativeMessage を含む）が一致する。@embedding/@embedded との併用も E-PREDICATE-COMBINATION、不正な @namePredicate / @lexicalContext が並ぶ文法はそれぞれの code を先に出す。Java の wrapper class 名は文法だけから衝突しない名前（_1 等の接尾辞）を決め、拒否しない。意図した差: Rust 低水準 ParseContext に registry を install しない場合、scope は sticky 失敗を残さず失敗し semantic_predicate_failure() は None（Java の SemanticPredicateBindings.failure は predicate_missing）。生成 API と full-input API は両言語とも predicate_missing で一致する。Rust は panic=abort では callback panic を捕捉できない。Java の規則 class・getRootSyntaxParser() の直接利用は述語を通らない（Rust は失敗する）低水準の差で、生成 mapper の解析入口は両言語とも述語を通る。Rust の非 Classic collector（full-input 入口と Classic にならない ParseContext::parse の Sequence / NonOrdered / repeat_java / optional_java / recover、@f、値境界、本体が Choice 系でない規則）は Java の consumed collector（Chain・Optional・ZeroOrMore・回復・NonOrdered・LazyChain）と同じく、種別の違う Classic の子（MatchOnly 等）を寄与させず、host の投影を出現順に収集する（#1023 A/B。Classic collector も空の投影だけを集めたときは投影の \"\" を返す）。consumed 種別の Classic の子が消費区間と違う収集（virtual の子を落とした後の cursor の \"\"）を返したときはその収集を集める。Java 実測の共通表 conformance/collector-source/full.tsv（prefix 0/1/3×104形の312行。proj・Chain[proj]・Opt[MO]・MO・vc を規則と規則参照だけの規則で包んだ形、UBNF 形 Rule[Chain[Rule[proj]]]、LazyChoice の対照、collector で包んだ Chain[vc] を含む）を Java と Rust の4入口（full-input・.stop_consume() root・ParseContext::parse・明示 Classic）で照合し、owned capture の由来/text/CP span・cursor・Replay の受理・述語の候補/失敗・@f span・InputCaptureBoundary の受理が memo 2種×診断 3種で一致する。値境界の node span は Java CaptureBoundaryParser.value の実測24形と照合する。入力由来で別種別の host token（native custom が add_token_node で返す VirtualConsumed / MatchOnly / VirtualMatchOnly の入力 token）は、その種別の Classic の子と同じく種別で除外し、それより前の consumed 種別の Classic の子（Optional(MatchOnly)・規則）が返した空の token は収集の開始になる（Java の consumed cursor から読む host と同じ値。native の Choice 系は別種別の Classic の子を選んだときだけ、選んだ子の source を返却 source に退避して自身の収集を consumed cursor の \"\" にする。共通表 conformance/collector-source/virtual-input.tsv の Java 実測129行を同じ4入口で照合）。任意 terminator 付き反復（Rust repeat_java_until、Java Occurs）も native の consumed collector で、body と commit した terminator を収集する（共通表 conformance/collector-source/terminated.tsv の Java 実測177行。空幅・min/max・rollback を含む）。Java の collector（Chain・NonOrdered・Choice 系・Optional・ZeroOrMore・規則・回復・値境界・EmptyParser）は空でも consumed 種別の token を返し、親の収集はその位置から始まる。何も読まなかった lexical の葉（Lexing.LiteralParser(\"\")・LexicalTokenParser、Rust JavaEmptyLiteral・Expr::Lexical）も空の token を返す。PEG assertion は token を返さず、NamedCapture・CaptureScope・Commit・Label・InvertMatchPropagationStopper・SemanticPredicateParser・SemanticPredicateScope・NameResolutionScope（どれも CollectingParser ではない）は子が返したものを返す。host は返したものを返し、それより前の子が返した CST の根のうち入力上の consumed token（Java の空の Token(consumed, peek(cursor, 0)) や host が消費しなかった入力）を出現順にその位置で集める（先に collector の token があればそちらが先。token を返さない host は cursor の \"\"）。native の Sequence・NonOrdered は、何も消費しなかった子の後で収集が始まるときだけ、それより前の子の Expr でこの区別をする（失敗した Optional の Chain[Opt[z],vci] は p 位置の \"\"、Chain[&c,vci] は cursor の \"\"。通常経路の確保と field は増えない）。native の規則 node は本体を1子の consumed collector として集めた値になり、node を持たない plain な入力も含む（Rule[Chain[MO,c]] は 'c'）。共通表 conformance/collector-source/empty-token.tsv の Java 実測906行を同じ4入口で、capture なしの値境界・InputCaptureBoundary・@f・ParseContext::parse の span を empty-token-boundary.tsv の Java 実測618行で照合する。wrapper（SP・SPS・CS・NRS・SC など）と host（空の consumed token を返す h0・返さない hn・空の virtual token の hv・'c' を消費せずに返す hc・位置 0 の hx・'c' を返す h1）の形は共通表 conformance/collector-source/returned-token.tsv と returned-token-boundary.tsv（Java 実測915行、全列を root の SemanticPredicateScope([\"t\"]) の下で測る）、lexical の葉は lexical-token.tsv と lexical-token-boundary.tsv（Java 実測189行、Java は unlaxer-dsl LexicalCollectorSourceTest）で同じ4入口・観測で照合する。host が消費と違う入力の token を返す形（位置 0 の hx、'c' を消費せずに返す hc、'c' を消費して位置 0 の token を返す hxc）は、Java の Parsed(token) と同じくその token の source を返す。Rust Custom は consumed 種別の root token が1つで、その TokenInfo の入力区間が ParseMatch の span と違うときだけ、それを返却 source にする（単独の hx・hc、Chain[hc,c] の投影 'cc'、collector より前の hx の Chain[hx,Opt[z],vc] は位置 0）。共通表 conformance/collector-source/host-token.tsv と host-token-boundary.tsv（Java 実測1065行・1062行）、lexical の葉と並ぶ形は host-token-lexical.tsv と host-token-lexical-boundary.tsv（72行・72行、Java は unlaxer-dsl LexicalCollectorSourceTest）で同じ4入口・観測で照合する。値境界（TextValue / ValueBoundary / CaptureBoundary）と @f は Java の Chain と同じ collector で、明示 Classic では呼び出し側の種別の CST meta node を作り、host の投影を集めたときはその投影を返す。別種別の host token（hvx・hmx・hvc）は入力上のどこにあってもその原文を返す（#1023、共通表 conformance/collector-source/boundary-token.tsv・boundary-token-boundary.tsv の各1005行と、呼び出し側の種別4種の boundary-kinds.tsv 912行）。空の候補は Java の emptyAt と同じく子の開始に置く。生成器は Classic wrapper を出力しないので UBNF からは届かない。低水準 Classic 入口の capture_owned も述語と同じく種別から生成を推定せず、入力由来の空 virtual token・token を返さない PEG 成功を Java NamedCapture と同じ cursor 位置の入力として記録する（#1023 C の owned 部分、共通表 conformance/owned-capture-virtual/classic.tsv の Java 実測516行）。virtual 種別で本体が Choice の規則（Java LazyChoice）は選んだ子の source を入力 capture 境界・@f に返し、規則参照だけの本体（Java の 1 要素 LazyChain）は自身の収集を返す（#1023 C の境界部分、共通表 conformance/input-capture-virtual/classic.tsv の Java 実測624行）。規則参照だけの本体（Java の 1 要素 LazyChain、Rust の本体 Expr::Rule）は owned・述語・入力 capture 境界・@f に自身の収集を返し、本体が Sequence[規則参照]（UBNF の生成形）の規則と同じ値になる（#1023、共通表 conformance/owned-capture-virtual/rule-reference.tsv の Java 実測420行）。UBNF の生成 grammar は規則参照だけの規則を Sequence[Rule] にするので、この形は手書きの Expr からだけ届く。生成 anchor・virtual Chain[生成 \"g\"] の収集 text の差は、host が token を transaction に足さないことと detached source の座標の有無による意図した差として確定した（owned-generated-collection、#1023 D）。任意 CST predicate は #851 の範囲で、この text API で完了扱いにしない。性能は未測定（#197 凍結）。",
       "evidence": [
         "docs/semantic-predicates.md",
         "unlaxer-dsl/src/test/resources/semantic-predicate/corpus.json",
@@ -2804,26 +2821,12 @@
         "conformance/collector-source/host-token-lexical-boundary.tsv",
         "conformance/collector-source/lexical-token.tsv",
         "conformance/collector-source/lexical-token-boundary.tsv",
+        "conformance/collector-source/boundary-token.tsv",
+        "conformance/collector-source/boundary-token-boundary.tsv",
+        "conformance/collector-source/boundary-kinds.tsv",
         "rust/unlaxer-runtime/tests/collector_source.rs",
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CollectorSourceTest.java",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/runtime/LexicalCollectorSourceTest.java"
-      ]
-    },
-    {
-      "id": "custom-virtual-field-position",
-      "category": "contract",
-      "title": "virtual 種別の空 custom token を @f が包むときの field 位置",
-      "hosts": "Java __CaptureSite / Rust Expr::Capture（低水準 Classic 入口）",
-      "issues": [
-        1023
-      ],
-      "observation": "conformance/input-capture-virtual/field.tsv は生成 UBNF の @f site（__CaptureSite）を Java で実測した 432 行で、Rust の .capture(\"f\") が受理・field の span/text・cursor・rollback を memo 2×診断 3 で照合する。virtualTokenConsumed で単独の入力由来空 token（custom の leaf）を包む prefix 1/3 の 2 行だけ、Java の site は生成 \"\"（detached source の生の位置 0-0）、Rust は cursor 範囲（1-1、3-3）で、rust 列に Rust の値を記す。text はどちらも \"\"。2026-12-07 #1023 で意図した差として確定した。Java の virtual 種別の collector が空の内容を集めると、必ず座標のない detached \"\" になる。TokenList.toSource は幅0の子の座標を real 種別の子だけから取り、Transaction.commit が空の収集に入力上の anchor を付けるのも real 種別だけで、Source.offsetFromRoot は detached を 0 とする。leaf の token を transaction に足しても同じ detached \"\"（生の位置 0-0）になることを実測した。したがって Java の 0-0 は入力上の位置ではなく座標がないことを表す。Rust の field は span を必ず持つので、cursor の幅0範囲を位置とする。",
-      "evidence": [
-        "conformance/input-capture-virtual/field.tsv",
-        "rust/unlaxer-runtime/tests/semantic_predicate_virtual_input.rs",
-        "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SemanticPredicateParserTest.java",
-        "unlaxer-common/src/main/java/org/unlaxer/TokenList.java",
-        "unlaxer-common/src/main/java/org/unlaxer/Source.java"
       ]
     },
     {
@@ -2866,7 +2869,7 @@
       "issues": [
         1017
       ],
-      "observation": "Java Usage003の5 recipe（sliceWithWord・sliceWithSlicer・effectReverse・sliceReverse・pythonian）を既定surefireのPalindromeSampleTestから実sampleのまま実行する。Javaの欠陥2点を修正: 空の投影（偶数語の空pivot・1文字語の空の前半）が2.xのSource移行以降つねに失敗していたものを入力に紐づく幅0 tokenの成功へ戻し（反転時は失敗、WordParser(\"\")＝UBNF ''の不一致契約は維持）、context全体に残りrollback済み・前回の候補を使い続けるmatchedToken cacheを撤去して毎回現在のtoken stackから候補を取る。26行（奇数/偶数/1文字/空/非回文/非BMPとéの拒否/CRLF/同一instanceの再利用/外側Choice失敗後の再試行）の成否・consumed/matched CP・各stepの入力span（空pivotは幅0）を手書きの独立期待値でJava（memo2×診断3、CSTのWordParser tokenが入力由来subSource）とRust（同、最新owned bindingを選びJava Slicer同等のCP投影を照合し入力由来の消費leafを公開するCustom adapter、capture_scopeで寿命を限定）に照合する。RustにMatchedTokenParser相当の公開APIはなく、adapterは移植例（#852は継続）。Classic反転は空投影の単体検査のみ、MatchOnlyで包んだ回文全体は内側MatchOnlyがmatch-only cursorを語末へ進めるため修正前後とも不成立で対象外。性能は#197凍結中で未測定、公開3.3.0は変更しない。",
+      "observation": "Java Usage003の5 recipe（sliceWithWord・sliceWithSlicer・effectReverse・sliceReverse・pythonian）を既定surefireのPalindromeSampleTestから実sampleのまま実行する。Javaの欠陥2点を修正: 空の投影（偶数語の空pivot・1文字語の空の前半）が2.xのSource移行以降つねに失敗していたものを入力に紐づく幅0 tokenの成功へ戻し（反転時は失敗、WordParser(\"\")＝UBNF ''の不一致契約は維持）、context全体に残りrollback済み・前回の候補を使い続けるmatchedToken cacheを撤去して毎回現在のtoken stackから候補を取る。26行（奇数/偶数/1文字/空/非回文/非BMPとéの拒否/CRLF/同一instanceの再利用/外側Choice失敗後の再試行）の成否・consumed/matched CP・各stepの入力span（空pivotは幅0）を手書きの独立期待値でJava（memo2×診断3、CSTのWordParser tokenが入力由来subSource）とRust（同、最新owned bindingを選びJava Slicer同等のCP投影を照合し入力由来の消費leafを公開するCustom adapter、capture_scopeで寿命を限定）に照合する。adapterは移植例で、Rustの公開APIは#852の`parse_matched_token`（conformance/matched-token）。Classic反転は空投影の単体検査のみ、MatchOnlyで包んだ回文全体は内側MatchOnlyがmatch-only cursorを語末へ進めるため修正前後とも不成立で対象外。性能は#197凍結中で未測定、公開3.3.0は変更しない。",
       "evidence": [
         "conformance/samples/palindrome.tsv",
         "unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java",
@@ -3024,6 +3027,17 @@
       "entries": [
         "generator-diagnostics",
         "host-bindings"
+      ]
+    },
+    {
+      "path": "spec-corpus/multiple-grammars/diagnostic-order.json",
+      "fields": {
+        "java": 26,
+        "javaCode": 19,
+        "native": 26
+      },
+      "entries": [
+        "generator-diagnostics"
       ]
     },
     {
@@ -3340,8 +3354,8 @@
     {
       "path": "spec-corpus/nested-mixed-values/cases.json",
       "fields": {
-        "javaType": 20,
-        "rustType": 20
+        "javaType": 27,
+        "rustType": 27
       },
       "entries": [
         "host-types"
@@ -3390,8 +3404,8 @@
     {
       "path": "spec-corpus/nested-typeof/generated-cases.json",
       "fields": {
-        "javaMethods": 23,
-        "rustMethods": 23
+        "javaMethods": 24,
+        "rustMethods": 24
       },
       "entries": [
         "host-types"
@@ -3682,7 +3696,7 @@
         "rust": 1
       },
       "entries": [
-        "custom-virtual-field-position"
+        "semantic-predicate"
       ]
     },
     {

@@ -52,18 +52,22 @@ public class TokenPredicators{
 	}
 	
 	public final static Predicate<Token> afterToken(Token targetToken){
-		return token-> targetToken.getSource().cursorRange()
-		    .lessThan(token.getSource().cursorRange());
+		return token-> range(targetToken).smallerThan(range(token));
 	}
 	
 	public final static Predicate<Token> beforeToken(Token targetToken){
-		return token-> targetToken.getSource().cursorRange()
-		    .graterThan(token.getSource().cursorRange());
+		return token-> range(targetToken).biggerThan(range(token));
 	}
 	
 	public final static Predicate<Token> relation(Token targetToken , RangesRelation rangesRelation){
-		return token-> targetToken.getSource().cursorRange()
-		    .relation(token.getSource().cursorRange()) == rangesRelation;
+		return token-> range(targetToken).relation(range(token)) == rangesRelation;
+	}
+	
+	/** Where the token is in the root source: the cursorRange of a sub source starts at 0. (#851) */
+	private static Range range(Token token) {
+		Source source = token.getSource();
+		int start = source.offsetFromRoot().value();
+		return new Range(start , start + source.codePointLength().value());
 	}
 	
 	public final static Predicate<Token> hasTag(Tag tag){

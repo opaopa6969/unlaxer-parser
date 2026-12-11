@@ -86,7 +86,7 @@ public class DAPGenerator implements CodeGenerator {
         DAPRuntimeEmitter.emitParseAndCollectSteps(w, parsersClass);
         DAPRuntimeEmitter.emitCollectRuntimeProbeVariables(w);
         DAPRuntimeEmitter.emitCreateRootSourceCompat(w);
-        DAPRuntimeEmitter.emitAstMethods(w, packageName, grammarName, mapperClass, NestedCaptures.hasMixed(grammar));
+        DAPRuntimeEmitter.emitAstMethods(w, packageName, grammarName, mapperClass, NestedCaptures.hasMixed(grammar), NestedCaptures.hasMixedContainers(grammar));
         DAPRuntimeEmitter.emitStepHelpers(w);
         DAPRuntimeEmitter.emitCollectStepPoints(w);
         DAPRuntimeEmitter.emitBreakpointHelpers(w);

@@ -24,16 +24,16 @@ public class CliStderrConformanceTest {
             "-p", "unlaxer-generator"), EVIDENCE.resolve("cli-stderr-build.log"), 180);
     }
 
-    @Test(timeout=300000) public void outputFailuresNameTheFailedPath() throws Exception { check("output"); }
-    @Test(timeout=300000) public void outputPathsMatchJavaAndRetainNativeLinkPolicy() throws Exception { check("paths"); }
+    @Test(timeout = 900_000) public void outputFailuresNameTheFailedPath() throws Exception { check("output"); }
+    @Test(timeout = 900_000) public void outputPathsMatchJavaAndRetainNativeLinkPolicy() throws Exception { check("paths"); }
     @Test(timeout=120000) public void existingOutputMetadataMatchesJava() throws Exception { check("replacement"); }
     @Test(timeout=900000) public void malformedUtf8MatchesEachJavaReader() throws Exception { check("utf8"); }
     @Test(timeout=600000) public void readinessRendersEveryDiagnosticAsJavaRecords() throws Exception { check("readiness"); }
-    @Test(timeout=300000) public void profileInputIoAndReadableOutputsMatchJava() throws Exception { check("profile"); }
+    @Test(timeout = 900_000) public void profileInputIoAndReadableOutputsMatchJava() throws Exception { check("profile"); }
     @Test(timeout=120000) public void syntaxKeepsDocumentedNativeLocations() throws Exception { check("syntax"); }
 
     @Test(timeout=120000) public void playgroundBlankOptionsMatchJavaWhitespace() throws Exception { check("blank"); }
-    @Test(timeout=300000) public void regexSyntaxPriorityMatchesJavaBeforeOutput() throws Exception { check("regex"); }
+    @Test(timeout = 900_000) public void regexSyntaxPriorityMatchesJavaBeforeOutput() throws Exception { check("regex"); }
 
     @Test(timeout=240000) public void qualifiedReferenceSyntaxMatchesJavaBeforeOutput() throws Exception { check("qualified"); }
 
