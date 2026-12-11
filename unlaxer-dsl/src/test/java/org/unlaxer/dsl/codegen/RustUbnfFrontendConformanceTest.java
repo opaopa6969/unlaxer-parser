@@ -129,7 +129,7 @@ public class RustUbnfFrontendConformanceTest {
         // defect (UBNFMapper only kept the first two identifiers). Now fixed, so this
         // fixture is checked for full AST equality like every other positive case.
         positives.add(crate.resolve("tests/fixtures/known/namespace.ubnf"));
-        for (String name : List.of("eval-default", "keyword-boundary", "common-field-space", "spaced-annotation")) {
+        for (String name : List.of("eval-default", "keyword-boundary", "common-field-space", "spaced-annotation", "import-annotation")) {
             positives.add(crate.resolve("tests/fixtures/known/" + name + ".ubnf"));
         }
         for (int i = 0; i < 4; i++) positives.add(repo.resolve("unlaxer-dsl/src/test/resources/evolution/" + i + "/Evolution.ubnf"));

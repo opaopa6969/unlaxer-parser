@@ -4,4 +4,7 @@ grammar Spaced {
     typeof;
   // So does anything but one name in the parentheses (#893).
   S ::= 'x' @typeof({ 'y' }) ('x') @typeof('y' | 'z');
+  // A captured rule after the parentheses makes the two a constraint again.
+  T ::= 'x' @left '=' @ typeof(left) R @right S @typeof({ 'y' }) R @next;
+  U ::= 'x' @ typeof([ R ] | 'y' a.S S) @lost R @right;
 }

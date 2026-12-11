@@ -239,6 +239,18 @@ impl Parser<'_> {
             && matches!(kind(3), Some(Kind::Identifier(_)))
             && kind(4) == Some(&Kind::Symbol(')'))
     }
+    /// Java takes `@import` before a rule or a colon as an ordinary annotation or setting.
+    fn import_ahead(&self) -> bool {
+        let kind = |offset: usize| self.tokens.get(self.pos + offset).map(|t| &t.kind);
+        self.annotation_is("import")
+            && match (kind(2), kind(3)) {
+                (Some(Kind::Symbol('@' | ':')), _) => false,
+                (Some(Kind::Identifier(_)), next) => {
+                    !matches!(next, Some(Kind::Define | Kind::Symbol('(')))
+                }
+                _ => true,
+            }
+    }
     fn setting_ahead(&self) -> bool {
         self.is('@')
             && self
@@ -257,7 +269,7 @@ impl Parser<'_> {
         let name = self.identifier()?;
         self.expect('{')?;
         let mut imports = Vec::new();
-        while self.annotation_is("import") {
+        while self.import_ahead() {
             let start = self.current().span;
             self.pos += 2;
             let alias = self.identifier()?;
@@ -984,6 +996,7 @@ impl Parser<'_> {
                 self.error("expected nonempty rule sequence (use an EMPTY token for epsilon)")
             );
         }
+        split_typeof(&mut elements);
         Ok(Sequence {
             elements,
             span: self.span_from(start),
@@ -1332,5 +1345,42 @@ impl Parser<'_> {
             kind,
             span: self.span_from(start),
         })
+    }
+}
+
+/// Java `UBNFMapper.fixTypeofCaptureName`: `A @ typeof(x) B @y`, read as a capture, a group and
+/// a captured rule, is the constraint `A @typeof(x) B @y` that it looks like.
+fn split_typeof(elements: &mut Vec<AnnotatedElement>) {
+    let mut at = 0;
+    while at + 2 < elements.len() {
+        let target = &elements[at + 2];
+        let split = elements[at].capture.as_deref() == Some("typeof")
+            && target.capture.is_some()
+            && matches!(target.element.kind, ElementKind::RuleRef { .. });
+        let ElementKind::Group(group) = &elements[at + 1].element.kind else {
+            at += 1;
+            continue;
+        };
+        if !split {
+            at += 1;
+            continue;
+        }
+        let mut items = group.alternatives.iter().flat_map(|s| &s.elements);
+        let reference = items.find_map(|item| match &item.element.kind {
+            ElementKind::RuleRef { namespace, name } => Some(match namespace {
+                Some(namespace) => format!("{namespace}.{name}"),
+                None => name.clone(),
+            }),
+            _ => None,
+        });
+        let end = elements.remove(at + 1).element.span;
+        elements[at].capture = None;
+        let start = elements[at].capture_span.take().unwrap_or(end);
+        elements[at].span = elements[at].span.through(elements[at].element.span);
+        let target = &mut elements[at + 1];
+        target.typeof_constraint = Some(reference.unwrap_or_default());
+        target.typeof_span = Some(start.through(end));
+        target.span = start.through(target.span);
+        at += 2;
     }
 }
