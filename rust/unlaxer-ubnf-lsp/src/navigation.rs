@@ -38,7 +38,7 @@ fn editable(index: &Index, uri: &str, symbol: &Symbol) -> bool {
         && !symbol.exported
 }
 fn location(symbol: &Symbol) -> Value {
-    json!({"uri":symbol.uri,"range":symbol.range})
+    json!({"uri":symbol.uri,"range":symbol.range.json()})
 }
 pub fn definition(index: &Index, offset: Option<usize>) -> Value {
     target(index, offset).map_or_else(|| json!([]), |s| json!([location(s)]))

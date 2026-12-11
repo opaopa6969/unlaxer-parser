@@ -47,6 +47,11 @@ pub fn collect(source: &str) -> Vec<Warning> {
     let (Ok(_), Ok(before)) = (parse(source), auto_commit::parse_before_auto_commit(source)) else {
         return Vec::new();
     };
+    collect_written(&before)
+}
+
+/// [`collect`] for a source already parsed as written, before the `@autoCommit` rewrite.
+pub fn collect_written(before: &UbnfFile) -> Vec<Warning> {
     let mut out = Vec::new();
     for grammar in &before.grammars {
         let mut found = Vec::new();
