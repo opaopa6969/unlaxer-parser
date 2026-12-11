@@ -5797,30 +5797,27 @@ impl<'a> ParseContext<'a> {
                 {
                     fragment.source = None;
                 }
-                if let Expr::CaptureBoundary(kind, _) | Expr::InputCaptureBoundary(kind, _) =
-                    expression
-                {
-                    if self.token_mode.is_some() {
-                        let fragment = self.classic_meta_node(
-                            fragment,
-                            self.token_mode().kind,
-                            "CaptureBoundaryParser",
-                        );
-                        self.nodes[fragment.nodes[0]].rule = kind.rule();
-                        return Some(fragment);
+                let rule = match expression {
+                    Expr::CaptureBoundary(kind, _) | Expr::InputCaptureBoundary(kind, _) => {
+                        kind.rule()
                     }
+                    Expr::TextValue(_) => TEXT_VALUE_RULE,
+                    _ => VALUE_BOUNDARY_RULE,
+                };
+                if self.token_mode.is_some() {
+                    // Every boundary is Java's CaptureBoundaryParser: a Classic collector of the
+                    // caller's kind, whatever its child's kind (#1023).
+                    let fragment = self.classic_meta_node(
+                        fragment,
+                        self.token_mode().kind,
+                        "CaptureBoundaryParser",
+                    );
+                    self.nodes[fragment.nodes[0]].rule = rule;
+                    return Some(fragment);
                 }
                 let node_id = self.nodes.len();
                 self.nodes.push(Node {
-                    rule: if let Expr::CaptureBoundary(kind, _)
-                    | Expr::InputCaptureBoundary(kind, _) = expression
-                    {
-                        kind.rule()
-                    } else if matches!(expression, Expr::TextValue(_)) {
-                        TEXT_VALUE_RULE
-                    } else {
-                        VALUE_BOUNDARY_RULE
-                    },
+                    rule,
                     span: fragment
                         .source
                         .as_deref()
