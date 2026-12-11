@@ -931,5 +931,41 @@
       "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 71, "end": 129}, "subject": "commonField schema"}]}
     },
     "generation": {"rust": 3}
+  },
+  {
+    "name": "issue-1136-java-family-types-first",
+    "why": "Java は IR の前に Java の型で family を比べる。ここで食い違うので、後の結合規則の誤りより先に P-COMMONFIELD になる",
+    "source": "grammar G {\n  @root @commonField(v) @mapping(S)\n  S ::= A | B;\n  @mapping(A, params=[v])\n  A ::= [M | 'a' (T1 | T3)? | [ENUM ENUM ID]] @v ID;\n  @leftAssoc @precedence(level=1) @mapping(B, params=[v])\n  B ::= SK @v [ENUM2 T1 NUM | Undefined] @v;\n  @mapping(M) M ::= 'm';\n  @mapping(M2.Q, params=[w]) M2 ::= 'n' ID @w;\n  T1 ::= ID SK M;\n  T3 ::= ID ([SK | M2 Undefined] | ENUM (Undefined)*)* ((T3){0,3}){2} (ERROR('e')){2};\n}\n",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 14, "end": 62}, "subject": "commonField schema"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 15, "end": 64}, "subject": "commonField schema"}]}
+    }
+  },
+  {
+    "name": "issue-1136-rust-family-fields-after-ir",
+    "why": "Java の型は一致し、Rust の field の比較は IR の後なので、先に結合規則の誤りで止まる",
+    "source": "grammar G {\n  @root @commonField(v) @mapping(S)\n  S ::= A | B;\n  @mapping(A, params=[v])\n  A ::= ERROR('e') @v ID;\n  @leftAssoc @precedence(level=1) @mapping(B, params=[v])\n  B ::= 'b' @v T3 @v;\n  T3 ::= M S;\n}\n",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 210}, "subject": "Rust structural constraints"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 218}, "subject": "Rust structural constraints"}]}
+    }
+  },
+  {
+    "name": "issue-1136-typeof-before-capture-sites",
+    "why": "nested の規則でも @typeof の参照は capture の数より先に調べる。E-TYPEOF-* は E-NESTED-SHAPE でないので P-STRUCTURE",
+    "source": "grammar G {\n  @root @nestedCaptures @mapping(Root, params=[value])\n  Root ::= ('a' @value) @typeof(missing) ['b'] @value;\n}\n",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 123}, "subject": "Rust structural constraints"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 126}, "subject": "Rust structural constraints"}]}
+    }
+  },
+  {
+    "name": "issue-1136-nested-mapped-separator",
+    "why": "捕獲の内側の写像つきの区切りは Rust の生成では受理する（Java の Java 生成は拒否、java-target-check を参照）",
+    "source": "grammar G {\n@whitespace: none\ntoken ID = org.unlaxer.parser.clang.IdentifierParser\n@root @nestedCaptures @mapping(C, params=[v]) C ::= (ID % M)* @v;\n@mapping(M) M ::= 'm';\n}\n",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": true, "structure": "passed", "diagnostics": []},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": true, "structure": "passed", "diagnostics": []}
+    }
   }
 ]

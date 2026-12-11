@@ -924,10 +924,19 @@ fn semantic(
     }
     Ok(false)
 }
-/// The Java generators ask [`semantic`] before they emit a parser or a mapper.
-pub(crate) fn semantic_collections(g: &GrammarDecl) -> Result<bool, String> {
+/// The Java generators ask [`semantic`] before they emit a parser or a mapper, and then mark the
+/// semantic values of every rule but nested owners (`CaptureBindingPlan(rule, semantics)`).
+pub(crate) fn semantic_collections(g: &GrammarDecl) -> Result<(), String> {
     let recursive = RecursiveShapes::new(g);
-    semantic(g, &plans(g, &recursive), &recursive)
+    let mut plans = plans(g, &recursive);
+    if semantic(g, &plans, &recursive)? {
+        for (p, r) in plans.iter_mut().zip(&g.rules) {
+            if !p.nested {
+                p.semantic_body(&r.body)?;
+            }
+        }
+    }
+    Ok(())
 }
 pub(crate) fn calls(g: &GrammarDecl) -> Result<Vec<Vec<(usize, usize)>>, String> {
     let recursive = RecursiveShapes::new(g);
