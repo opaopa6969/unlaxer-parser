@@ -198,6 +198,7 @@ fn generate_resolved(
     runtime!("grapheme.rs");
     runtime!("long_code_fence.rs");
     runtime!("memo_retention_tests.rs");
+    runtime!("selection.rs");
     let wrapper = include_str!("../../../unlaxer-dsl/src/main/resources/playground/lib.rs")
         .replace(
             "@@DOCS@@",
