@@ -143,6 +143,23 @@ public class UBNFMapper {
         return new UBNFSourceSnapshot(ast, builder);
     }
 
+    /** The grammar of a masked source, whose code points keep their positions (see {@link UBNFRecovery}). */
+    static GrammarDecl recoverGrammar(String masked, UBNFSourceSnapshot.Builder builder, UBNFSourceSnapshot.Span span) {
+        var file = new UBNFMapper(builder).parseInternal(masked, ParameterizedRules.prescan(masked));
+        GrammarDecl grammar = file.grammars().get(0);
+        builder.origins.put(grammar, new UBNFSourceSnapshot.Origin(span, UBNFSourceSnapshot.Kind.SOURCE));
+        return grammar;
+    }
+
+    static UBNFSourceSnapshot snapshot(List<GrammarDecl> grammars, UBNFSourceSnapshot.Builder builder) {
+        UBNFFile ast = AutoCommit.apply(new UBNFFile(List.copyOf(grammars)), builder);
+        String source = builder.source;
+        builder.origins.put(ast, new UBNFSourceSnapshot.Origin(
+            new UBNFSourceSnapshot.Span(0, source.codePointCount(0, source.length())),
+            UBNFSourceSnapshot.Kind.SOURCE));
+        return new UBNFSourceSnapshot(ast, builder);
+    }
+
     private UBNFFile parseInternal(String source, List<ParameterizedRules.Region> parameterized) {
         StringSource stringSource = StringSource.createRootSource(source);
         try (ParseContext context = new ParseContext(stringSource)) {
