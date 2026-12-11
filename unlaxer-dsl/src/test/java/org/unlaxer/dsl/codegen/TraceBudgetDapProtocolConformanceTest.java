@@ -43,7 +43,7 @@ public class TraceBudgetDapProtocolConformanceTest {
         Assume.assumeTrue("[assumption] trace budget DAP requires -DrustConformance=true", Boolean.getBoolean("rustConformance"));
         Files.deleteIfExists(EVIDENCE);
         cases = JsonParser.parseString(Files.readString(FIXTURE.resolve("cases.json"))).getAsJsonArray();
-        assertEquals(22, cases.size());
+        assertEquals(23, cases.size());
         var grammar = UBNFMapper.parse(Files.readString(FIXTURE.resolve("grammar.ubnf"))).grammars().get(0);
 
         Path classes = compileJava(grammar);

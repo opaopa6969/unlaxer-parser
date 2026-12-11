@@ -330,7 +330,7 @@ jobs:
         done
         # #1076, #1135: custom callbacks and emptied collectors against the #866 trace budget, over each host's real stdio.
         test -s unlaxer-dsl/target/trace-budget-dap-protocol.tsv
-        for expected in java=110 rust-java-host=545 rust-native=545; do
+        for expected in java=115 rust-java-host=570 rust-native=570; do
           test "$(awk -F '\t' -v backend="${expected%%=*}" '$1 == backend { n++ } END { print n+0 }' unlaxer-dsl/target/trace-budget-dap-protocol.tsv)" = "${expected##*=}"
         done
         # #1133: five inputs over the LSP and both DAP modes decide complete input by the consumed cursor.
