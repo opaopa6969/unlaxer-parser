@@ -10,6 +10,9 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- UBNF authoring LSP の入力の境界を Java / Rust で揃えた（#902）。サロゲートペアの内側の位置、JDK 21 の文字分類、文書 URI の読み方とエラー、file でない文書を開いたときの扱いを、手書き147件の実 stdio で照合する。Java は、file 以外の URI（`jar:`・`jrt:` を含む）を開こうとしなくなり、そうした文書が開いていても import が E-MODULE にならない。native は `file:///` で異常終了しなくなった。
+- UBNF の native frontend は、Java と同じく `@ typeof(…)`・`@ import …`（`@` の後に空白やコメントがある綴り）を、制約や import と見なさない（#902）。
+- UBNF の VS Code 拡張は、server を起動できなかったときの終了処理で失敗しなくなった（#902）。
 - Rust UBNF authoring LSP に Java の意味診断をすべて接続した（#893）。`@nestedCaptures`・`@namePredicate`・`@commonField`・`@enum` の検査と、final な Java class への token の束縛を、JVM を起動せず Java と同じ順序・文面・位置で報告する。Java class は同梱の索引で判定し、`UNLAXER_JAVA_CLASS_INDEX` で provider を足せる。手書き91件を LF・CRLF・非BMP で両実 stdio の全JSONで照合する。
 - Java の UBNF LSP が診断を出せなかった3つの文法を直した（#893）。共通の型解析が拒否する `@commonField`、`token NAME = XID_IDENTIFIER` などの組込みの宣言的 token、空白やコメントを含む `@whitespace(lib . GAP)`。
 - Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
