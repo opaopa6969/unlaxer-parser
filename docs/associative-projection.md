@@ -69,3 +69,39 @@ AST の field 型・コンストラクタ・source span の単位は変更しま
 直接の入力位置を保つため、delimiter を消した文法で再parseしたり、構文を任意に書き換えたりしません。既存 AST型、コンストラクタ、field順、evaluator引数、nullable synthetic leaf の意味は維持します。任意 helper/choice・匿名再帰形・nested-owner の新合成はこの変更では開放しません。
 
 `spec-corpus/associative-nullable-delimiters` は6文法27入力、memo2×診断3で Java と各 Rust 出力を別compile/map/evalします。Optionalの有無・delimiter反復回数・演算子反復回数、内部delimiter、tokenStream、Unicode/CRLF、shared precedence、preferred/保持snapshot、失敗を手書き期待値と比較します。`(1+` は primary trailing-input CP2 / farthest CP3、`!!1+` は primary CP3 / farthest CP4です。Java direct parserのprefix成功とfull-input消費条件を区別して両位置を観測し、Rust full-input diagnosticと照合します。捕捉値を増やすprefix、意味列が二つあるshapeは生成前に拒否します。
+
+## Nested capture を所有する結合規則（#695）
+
+`@nestedCaptures` と `@leftAssoc` / `@rightAssoc` を同じ規則に付けられます。`@leftAssoc` は `left { op right }`、`@rightAssoc` は `left { op Self }` の形で、`@mapping` の params は `[left, op, right]` です。
+
+```ubnf
+@root @nestedCaptures @mapping(Expr,params=[left,op,right]) @leftAssoc @precedence(level=10)
+Expr ::= '(' [ Leaf % ',' ] @left { ('+' | '-') @op [ Leaf % ',' ] @right } ')';
+```
+
+| field | 型 | 値 |
+|---|---|---|
+| `left` | capture した要素の nested 型 `T` | 先頭の被演算子。0 回の反復でも必ずある |
+| `op` | `List<U>`（`U` は op の nested 型） | 反復の各回が 1 要素。原文の順 |
+| `right` | `List<T>`（`@rightAssoc` では `List<Self>`） | 反復の各回が 1 要素。`op` と同じ長さ |
+
+上の例は Java で `Optional<List<Leaf>> left, List<String> op, List<Optional<List<Leaf>>> right`、Rust で `Option<Vec<Box<Ast>>>`・`Vec<String>`・`Vec<Option<Vec<Box<Ast>>>>` になります。`(a,😀+a-)` は `left=some[a,😀]`、`op=[+,-]`、`right=[some[a], none]` です。
+
+- **反復が外側の List になる。** nested の規則はふつう、反復の中の capture を「隠れた container になる」として拒否します。結合規則の反復は op / right の並びそのものなので、この 1 つだけを認めます。空の container（`none`・`[]`）も要素として残り、どの演算子の被演算子かが `op` と同じ添字で決まります。
+- **反復は 0 回でよい。** そのとき `op` と `right` は空の List です。`left` を省いた形や合成した literal leaf は作りません。平らな capture の nullable な `left`（`Binary(null, [literal], [])`）は、nested の規則では使いません。
+- **`@leftAssoc` の左右は同じ形。** container・葉の型・mapping 先が同じであることを求めます。mixed choice（`NestedValue`）どうしも同じ形です。`@rightAssoc` の右は規則自身で、左の形は自由です。
+- **CP 範囲。** 規則の node は規則全体、葉の node と `NestedValue` は自分が読んだ範囲です。右結合では内側の node が右側の残り全部を覆います。
+- **区切り。** `left` より前と後、反復の中には、capture の無い要素（literal、helper 規則など）を置けます。`@rightAssoc` は平らな場合と同じく `left { op Self }` ちょうどです。
+- **失敗。** 途中で構文が失敗した反復は戻され、その回の `op` / `right` は値に残りません。i32 への変換などの mapping の失敗は mapping 全体の失敗です。
+- mapping を共有する規則どうしは、`left` / `op` / `right` がすべて同じ型なら使えます（結合の方向は違ってよい）。preferred snapshot・DAP・API schema も同じ型と範囲を使います。
+
+次は Java・Java host の Rust 生成・native Rust が同じ `E-NESTED-SHAPE`、同じ規則 CP 範囲、同じ説明文で生成前に拒否します。
+
+| 形 | 説明文 |
+|---|---|
+| 反復が Optional・`+`・group の中にある、順序が違う、ほかの capture がある、params が `[left, op, right]` でない（`@leftAssoc`） | `nested @leftAssoc requires left { op right } with params=[left, op, right]` |
+| 同上、または右が規則自身の裸の参照でない、区切りがある（`@rightAssoc`） | `nested @rightAssoc requires left { op Self } with params=[left, op, right]` |
+| `@leftAssoc` の左右の形が違う | `nested @leftAssoc requires the same shape for left and right` |
+| `@typeof` がある | `@typeof in a nested associative rule is not supported` |
+
+平らな結合規則の生成物と、結合の無い nested 規則の生成物は変わりません。独立期待値は `spec-corpus/nested-associative/cases.json`、検査は `NestedAssociativeConformanceTest`（`-DrustConformance=true`）です。

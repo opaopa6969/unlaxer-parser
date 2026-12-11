@@ -55,6 +55,9 @@ pub fn sites(rule: &RuleDecl) -> Result<BTreeMap<String, &AtomicElement>, String
             return Err(error(rule, "capture traversal depth exceeds 64"));
         }
         match &value.kind {
+            ElementKind::Repeat(v) if spine(rule).is_some_and(|fold| std::ptr::eq(fold, v)) => {
+                body(rule, v, inside, depth + 1, result)?
+            }
             ElementKind::OwnedCapture { body: v, .. }
             | ElementKind::CaptureScope(v)
             | ElementKind::Commit { body: v, .. }
@@ -137,10 +140,15 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             }
         })
         .ok_or_else(|| error(rule, "@mapping required"))?;
-    if has(|k| matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)) {
+    let right_associative = has(|k| matches!(k, AnnotationKind::RightAssoc));
+    if associative(rule) && (spine(rule).is_none() || *mapping.1 != ["left", "op", "right"]) {
         return Err(error(
             rule,
-            "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)",
+            if right_associative {
+                "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
+            } else {
+                "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+            },
         ));
     }
     // These kinds read fixed flat fields (condition, name, left/op/right); a container has no such meaning.
@@ -177,6 +185,12 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
         if !values.contains_key(reference) {
             return Err(format!("E-TYPEOF-UNKNOWN-CAPTURE: {reference}"));
         }
+    }
+    if associative(rule) && !usages.is_empty() {
+        return Err(error(
+            rule,
+            "@typeof in a nested associative rule is not supported",
+        ));
     }
     let typeof_names: Vec<String> = usages.into_iter().flat_map(|(a, b)| [a, b]).collect();
     let names: HashSet<_> = mapping
@@ -222,7 +236,62 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             }
         }
     }
+    // Both sides of a left fold have one element type; a right fold's right side is the rule itself.
+    if associative(rule) && !right_associative {
+        let (left, right) = (values["left"], values["right"]);
+        if shape(grammar, left, 0)? != shape(grammar, right, 0)?
+            || nominal_leaf(grammar, left) != nominal_leaf(grammar, right)
+        {
+            return Err(error(
+                rule,
+                "nested @leftAssoc requires the same shape for left and right",
+            ));
+        }
+    }
     Ok(())
+}
+fn associative(rule: &RuleDecl) -> bool {
+    has_annotation(rule, |k| {
+        matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)
+    })
+}
+/// The repetition `op right` that an associative rule folds over; its occurrences are the outer
+/// list of both fields (#695). None when the rule is not associative or has another shape.
+fn spine(rule: &RuleDecl) -> Option<&RuleBody> {
+    fn single(body: &RuleBody) -> Option<&[unlaxer_ubnf::AnnotatedElement]> {
+        match body.alternatives.as_slice() {
+            [sequence] => Some(&sequence.elements),
+            _ => None,
+        }
+    }
+    fn captured(elements: &[unlaxer_ubnf::AnnotatedElement]) -> Vec<&str> {
+        elements
+            .iter()
+            .filter_map(|e| e.capture.as_deref())
+            .collect()
+    }
+    if !associative(rule) {
+        return None;
+    }
+    let right = has_annotation(rule, |k| matches!(k, AnnotationKind::RightAssoc));
+    let top = single(&rule.body)?;
+    if right && top.len() != 2 || captured(top) != ["left"] {
+        return None;
+    }
+    top.iter()
+        .skip_while(|e| e.capture.is_none())
+        .skip(1)
+        .find_map(|e| {
+            let ElementKind::Repeat(body) = &e.element.kind else {
+                return None;
+            };
+            let tail = single(body)?;
+            let fold = captured(tail) == ["op", "right"]
+                && (!right
+                    || tail.len() == 2
+                        && matches!(&tail[1].element.kind, ElementKind::RuleRef { name, .. } if *name == rule.name));
+            fold.then_some(body)
+        })
 }
 fn validate_shared(
     grammar: &GrammarDecl,
@@ -265,8 +334,8 @@ fn validate_shared(
             let Some(other) = other_sites.get(name) else {
                 return Err(error(rule, "shared nested mapping is missing a capture"));
             };
-            if shape(grammar, own, 0).map_err(|e| error(rule, &e))?
-                != shape(grammar, other, 0).map_err(|e| error(rule, &e))?
+            if field(grammar, rule, name).map_err(|e| error(rule, &e))?
+                != field(grammar, candidate, name).map_err(|e| error(rule, &e))?
                 || nominal_leaf(grammar, own) != nominal_leaf(grammar, other)
             {
                 return Err(error(
@@ -677,7 +746,10 @@ fn body_shape_in(
 }
 pub fn field(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<Kind, String> {
     let values = sites(rule)?;
-    let (leaf, containers) = parts(shape(grammar, values[name], 0)?);
+    let (leaf, mut containers) = parts(shape(grammar, values[name], 0)?);
+    if matches!(name, "op" | "right") && spine(rule).is_some() {
+        containers.insert(0, Cardinality::Many);
+    }
     Ok(Kind::Nested {
         leaf: Box::new(leaf),
         containers,
