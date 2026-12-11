@@ -69,7 +69,7 @@ class LSPServerEmitter {
         w.line("private volatile boolean shutdownRequested;");
         w.line("private volatile boolean initialized;");
         w.line("private boolean initializedNotificationReceived;");
-        w.line("private boolean semanticMultiline, semanticOverlapping;");
+        w.line("private boolean semanticMultiline, semanticOverlapping, versionedWorkspaceEdits;");
         w.line("private volatile SemanticTokensLegend semanticTokenLegend = new SemanticTokensLegend(List.of(\"valid\", \"invalid\"), List.of());");
         w.line("private final CompletableFuture<Integer> exitStatus = new CompletableFuture<>();");
         w.blankLine();
@@ -114,14 +114,14 @@ class LSPServerEmitter {
         w.indent();
         w.line("var previousProfile = selectedLanguageProfile;");
         w.line("var previousLegend = semanticTokenLegend;");
-        w.line("boolean previousMultiline = semanticMultiline, previousOverlapping = semanticOverlapping;");
+        w.line("boolean previousMultiline = semanticMultiline, previousOverlapping = semanticOverlapping, previousVersionedEdits = versionedWorkspaceEdits;");
         if (hasCatalog) w.line("var previousCatalog = catalogResolver;");
         w.line("try {");
         w.indent();
         w.line("return buildConfiguration(params).whenComplete((result, failure) -> {");
         w.line("    if (failure != null) {");
         w.line("        selectedLanguageProfile = previousProfile; semanticTokenLegend = previousLegend;");
-        w.line("        semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping;");
+        w.line("        semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping; versionedWorkspaceEdits = previousVersionedEdits;");
         if (hasCatalog) w.line("        catalogResolver = previousCatalog;");
         w.line("    } else { invalidateParseCache(); }");
         w.line("});");
@@ -129,7 +129,7 @@ class LSPServerEmitter {
         w.line("} catch (RuntimeException failure) {");
         w.indent();
         w.line("selectedLanguageProfile = previousProfile; semanticTokenLegend = previousLegend;");
-        w.line("semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping;");
+        w.line("semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping; versionedWorkspaceEdits = previousVersionedEdits;");
         if (hasCatalog) w.line("catalogResolver = previousCatalog;");
         w.line("return CompletableFuture.failedFuture(failure);");
         w.dedent();
@@ -149,7 +149,7 @@ class LSPServerEmitter {
             w.line("initCatalogResolver(params);");
         }
         w.line("ServerCapabilities capabilities = new ServerCapabilities();");
-        w.line("capabilities.setTextDocumentSync(TextDocumentSyncKind.Full);");
+        w.line("capabilities.setTextDocumentSync(TextDocumentSyncKind.Incremental);");
         w.line("CompletionOptions completionOptions = new CompletionOptions();");
         w.line("completionOptions.setResolveProvider(false);");
         w.line("capabilities.setCompletionProvider(completionOptions);");
@@ -167,6 +167,8 @@ class LSPServerEmitter {
         w.line("var semantic = textCapabilities == null ? null : textCapabilities.getSemanticTokens();");
         w.line("semanticMultiline = semantic != null && Boolean.TRUE.equals(semantic.getMultilineTokenSupport());");
         w.line("semanticOverlapping = semantic != null && Boolean.TRUE.equals(semantic.getOverlappingTokenSupport());");
+        w.line("var workspaceCapabilities = params == null || params.getCapabilities() == null ? null : params.getCapabilities().getWorkspace();");
+        w.line("versionedWorkspaceEdits = workspaceCapabilities != null && workspaceCapabilities.getWorkspaceEdit() != null && Boolean.TRUE.equals(workspaceCapabilities.getWorkspaceEdit().getDocumentChanges());");
         w.line("var semanticProvider = capabilities.getSemanticTokensProvider();");
         w.line("var legend = semanticProvider == null ? new SemanticTokensLegend(List.of(), List.of()) : semanticProvider.getLegend();");
         w.line("semanticTokenLegend = legend == null ? null : new SemanticTokensLegend(List.copyOf(legend.getTokenTypes()), List.copyOf(legend.getTokenModifiers()));");
@@ -805,6 +807,7 @@ class LSPServerEmitter {
         w.line("if (version < 0 || server.documentVersions.containsKey(uri) && version <= server.documentVersions.get(uri)) return;");
         w.line("try { new org.unlaxer.source.DocumentSnapshot(uri, version, params.getTextDocument().getText()); } catch (IllegalArgumentException invalid) { return; }");
         w.line("server.parseCache.invalidate(uri);");
+        w.line("server.synchronizedTexts.put(uri, params.getTextDocument().getText());");
         w.line("server.parseNotifiedDocument(");
         w.line("    params.getTextDocument().getUri(),");
         w.line("    params.getTextDocument().getText(), version, false);");
@@ -820,9 +823,8 @@ class LSPServerEmitter {
         w.line("Integer version = params.getTextDocument().getVersion();");
         w.line("Long previous = server.documentVersions.get(uri);");
         w.line("if (previous == null || version == null || version <= previous || params.getContentChanges() == null || params.getContentChanges().isEmpty()) return;");
-        w.line("for (var change : params.getContentChanges()) if (change.getRange() != null || change.getText() == null) return;");
-        w.line("String content = params.getContentChanges().get(params.getContentChanges().size() - 1).getText();");
-        w.line("try { new org.unlaxer.source.DocumentSnapshot(uri, version, content); } catch (IllegalArgumentException invalid) { return; }");
+        w.line("String content = server.applyContentChanges(uri, params.getContentChanges());");
+        w.line("if (content == null) return;");
         w.line("server.parseCache.invalidate(uri);");
         w.line("server.parseNotifiedDocument(uri, content, version.longValue(), true);");
         w.dedent();
@@ -836,6 +838,7 @@ class LSPServerEmitter {
         w.line("server.documents.remove(params.getTextDocument().getUri());");
         w.line("server.parseCache.invalidate(params.getTextDocument().getUri());");
         w.line("server.documentVersions.remove(params.getTextDocument().getUri());");
+        w.line("server.synchronizedTexts.remove(params.getTextDocument().getUri());");
         w.line("server.clearLanguageDiagnostics(params.getTextDocument().getUri());");
         w.dedent();
         w.line("}");
@@ -926,6 +929,7 @@ class LSPServerEmitter {
         w.blankLine();
 
         LSPQueryEmitter.emitDefinition(w);
+        LSPEditEmitter.emitTransports(w);
 
         // semanticTokensFull()
         w.line("@Override");

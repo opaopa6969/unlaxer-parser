@@ -177,7 +177,7 @@ public class ClassicSemanticTokensConformanceTest {
                 String uri = "file:///ascii";
                 JsonElement expected = custom ? fixture.getAsJsonArray("cases").get(1).getAsJsonObject().get("expected") : JSON.toJsonTree(List.of());
                 open(wire, uri, 2, "<foo>!");
-                for (Object changes : List.of(List.of(Map.of("text", "<>!")), List.of(), List.of(Map.of("text", "<>!", "range", Map.of("start", Map.of("line", 0, "character", 0), "end", Map.of("line", 0, "character", 1)))))) {
+                for (Object changes : List.of(List.of(Map.of("text", "<>!")), List.of(), List.of(Map.of("text", "<>!", "range", Map.of("start", Map.of("line", 9, "character", 0), "end", Map.of("line", 9, "character", 1)))))) {
                     int version = changes instanceof List<?> list && list.size() == 1 && !((Map<?, ?>) list.get(0)).containsKey("range") ? 1 : 3;
                     wire.notify("textDocument/didChange", Map.of("textDocument", Map.of("uri", uri, "version", version), "contentChanges", changes));
                     assertEquals("rejected version/ranged edit", expected, tokens(wire, uri));
