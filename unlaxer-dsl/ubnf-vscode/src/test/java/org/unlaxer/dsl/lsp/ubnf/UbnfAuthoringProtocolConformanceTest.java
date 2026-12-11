@@ -66,12 +66,12 @@ public class UbnfAuthoringProtocolConformanceTest {
             var type = Class.forName(entry.substring(0, entry.length() - ".class".length()).replace('/', '.'), false, getClass().getClassLoader());
             if (type.getCanonicalName() != null && java.lang.reflect.Modifier.isFinal(type.getModifiers())) expected.add(type.getCanonicalName());
         }
-        var jdk = java.net.URI.create("jrt:/java.base/java");
-        try (var paths = Files.walk(Path.of(jdk))) {
+        var base = Path.of(java.net.URI.create("jrt:/java.base"));
+        try (var paths = Files.walk(base.resolve("java"))) {
             for (var path : (Iterable<Path>) paths::iterator) {
-                var file = path.toString();
+                var file = base.relativize(path).toString();
                 if (!file.endsWith(".class") || file.endsWith("-info.class")) continue;
-                var type = Class.forName(file.substring("/java.base/".length(), file.length() - ".class".length()).replace('/', '.'), false, null);
+                var type = Class.forName(file.substring(0, file.length() - ".class".length()).replace('/', '.'), false, null);
                 if (type.getCanonicalName() != null && java.lang.reflect.Modifier.isFinal(type.getModifiers()) && isPublic(type)) expected.add(type.getCanonicalName());
             }
         }
