@@ -826,6 +826,14 @@
     "1115": {
       "state": "OPEN",
       "title": "言語 profile の意味規則: Java・TypeScript・Rust の名前と型、C++ の template"
+    },
+    "1070": {
+      "state": "OPEN",
+      "title": "DSL AOT・IDE・サービスの未対応境界を検証可能な単位で進める"
+    },
+    "1117": {
+      "state": "OPEN",
+      "title": "本番の MCP サービスを Node から unlaxer serve へ移す"
     }
   },
   "entries": [
@@ -2327,10 +2335,15 @@
       "title": "DSL全体AOT・外部サービス統合の残範囲",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
-        111
+        111,
+        1070,
+        1117
       ],
-      "observation": "下流rustcodeblockの明示AOTはあるがJava自動翻訳、FormulaInfo全体AOT、AOTのLSP/DAP統合、DSL全式machine-code loweringは未対応。MCP/HTTP/healthz等の設計文書も実装済みとはしない。下流や計画文書を本repoのparity証拠へ混ぜない。",
+      "observation": "MCP/HTTP/healthzは、#1070で読むだけのunlaxer serve（check・forest）として両言語に実装した。実stdio/HTTPの応答の一致と、解析・生成でコンパイラを起動しないことを共通corpusで確かめる。書き込むtoolと本番の切り替えは#1117で、本番はNodeがJava CLIを呼ぶまま。AOTはDSLの意味に依存するので下流tinyexpressionが持つ: rustcodeblockの明示AOTは実装済み、FormulaInfo全体AOTと全式machine-code lowering（tinyexpression#263）、Java本文の自動翻訳（同#264）、AOTのLSP/DAP統合（同#265）は未対応。下流や計画文書を本repoのparity証拠へ混ぜない。",
       "evidence": [
+        "docs/aot-and-services.md",
+        "spec-corpus/analysis-service/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/AnalysisServiceConformanceTest.java",
         "rust/FULL-SPEC.md",
         "docs/mcp/SURVEY.md",
         "docs/tinyexpression-production-bridge.md"

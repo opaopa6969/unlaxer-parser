@@ -1,5 +1,7 @@
 # MCP 化調査: unlaxer-parser
 
+> 着手前の調査の記録。いまの状態は [STATUS.md](STATUS.md)（本番の MCP サービス）と [AOT とサービスの範囲](../aot-and-services.md)（`unlaxer serve`）にある。
+
 ## 概要
 
 **unlaxer-parser** は Java 向けのパーサコンボネータライブラリ（`unlaxer-common`）と、UBNF 文法から Parser/AST/Mapper/Evaluator/LSP/DAP を自動生成するコードジェネレータ（`unlaxer-dsl`）の 2 モジュールからなる Maven マルチモジュールプロジェクト。Maven Central で `org.unlaxer:unlaxer-common` / `org.unlaxer:unlaxer-dsl` として配布中（v3.0.11-SNAPSHOT 開発中、最新リリース v3.0.10）。
