@@ -95,6 +95,23 @@ impl LinkedFile {
             },
         })
     }
+    /// An imported rule of `grammar` with its display position, `<source ID> [start,end)`.
+    pub fn imported_rule(
+        &self,
+        grammar: &GrammarDecl,
+        rule: &str,
+    ) -> Option<(&ImportedRule, String)> {
+        let rule = self
+            .imported
+            .iter()
+            .find(|item| item.grammar == grammar.name && item.rule == rule)?;
+        let origin = self.origin(rule.span)?;
+        let position = format!(
+            "{} [{},{})",
+            origin.source.id, origin.span.codepoint_start, origin.span.codepoint_end
+        );
+        Some((rule, position))
+    }
     /// The imported source of a span; `None` for the root grammar file.
     pub fn imported_source(&self, span: Span) -> Option<&str> {
         self.origin(span)
@@ -103,29 +120,28 @@ impl LinkedFile {
     }
     /// One line per rejected imported rule, appended to a generation failure.
     pub(crate) fn import_notes(&self, grammar: &GrammarDecl) -> String {
-        let mut notes = String::new();
-        if !self.imported.iter().any(|rule| rule.grammar == grammar.name) {
-            return notes;
+        if !self
+            .imported
+            .iter()
+            .any(|rule| rule.grammar == grammar.name)
+        {
+            return String::new();
         }
         let issues = crate::validation::collect(grammar);
-        for rule in &self.imported {
-            if rule.grammar == grammar.name
-                && issues.iter().any(|issue| {
-                    issue.code.starts_with("E-") && issue.rule.as_deref() == Some(&rule.rule)
-                })
-            {
-                if let Some(origin) = self.origin(rule.span) {
-                    notes += &format!(
-                        "\nnote: rule {} is imported from {} [{},{})",
-                        rule.rule,
-                        origin.source.id,
-                        origin.span.codepoint_start,
-                        origin.span.codepoint_end
-                    );
-                }
-            }
-        }
-        notes
+        let rejected = |rule: &ImportedRule| {
+            issues.iter().any(|issue| {
+                issue.code.starts_with("E-") && issue.rule.as_deref() == Some(&rule.rule)
+            })
+        };
+        let notes = self.imported.iter().filter(|rule| rejected(rule));
+        let notes = notes.filter_map(|rule| {
+            let (_, position) = self.imported_rule(grammar, &rule.rule)?;
+            Some(format!(
+                "\nnote: rule {} is imported from {position}",
+                rule.rule
+            ))
+        });
+        notes.collect()
     }
 }
 
@@ -166,6 +182,29 @@ pub fn resolve_linked(
     resolve_root(source, path, packages, true).map_err(|error| error.to_string())
 }
 
+/// Parses one imported module body. An editor supplies the host-specific failure text.
+pub type ModuleParser<'a> = &'a dyn Fn(SourceText, &Path) -> Result<UbnfFile, String>;
+
+/// Link a root that the caller already parsed from `source`, as Java's editor does.
+/// Imported modules go through `parse`; like an AST without a source snapshot, failures
+/// in a multi-grammar root have no grammar-location wrapper.
+pub fn resolve_ast(
+    file: UbnfFile,
+    source: &str,
+    path: &Path,
+    packages: &mut crate::packages::Resolver,
+    parse: ModuleParser<'_>,
+) -> Result<LinkedFile, String> {
+    let path = normalize(path)?;
+    link_root(file, source, &path, packages, parse, false).map_err(|error| error.to_string())
+}
+
+fn parse_module(source: SourceText, _: &Path) -> Result<UbnfFile, String> {
+    parse_source(source)
+        .map(LosslessSourceSnapshot::into_ast)
+        .map_err(|error| error.to_string())
+}
+
 /// Java's vocabulary inspection resolves an AST without a source snapshot, so
 /// even multi-grammar I/O failures have no grammar-location wrapper.
 pub(crate) fn resolve_for_inspect(
@@ -185,13 +224,32 @@ fn resolve_root(
     include_location: bool,
 ) -> Result<LinkedFile, FileError> {
     let path = normalize(path)?;
-    let mut file = parse(source).map_err(|e| e.to_string())?;
+    let file = parse(source).map_err(|e| e.to_string())?;
+    link_root(
+        file,
+        source,
+        &path,
+        packages,
+        &parse_module,
+        include_location,
+    )
+}
+
+fn link_root(
+    mut file: UbnfFile,
+    source: &str,
+    path: &Path,
+    packages: &mut crate::packages::Resolver,
+    parse: ModuleParser<'_>,
+    include_location: bool,
+) -> Result<LinkedFile, FileError> {
     let mut loader = Loader {
         root: path.parent().unwrap_or(Path::new("/")).to_owned(),
         packages,
+        parse,
         modules: Vec::new(),
         cache: BTreeMap::new(),
-        stack: BTreeSet::from([path.clone()]),
+        stack: BTreeSet::from([path.to_owned()]),
         next_base: source.len() + 1,
         sources: vec![LinkedSource {
             id: path
@@ -204,7 +262,7 @@ fn resolve_root(
     let mut imported = Vec::new();
     let multiple = file.grammars.len() > 1;
     for grammar in &mut file.grammars {
-        let rules = loader.link(grammar, &path).map_err(|error| {
+        let rules = loader.link(grammar, path).map_err(|error| {
             if multiple && include_location {
                 error.context(&format!(
                     "grammar {} [{},{})",
@@ -236,8 +294,15 @@ pub fn normalize(path: &Path) -> Result<PathBuf, String> {
     Ok(crate::packages::normalize(&absolute))
 }
 pub fn import_specifier(source: &SourceText) -> Result<&str, String> {
-    let SourceText::Units(units) = source else {
-        return Ok(source.as_str().expect("scalar source"));
+    let units = match source {
+        // java.nio.file.Path rejects NUL; a network or package reference fails earlier.
+        SourceText::Scalar(text)
+            if text.contains('\0') && !text.contains("://") && !text.starts_with("pkg:") =>
+        {
+            return Err(format!("Nul character not allowed: {text}"));
+        }
+        SourceText::Scalar(text) => return Ok(text),
+        SourceText::Units(units) => units,
     };
     if units
         .windows(3)
@@ -299,6 +364,7 @@ impl Module {
 struct Loader<'a> {
     root: PathBuf,
     packages: &'a mut crate::packages::Resolver,
+    parse: ModuleParser<'a>,
     modules: Vec<Module>,
     cache: BTreeMap<PathBuf, usize>,
     stack: BTreeSet<PathBuf>,
@@ -328,7 +394,7 @@ impl Loader<'_> {
     fn read_module(&mut self, path: &Path) -> Result<usize, FileError> {
         let source = self.packages.read_source_with_errors(path)?;
         let text = source.clone();
-        let mut file = parse_source(source).map_err(|e| e.to_string())?.into_ast();
+        let mut file = (self.parse)(source, path)?;
         if file.grammars.len() != 1 {
             return Err(error(format!(
                 "import requires exactly one grammar: {}",
@@ -515,7 +581,12 @@ impl Loader<'_> {
             if known {
                 Ok(())
             } else {
-                Err(located("undefined reference in rule module", name, id, span))
+                Err(located(
+                    "undefined reference in rule module",
+                    name,
+                    id,
+                    span,
+                ))
             }
         };
         if module.grammar.rules.is_empty() {
@@ -656,11 +727,7 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
-    fn annotations(
-        &mut self,
-        module: Option<usize>,
-        rule: &mut RuleDecl,
-    ) -> Result<(), String> {
+    fn annotations(&mut self, module: Option<usize>, rule: &mut RuleDecl) -> Result<(), String> {
         for annotation in &mut rule.annotations {
             if let AnnotationKind::LexicalContext { tokens, .. } = &mut annotation.kind {
                 for name in tokens {
@@ -688,7 +755,10 @@ impl<'a> Linker<'a> {
                 .expect("checked module reference"),
         };
         match target {
-            Target::Token { module: owner, name } => {
+            Target::Token {
+                module: owner,
+                name,
+            } => {
                 let key = match module {
                     None => style.clone(),
                     Some(_) => format!("{owner}:{name}"),
@@ -702,11 +772,7 @@ impl<'a> Linker<'a> {
 
     /// An imported rule keeps the trivia of its own module instead of inheriting the
     /// importing grammar's.
-    fn inherit_trivia(
-        &mut self,
-        module: usize,
-        rule: &mut RuleDecl,
-    ) -> Result<(), String> {
+    fn inherit_trivia(&mut self, module: usize, rule: &mut RuleDecl) -> Result<(), String> {
         if rule.annotations.iter().any(|annotation| {
             matches!(
                 annotation.kind,
@@ -766,23 +832,16 @@ impl<'a> Linker<'a> {
         let rules = &modules[module].grammar.rules;
         let rule = rules.iter().find(|rule| rule.name == name);
         let rule = rule.expect("imported rule");
-        let failure =
-            |message: &str, subject: &str| located(message, subject, &modules[module].id, rule.span);
+        let failure = |message: &str, subject: &str| {
+            located(message, subject, &modules[module].id, rule.span)
+        };
         if !self.used.insert(name.to_owned()) {
             return Err(failure("imported rule name is already used", name));
         }
         for class in mapping_classes(rule) {
-            if *self
-                .classes
-                .entry(class.to_owned())
-                .or_insert(Some(module))
-                != Some(module)
-            {
+            if *self.classes.entry(class.to_owned()).or_insert(Some(module)) != Some(module) {
                 let subject = format!("{class} on {name}");
-                return Err(failure(
-                    "imported mapping class is already used",
-                    &subject,
-                ));
+                return Err(failure("imported mapping class is already used", &subject));
             }
         }
         self.owners.insert(name.to_owned(), module);
@@ -832,14 +891,20 @@ impl<'a> Linker<'a> {
                     (None, None) => return Ok(()),
                 };
                 let linked = match target {
-                    Target::Token { module: owner, name } => {
+                    Target::Token {
+                        module: owner,
+                        name,
+                    } => {
                         let key = match module {
                             None => qualified,
                             Some(_) => format!("{owner}:{name}"),
                         };
                         self.token(key, owner, &name)
                     }
-                    Target::Rule { module: owner, name } => {
+                    Target::Rule {
+                        module: owner,
+                        name,
+                    } => {
                         self.rule(owner, &name, reference.unwrap_or(value.span))?;
                         name
                     }

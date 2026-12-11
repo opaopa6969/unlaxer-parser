@@ -93,14 +93,20 @@ public final class UBNFModuleLoader {
      */
     public static UBNFSourceSnapshot resolveWithSource(UBNFSourceSnapshot snapshot, Path path,
             SourceReader reader) throws IOException {
-        return resolveWithSource(snapshot, path, new UBNFPackageResolver(path, reader));
+        return resolveWithSource(snapshot, path, new UBNFPackageResolver(path, reader), true);
     }
 
-    public static UBNFSourceSnapshot resolveWithSource(UBNFSourceSnapshot snapshot, Path path,
-            UBNFPackageResolver packages) throws IOException {
+    /** For editors: like {@link #resolveWithSource}, but failures are not prefixed with a root grammar location. */
+    public static UBNFSourceSnapshot linkWithSource(UBNFSourceSnapshot snapshot, Path path,
+            SourceReader reader) throws IOException {
+        return resolveWithSource(snapshot, path, new UBNFPackageResolver(path, reader), false);
+    }
+
+    private static UBNFSourceSnapshot resolveWithSource(UBNFSourceSnapshot snapshot, Path path,
+            UBNFPackageResolver packages, boolean locateFailures) throws IOException {
         var origins = new UBNFSourceSnapshot.Builder(snapshot);
         origins.link(String.valueOf(path.toAbsolutePath().normalize().getFileName()), snapshot);
-        var file = resolve(snapshot.ast(), path, packages, snapshot, origins);
+        var file = resolve(snapshot.ast(), path, packages, locateFailures ? snapshot : null, origins);
         origins.copy(file, snapshot.ast());
         return new UBNFSourceSnapshot(file, origins);
     }
@@ -207,7 +213,8 @@ public final class UBNFModuleLoader {
         return new Scope(names, ruleAliases);
     }
 
-    private static boolean exportsRules(GrammarDecl grammar) {
+    /** Whether {@code grammar} declares {@link #RULE_MODULES}. */
+    public static boolean exportsRules(GrammarDecl grammar) {
         return grammar.settings().stream().anyMatch(setting -> setting.key().equals("feature")
             && setting.value() instanceof StringSettingValue value && value.value().equals(RULE_MODULES));
     }

@@ -62,6 +62,7 @@ import org.unlaxer.dsl.bootstrap.generated.UBNFLanguageServer;
 import org.unlaxer.dsl.codegen.GenerationWarnings;
 import org.unlaxer.dsl.codegen.GlobalComment;
 import org.unlaxer.dsl.codegen.GrammarValidator;
+import org.unlaxer.dsl.codegen.ImportedRules;
 import org.unlaxer.dsl.tooling.AuthoringCatalog;
 
 /**
@@ -262,8 +263,13 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
                 diagnostic.setSeverity("WARNING".equals(issue.severity())
                     ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error);
                 String hint = issue.hint() == null ? "" : " — " + issue.hint();
-                diagnostic.setMessage(issue.message() + hint);
-                diagnostic.setRange(rangeForIssue(content, index, issue));
+                diagnostic.setMessage(issue.message()
+                    + ImportedRules.suffix(grammar, issue.rule(), index.editor.linkedSnapshot) + hint);
+                // An imported rule has no text here: show the reference that imports it.
+                diagnostic.setRange(ImportedRules.reference(grammar, issue.rule(), index.editor.linkedSnapshot)
+                    .map(span -> UbnfEditorIndex.rangeOf(content, content.offsetByCodePoints(0, span.start()),
+                        content.offsetByCodePoints(0, span.end())))
+                    .orElseGet(() -> rangeForIssue(content, index, issue)));
                 index.validation.add(diagnostic);
             }
         }

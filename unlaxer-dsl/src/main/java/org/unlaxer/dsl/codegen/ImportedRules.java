@@ -20,6 +20,11 @@ public final class ImportedRules {
             + rule.declaration().span().end() + ")";
     }
 
+    /** The root reference that imported {@code rule}; empty for a root rule. */
+    public static java.util.Optional<UBNFSourceSnapshot.Span> reference(GrammarDecl grammar, String rule, UBNFSourceSnapshot linked) {
+        return of(grammar, linked).stream().filter(item -> item.rule().equals(rule)).findFirst().map(ImportedRule::reference);
+    }
+
     /** Suffix of a validation message about {@code rule}; empty for a root rule. */
     public static String suffix(GrammarDecl grammar, String rule, UBNFSourceSnapshot linked) {
         return of(grammar, linked).stream().filter(item -> item.rule().equals(rule)).findFirst()
