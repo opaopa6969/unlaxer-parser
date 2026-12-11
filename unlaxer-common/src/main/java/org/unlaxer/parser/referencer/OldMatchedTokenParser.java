@@ -92,12 +92,10 @@ public class OldMatchedTokenParser extends ConstructedSingleChildParser{
 				.orElseThrow(()->new IllegalArgumentException("specified matched parser not found yet."));
 		}
 		
-		Optional<Token> matchedToken = parseContext.get(this, ScopeVariable.matchedToken.get(),Token.class);
-		
-		if(false == matchedToken.isPresent()){
-			matchedToken = parseContext.getMatchedToken((parser)->parser.equals(targetParser));
-			matchedToken.ifPresent(token->parseContext.put(this, ScopeVariable.matchedToken.get() , token));
-		}
+		// Read the current token stack on every call: a token kept from an earlier call may be
+		// rolled back or stale when this parser is reused, as in MatchedTokenParser (#1017, #852).
+		Optional<Token> matchedToken = parseContext.getMatchedToken((parser)->parser.equals(targetParser));
+		matchedToken.ifPresent(token->parseContext.put(this, ScopeVariable.matchedToken.get() , token));
 		Optional<WordParser> wordParser = matchedToken
 			.map(Token::getSource)
 			.map(WordParser::new);

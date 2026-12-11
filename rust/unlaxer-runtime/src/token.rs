@@ -860,8 +860,13 @@ impl ParseContext<'_> {
                         break;
                     }
                 }
+                let label = if *name == super::matched_tokens::MATCHED_WORD {
+                    "WordParser"
+                } else {
+                    "ReplayParser"
+                };
                 (
-                    "ReplayParser",
+                    label,
                     end,
                     full && (text.is_some_and(|text| raw.starts_with(text)) != mode.invert),
                 )
@@ -892,7 +897,8 @@ impl ParseContext<'_> {
         if !accepted {
             let at = start.max(self.position).max(self.matched_position);
             if let Expr::Replay(name) = expression {
-                self.fail_at(at, &format!("SAME_AS({name})"));
+                let expected = self.replay_expected(name);
+                self.fail_at(at, &expected);
             } else {
                 self.fail_at(
                     at,
