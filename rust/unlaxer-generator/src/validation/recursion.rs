@@ -8,8 +8,11 @@ struct Analysis<'a> {
     tokens: HashMap<&'a str, &'a TokenDecl>,
     nullable: HashSet<String>,
     work: usize,
+    java_cost: bool,
 }
-pub(super) fn cycles(grammar: &GrammarDecl) -> Result<Vec<String>, String> {
+/// `java_cost` counts every node of Java's editor query. Generation keeps its own smaller
+/// count: lowering reports the structural limit, as Java's Rust backend does.
+pub(super) fn cycles(grammar: &GrammarDecl, java_cost: bool) -> Result<Vec<String>, String> {
     let mut rules: Vec<&RuleDecl> = vec![];
     for rule in &grammar.rules {
         if let Some(slot) = rules.iter_mut().find(|r| r.name == rule.name) {
@@ -27,6 +30,7 @@ pub(super) fn cycles(grammar: &GrammarDecl) -> Result<Vec<String>, String> {
             .collect(),
         nullable: HashSet::new(),
         work: 0,
+        java_cost,
     };
     loop {
         let mut changed = false;
@@ -88,13 +92,16 @@ impl Analysis<'_> {
         done.insert(rule.into());
         Ok(())
     }
-    /// Java keeps the choice node even for one alternative, so it costs the same depth and work.
+    /// Java keeps the choice node even for one alternative.
     fn choice(
         &mut self,
         body: &RuleBody,
         leading: &mut Vec<String>,
         depth: usize,
     ) -> Result<bool, String> {
+        if !self.java_cost && body.alternatives.len() == 1 {
+            return self.bare(&body.alternatives[0], leading, depth);
+        }
         self.tick(depth)?;
         let mut nullable = false;
         for seq in &body.alternatives {
@@ -102,6 +109,15 @@ impl Analysis<'_> {
             nullable |= self.sequence(seq, leading, depth + 1)?;
         }
         Ok(nullable)
+    }
+    fn bare(
+        &mut self,
+        seq: &Sequence,
+        leading: &mut Vec<String>,
+        depth: usize,
+    ) -> Result<bool, String> {
+        self.tick(depth)?;
+        self.sequence(seq, leading, depth)
     }
     fn sequence(
         &mut self,
@@ -152,8 +168,7 @@ impl Analysis<'_> {
                 // Only `x*` and `x?` hold a bare sequence; their body starts where they start.
                 match b.alternatives.as_slice() {
                     [only] if atom.span.codepoint_start == b.span.codepoint_start => {
-                        self.tick(depth + 1)?;
-                        self.sequence(only, leading, depth + 1)?;
+                        self.bare(only, leading, depth + 1)?;
                     }
                     _ => {
                         self.choice(b, leading, depth + 1)?;

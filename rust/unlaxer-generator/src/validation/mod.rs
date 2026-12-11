@@ -14,7 +14,7 @@ use unlaxer_ubnf::*;
 
 /// Bounded source analysis shared by generation and authoring diagnostics.
 pub(crate) fn require_no_left_recursion(grammar: &unlaxer_ubnf::GrammarDecl) -> Result<(), String> {
-    if let Some(cycle) = recursion::cycles(grammar)?.first() {
+    if let Some(cycle) = recursion::cycles(grammar, false)?.first() {
         return Err(format!("E-LEFT-RECURSION: left recursion at {cycle}; rewrite using repetition or input-consuming right recursion"));
     }
     Ok(())
@@ -60,7 +60,7 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
             out.push(Issue::new("E-REGEX-RETIRED", "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)", "Use token NAME ::= expression;", Some(&token.name)));
         }
     }
-    let cycles = recursion::cycles(grammar);
+    let cycles = recursion::cycles(grammar, true);
     match &cycles {
         Ok(cycles) if !cycles.is_empty() => add(&mut out, "E-LEFT-RECURSION", format!("E-LEFT-RECURSION: left recursion at {}; rewrite using repetition or input-consuming right recursion", cycles[0]), "Rewrite using repetition or input-consuming right recursion."),
         Err(message) => add(&mut out, "E-LEFT-RECURSION-LIMIT", message, "Rewrite using repetition or input-consuming right recursion."),

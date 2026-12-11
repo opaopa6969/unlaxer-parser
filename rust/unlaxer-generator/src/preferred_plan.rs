@@ -10,7 +10,7 @@ enum Kind {
     Node,
     Value,
     /// An `@enum` rule by declaration index, only where enum families stay distinct.
-    Enum(usize),
+    Enum(u32),
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Count {
@@ -92,7 +92,7 @@ impl<'a> RecursiveShapes<'a> {
             Kind::Empty | Kind::Text => ValueFamily::Text,
             Kind::Node => ValueFamily::Node,
             Kind::Value => ValueFamily::Join,
-            Kind::Enum(id) => ValueFamily::Enum(&self.g.rules[id].name),
+            Kind::Enum(id) => ValueFamily::Enum(&self.g.rules[id as usize].name),
         })
     }
     fn rule(&self, id: usize) -> Result<Shape, String> {
@@ -245,14 +245,25 @@ fn shape(
             wrap(shape(g, a, seen, recursive)?, Count::Many)
         }
         ElementKind::Separated { element, separator } => {
-            // SemanticCardinality.shape refuses a separator that would project values.
-            if shape(g, separator, seen, recursive)?.0 != Kind::Text {
-                return Err("Mapped semantic separator is unsupported".into());
-            }
+            plain_separator(g, separator, seen, recursive)?;
             wrap(shape(g, element, seen, recursive)?, Count::Many)
         }
         _ => text(),
     })
+}
+/// SemanticCardinality.shape refuses a separator that would project values. Kept out of
+/// `shape` so that the deepest accepted recursion still fits a 2 MiB debug stack.
+fn plain_separator(
+    g: &GrammarDecl,
+    separator: &AtomicElement,
+    seen: &mut HashSet<String>,
+    recursive: &RecursiveShapes<'_>,
+) -> Result<(), String> {
+    if shape(g, separator, seen, recursive)?.0 == Kind::Text {
+        Ok(())
+    } else {
+        Err("Mapped semantic separator is unsupported".into())
+    }
 }
 /// Whether a reference to `rule` projects exactly one AST value (`SemanticCardinality.shape`).
 pub(crate) fn projects_one_node(
@@ -288,7 +299,7 @@ fn recursive_shapes(
                 .iter()
                 .any(|a| matches!(a.kind, AnnotationKind::Enum))
         {
-            Some(Shape(Kind::Enum(id), Count::One))
+            Some(Shape(Kind::Enum(id as u32), Count::One))
         } else if r.annotations.iter().any(|a| {
             matches!(
                 a.kind,
