@@ -101,7 +101,7 @@ pub(crate) fn validate_name_predicates(
         if crate::preferred_plan::capture_contract(grammar, rule, name, &recursive)?
             != Some((false, Cardinality::One))
         {
-            return Err(format!("E-NAME-PREDICATE-CAPTURE: {}", rule.name));
+            return Err(format!("E-NAME-PREDICATE-CAPTURE: {}:{name}", rule.name));
         }
     }
     // Java checks every rule first, then resolves grammar-wide snapshot versions.

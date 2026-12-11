@@ -9,7 +9,7 @@ use unlaxer_ubnf::ast::{
 pub(crate) fn rust_name(name: &str) -> String {
     name.replace('.', "__")
 }
-fn mapping(rule: &RuleDecl) -> Option<(&str, &[String])> {
+pub(crate) fn mapping(rule: &RuleDecl) -> Option<(&str, &[String])> {
     if rule
         .annotations
         .iter()
@@ -24,7 +24,7 @@ fn mapping(rule: &RuleDecl) -> Option<(&str, &[String])> {
         _ => None,
     })
 }
-fn variants<'a>(grammar: &'a GrammarDecl, rule: &RuleDecl) -> Vec<&'a RuleDecl> {
+pub(crate) fn variants<'a>(grammar: &'a GrammarDecl, rule: &RuleDecl) -> Vec<&'a RuleDecl> {
     let Some((name, params)) = mapping(rule) else {
         return vec![];
     };

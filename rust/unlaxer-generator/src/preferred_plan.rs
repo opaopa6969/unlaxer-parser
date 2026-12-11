@@ -9,6 +9,8 @@ enum Kind {
     Text,
     Node,
     Value,
+    /// An `@enum` rule by declaration index, only where enum families stay distinct.
+    Enum(usize),
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Count {
@@ -53,6 +55,14 @@ pub(crate) struct RecursiveShapes<'a> {
     g: &'a GrammarDecl,
     indices: HashMap<&'a str, usize>,
     values: OnceCell<Result<Vec<Shape>, String>>,
+    families: OnceCell<Result<Vec<Shape>, String>>,
+}
+/// Java `EnumSchema.valueType` of one rule: `#text`, `#node`, `#join` or an enum rule name.
+pub(crate) enum ValueFamily<'a> {
+    Text,
+    Node,
+    Join,
+    Enum(&'a str),
 }
 impl<'a> RecursiveShapes<'a> {
     pub(crate) fn new(g: &'a GrammarDecl) -> Self {
@@ -65,12 +75,30 @@ impl<'a> RecursiveShapes<'a> {
                 .map(|(id, r)| (r.name.as_str(), id))
                 .collect(),
             values: OnceCell::new(),
+            families: OnceCell::new(),
         }
+    }
+    /// The value family of a recursive reference, with each enum kept as its own kind.
+    pub(crate) fn family(&self, name: &str) -> Result<ValueFamily<'a>, String> {
+        let Some(&id) = self.indices.get(name) else {
+            return Ok(ValueFamily::Text);
+        };
+        let values = self
+            .families
+            .get_or_init(|| recursive_shapes(self.g, &self.indices, false))
+            .as_ref()
+            .map_err(Clone::clone)?;
+        Ok(match values[id].0 {
+            Kind::Empty | Kind::Text => ValueFamily::Text,
+            Kind::Node => ValueFamily::Node,
+            Kind::Value => ValueFamily::Join,
+            Kind::Enum(id) => ValueFamily::Enum(&self.g.rules[id].name),
+        })
     }
     fn rule(&self, id: usize) -> Result<Shape, String> {
         // SemanticCardinality.shape → RecursiveSemanticShapes.rule と同じく、再帰時だけ解く。
         self.values
-            .get_or_init(|| recursive_shapes(self.g, &self.indices))
+            .get_or_init(|| recursive_shapes(self.g, &self.indices, true))
             .as_ref()
             .map(|values| values[id])
             .map_err(Clone::clone)
@@ -115,7 +143,7 @@ fn body_contains_mapped_ref(
             .any(|item| contains_mapped_ref(&item.element, g, indices, visited))
     })
 }
-fn contains_mapped_ref(
+pub(crate) fn contains_mapped_ref(
     a: &AtomicElement,
     g: &GrammarDecl,
     indices: &HashMap<&str, usize>,
@@ -213,24 +241,54 @@ fn shape(
         | ElementKind::Catch { choice: b, .. } => body_shape(g, b, seen, recursive)?,
         ElementKind::Optional(b) => wrap(body_shape(g, b, seen, recursive)?, Count::Optional),
         ElementKind::Repeat(b) => wrap(body_shape(g, b, seen, recursive)?, Count::Many),
-        ElementKind::OneOrMore(a)
-        | ElementKind::BoundedRepeat { element: a, .. }
-        | ElementKind::Separated { element: a, .. } => {
+        ElementKind::OneOrMore(a) | ElementKind::BoundedRepeat { element: a, .. } => {
             wrap(shape(g, a, seen, recursive)?, Count::Many)
+        }
+        ElementKind::Separated { element, separator } => {
+            // SemanticCardinality.shape refuses a separator that would project values.
+            if shape(g, separator, seen, recursive)?.0 != Kind::Text {
+                return Err("Mapped semantic separator is unsupported".into());
+            }
+            wrap(shape(g, element, seen, recursive)?, Count::Many)
         }
         _ => text(),
     })
 }
+/// Whether a reference to `rule` projects exactly one AST value (`SemanticCardinality.shape`).
+pub(crate) fn projects_one_node(
+    rule: &RuleDecl,
+    recursive: &RecursiveShapes<'_>,
+) -> Result<bool, String> {
+    let reference = AtomicElement {
+        kind: ElementKind::RuleRef {
+            namespace: None,
+            name: rule.name.clone(),
+        },
+        span: rule.span,
+    };
+    let shape = shape(recursive.g, &reference, &mut HashSet::new(), recursive)?;
+    Ok(shape == Shape(Kind::Node, Count::One))
+}
 // Java の RecursiveSemanticShapes と同じ有限固定点を使う。再帰を Text で打ち切ると、
 // Node の反復を Value と誤認し、存在しない semantic wrapper を深さに加えてしまう (#730)。
 // IR 版は lowering.rs の Lowering::recursive_shapes / fixed_shape を参照。
-fn recursive_shapes(g: &GrammarDecl, indices: &HashMap<&str, usize>) -> Result<Vec<Shape>, String> {
-    let terminal = |r: &RuleDecl| {
+fn recursive_shapes(
+    g: &GrammarDecl,
+    indices: &HashMap<&str, usize>,
+    enum_nodes: bool,
+) -> Result<Vec<Shape>, String> {
+    let terminal = |id: usize, r: &RuleDecl| {
         if r.annotations
             .iter()
             .any(|a| matches!(a.kind, AnnotationKind::Skip))
         {
             Some(text())
+        } else if !enum_nodes
+            && r.annotations
+                .iter()
+                .any(|a| matches!(a.kind, AnnotationKind::Enum))
+        {
+            Some(Shape(Kind::Enum(id), Count::One))
         } else if r.annotations.iter().any(|a| {
             matches!(
                 a.kind,
@@ -242,12 +300,17 @@ fn recursive_shapes(g: &GrammarDecl, indices: &HashMap<&str, usize>) -> Result<V
             None
         }
     };
-    let mut current: Vec<_> = g.rules.iter().map(terminal).collect();
+    let mut current: Vec<_> = g
+        .rules
+        .iter()
+        .enumerate()
+        .map(|(id, rule)| terminal(id, rule))
+        .collect();
     let mut work = 0;
     for _ in 0..4 * g.rules.len() + 4 {
         let mut next = current.clone();
         for (id, rule) in g.rules.iter().enumerate() {
-            if terminal(rule).is_none() {
+            if terminal(id, rule).is_none() {
                 next[id] = fixed_body(&rule.body, indices, &current, &mut work, 0)?;
             }
         }

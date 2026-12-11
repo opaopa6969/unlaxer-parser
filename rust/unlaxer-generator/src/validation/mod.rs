@@ -2,8 +2,13 @@
 //! This is separate from lowering's fail-fast generation contract. It reuses the
 //! existing pure analyses; no parser execution or host class loading takes place.
 //! The exact supported branches and remaining gaps are in docs/ubnf-authoring-lsp.md.
+mod java_classes;
+mod nested;
 mod recursion;
 mod rules;
+mod schema;
+mod types;
+pub use java_classes::JavaClasses;
 use crate::adapters::AdapterRegistry;
 use unlaxer_ubnf::*;
 
@@ -61,6 +66,7 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
         Err(message) => add(&mut out, "E-LEFT-RECURSION-LIMIT", message, "Rewrite using repetition or input-consuming right recursion."),
         _ => {}
     }
+    nested::collect(grammar, &mut out);
     for token in &grammar.tokens {
         if format_two(grammar)
             && matches!(token.kind, TokenKind::CharRange { min, max } if min as u32 <= 0xdfff && max as u32 >= 0xd800)
@@ -157,18 +163,24 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
     }
     // Java reports a name-predicate problem before the @predicate refusal. Share source
     // preflight with lowering so unrelated body errors cannot hide it (#858, #1006).
-    if crate::semantic_predicates::waits_for_name_predicates(grammar) {
-        if let Err(message) = crate::lowering::validate_name_predicates(grammar) {
-            if message.starts_with("E-NAME-PREDICATE-") {
-                let code = message.split(':').next().unwrap().to_owned();
-                add(
-                    &mut out,
-                    &code,
-                    message,
-                    "Use one versioned name predicate over a required scalar text capture.",
-                );
-            }
+    let predicate = match crate::lowering::validate_name_predicates(grammar) {
+        Ok(names) if !names.is_empty() && !matches!(&cycles, Ok(found) if found.is_empty()) => {
+            Err(format!("E-NAME-PREDICATE-LEFT-RECURSION: {}", grammar.name))
         }
+        result => result.map(|_| ()),
+    };
+    if let Err(message) = predicate {
+        let code = if message.starts_with("E-NAME-PREDICATE-") {
+            message.split(':').next().unwrap().to_owned()
+        } else {
+            "E-NAME-PREDICATE-CAPTURE".into()
+        };
+        add(
+            &mut out,
+            &code,
+            message,
+            "Use one versioned name predicate over a required scalar text capture.",
+        );
     }
     if let Err(message) = crate::semantic_predicates::validate(grammar) {
         let code = message.split(':').next().unwrap().to_owned();
@@ -195,6 +207,8 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
     }
     globals(grammar, &mut out);
     tokens(grammar, &mut out);
+    rules::bounds(grammar, &mut out);
+    schema::collect(grammar, &mut out);
     rules::collect(grammar, &mut out);
     let advisory: Vec<_> = match cycles {
         Ok(cycles) => cycles,
@@ -400,10 +414,8 @@ fn parser_name(token: &TokenDecl) -> Option<String> {
     Some(result)
 }
 fn tokens(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
-    // The bundled Java class candidates are fixed to the reference artifact, not
-    // inferred from Rust's supported runtime tokens. Arbitrary classpath probes remain a gap.
-    let classes: Vec<String> =
-        serde_json::from_str(include_str!("java-classes.json")).expect("bundled Java class index");
+    // Java class facts come from an index, never from Rust's supported runtime tokens.
+    let classes = JavaClasses::current();
     for token in &grammar.tokens {
         if let TokenKind::Simple { parser_class } = &token.kind {
             let parts: Vec<_> = parser_class.split('.').collect();
@@ -422,12 +434,7 @@ fn tokens(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
             if !parser_class.is_empty() && !known && !fqn {
                 let mut hint = String::new();
                 if !parser_class.contains('.') {
-                    let candidates: Vec<_> =
-                        ["elementary", "posix", "clang", "combinator", "ascii"]
-                            .iter()
-                            .map(|p| format!("org.unlaxer.parser.{p}.{parser_class}"))
-                            .filter(|p| classes.contains(p))
-                            .collect();
+                    let candidates = classes.candidates(parser_class);
                     if !candidates.is_empty() {
                         hint = format!("Did you mean '{}'? ", candidates.join("' or '"));
                     }
@@ -445,6 +452,7 @@ fn tokens(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
             }
         }
     }
+    classes.final_bindings(grammar, out);
     for token in &grammar.tokens {
         if let Some(name) = parser_name(token) {
             if let Some(rule) = grammar

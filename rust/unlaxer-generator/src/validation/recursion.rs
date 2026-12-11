@@ -31,7 +31,7 @@ pub(super) fn cycles(grammar: &GrammarDecl) -> Result<Vec<String>, String> {
     loop {
         let mut changed = false;
         for rule in a.rules.clone() {
-            if !a.nullable.contains(&rule.name) && a.body(&rule.body, &mut vec![], 0)? {
+            if !a.nullable.contains(&rule.name) && a.choice(&rule.body, &mut vec![], 0)? {
                 changed |= a.nullable.insert(rule.name.clone());
             }
         }
@@ -42,7 +42,7 @@ pub(super) fn cycles(grammar: &GrammarDecl) -> Result<Vec<String>, String> {
     let mut edges = HashMap::new();
     for rule in a.rules.clone() {
         let mut leading = vec![];
-        a.body(&rule.body, &mut leading, 0)?;
+        a.choice(&rule.body, &mut leading, 0)?;
         edges.insert(rule.name.as_str(), leading);
     }
     let mut cycles = vec![];
@@ -88,23 +88,20 @@ impl Analysis<'_> {
         done.insert(rule.into());
         Ok(())
     }
-    fn body(
+    /// Java keeps the choice node even for one alternative, so it costs the same depth and work.
+    fn choice(
         &mut self,
         body: &RuleBody,
         leading: &mut Vec<String>,
         depth: usize,
     ) -> Result<bool, String> {
         self.tick(depth)?;
-        if body.alternatives.len() > 1 {
-            let mut nullable = false;
-            for seq in &body.alternatives {
-                self.tick(depth + 1)?;
-                nullable |= self.sequence(seq, leading, depth + 1)?;
-            }
-            Ok(nullable)
-        } else {
-            self.sequence(&body.alternatives[0], leading, depth)
+        let mut nullable = false;
+        for seq in &body.alternatives {
+            self.tick(depth + 1)?;
+            nullable |= self.sequence(seq, leading, depth + 1)?;
         }
+        Ok(nullable)
     }
     fn sequence(
         &mut self,
@@ -150,9 +147,18 @@ impl Analysis<'_> {
             | ElementKind::CaptureScope(b)
             | ElementKind::Commit { body: b, .. }
             | ElementKind::Label { body: b, .. }
-            | ElementKind::Catch { choice: b, .. } => self.body(b, leading, depth + 1)?,
+            | ElementKind::Catch { choice: b, .. } => self.choice(b, leading, depth + 1)?,
             ElementKind::Optional(b) | ElementKind::Repeat(b) => {
-                self.body(b, leading, depth + 1)?;
+                // Only `x*` and `x?` hold a bare sequence; their body starts where they start.
+                match b.alternatives.as_slice() {
+                    [only] if atom.span.codepoint_start == b.span.codepoint_start => {
+                        self.tick(depth + 1)?;
+                        self.sequence(only, leading, depth + 1)?;
+                    }
+                    _ => {
+                        self.choice(b, leading, depth + 1)?;
+                    }
+                }
                 true
             }
             ElementKind::OneOrMore(e) => self.atom(e, leading, depth + 1)?,

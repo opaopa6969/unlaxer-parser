@@ -359,7 +359,7 @@ fn shape_in(
                     .rules
                     .iter()
                     .find(|r| &r.name == name)
-                    .ok_or("unknown nested rule")?;
+                    .ok_or_else(|| format!("unknown rule {name}"))?;
                 if has_annotation(target, |k| matches!(k, AnnotationKind::Enum)) {
                     Kind::Enum(target.name.clone())
                 } else if !has_annotation(target, |k| matches!(k, AnnotationKind::Skip))
@@ -371,7 +371,7 @@ fn shape_in(
                 }
             }
         }
-        _ => return Err("unsupported nested element".into()),
+        _ => return Err("unsupported element ErrorElement".into()),
     })
 }
 fn has_annotation(rule: &RuleDecl, pred: fn(&AnnotationKind) -> bool) -> bool {
@@ -582,7 +582,7 @@ fn body_shape_in(
                     shape_in(grammar, &element.element, depth + 1, helpers)?,
                     Kind::Nested { .. } | Kind::Node | Kind::Enum(_) | Kind::Value
                 ) {
-                    return Err("multi-element container group needs explicit mapped node".into());
+                    return Err("multi-element container/mapped group needs an explicit mapped node".into());
                 }
             }
             Kind::Text

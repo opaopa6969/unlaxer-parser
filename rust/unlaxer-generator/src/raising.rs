@@ -5,6 +5,9 @@ use unlaxer_ubnf::{
     RuleBody, RuleDecl, Span,
 };
 
+/// An omitted upper bound and `{n,2147483647}` are the same AST value in Java.
+const UNBOUNDED: u32 = i32::MAX as u32;
+
 /// The kind of a committed error among the raised kinds; labels are identifiers, so it never
 /// collides with one.
 const COMMIT: &str = "#commit";
@@ -525,7 +528,7 @@ fn repeated(element: &AtomicElement) -> Option<&AtomicElement> {
         ElementKind::OneOrMore(item)
         | ElementKind::BoundedRepeat {
             element: item,
-            max: None,
+            max: None | Some(UNBOUNDED),
             ..
         } => Some(item),
         _ => None,
