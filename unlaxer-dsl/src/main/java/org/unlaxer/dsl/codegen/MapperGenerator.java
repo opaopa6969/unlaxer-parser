@@ -389,6 +389,14 @@ public class MapperGenerator implements CodeGenerator {
         sb.append("    public static synchronized SourceMappedAst<").append(astClass).append("> mapParsedTokenWithSourceMap(Token token) {\n");
         sb.append("        return new SourceMappedAst<>(mapParsedToken(token).ast());\n");
         sb.append("    }\n\n");
+        if (ParserScopeEmitter.declares(grammar)) {
+            String scoped = "org.unlaxer.dsl.runtime.ScopeTree.Scoped<SourceMappedAst<" + astClass + ">>";
+            sb.append("    /** Maps a committed root with the scope snapshot of the same parse; both outlive it. */\n");
+            sb.append("    public static synchronized ").append(scoped).append(" mapParsedTokenWithScopes(Token token) {\n");
+            sb.append("        return new org.unlaxer.dsl.runtime.ScopeTree.Scoped<>(mapParsedTokenWithSourceMap(token), ")
+                .append(parsersClass).append(".scopeTree(token));\n");
+            sb.append("    }\n\n");
+        }
         sb.append("    /** Maps an alternate parser entry and retains its identity-based source snapshot. */\n");
         sb.append("    public static synchronized SourceMappedAst<").append(astClass).append("> mapSubtreeTokenWithSourceMap(Token token) {\n");
         sb.append("        return new SourceMappedAst<>(mapSubtreeToken(token).ast());\n");

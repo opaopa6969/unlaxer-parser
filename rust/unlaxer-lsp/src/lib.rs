@@ -16,7 +16,7 @@ use unlaxer_runtime::incremental::{Revisions, SnapshotParseCache, Stats};
 pub use unlaxer_runtime::language_profile::{LanguageProfile, Selection};
 use unlaxer_runtime::language_queries::{LanguageQueries, QueryResult, QueryView};
 use unlaxer_runtime::source::{validate_edits, Edit, Operation, Position, Snapshot, State};
-use unlaxer_runtime::{SharedGrammar, Span};
+use unlaxer_runtime::{scope_tree::ScopeTree, SharedGrammar, Span};
 
 /// Snapshot-bound application hooks. Spans use Unicode code points unless explicitly LSP encoded.
 pub trait Backend {
@@ -42,6 +42,15 @@ pub trait Backend {
     /// Called only for the current open immutable snapshot. Invalid data fails the request.
     fn semantic_tokens(&mut self, _snapshot: &Snapshot) -> Result<Vec<u32>, String> {
         Ok(vec![])
+    }
+    /// Whether the grammar itself declares symbols. Their bindings then complete and resolve
+    /// without a registered provider.
+    fn declares_symbols(&self) -> bool {
+        false
+    }
+    /// Scope snapshot of this exact document; `None` when it does not parse completely.
+    fn scopes(&mut self, _snapshot: &Snapshot) -> Option<ScopeTree> {
+        None
     }
     /// Explicitly registered providers. Metadata cannot install one.
     fn query_capabilities(&self) -> HashSet<Operation> {
@@ -111,6 +120,20 @@ impl Backend for GrammarBackend {
     }
     fn keywords(&self) -> &[String] {
         &self.keywords
+    }
+    fn declares_symbols(&self) -> bool {
+        unlaxer_runtime::scope_tree::declares_symbols(&self.grammar)
+    }
+    fn scopes(&mut self, snapshot: &Snapshot) -> Option<ScopeTree> {
+        let tree = unlaxer_runtime::parse_detailed_shared_with_options(
+            &self.grammar,
+            self.root,
+            self.whitespace,
+            &snapshot.text,
+            unlaxer_runtime::ParseOptions::default(),
+        )
+        .ok()?;
+        ScopeTree::of(&self.grammar, &tree).ok()
     }
     fn validation_cache_key(&self) -> Option<ValidationCacheKey> {
         if !unlaxer_runtime::incremental::grammar_is_snapshot_cacheable(&self.grammar) {
@@ -577,6 +600,15 @@ impl<B: Backend> Server<B> {
                                 }
                             }
                         }
+                        if self.backend.declares_symbols() {
+                            if let Some(scopes) = self.backend.scopes(&snapshot) {
+                                for binding in scopes.visible_at(cursor) {
+                                    if !items.iter().any(|item| item["label"] == binding.name) {
+                                        items.push(json!({"label":binding.name,"kind":6}));
+                                    }
+                                }
+                            }
+                        }
                     }
                     Ok(json!(items))
                 }
@@ -640,6 +672,14 @@ impl<B: Backend> Server<B> {
                         return Ok(json!(locations));
                     }
                     if op == Operation::Definition {
+                        if self.backend.declares_symbols() {
+                            if let Some(scopes) = self.backend.scopes(&snapshot) {
+                                if let Some(binding) = scopes.binding_at(cursor) {
+                                    let range = range(&snapshot, binding.span).map_err(invalid)?;
+                                    return Ok(json!([{"uri":snapshot.uri,"range":range}]));
+                                }
+                            }
+                        }
                         return Ok(empty);
                     }
                     if let Some(catalog) = &self.catalog {
@@ -703,10 +743,11 @@ impl<B: Backend> Server<B> {
             caps["hoverProvider"] = json!(true);
         }
         if self.allows("DEFINITION")
-            && self
-                .backend
-                .query_capabilities()
-                .contains(&Operation::Definition)
+            && (self.backend.declares_symbols()
+                || self
+                    .backend
+                    .query_capabilities()
+                    .contains(&Operation::Definition))
         {
             caps["definitionProvider"] = json!(true);
         }

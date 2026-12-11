@@ -31,6 +31,7 @@ public class DAPGenerator implements CodeGenerator {
         String adapterClass = grammarName + "DebugAdapter";
         String parsersClass = grammarName + "Parsers";
         String mapperClass = grammarName + "Mapper";
+        boolean bindings = ParserScopeEmitter.declares(grammar);
 
         IndentedWriter w = new IndentedWriter(0);
 
@@ -78,12 +79,13 @@ public class DAPGenerator implements CodeGenerator {
         DAPProtocolEmitter.emitContinue(w);
         DAPProtocolEmitter.emitThreads(w);
         DAPProtocolEmitter.emitStackTrace(w);
-        DAPProtocolEmitter.emitScopes(w);
-        DAPProtocolEmitter.emitVariables(w);
+        DAPProtocolEmitter.emitScopes(w, bindings);
+        DAPProtocolEmitter.emitVariables(w, bindings);
+        if (bindings) DAPProtocolEmitter.emitBindings(w);
         DAPProtocolEmitter.emitDisconnect(w);
 
         // ----- Runtime / stepping methods -----
-        DAPRuntimeEmitter.emitParseAndCollectSteps(w, parsersClass);
+        DAPRuntimeEmitter.emitParseAndCollectSteps(w, parsersClass, bindings);
         DAPRuntimeEmitter.emitCollectRuntimeProbeVariables(w);
         DAPRuntimeEmitter.emitCreateRootSourceCompat(w);
         DAPRuntimeEmitter.emitAstMethods(w, packageName, grammarName, mapperClass, NestedCaptures.hasMixed(grammar), NestedCaptures.hasMixedContainers(grammar));

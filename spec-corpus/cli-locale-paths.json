@@ -421,19 +421,19 @@
       "kind": "control",
       "javaAscii": {
         "exit": 0,
-        "stdout": "Generated 77 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 79 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "playground-body-javaAscii"
       },
       "javaUtf8": {
         "exit": 0,
-        "stdout": "Generated 77 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 79 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "playground-body-javaAscii"
       },
       "native": {
         "exit": 0,
-        "stdout": "Generated 77 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 79 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "playground-body-javaAscii"
       }
@@ -444,19 +444,19 @@
       "kind": "control",
       "javaAscii": {
         "exit": 0,
-        "stdout": "Generated 78 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "profile-body-javaAscii"
       },
       "javaUtf8": {
         "exit": 0,
-        "stdout": "Generated 78 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "profile-body-javaAscii"
       },
       "native": {
         "exit": 0,
-        "stdout": "Generated 78 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "profile-body-javaAscii"
       }
@@ -684,7 +684,7 @@
       "6f75742f72756e74696d652f7372632f6c616e67756167655f717565726965732e7273": "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513",
       "6f75742f72756e74696d652f7372632f6c65786963616c2e7273": "8169dac32670bd14e0fccfa3dce8d2b3abec1343463160440a07da0c6afc1186",
       "6f75742f72756e74696d652f7372632f6c6578696e672e7273": "f10fe9ade1c56e6460829644ff8dc9956073985dea0475d228fb8543fbe01d0d",
-      "6f75742f72756e74696d652f7372632f6c69622e7273": "607996d897076da7e033237eb2af4065500c75514e2f1c59cd7d1709c6efcb1d",
+      "6f75742f72756e74696d652f7372632f6c69622e7273": "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e",
       "6f75742f72756e74696d652f7372632f6c6f6e675f636f64655f66656e63652e7273": "5e4cf2b55edb3ddd10bed7dfd57c5493284ce08d1cf52e51e2a7a03c030d64e7",
       "6f75742f72756e74696d652f7372632f6d617070696e672e7273": "7e81cd27592ee8c154791a3895cb067502b9c894ff3648305d5106baa316e2c6",
       "6f75742f72756e74696d652f7372632f6d617070696e675f7265636f76657265642e7273": "a9c35620dba283a4c1981dd49e89650be674ba92756c63fa6f7263ef761b7e0e",
@@ -697,7 +697,9 @@
       "6f75742f72756e74696d652f7372632f726563697065732e7273": "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c",
       "6f75742f72756e74696d652f7372632f72756c655f6e616d65732e7273": "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6",
       "6f75742f72756e74696d652f7372632f72756c655f737461636b2e7273": "9648e00185e481f65f918421edae51c60db7e17b1bd1b5cae48287d8c1771742",
-      "6f75742f72756e74696d652f7372632f73636f70652e7273": "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c",
+      "6f75742f72756e74696d652f7372632f73636f70652e7273": "4799cffda56f03765c5692db67853f2cf7f9b98b5ee1141ae6d4ca8dad5400a4",
+      "6f75742f72756e74696d652f7372632f73636f70655f656e7669726f6e6d656e742e7273": "5e3bf0db28e89a4b563cc47847b6f797ad51aea4c4114238276291489c22ea79",
+      "6f75742f72756e74696d652f7372632f73636f70655f747265652e7273": "8e63a8ba04d17aa37a89bac8fb2c8d403745099e414733e90fa4b8362df92c4a",
       "6f75742f72756e74696d652f7372632f73656c656374696f6e2e7273": "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c",
       "6f75742f72756e74696d652f7372632f73656d616e7469632e7273": "dcfaa27755691fca28b0f4af013b13938ec3cd404697e311acd8a9e8454d2770",
       "6f75742f72756e74696d652f7372632f73656d616e7469635f707265646963617465732e7273": "a3adf117a169801ef43907721739c2e33ad3524f8b65b574012f29c29acf5dc1",
@@ -772,7 +774,7 @@
       "6f75742f72756e74696d652f7372632f6c616e67756167655f717565726965732e7273": "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513",
       "6f75742f72756e74696d652f7372632f6c65786963616c2e7273": "8169dac32670bd14e0fccfa3dce8d2b3abec1343463160440a07da0c6afc1186",
       "6f75742f72756e74696d652f7372632f6c6578696e672e7273": "f10fe9ade1c56e6460829644ff8dc9956073985dea0475d228fb8543fbe01d0d",
-      "6f75742f72756e74696d652f7372632f6c69622e7273": "607996d897076da7e033237eb2af4065500c75514e2f1c59cd7d1709c6efcb1d",
+      "6f75742f72756e74696d652f7372632f6c69622e7273": "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e",
       "6f75742f72756e74696d652f7372632f6c6f6e675f636f64655f66656e63652e7273": "5e4cf2b55edb3ddd10bed7dfd57c5493284ce08d1cf52e51e2a7a03c030d64e7",
       "6f75742f72756e74696d652f7372632f6d617070696e672e7273": "7e81cd27592ee8c154791a3895cb067502b9c894ff3648305d5106baa316e2c6",
       "6f75742f72756e74696d652f7372632f6d617070696e675f7265636f76657265642e7273": "a9c35620dba283a4c1981dd49e89650be674ba92756c63fa6f7263ef761b7e0e",
@@ -785,7 +787,9 @@
       "6f75742f72756e74696d652f7372632f726563697065732e7273": "2529649473ab08980a9924bebec9d0fbd588ea32b374ff1fb79f8c5ecd2c933c",
       "6f75742f72756e74696d652f7372632f72756c655f6e616d65732e7273": "9980ea731d82fa11e88be28c7c0962722fce2d4be1268bcf4747c7db23e548c6",
       "6f75742f72756e74696d652f7372632f72756c655f737461636b2e7273": "9648e00185e481f65f918421edae51c60db7e17b1bd1b5cae48287d8c1771742",
-      "6f75742f72756e74696d652f7372632f73636f70652e7273": "d27166ba55fb48d14cba663a585dab5706f82320421401f5e4c1463a76e7719c",
+      "6f75742f72756e74696d652f7372632f73636f70652e7273": "4799cffda56f03765c5692db67853f2cf7f9b98b5ee1141ae6d4ca8dad5400a4",
+      "6f75742f72756e74696d652f7372632f73636f70655f656e7669726f6e6d656e742e7273": "5e3bf0db28e89a4b563cc47847b6f797ad51aea4c4114238276291489c22ea79",
+      "6f75742f72756e74696d652f7372632f73636f70655f747265652e7273": "8e63a8ba04d17aa37a89bac8fb2c8d403745099e414733e90fa4b8362df92c4a",
       "6f75742f72756e74696d652f7372632f73656c656374696f6e2e7273": "128adda0f85ad6bb1fe7cedda530c35a3a09d7000e3ab8bedf274d06e174e16c",
       "6f75742f72756e74696d652f7372632f73656d616e7469632e7273": "dcfaa27755691fca28b0f4af013b13938ec3cd404697e311acd8a9e8454d2770",
       "6f75742f72756e74696d652f7372632f73656d616e7469635f707265646963617465732e7273": "a3adf117a169801ef43907721739c2e33ad3524f8b65b574012f29c29acf5dc1",

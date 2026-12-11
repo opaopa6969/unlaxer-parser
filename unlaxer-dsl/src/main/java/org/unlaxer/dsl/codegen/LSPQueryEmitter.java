@@ -3,14 +3,16 @@ package org.unlaxer.dsl.codegen;
 /** Optional, snapshot-checked bridge from generated LSP methods to explicit language providers. */
 final class LSPQueryEmitter {
     private LSPQueryEmitter() {}
-    static void emit(IndentedWriter w) {
+    static void emit(IndentedWriter w, boolean bindings) {
+        // Declared symbols need no registered provider.
+        String definable = bindings ? "" : "if (languageQueryCapabilities().contains(org.unlaxer.source.LanguageRegions.Operation.DEFINITION)) ";
         """
             /** Return a fresh immutable project/region/provider binding for this exact document, or null. */
             protected org.unlaxer.source.LanguageQueries languageQueries(org.unlaxer.source.DocumentSnapshot host) { return null; }
             /** Operations whose providers the host explicitly registers; profile metadata alone cannot enable them. */
             protected java.util.Set<org.unlaxer.source.LanguageRegions.Operation> languageQueryCapabilities() { return java.util.Set.of(); }
             private void configureLanguageQueryCapabilities(ServerCapabilities capabilities) {
-                if (languageQueryCapabilities().contains(org.unlaxer.source.LanguageRegions.Operation.DEFINITION)) capabilities.setDefinitionProvider(true);
+                %scapabilities.setDefinitionProvider(true);
                 var operations = new java.util.TreeMap<String, Object>();
                 configureLanguageEditCapabilities(capabilities);
                 var transport = languageQueryTransports();
@@ -108,11 +110,12 @@ final class LSPQueryEmitter {
                 }
                 return locations;
             }
-            """.lines().forEach(w::line);
+            """.formatted(definable).lines().forEach(w::line);
         w.blankLine();
         LSPEditEmitter.emit(w);
     }
-    static void emitDefinition(IndentedWriter w) {
+    static void emitDefinition(IndentedWriter w, boolean bindings) {
+        String scoped = bindings ? "Location binding = custom == null ? server.scopeDefinition(state, params.getPosition()) : null;\n                if (binding != null) return CompletableFuture.completedFuture(Either.forLeft(List.of(binding)));" : "";
         """
             @Override
             public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(DefinitionParams params) {
@@ -123,9 +126,10 @@ final class LSPQueryEmitter {
                 if (locations != null) return CompletableFuture.completedFuture(Either.forLeft(locations));
                 var state = server.documents.get(params.getTextDocument().getUri());
                 var custom = server.customDefinition(params, state == null ? "" : state.content());
+                %s
                 return CompletableFuture.completedFuture(custom == null ? Either.forLeft(List.of()) : Either.forRight(List.of(custom)));
             }
-            """.lines().forEach(w::line);
+            """.formatted(scoped).lines().filter(line -> !line.isBlank()).forEach(w::line);
         w.blankLine();
     }
 }

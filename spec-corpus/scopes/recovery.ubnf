@@ -1,0 +1,25 @@
+grammar ScopeRecovery {
+  @package: org.example.scopes
+  @whitespace: javaStyle
+  token ID = org.unlaxer.parser.clang.IdentifierParser
+
+  @root
+  @mapping(File, params=[items])
+  File ::= { Item @items } ;
+
+  Item ::= Region | Use | Def ;
+
+  @scopeTree(mode=lexical)
+  @mapping(Region, params=[items])
+  Region ::= '{' { Item @items } '}' ;
+
+  // A definition the parser gives up on leaves no binding behind.
+  @declares(symbol=name)
+  @recovery(sync=';')
+  @mapping(Def, params=[name])
+  Def ::= 'def' ID @name '!' ';' ;
+
+  @backref(name=name)
+  @mapping(Use, params=[name])
+  Use ::= 'use' ID @name ';' ;
+}

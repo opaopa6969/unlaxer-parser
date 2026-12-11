@@ -198,6 +198,8 @@ fn generate_resolved(
     runtime!("lexing.rs");
     runtime!("mapping.rs");
     runtime!("mapping_recovered.rs");
+    runtime!("scope_environment.rs");
+    runtime!("scope_tree.rs");
     runtime!("first.rs");
     runtime!("lexical.rs");
     runtime!("unicode_xid.rs");

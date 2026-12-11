@@ -174,6 +174,7 @@ public class ScopeAnnotationConformanceTest {
             }
         }
 
+        assertTrue("scope snapshots were compared", snapshots > 0);
         Path target = Path.of("target");
         Files.createDirectories(target);
         Files.write(target.resolve("rust-scope-annotations.tsv"), report, StandardCharsets.UTF_8);
@@ -187,6 +188,7 @@ public class ScopeAnnotationConformanceTest {
             Parsed parsed = parser.parse(context);
             prefix = prefix(parsed, context);
             scope = javaScope(context, queries);
+            if (parsed.isSucceeded()) assertSnapshot(parser, parsed, context);
         }
         JsonElement rollback = JsonNull.INSTANCE;
         if (parentRollback) {
@@ -207,6 +209,22 @@ public class ScopeAnnotationConformanceTest {
         }
         return new JavaParse(prefix, scope, rollback);
     }
+
+    /** The committed scope tree holds exactly the events of the parse-time store (#1067). */
+    private void assertSnapshot(Parser parser, Parsed parsed, ParseContext context) throws Exception {
+        Class<?> parsers = parser.getClass().getEnclosingClass();
+        if (java.util.Arrays.stream(parsers.getMethods()).noneMatch(method -> method.getName().equals("scopeTree"))) return;
+        var snapshot = (org.unlaxer.dsl.runtime.ScopeTree) parsers.getMethod("scopeTree", org.unlaxer.Token.class)
+            .invoke(null, parsed.getConsumed());
+        assertEquals(ScopeStore.getAllDeclarations(context), snapshot.bindings().stream()
+            .map(binding -> new SymbolInfo(binding.name(), binding.span().start())).toList());
+        assertEquals(ScopeStore.getAllReferences(context), snapshot.references().stream().map(reference ->
+            new ReferenceInfo(reference.name(), reference.span().start(), reference.span().end() - reference.span().start())).toList());
+        assertEquals(ScopeStore.getDiagnostics(context).stream().filter(item -> item.severity() == ScopeStore.Severity.WARNING)
+            .map(SymbolDiagnostic::offset).toList(), snapshot.unbound().stream().map(reference -> reference.span().start()).toList());
+        snapshots++;
+    }
+    private int snapshots;
 
     private JsonArray prefix(Parsed parsed, ParseContext context) {
         var result = new JsonArray();
@@ -461,6 +479,15 @@ public class ScopeAnnotationConformanceTest {
                     let (ast, tree_scope) = match generated::parser::parse_tree_detailed(&input) {
                         Ok(tree) => {
                             let tree_scope = scope_state(tree.scopes(), &queries);
+                            let snapshot = unlaxer_runtime::scope_tree::ScopeTree::of(generated::parser::grammar(), &tree).unwrap();
+                            if unlaxer_runtime::scope_tree::declares_symbols(generated::parser::grammar()) {
+                                assert_eq!(tree.scopes().all_declarations().iter().map(|v| (v.name.clone(), v.source_offset)).collect::<Vec<_>>(),
+                                    snapshot.bindings().iter().map(|v| (v.name.clone(), v.span.start)).collect::<Vec<_>>());
+                                assert_eq!(tree.scopes().all_references().iter().map(|v| (v.name.clone(), v.offset, v.length)).collect::<Vec<_>>(),
+                                    snapshot.references().iter().map(|v| (v.name.clone(), v.span.start, v.span.end - v.span.start)).collect::<Vec<_>>());
+                                assert_eq!(tree.scopes().diagnostics().iter().filter(|v| v.severity == Severity::Warning).map(|v| v.offset).collect::<Vec<_>>(),
+                                    snapshot.unbound().map(|v| v.span.start).collect::<Vec<_>>());
+                            }
                             let ast = generated::mapper::map(&tree).unwrap();
                             drop(tree);
                             (ast.canonical_json(), tree_scope)

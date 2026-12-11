@@ -52,6 +52,53 @@ final class ParserScopeEmitter {
             """.formatted(boundaries);
     }
 
+    /** Only a grammar which declares symbols has names to resolve. */
+    static boolean declares(GrammarDecl grammar) {
+        return grammar.rules().stream().anyMatch(rule -> rule.annotations().stream()
+            .anyMatch(DeclaresAnnotation.class::isInstance));
+    }
+
+    /** {@code scopeTree}: scopes, bindings and references of a committed token ({@link org.unlaxer.dsl.runtime.ScopeTree}). */
+    static String scopeTree(ParserGenerator.GenContext ctx) {
+        GrammarDecl grammar = ctx.grammar;
+        if (!declares(grammar)) return "";
+        boolean scoped = grammar.rules().stream().anyMatch(rule -> rule.annotations().stream()
+            .anyMatch(ScopeTreeAnnotation.class::isInstance));
+        String rules = grammar.rules().stream().map(rule -> {
+            String mode = null, declared = null, referenced = null;
+            for (var annotation : rule.annotations()) {
+                if (annotation instanceof ScopeTreeAnnotation scope) mode = scope.mode();
+                if (annotation instanceof DeclaresAnnotation declares) declared = declares.symbolCapture();
+                // Without a scope this annotation compares captures instead.
+                if (annotation instanceof BackrefAnnotation backref && scoped) referenced = backref.name();
+            }
+            if (mode == null && declared == null && referenced == null) return null;
+            return "            java.util.Map.entry(" + rule.name() + "Parser.class, new org.unlaxer.dsl.runtime.ScopeTree.Rule(\""
+                + rule.name() + "\", " + (mode == null ? "null" : "org.unlaxer.dsl.runtime.ScopeTree.Mode."
+                + ("dynamic".equals(mode.strip()) ? "DYNAMIC" : "LEXICAL"))
+                + ", java.util.Set.of(" + sites(ctx, rule, declared) + "), java.util.Set.of(" + sites(ctx, rule, referenced) + ")))";
+        }).filter(java.util.Objects::nonNull).collect(Collectors.joining(",\n"));
+        return """
+                private static final java.util.Map<Class<?>, org.unlaxer.dsl.runtime.ScopeTree.Rule> __SCOPE_EFFECTS =
+                    java.util.Map.<Class<?>, org.unlaxer.dsl.runtime.ScopeTree.Rule>ofEntries(
+            %s);
+
+                /** Scopes, bindings and references of one committed root token, independent of the parse. */
+                public static org.unlaxer.dsl.runtime.ScopeTree scopeTree(org.unlaxer.Token root) {
+                    return org.unlaxer.dsl.runtime.ScopeTree.of(root,
+                        parser -> __SCOPE_EFFECTS.get(parser.getClass()), %sParsers::__scopeCaptureSites);
+                }
+
+            """.formatted(rules, grammar.name());
+    }
+
+    private static String sites(ParserGenerator.GenContext ctx, RuleDecl rule, String capture) {
+        if (capture == null) return "";
+        return ctx.captureBindings.get(rule.name()).sites(capture).stream()
+            .map(site -> "\"" + ParserCodegenUtil.escapeString(site.id()) + "\"")
+            .collect(Collectors.joining(", "));
+    }
+
     static String action(ParserGenerator.GenContext ctx, RuleDecl rule, String capture, boolean declare) {
         String ids = ctx.captureBindings.get(rule.name()).sites(capture).stream()
             .map(site -> "\"" + ParserCodegenUtil.escapeString(site.id()) + "\"")

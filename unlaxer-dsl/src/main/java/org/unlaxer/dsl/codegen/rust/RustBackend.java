@@ -360,6 +360,7 @@ public final class RustBackend {
                 }
                 """);
         }
+        out.append(ScopeEmitter.parser(ir));
         out.append("\n/// Bounded editor-only EOF repair; synthetic syntax never becomes a normal AST value.\npub fn parse_editor_cst(source: &str, completions: &[&str], options: unlaxer_runtime::editor_cst::Options) -> Result<unlaxer_runtime::editor_cst::EditorCst, &'static str> {\n    unlaxer_runtime::editor_cst::parse(grammar(), ")
             .append(ir.root()).append(", ").append(ir.javaWhitespace()).append(", source, completions, options)\n}\n");
         if (ir.rules().stream().anyMatch(r -> r.operator() != null)) {
@@ -801,6 +802,7 @@ public final class RustBackend {
             out.append("    }])\n}\n");
         }
         out.append(RecoveredEmitter.mapper(ir));
+        out.append(ScopeEmitter.mapper(ir));
         return out.toString();
     }
 

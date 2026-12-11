@@ -19,8 +19,8 @@ Java frontendからのRust生成と、JVM不要のnative generatorは同じIR・
 - choice失敗、子成功後の親rollbackによる一時状態はtransactionに従って復元する。
   詳細は[transactional scope store](transactional-scopes.md)を参照。
 
-両modeは現在、**解析時のネストしたスコープスタック**として動作する。
-`dynamic`というmetadataは保持するが、評価時の動的環境やclosureを実装したという意味ではない。
+両modeは、解析時には同じ**ネストしたスコープスタック**として動作する。
+modeの違いは評価時のclosureに現れる（「解析後のscopeと評価時の環境」を参照）。
 `description`もmetadataとして保持するのみで、そのcaptureの存在や値は検証・評価しない。
 
 ## APIと移行
@@ -29,7 +29,6 @@ Javaは従来の`ScopeStore`と生成metadata query APIを使う。
 Rustは生成`RuleEffects`でmode・declaration・referenceを公開し、
 `ParseContext.scopes()` / `scopes_mut()`で実状態を扱う。
 owned `Tree.scopes()`はtree取得時のsnapshotなので、context破棄・後続解析・rollbackから独立する。
-typed AST内にscope storeを埋め込むことやLSP/DAPへの搬送は未実装。
 同名nested captureのAST投影差は#177で修正し、内側→外側のlistとして保持する。
 [AST型変更と移行](nested-capture-migration.md)を参照。
 scope corpusはmappingなしの宣言ルール、nested capture corpusはmapped fieldも含めて両方を検証する。
@@ -38,6 +37,57 @@ Java生成parserは再生成が必要。従来の「同じparser classの最初�
 対象が見つからないと別tokenを採用する挙動は修正される。
 宣言・スコープ参照の対象capture欠損、および重複`@declares`は生成前に明示的な検証エラーになる。
 mappingなしの注釈付きルールでもcaptureは利用できるが、mappingのfield/capture整合性検査は緩めない。
+
+## 解析後のscopeと評価時の環境
+
+`@declares`のある文法では、解析で確定した木から次の3つを得られる（#1067）。3つは寿命が違う。
+
+| 状態 | Java | Rust | 寿命 |
+|---|---|---|---|
+| 解析時のstore | `ScopeStore` | `ParseContext.scopes()` | 解析中だけ。branchのrollbackで巻き戻る |
+| scopeのsnapshot | `ScopeTree` | `unlaxer_runtime::scope_tree::ScopeTree` | 不変。解析contextや後の解析とは無関係に残る |
+| 評価時の環境 | `Environment<V>` / `Closure` | `unlaxer_runtime::environment` | 評価器が持つ。rollbackは届かない |
+
+### scopeのsnapshot
+
+| | Java | Rust |
+|---|---|---|
+| 木から | `XParsers.scopeTree(rootToken)` | `parser::scope_tree(&tree)` |
+| typed ASTと一緒に | `XMapper.mapParsedTokenWithScopes(rootToken)` | `mapper::map_scoped(&tree)` |
+
+- 確定した木だけを読むので、rollbackした枝の宣言は入らない。回復（`@recovery`）で丸ごと
+  置き換わった規則の宣言も入らない。解析のホットパスとmemoには何も足さない。
+- scopeは親と範囲とmode、宣言は名前の位置とscope、参照は指す宣言（なければ未束縛）を持つ。
+  順序と解決の規則は解析時のstoreと同じで、宣言は自分の式の中では見えない。
+- `visibleAt(offset)` / `visible_at(offset)`は、その位置で見える宣言を名前順に返す。
+  内側のscopeが外側を隠し、同じscopeでは後の宣言が勝つ。位置はUnicodeコードポイント。
+- AST nodeとの対応は**規則名とspan**で取る（`openedBy` / `declaredBy` / `referencedBy`）。
+  AST型には何も足さない。
+
+### 評価時の環境とclosure
+
+`Environment`は評価器が使うframeの連なりで、値の型は評価器が決める。
+
+- `define`はいちばん内側のframeに束縛する。`get` / `assign`は内側から探し、なければ未束縛のエラーになる。
+- `close(mode, code)`はclosureを作る。呼び出しのframeは、`lexical`なら定義した環境の子、
+  `dynamic`なら呼び出し元の環境の子になる。modeは`ScopeTree`のscopeから取れる。
+- closureはframeを共有する。作った後の代入が見え、blockを抜けてもframeは残る。
+- Rustのframeは`Rc`なので、自分のclosureを持つframeは循環する。解放するには`clear()`を呼ぶ。
+
+解析時の未束縛（`unbound()`）と評価時の未束縛は別のもの。`dynamic`な関数の本体にある名前は、
+解析時に未束縛でも、呼び出し元が束縛していれば評価できる。
+
+### IDE
+
+`@declares`のある文法から生成したサーバーは、設定なしで次を行う。
+
+- LSP `completion`: その位置で見える宣言を、既存の候補の後に加える（`kind`はVariable、同名は加えない）。
+- LSP `definition`: 参照と宣言の名前から宣言へ移る。hostのquery providerや`customDefinition`があればそちらが優先。
+- DAP `scopes`: `Current AST Node` / `Current Token`の次に`Bindings`（`variablesReference` 2）を出す。
+  変数は、止まった位置で見える宣言で、値は宣言の`行:列`（clientの起点に合わせる）。値の評価はしない。
+
+文書全体が構文解析できるときだけ動く。未束縛の名前の診断は送らない。catalogなどhostの名前を
+参照する文法では誤りにならないからで、必要なら`unbound()`を使う。
 
 ## scopeなしのcapture比較
 
@@ -93,6 +143,10 @@ Rustでは公開`Expr`とcodegen IRのenumに`CaptureEquality`が加わる。
 AST field/span、scope depth、lookup、宣言・参照・診断を比較する。
 Java/native frontendの全5生成file一致と、native generatorが空PATHでも動くことを検査し、
 結果を`unlaxer-dsl/target/rust-scope-annotations.tsv`へ保存する。CIではTSVを必須artifactとする。
+
+`ScopeEvaluationConformanceTest`は、[scopeと評価の共通corpus](../spec-corpus/scopes/README.md)で、
+snapshot・typed AST・評価結果・未束縛名をJavaとRustの生成物で照合し、生成LSP/DAPサーバーを
+実際に起動して補完・定義・変数を比べる。結果は`unlaxer-dsl/target/scope-evaluation.tsv`。
 
 scopeなしの比較は`JavaCaptureEqualityTest`と`CaptureEqualityConformanceTest`で検証する。
 共通の[文法・入力と独立期待値](../spec-corpus/capture-equality/README.md)に対し、

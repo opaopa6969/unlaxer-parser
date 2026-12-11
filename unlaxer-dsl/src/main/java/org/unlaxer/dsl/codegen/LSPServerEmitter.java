@@ -777,7 +777,7 @@ class LSPServerEmitter {
     }
 
     /** TextDocumentService 内部クラスを出力する。 */
-    static void emitTextDocumentService(IndentedWriter w, String serverClass, String grammarName, boolean hasCatalog) {
+    static void emitTextDocumentService(IndentedWriter w, String serverClass, String grammarName, boolean hasCatalog, boolean bindings) {
         w.line("static class " + serverClass + "TextDocumentService implements TextDocumentService {");
         w.blankLine();
         w.indent();
@@ -877,6 +877,7 @@ class LSPServerEmitter {
         w.dedent();
         w.line("}");
         if (hasCatalog) w.line("server.appendCatalogItems(items, state, params.getPosition());");
+        if (bindings) w.line("server.appendScopeItems(items, state, params.getPosition());");
         w.line("return CompletableFuture.completedFuture(Either.forLeft(items));");
         w.dedent();
         w.line("}");
@@ -921,7 +922,7 @@ class LSPServerEmitter {
         w.line("}");
         w.blankLine();
 
-        LSPQueryEmitter.emitDefinition(w);
+        LSPQueryEmitter.emitDefinition(w, bindings);
         LSPEditEmitter.emitTransports(w);
 
         LSPSemanticTokenEmitter.emitRequests(w);

@@ -58,8 +58,8 @@ pub use first::{FirstSet, FirstSets};
 pub use rule_names::{RuleNameError, RuleNames};
 pub use rule_stack::{RuleFrame, RuleStack, RuleStackDiagnostic, RULE_STACK_LIMIT};
 pub use scope::{
-    Declaration, ReferenceInfo, RuleEffects, ScopeMode, ScopeStore, Severity, SymbolDiagnostic,
-    SymbolInfo,
+    environment, tree as scope_tree, Declaration, ReferenceInfo, RuleEffects, ScopeMode,
+    ScopeStore, Severity, SymbolDiagnostic, SymbolInfo,
 };
 
 /// Half-open Unicode scalar (code-point) offsets, not UTF-8 bytes or UTF-16 units.
