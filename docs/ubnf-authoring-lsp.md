@@ -577,15 +577,15 @@ didOpen text変換・通知uri変換・text原表記・uri原表記・wrapping�
 ### syntax / module 診断の限定対応（#894）
 
 #894 の限定対応は共通 [syntax-status.json](../spec-corpus/ubnf-authoring-lsp/syntax-status.json) /
-[stdio runner](../scripts/ubnf_authoring_syntax_status.py) の114ケースで検証する（全JSON105件、hoverのみ9件）。
+[stdio runner](../scripts/ubnf_authoring_syntax_status.py) で検証する（後述の追加を含め全205件、すべて全JSON）。
 14根失敗は空文書・無効入力・非BMP・trivia・LF/CRLF・成功prefix・複数grammarを全JSONで照合する。
 JavaのChainはrollback後の自身のcursorで失敗候補を登録するため、根の前にtriviaがあると
 parentのbrace候補は最遠へ届かず、期待集合は空文書の5候補ではなく3候補になる。
 通常のbootstrap UBNFにはGrammarRuleがないためstack関連欄・relatedInformationは不在が正しい。
 
-不完全annotation/FQN/group・無効body・複数grammarの9ケースはfallback hoverだけを全JSON比較する。
-そのsyntax診断のcode存在は確認するが、message/range/dataの一致は未完了と証跡へ明示する。
-この9ケースをsyntax完全一致として数えない。第一段のincomplete-annotationのhost別hover期待値は削除した。
+不完全annotation/FQN/group・無効body・複数grammarの9ケース（`statusFailures`）は、#1048 の graph replay ができるまで
+fallback hover だけを比較していた。いまは診断とhoverの両方を全JSONで照合する。第一段のincomplete-annotationの
+host別hover期待値は削除した。
 
 30 module/package形をLF/CRLFの60ケースで検証する。欠落・複数失敗・循環、alias衝突、未解決token、
 network拒否、非file/相対/opaque/authority/query/fragment/escape/space URI、
@@ -597,12 +597,14 @@ grammar名/CP範囲の外側wrapperを、このASTのspanと照合して除く�
 複数文書のopen/change/save/closeでimporter再診断・同じ/減少version・local overlayの復帰、
 終了後requestの全error JSONを検証する。全package/local入力のbytesが不変で、lock更新・取得をしない。
 
-完全一致が安全にできない欄は固定参照と理由を上表に残し、受け入れ条件付きの
-[#1024](https://github.com/opaopa6969/unlaxer-parser/issues/1024)へ分離した。
-Javaのkeyword prefix受理、parameterized syntax state、mapper値エラー時のroot成功、深い資源境界は
-prefix再認識では同じにならないため、後の #1050 でgraph replayへ置き換えた。
+module と package は、問い合わせのたびに open buffer とディスクを読み直す。診断を出し直すのは、どれかの文書の
+open / change / save / close の通知を受けたときである。開いていない文書の save でも、ほかの importer を診断し直す。
+module の書換え・削除・復旧、package cache の hash 不一致と復旧、definition への即時の反映、
+lock と cache を書き換えないことを `disk-module-and-package-refresh` で固定する。
+
+深い構文の最遠位置は #1048、import 先の本文は #1049、構文認識の一般化は #1050 で接続した。
 URIの任意Unicode/percent-decoding/platformと特殊非file bufferの既存差は#902、DTO受理域は#1005。
-#893のvalidator意味解析・#901のcapabilityには手を入れず、#894/#885/#864/#111は閉じない。
+#893のvalidator意味解析・#901のcapabilityには手を入れていない。
 
 ### grammar ヘッダーの失敗 provenance（#1024 の段階実装）
 

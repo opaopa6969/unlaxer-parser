@@ -1,4 +1,4 @@
-"""#894/#1024/#1048/#1049/#1050: root/header/body/module/recognition JSON and explicit hover-only gaps.
+"""#894/#1024/#1048/#1049/#1050: root/header/body/module/recognition JSON.
 
 The oracle is authored from the fixed Java source, never from observed replies.
 Only URI/path substitution and LF/CRLF coordinate conversion are mechanical.
@@ -45,7 +45,7 @@ def hover(client, uri, source, expected):
 
 def run_syntax_status(clients, directory):
     fixture = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/syntax-status.json').read_text())
-    assert len(fixture['rootFailures']) == 14 and len(fixture['hoverOnly']) == 9
+    assert len(fixture['rootFailures']) == 14 and len(fixture['statusFailures']) == 9
     assert len(fixture['modules']) == 30
     assert len(fixture['moduleParses']) == 34
     assert len(fixture['recognition']) == 16
@@ -57,7 +57,7 @@ def run_syntax_status(clients, directory):
         assert client.result('initialize', {'capabilities': {}}) == config['expected']['default'][host]
         client.send('initialized')
     body_elapsed = 0.0
-    for case in fixture['rootFailures'] + fixture['headerFailures'] + fixture['bodyFailures']:
+    for case in fixture['rootFailures'] + fixture['statusFailures'] + fixture['headerFailures'] + fixture['bodyFailures']:
         started = time.monotonic()
         uri = (directory / (case['id'] + '.ubnf')).as_uri()
         for client in clients:
@@ -71,17 +71,6 @@ def run_syntax_status(clients, directory):
         if case in fixture['bodyFailures']:
             body_elapsed += time.monotonic() - started
     print(f'#1048 本文39ケース: {body_elapsed:.3f} 秒', flush=True)
-    for case in fixture['hoverOnly']:
-        uri = (directory / (case['id'] + '.ubnf')).as_uri()
-        for client in clients:
-            client.fixture = 'syntax-status/' + case['id']
-            client.send('textDocument/didOpen', {'textDocument': {'uri': uri, 'text': case['source']}})
-            assert any(d['code'] == 'ULX-PARSE-001' for d in client.diagnostics(uri))
-            hover(client, uri, case['source'], case['hover'])
-            client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
-        # This deliberately does NOT count as complete syntax conformance.
-        evidence.append({'case': case['id'], 'contract': 'hover-only',
-                         'syntaxDiagnostic': 'pending-1024'})
     for case in fixture['modules'] + fixture['moduleParses']:
         # Module bodies state their own line endings: positions and the echoed text depend on them.
         for ending in ('\n',) if case in fixture['moduleParses'] else ('\n', '\r\n'):
@@ -127,6 +116,7 @@ def run_syntax_status(clients, directory):
     evidence.append(dropped(clients, directory))
     print(f'#1050 構文認識17ケース: {time.monotonic() - started:.3f} 秒', flush=True)
     evidence.extend(buffers(clients, directory, fixture['rootFailures'][2]))
+    evidence.extend(disk(clients, directory))
     for client in clients:
         assert client.result('shutdown') is None
         response = client.request('textDocument/hover', {})
@@ -267,6 +257,76 @@ def buffers(clients, directory, broken):
     return [{'case': 'multiple-documents-open-change-save-close', 'contract': 'full-module-json'}]
 
 
+def disk(clients, directory):
+    """Every query reads the disk again; only a document notification republishes."""
+    folder = directory / 'disk'
+    folder.mkdir()
+    module = folder / 'tokens.ubnf'
+    good = "grammar T { @ubnf: v2 token A ::= 'a'; }"
+    main, peer, closed = [(folder / name).as_uri() for name in ('main.ubnf', 'peer.ubnf', 'closed.ubnf')]
+    local = "grammar Main { @import a from 'tokens.ubnf' @ubnf: v2 @root Start ::= a.A; }"
+    shared = local.replace("'tokens.ubnf'", "'pkg:team/test'")
+    undefined = [diagnostic(local, 0, 1, MODULE_PREFIX + 'E-MODULE: undefined imported token: a.A')]
+
+    def importing(source, declaration, message):
+        at = source.index(declaration)
+        return [diagnostic(source, at, at + len(declaration), message)]
+
+    missing = importing(local, "@import a from 'tokens.ubnf'", f'import a: {module}')
+    hashed = importing(shared, "@import a from 'pkg:team/test'",
+                       'import a: E-PACKAGE: artifact hash mismatch: team/test')
+    position_of_use = position(local, local.index('a.A') + 2)
+    target = [{'uri': module.as_uri(), 'range': {'start': position(good, good.index('A ::=')),
+                                                 'end': position(good, good.index('A ::=') + 1)}}]
+
+    def saved(client):
+        # A document that was never opened still refreshes every importer.
+        client.send('textDocument/didSave', {'textDocument': {'uri': closed}})
+
+    for client in clients:
+        client.fixture = 'module-disk-lifecycle'
+        module.write_text(good)
+        package(folder, 'valid')
+
+        def definition(expected):
+            actual = client.result('textDocument/definition', {'textDocument': {'uri': main},
+                                                                'position': position_of_use})
+            assert actual == expected, (client.fixture, expected, actual)
+
+        opened(client, main, local, [])
+        # Opening the second importer also diagnoses the first one again.
+        opened(client, peer, shared, [])
+        published(client, main, [])
+        definition(target)
+        for change, expected, found in (
+                (lambda: module.write_text(good.replace('token A', 'token B')), undefined, []),
+                (module.unlink, missing, []),
+                (lambda: module.write_text(good), [], target)):
+            change()
+            definition(found)
+            assert not client.pending, client.pending
+            saved(client)
+            published(client, main, expected)
+            published(client, peer, [])
+        for mode, expected in (('hash', hashed), ('valid', [])):
+            package(folder, mode)
+            saved(client)
+            published(client, main, [])
+            published(client, peer, expected)
+        # Neither a refresh nor an importer's failure writes a lock or a cache entry.
+        before = {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+        saved(client)
+        published(client, main, [])
+        published(client, peer, [])
+        assert before == {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+        client.send('textDocument/didClose', {'textDocument': {'uri': main}})
+        published(client, peer, [])
+        client.send('textDocument/didClose', {'textDocument': {'uri': peer}})
+        hover(client, peer, 'grammar', None)
+        assert not client.pending, client.pending
+    return [{'case': 'disk-module-and-package-refresh', 'contract': 'full-module-json'}]
+
+
 def package(folder, mode):
     module = "grammar T { @ubnf: v2 token A ::= 'a'; }"
     if mode == 'syntax':
@@ -284,5 +344,5 @@ def package(folder, mode):
     if mode != 'missing-lock':
         (folder / 'ubnf.lock.json').write_text(json.dumps(lock))
     cache = folder / '.ubnf-cache/packages'
-    cache.mkdir(parents=True)
+    cache.mkdir(parents=True, exist_ok=True)
     (cache / (digest + '.json')).write_bytes(raw + (b' ' if mode == 'hash' else b''))

@@ -830,9 +830,9 @@
       }
     }
   ],
-  "hoverOnly": [
+  "statusFailures": [
     {
-      "id": "annotation",
+      "id": "status-annotation",
       "source": "grammar Main {\n @ro",
       "hover": {
         "contents": {
@@ -840,10 +840,104 @@
           "value": "Parse error at offset 0"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 4
+            },
+            "end": {
+              "line": 1,
+              "character": 4
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '(' or ')' or ',' or '//' or ':' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@interleave' or '@leftAssoc' or '@lexicalContext' or '@longestChoice' or '@mapping' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 19,
+            "line": 1,
+            "character": 4,
+            "consumedLength": 0,
+            "totalLength": 19,
+            "expectedTokens": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@interleave'",
+              "'@leftAssoc'",
+              "'@lexicalContext'",
+              "'@longestChoice'",
+              "'@mapping'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@interleave'",
+              "'@leftAssoc'",
+              "'@lexicalContext'",
+              "'@longestChoice'",
+              "'@mapping'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@interleave'",
+              "'@leftAssoc'",
+              "'@lexicalContext'",
+              "'@longestChoice'",
+              "'@mapping'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "fqn",
+      "id": "status-fqn",
       "source": "grammar Main { token N = org.",
       "hover": {
         "contents": {
@@ -851,10 +945,56 @@
           "value": "Parse error at offset 0"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 29
+            },
+            "end": {
+              "line": 0,
+              "character": 29
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '//' or AlphabetUnderScoreParser or IdentifierParser (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 29,
+            "line": 0,
+            "character": 29,
+            "consumedLength": 0,
+            "totalLength": 29,
+            "expectedTokens": [
+              "' '",
+              "'//'",
+              "AlphabetUnderScoreParser",
+              "IdentifierParser"
+            ],
+            "expectedHints": [
+              "' '",
+              "'//'",
+              "AlphabetUnderScoreParser",
+              "IdentifierParser"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'//'",
+              "AlphabetUnderScoreParser",
+              "IdentifierParser"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "group",
+      "id": "status-group",
       "source": "grammar Main { @root A ::= ('a'",
       "hover": {
         "contents": {
@@ -862,10 +1002,104 @@
           "value": "Parse error at offset 0"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 31
+            },
+            "end": {
+              "line": 0,
+              "character": 31
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 31,
+            "line": 0,
+            "character": 31,
+            "consumedLength": 0,
+            "totalLength": 31,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "invalid-body",
+      "id": "status-invalid-body",
       "source": "grammar Main { @root A ::= 😀; }",
       "hover": {
         "contents": {
@@ -873,10 +1107,104 @@
           "value": "Parse error at offset 0"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 27
+            },
+            "end": {
+              "line": 0,
+              "character": 29
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or ''' or '(' or ')' or ',' or '.' or '//' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' or '[' or ']' or '{' or '}' or AlphabetUnderScoreParser (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 27,
+            "line": 0,
+            "character": 27,
+            "consumedLength": 0,
+            "totalLength": 32,
+            "expectedTokens": [
+              "' '",
+              "'''",
+              "'('",
+              "')'",
+              "','",
+              "'.'",
+              "'//'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'",
+              "'['",
+              "']'",
+              "'{'",
+              "'}'",
+              "AlphabetUnderScoreParser"
+            ],
+            "expectedHints": [
+              "' '",
+              "'''",
+              "'('",
+              "')'",
+              "','",
+              "'.'",
+              "'//'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'",
+              "'['",
+              "']'",
+              "'{'",
+              "'}'",
+              "AlphabetUnderScoreParser"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'''",
+              "'('",
+              "')'",
+              "','",
+              "'.'",
+              "'//'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'",
+              "'['",
+              "']'",
+              "'{'",
+              "'}'",
+              "AlphabetUnderScoreParser"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "two-incomplete",
+      "id": "status-two-incomplete",
       "source": "grammar A {}\ngrammar B { @ro",
       "hover": {
         "contents": {
@@ -884,10 +1212,104 @@
           "value": "Parse error at offset 13"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 15
+            },
+            "end": {
+              "line": 1,
+              "character": 15
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '(' or ')' or ',' or '//' or ':' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@interleave' or '@leftAssoc' or '@lexicalContext' or '@longestChoice' or '@mapping' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 28,
+            "line": 1,
+            "character": 15,
+            "consumedLength": 13,
+            "totalLength": 28,
+            "expectedTokens": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@interleave'",
+              "'@leftAssoc'",
+              "'@lexicalContext'",
+              "'@longestChoice'",
+              "'@mapping'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@interleave'",
+              "'@leftAssoc'",
+              "'@lexicalContext'",
+              "'@longestChoice'",
+              "'@mapping'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@interleave'",
+              "'@leftAssoc'",
+              "'@lexicalContext'",
+              "'@longestChoice'",
+              "'@mapping'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "two-complete-tail",
+      "id": "status-two-complete-tail",
       "source": "grammar A {} grammar B {} grammar C {",
       "hover": {
         "contents": {
@@ -895,10 +1317,104 @@
           "value": "Parse error at offset 26"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 37
+            },
+            "end": {
+              "line": 0,
+              "character": 37
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '(' or ')' or ',' or '//' or ':' or '::=' or ';' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@import' or '@interleave' or '@leftAssoc' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 37,
+            "line": 0,
+            "character": 37,
+            "consumedLength": 26,
+            "totalLength": 37,
+            "expectedTokens": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "quoted-braces",
+      "id": "status-quoted-braces",
       "source": "grammar A { @root R ::= '}'; }\ngrammar B {",
       "hover": {
         "contents": {
@@ -906,10 +1422,104 @@
           "value": "Parse error at offset 31"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 11
+            },
+            "end": {
+              "line": 1,
+              "character": 11
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '(' or ')' or ',' or '//' or ':' or '::=' or ';' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@import' or '@interleave' or '@leftAssoc' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 42,
+            "line": 1,
+            "character": 11,
+            "consumedLength": 31,
+            "totalLength": 42,
+            "expectedTokens": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "non-bmp-prefix",
+      "id": "status-non-bmp-prefix",
       "source": "grammar A { @root R ::= '😀'; }\ngrammar B {",
       "hover": {
         "contents": {
@@ -917,10 +1527,104 @@
           "value": "Parse error at offset 32"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 11
+            },
+            "end": {
+              "line": 1,
+              "character": 11
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '(' or ')' or ',' or '//' or ':' or '::=' or ';' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@import' or '@interleave' or '@leftAssoc' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 43,
+            "line": 1,
+            "character": 11,
+            "consumedLength": 32,
+            "totalLength": 43,
+            "expectedTokens": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     },
     {
-      "id": "crlf-prefix",
+      "id": "status-crlf-prefix",
       "source": "grammar A {}\r\ngrammar B {",
       "hover": {
         "contents": {
@@ -928,7 +1632,101 @@
           "value": "Parse error at offset 14"
         }
       },
-      "diagnosticContract": "pending-1024"
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 11
+            },
+            "end": {
+              "line": 1,
+              "character": 11
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '(' or ')' or ',' or '//' or ':' or '::=' or ';' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@import' or '@interleave' or '@leftAssoc' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 25,
+            "line": 1,
+            "character": 11,
+            "consumedLength": 14,
+            "totalLength": 25,
+            "expectedTokens": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'('",
+              "')'",
+              "','",
+              "'//'",
+              "':'",
+              "'::='",
+              "';'",
+              "'='",
+              "'@'",
+              "'@backref'",
+              "'@catalog'",
+              "'@commonField'",
+              "'@declares'",
+              "'@doc'",
+              "'@enum'",
+              "'@eval'",
+              "'@import'",
+              "'@interleave'",
+              "'@leftAssoc'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ]
     }
   ],
   "modules": [
