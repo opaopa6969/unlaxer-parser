@@ -967,5 +967,14 @@
       "LF": {"schemaVersion": 1, "target": "rust", "portable": true, "structure": "passed", "diagnostics": []},
       "CRLF": {"schemaVersion": 1, "target": "rust", "portable": true, "structure": "passed", "diagnostics": []}
     }
+  },
+  {
+    "name": "issue-1136-nested-family-representation",
+    "why": "Java の型が同じでも、nested の葉は IR の前に表現も比べる（CommonFieldEmitter.families）。後の結合規則の誤りより先に P-COMMONFIELD になる",
+    "source": "grammar G {\n  @root @commonField(v) @mapping(S)\n  S ::= A | B;\n  @nestedCaptures @mapping(A, params=[v])\n  A ::= ['a'] @v;\n  @mapping(B, params=[v])\n  B ::= ['b'] @v;\n  @leftAssoc @precedence(level=1) @mapping(C, params=[v])\n  C ::= 'c' @v;\n}\n",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 14, "end": 62}, "subject": "commonField schema"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 15, "end": 64}, "subject": "commonField schema"}]}
+    }
   }
 ]
