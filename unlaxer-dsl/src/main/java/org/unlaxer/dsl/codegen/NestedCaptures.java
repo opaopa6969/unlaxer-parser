@@ -49,8 +49,6 @@ public final class NestedCaptures {
                     throw invalid(rule,"@eval(kind='"+eval.kind()+"') on a nested capture owner is not supported");
             if (rule.annotations().stream().anyMatch(a -> a instanceof CommonFieldAnnotation) && !mapping.paramNames().isEmpty())
                 throw invalid(rule,"@commonField on a nested owner with fields is not supported yet (#697)");
-            if (TokenStreamGrammar.enabled(grammar))
-                throw invalid(rule,"token stream with nested captures is not supported yet (#696)");
             for (var problem : TypeofConstraints.problems(rule))
                 throw new IllegalArgumentException(problem.code() + ": " + problem.message());
             if (associative(rule) && !TypeofConstraints.captures(rule).isEmpty())

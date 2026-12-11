@@ -172,12 +172,6 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             "@commonField on a nested owner with fields is not supported yet (#697)",
         ));
     }
-    if grammar.settings.iter().any(|s| s.key == "tokenStream") {
-        return Err(error(
-            rule,
-            "token stream with nested captures is not supported yet (#696)",
-        ));
-    }
     let values = sites(rule)?;
     let mut usages = Vec::new();
     crate::lowering::collect_typeof(&rule.body, &mut usages)?;
