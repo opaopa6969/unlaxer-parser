@@ -1,0 +1,106 @@
+# recipe	input	consumed	matchOnly	extract
+escape_in_quoted	\\a	2:2	0:2	-
+escape_in_quoted	\\\\	2:2	0:2	-
+escape_in_quoted	\\😀	2:2	0:2	-
+escape_in_quoted	\\	x	x	-
+escape_in_quoted	a	x	x	-
+escape_in_quoted	\\\r\n	2:2	0:2	-
+escape_in_quoted		x	x	-
+parentheses	(12)	4:4	0:4	12
+parentheses	 ( 12 ) x	8:8	0:8	12
+parentheses	(\t12\r\n)	7:7	0:7	12
+parentheses	()	x	x	-
+parentheses	(12	x	x	-
+parentheses	(a)	x	x	-
+parentheses	(😀)	x	x	-
+parentheses		x	x	-
+named_parentheses	f(12)	5:5	0:5	12
+named_parentheses	f ( 12 )	8:8	0:8	12
+named_parentheses	 f(12) 	7:7	0:7	12
+named_parentheses	f()	x	x	-
+named_parentheses	(12)	x	x	-
+named_parentheses	f(12	x	x	-
+named_parentheses	_x9(3)	6:6	0:6	3
+double_quoted	"ab"	4:4	x	ab
+double_quoted	"a\\"b"	6:6	x	a\\"b
+double_quoted	""	2:2	2:2	
+double_quoted	"ab	x	x	-
+double_quoted	"😀\r\n"	5:5	x	😀\r\n
+double_quoted	'ab'	x	x	-
+double_quoted	x	x	x	-
+double_quoted		x	x	-
+single_quoted	'ab'	4:4	x	ab
+single_quoted	'a\\'b'	6:6	x	a\\'b
+single_quoted	''	2:2	2:2	
+single_quoted	'ab	x	x	-
+single_quoted	"ab"	x	x	-
+quoted_contents	ab"	2:2	0:1	-
+quoted_contents	a\\"b"	4:4	0:1	-
+quoted_contents	"	0:0	0:0	-
+quoted_contents		0:0	0:0	-
+quoted_contents	😀\r\n	3:3	0:1	-
+number	12	2:2	0:2	-
+number	-12.5	5:5	0:5	-
+number	+.5	3:3	0:3	-
+number	12.	3:3	0:3	-
+number	1e3	3:3	0:3	-
+number	1.5E-3	6:6	0:6	-
+number	e3	x	x	-
+number	-	x	x	-
+number	.	x	x	-
+number	12e	2:2	0:2	-
+number	1😀	1:1	0:1	-
+number	12.5.6	4:4	0:4	-
+number		x	x	-
+exponent	e3	2:2	0:2	-
+exponent	E+12	4:4	0:4	-
+exponent	e	x	x	-
+exponent	e-	x	x	-
+exponent	3	x	x	-
+exponent	e-1x	3:3	0:3	-
+identifier	_a1	3:3	0:3	-
+identifier	a	1:1	0:1	-
+identifier	1a	x	x	-
+identifier	a😀	1:1	0:1	-
+identifier	abc def	3:3	0:3	-
+identifier		x	x	-
+space_delimitor	 \t\r\n x	5:5	0:5	-
+space_delimitor	x	0:0	0:0	-
+space_delimitor		0:0	0:0	-
+space_delimitor	\u000b\u000c	2:2	0:2	-
+space_delimitor	\u00a0	0:0	0:0	-
+white_space_delimited_chain	ab	2:2	0:2	-
+white_space_delimited_chain	 a b 	5:5	0:5	-
+white_space_delimited_chain	a\r\n b	5:5	0:5	-
+white_space_delimited_chain	a/*c*/b	x	x	-
+white_space_delimited_chain	ba	x	x	-
+white_space_delimited_chain		x	x	-
+white_space_delimited_lazy_chain	ab	2:2	0:2	-
+white_space_delimited_lazy_chain	 a\tb\n	5:5	0:5	-
+white_space_delimited_lazy_chain	a	x	x	-
+block_comment	/* x */	7:7	0:7	-
+block_comment	/**/	4:4	0:4	-
+block_comment	/* 😀\r\n */rest	9:9	0:9	-
+block_comment	/* open	x	x	-
+block_comment	*/	x	x	-
+block_comment	/*/	x	x	-
+cpp_comment	// x\nnext	4:5	0:4	-
+cpp_comment	// x	4:4	0:4	-
+cpp_comment	//\r\n	2:4	0:2	-
+cpp_comment	/ x	x	x	-
+cpp_comment	//😀\rz	3:4	0:3	-
+cstyle_delimitor	 /* a */ // b\n x	15:15	0:1	-
+cstyle_delimitor	x	0:0	0:0	-
+cstyle_delimitor	/* open	0:0	0:0	-
+cstyle_delimitor	//	2:2	0:2	-
+cstyle_delimitor		0:0	0:0	-
+cstyle_delimited_chain	a/*c*/b	7:7	0:7	-
+cstyle_delimited_chain	 a // x\n b 	11:11	0:11	-
+cstyle_delimited_chain	ab	2:2	0:2	-
+cstyle_delimited_chain	a /* b	x	x	-
+wild_card_interleave	xxabyy	6:6	0:1	xx|ab|yy
+wild_card_interleave	ab	2:2	0:2	ab
+wild_card_interleave	😀ab\r\n	5:5	0:1	😀|ab|\r\n
+wild_card_interleave	abab	4:4	0:2	ab|ab
+wild_card_interleave	x	1:1	0:1	x
+wild_card_interleave		0:0	0:0	

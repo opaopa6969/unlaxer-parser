@@ -35,7 +35,7 @@ CST/capture/stateのrollbackと、speculative syntax診断を保持する既存�
 observer記録を省略してhitを増やしません。Java trial/listener記録中は既存どおりmemoを停止し、
 Rust opt-in terminal trace中はsuccess replayを停止して通常実行します（failure memoは有効）。
 それぞれのobserver内容は同じhostのOFF/ONで比較します。異なる2種類のtraceを同じformatと主張しません。
-記録付きsuccess replay、production workload (#184/#197) は未完です。
+記録付きsuccess replay、production workload は #197 で扱います（#184 の監査は packrat-memoization.md）。
 #624のno-retry microbenchmarkで約41% overheadを観測した事実と既定OFFは維持します。
 
 [共通fixtureと正確な観測数](../conformance/classic-memo/README.md)を参照してください。

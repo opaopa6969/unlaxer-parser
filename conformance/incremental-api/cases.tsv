@@ -1,0 +1,22 @@
+# kind	maxEntries	maxUtf16Units	script	answers (answer/entries/units-or-size/hits/misses)
+snapshot	2	100	p,a,1,ab,r|g,a,1,ab,r|g,a,2,ab,r|g,a,1,ab,s|p,b,1,😀x,r|p,c,1,cd,r|g,a,1,ab,r|g,c,1,cd,r	put/1/2/0/0 hit/1/2/1/0 miss/1/2/1/1 miss/1/2/1/2 put/2/5/1/2 put/2/5/1/2 miss/2/5/1/3 hit/2/5/2/3
+snapshot	3	5	p,a,1,abc,r|p,b,1,de,r|p,c,1,f,r|g,a,1,abc,r|p,d,1,toolong,r|g,b,1,de,r	put/1/3/0/0 put/2/5/0/0 put/2/3/0/0 miss/2/3/0/1 put/2/3/0/1 hit/2/3/1/1
+snapshot	0	100	p,a,1,ab,r|g,a,1,ab,r	put/0/0/0/0 miss/0/0/0/1
+snapshot	4	100	p,a,1,ab,r|p,a,2,abc,r|p,b,1,x,r|i,a|g,a,1,ab,r|all|g,b,1,x,r|p,b,1,x,r|clear|g,b,1,x,r	put/1/2/0/0 put/2/5/0/0 put/3/6/0/0 invalidated/1/1/0/0 miss/1/1/0/1 invalidated/0/0/0/1 miss/0/0/0/2 put/1/1/0/2 cleared/0/0/0/0 miss/0/0/0/1
+snapshot	2	4	p,a,1,😀😀,r|p,a,1,😀😀,r|p,b,1,\r\n,r|g,a,1,😀😀,r|g,b,1,\r\n,r	put/1/4/0/0 put/1/4/0/0 put/1/2/0/0 miss/1/2/0/1 hit/1/2/1/1
+chunk	2	100	p,ab,0|g,ab|g,cd|p,cd,1|p,ef,2|has,ab|has,cd|g,ef|clear|g,ef|has,ef	put/1/1/0/0 hit/1/1/1/0 miss/1/1/1/1 put/2/2/1/1 put/2/2/1/1 false/2/2/1/1 true/2/2/1/1 hit/2/2/2/1 cleared/0/0/0/0 miss/0/0/0/1 false/0/0/0/1
+chunk	3	4	p,abc,0|p,de,1|p,abcde,2|has,abc|has,de|g,de|g,abc	put/1/1/0/0 put/1/1/0/0 put/1/1/0/0 false/1/1/0/0 true/1/1/0/0 hit/1/1/1/0 miss/1/1/1/1
+chunk	0	10	p,a,0|has,a|g,a	put/0/0/0/0 false/0/0/0/0 miss/0/0/0/1
+chunk	4	100	p,😀;,0|p,x\r\n,1|p,😀;,2|g,😀;|has,x\r\n	put/1/1/0/0 put/2/2/0/0 put/2/2/0/0 hit/2/2/1/0 true/2/2/1/0
+split	-	-	a;b;c	;	a;¦b;¦c
+split	-	-	x\ny\n	\n	x\n¦y\n
+split	-	-	a;;b	;	a;¦;¦b
+split	-	-		;	-
+split	-	-	abc	-	abc
+split	-	-	a\r\nb\r\n	\n	a\r\n¦b\r\n
+split	-	-	😀;😀	;	😀;¦😀
+split	-	-	a}b;c	};	a}¦b;¦c
+split	-	-	'a;b';c	;	'a;b';¦c
+split	-	-	"a\\";b";c	;	"a\\";b";¦c
+split	-	-	a😀b	😀	a😀b
+split	-	-	a;b	ab	a¦;b

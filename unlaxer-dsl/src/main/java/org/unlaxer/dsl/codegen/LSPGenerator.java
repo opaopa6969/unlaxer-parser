@@ -64,13 +64,14 @@ public class LSPGenerator implements CodeGenerator {
         // ----- Catalog methods -----
         if (hasCatalog) {
             LSPServerEmitter.emitCatalogMethods(w, grammarName);
+            LSPCatalogEmitter.emit(w, grammar, parsersClass);
         }
 
         // ----- Records -----
         LSPServerEmitter.emitRecords(w, RaisingOperators.used(grammar));
 
         // ----- TextDocumentService inner class -----
-        LSPServerEmitter.emitTextDocumentService(w, serverClass, grammarName);
+        LSPServerEmitter.emitTextDocumentService(w, serverClass, grammarName, hasCatalog);
 
         // ----- WorkspaceService inner class -----
         LSPServerEmitter.emitWorkspaceService(w, serverClass);

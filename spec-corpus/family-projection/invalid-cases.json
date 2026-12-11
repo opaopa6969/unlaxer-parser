@@ -14,6 +14,7 @@
     "grammar": "grammar Invalid { @package: invalidprobe @root @mapping(Alpha) Root ::= B; @mapping(Beta) B ::= Root; }",
     "error": "E-COMMONFIELD-MISMATCH",
     "javaGeneratorError": "E-LEFT-RECURSION",
+    "nativeError": "E-LEFT-RECURSION",
     "additionalValidationError": "E-LEFT-RECURSION"
   }
 ]

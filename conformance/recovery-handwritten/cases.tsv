@@ -1,0 +1,316 @@
+# constructor	tokens	input	outcome	recoveries
+default	;	ok	2:2	-
+default	;	x;tail	2:2	0:2:syntax error: skipped to sync point
+default	;	😀x;tail	3:3	0:3:syntax error: skipped to sync point
+default	;	;tail	1:1	0:1:syntax error: skipped to sync point
+default	;	tail	x	-
+default	;		x	-
+default	;	x}y;z	4:4	0:4:syntax error: skipped to sync point
+default	;	x\r\n;tail	4:4	0:4:syntax error: skipped to sync point
+default	;	oktail	2:2	-
+default	;,}	ok	2:2	-
+default	;,}	x;tail	2:2	0:2:syntax error: skipped to sync point
+default	;,}	😀x;tail	3:3	0:3:syntax error: skipped to sync point
+default	;,}	;tail	1:1	0:1:syntax error: skipped to sync point
+default	;,}	tail	x	-
+default	;,}		x	-
+default	;,}	x}y;z	2:2	0:2:syntax error: skipped to sync point
+default	;,}	x\r\n;tail	4:4	0:4:syntax error: skipped to sync point
+default	;,}	oktail	2:2	-
+default	-	ok	2:2	-
+default	-	x;tail	x	-
+default	-	😀x;tail	x	-
+default	-	;tail	x	-
+default	-	tail	x	-
+default	-		x	-
+default	-	x}y;z	x	-
+default	-	x\r\n;tail	x	-
+default	-	oktail	2:2	-
+default		ok	invalid	-
+default		x;tail	invalid	-
+default		😀x;tail	invalid	-
+default		;tail	invalid	-
+default		tail	invalid	-
+default			invalid	-
+default		x}y;z	invalid	-
+default		x\r\n;tail	invalid	-
+default		oktail	invalid	-
+default	;,;	ok	invalid	-
+default	;,;	x;tail	invalid	-
+default	;,;	😀x;tail	invalid	-
+default	;,;	;tail	invalid	-
+default	;,;	tail	invalid	-
+default	;,;		invalid	-
+default	;,;	x}y;z	invalid	-
+default	;,;	x\r\n;tail	invalid	-
+default	;,;	oktail	invalid	-
+named	;	ok	2:2	-
+named	;	x;tail	2:2	0:2:syntax error: skipped to sync point
+named	;	😀x;tail	3:3	0:3:syntax error: skipped to sync point
+named	;	;tail	1:1	0:1:syntax error: skipped to sync point
+named	;	tail	x	-
+named	;		x	-
+named	;	x}y;z	4:4	0:4:syntax error: skipped to sync point
+named	;	x\r\n;tail	4:4	0:4:syntax error: skipped to sync point
+named	;	oktail	2:2	-
+named	;,}	ok	2:2	-
+named	;,}	x;tail	2:2	0:2:syntax error: skipped to sync point
+named	;,}	😀x;tail	3:3	0:3:syntax error: skipped to sync point
+named	;,}	;tail	1:1	0:1:syntax error: skipped to sync point
+named	;,}	tail	x	-
+named	;,}		x	-
+named	;,}	x}y;z	2:2	0:2:syntax error: skipped to sync point
+named	;,}	x\r\n;tail	4:4	0:4:syntax error: skipped to sync point
+named	;,}	oktail	2:2	-
+named	-	ok	2:2	-
+named	-	x;tail	x	-
+named	-	😀x;tail	x	-
+named	-	;tail	x	-
+named	-	tail	x	-
+named	-		x	-
+named	-	x}y;z	x	-
+named	-	x\r\n;tail	x	-
+named	-	oktail	2:2	-
+named		ok	invalid	-
+named		x;tail	invalid	-
+named		😀x;tail	invalid	-
+named		;tail	invalid	-
+named		tail	invalid	-
+named			invalid	-
+named		x}y;z	invalid	-
+named		x\r\n;tail	invalid	-
+named		oktail	invalid	-
+named	;,;	ok	invalid	-
+named	;,;	x;tail	invalid	-
+named	;,;	😀x;tail	invalid	-
+named	;,;	;tail	invalid	-
+named	;,;	tail	invalid	-
+named	;,;		invalid	-
+named	;,;	x}y;z	invalid	-
+named	;,;	x\r\n;tail	invalid	-
+named	;,;	oktail	invalid	-
+sync	;	ok	2:2	-
+sync	;	x;tail	2:2	0:2:syntax error: skipped to sync point
+sync	;	😀x;tail	3:3	0:3:syntax error: skipped to sync point
+sync	;	;tail	1:1	0:1:syntax error: skipped to sync point
+sync	;	tail	x	-
+sync	;		x	-
+sync	;	x}y;z	4:4	0:4:syntax error: skipped to sync point
+sync	;	x\r\n;tail	4:4	0:4:syntax error: skipped to sync point
+sync	;	oktail	2:2	-
+sync	;,}	ok	2:2	-
+sync	;,}	x;tail	2:2	0:2:syntax error: skipped to sync point
+sync	;,}	😀x;tail	3:3	0:3:syntax error: skipped to sync point
+sync	;,}	;tail	1:1	0:1:syntax error: skipped to sync point
+sync	;,}	tail	x	-
+sync	;,}		x	-
+sync	;,}	x}y;z	2:2	0:2:syntax error: skipped to sync point
+sync	;,}	x\r\n;tail	4:4	0:4:syntax error: skipped to sync point
+sync	;,}	oktail	2:2	-
+sync	-	ok	2:2	-
+sync	-	x;tail	x	-
+sync	-	😀x;tail	x	-
+sync	-	;tail	x	-
+sync	-	tail	x	-
+sync	-		x	-
+sync	-	x}y;z	x	-
+sync	-	x\r\n;tail	x	-
+sync	-	oktail	2:2	-
+sync		ok	invalid	-
+sync		x;tail	invalid	-
+sync		😀x;tail	invalid	-
+sync		;tail	invalid	-
+sync		tail	invalid	-
+sync			invalid	-
+sync		x}y;z	invalid	-
+sync		x\r\n;tail	invalid	-
+sync		oktail	invalid	-
+sync	;,;	ok	invalid	-
+sync	;,;	x;tail	invalid	-
+sync	;,;	😀x;tail	invalid	-
+sync	;,;	;tail	invalid	-
+sync	;,;	tail	invalid	-
+sync	;,;		invalid	-
+sync	;,;	x}y;z	invalid	-
+sync	;,;	x\r\n;tail	invalid	-
+sync	;,;	oktail	invalid	-
+before_sync	;	ok	2:2	-
+before_sync	;	x;tail	1:1	0:1:syntax error: skipped to sync point
+before_sync	;	😀x;tail	2:2	0:2:syntax error: skipped to sync point
+before_sync	;	;tail	x	-
+before_sync	;	tail	x	-
+before_sync	;		x	-
+before_sync	;	x}y;z	3:3	0:3:syntax error: skipped to sync point
+before_sync	;	x\r\n;tail	3:3	0:3:syntax error: skipped to sync point
+before_sync	;	oktail	2:2	-
+before_sync	;,}	ok	2:2	-
+before_sync	;,}	x;tail	1:1	0:1:syntax error: skipped to sync point
+before_sync	;,}	😀x;tail	2:2	0:2:syntax error: skipped to sync point
+before_sync	;,}	;tail	x	-
+before_sync	;,}	tail	x	-
+before_sync	;,}		x	-
+before_sync	;,}	x}y;z	1:1	0:1:syntax error: skipped to sync point
+before_sync	;,}	x\r\n;tail	3:3	0:3:syntax error: skipped to sync point
+before_sync	;,}	oktail	2:2	-
+before_sync	-	ok	2:2	-
+before_sync	-	x;tail	x	-
+before_sync	-	😀x;tail	x	-
+before_sync	-	;tail	x	-
+before_sync	-	tail	x	-
+before_sync	-		x	-
+before_sync	-	x}y;z	x	-
+before_sync	-	x\r\n;tail	x	-
+before_sync	-	oktail	2:2	-
+before_sync		ok	invalid	-
+before_sync		x;tail	invalid	-
+before_sync		😀x;tail	invalid	-
+before_sync		;tail	invalid	-
+before_sync		tail	invalid	-
+before_sync			invalid	-
+before_sync		x}y;z	invalid	-
+before_sync		x\r\n;tail	invalid	-
+before_sync		oktail	invalid	-
+before_sync	;,;	ok	invalid	-
+before_sync	;,;	x;tail	invalid	-
+before_sync	;,;	😀x;tail	invalid	-
+before_sync	;,;	;tail	invalid	-
+before_sync	;,;	tail	invalid	-
+before_sync	;,;		invalid	-
+before_sync	;,;	x}y;z	invalid	-
+before_sync	;,;	x\r\n;tail	invalid	-
+before_sync	;,;	oktail	invalid	-
+skip	;	ok	2:2	-
+skip	;	x;tail	1:1	0:1:syntax error: skipped to sync point
+skip	;	😀x;tail	2:2	0:2:syntax error: skipped to sync point
+skip	;	;tail	1:1	0:1:syntax error: skipped to sync point
+skip	;	tail	4:4	0:4:syntax error: skipped to sync point
+skip	;		x	-
+skip	;	x}y;z	3:3	0:3:syntax error: skipped to sync point
+skip	;	x\r\n;tail	3:3	0:3:syntax error: skipped to sync point
+skip	;	oktail	2:2	-
+skip	;,}	ok	2:2	-
+skip	;,}	x;tail	1:1	0:1:syntax error: skipped to sync point
+skip	;,}	😀x;tail	2:2	0:2:syntax error: skipped to sync point
+skip	;,}	;tail	1:1	0:1:syntax error: skipped to sync point
+skip	;,}	tail	4:4	0:4:syntax error: skipped to sync point
+skip	;,}		x	-
+skip	;,}	x}y;z	1:1	0:1:syntax error: skipped to sync point
+skip	;,}	x\r\n;tail	3:3	0:3:syntax error: skipped to sync point
+skip	;,}	oktail	2:2	-
+skip	-	ok	2:2	-
+skip	-	x;tail	1:1	0:1:syntax error: skipped to sync point
+skip	-	😀x;tail	1:1	0:1:syntax error: skipped to sync point
+skip	-	;tail	1:1	0:1:syntax error: skipped to sync point
+skip	-	tail	1:1	0:1:syntax error: skipped to sync point
+skip	-		x	-
+skip	-	x}y;z	1:1	0:1:syntax error: skipped to sync point
+skip	-	x\r\n;tail	1:1	0:1:syntax error: skipped to sync point
+skip	-	oktail	2:2	-
+skip		ok	invalid	-
+skip		x;tail	invalid	-
+skip		😀x;tail	invalid	-
+skip		;tail	invalid	-
+skip		tail	invalid	-
+skip			invalid	-
+skip		x}y;z	invalid	-
+skip		x\r\n;tail	invalid	-
+skip		oktail	invalid	-
+skip	;,;	ok	invalid	-
+skip	;,;	x;tail	invalid	-
+skip	;,;	😀x;tail	invalid	-
+skip	;,;	;tail	invalid	-
+skip	;,;	tail	invalid	-
+skip	;,;		invalid	-
+skip	;,;	x}y;z	invalid	-
+skip	;,;	x\r\n;tail	invalid	-
+skip	;,;	oktail	invalid	-
+message	;	ok	2:2	-
+message	;	x;tail	2:2	0:2:custom
+message	;	😀x;tail	3:3	0:3:custom
+message	;	;tail	1:1	0:1:custom
+message	;	tail	x	-
+message	;		x	-
+message	;	x}y;z	4:4	0:4:custom
+message	;	x\r\n;tail	4:4	0:4:custom
+message	;	oktail	2:2	-
+message	;,}	ok	2:2	-
+message	;,}	x;tail	2:2	0:2:custom
+message	;,}	😀x;tail	3:3	0:3:custom
+message	;,}	;tail	1:1	0:1:custom
+message	;,}	tail	x	-
+message	;,}		x	-
+message	;,}	x}y;z	2:2	0:2:custom
+message	;,}	x\r\n;tail	4:4	0:4:custom
+message	;,}	oktail	2:2	-
+message	-	ok	2:2	-
+message	-	x;tail	x	-
+message	-	😀x;tail	x	-
+message	-	;tail	x	-
+message	-	tail	x	-
+message	-		x	-
+message	-	x}y;z	x	-
+message	-	x\r\n;tail	x	-
+message	-	oktail	2:2	-
+message		ok	invalid	-
+message		x;tail	invalid	-
+message		😀x;tail	invalid	-
+message		;tail	invalid	-
+message		tail	invalid	-
+message			invalid	-
+message		x}y;z	invalid	-
+message		x\r\n;tail	invalid	-
+message		oktail	invalid	-
+message	;,;	ok	invalid	-
+message	;,;	x;tail	invalid	-
+message	;,;	😀x;tail	invalid	-
+message	;,;	;tail	invalid	-
+message	;,;	tail	invalid	-
+message	;,;		invalid	-
+message	;,;	x}y;z	invalid	-
+message	;,;	x\r\n;tail	invalid	-
+message	;,;	oktail	invalid	-
+chain	;	ok	x	-
+chain	;	x;tail	6:6	0:2:syntax error: skipped to sync point
+chain	;	😀x;tail	7:7	0:3:syntax error: skipped to sync point
+chain	;	;tail	5:5	0:1:syntax error: skipped to sync point
+chain	;	tail	x	-
+chain	;		x	-
+chain	;	x}y;z	x	-
+chain	;	x\r\n;tail	8:8	0:4:syntax error: skipped to sync point
+chain	;	oktail	6:6	-
+chain	;,}	ok	x	-
+chain	;,}	x;tail	6:6	0:2:syntax error: skipped to sync point
+chain	;,}	😀x;tail	7:7	0:3:syntax error: skipped to sync point
+chain	;,}	;tail	5:5	0:1:syntax error: skipped to sync point
+chain	;,}	tail	x	-
+chain	;,}		x	-
+chain	;,}	x}y;z	x	-
+chain	;,}	x\r\n;tail	8:8	0:4:syntax error: skipped to sync point
+chain	;,}	oktail	6:6	-
+chain	-	ok	x	-
+chain	-	x;tail	x	-
+chain	-	😀x;tail	x	-
+chain	-	;tail	x	-
+chain	-	tail	x	-
+chain	-		x	-
+chain	-	x}y;z	x	-
+chain	-	x\r\n;tail	x	-
+chain	-	oktail	6:6	-
+chain		ok	invalid	-
+chain		x;tail	invalid	-
+chain		😀x;tail	invalid	-
+chain		;tail	invalid	-
+chain		tail	invalid	-
+chain			invalid	-
+chain		x}y;z	invalid	-
+chain		x\r\n;tail	invalid	-
+chain		oktail	invalid	-
+chain	;,;	ok	invalid	-
+chain	;,;	x;tail	invalid	-
+chain	;,;	😀x;tail	invalid	-
+chain	;,;	;tail	invalid	-
+chain	;,;	tail	invalid	-
+chain	;,;		invalid	-
+chain	;,;	x}y;z	invalid	-
+chain	;,;	x\r\n;tail	invalid	-
+chain	;,;	oktail	invalid	-

@@ -566,6 +566,9 @@ fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<Gr
         }
     }
     if !schema_checked {
+        // Java validates source cycles immediately after retired regex tokens,
+        // before schema/declaration checks can obscure the first diagnostic.
+        crate::validation::require_no_left_recursion(grammar)?;
         crate::nested_captures::validate(grammar)?;
     }
     let format_two = grammar.settings.iter().any(|setting| {

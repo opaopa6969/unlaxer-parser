@@ -29,8 +29,22 @@ generate と LSP の feature 診断は引き続き返す。
 `UbnfAuthoringProtocolConformanceTest#nativeAndJavaServersShareAuthoringFixtures`。
 CLI の Rust process は空 PATH・存在しない JAVA_HOME でも動かす。
 成功時は Java-host/native の Rust 全5ファイルを byte 比較し、不正入力では生成先を作らないことも検査する。
-CI の必須実行契約と `rust-feature-lexical-diagnostics.tsv` の821行検査（#917 の168入力を含む）で、未実行を成功扱いにしない。
+CI の必須実行契約と `rust-feature-lexical-diagnostics.tsv` の847行検査（#917 の168入力と #930 の26入力を含む）で、未実行を成功扱いにしない。
 
-後続の #930 は左再帰の診断順、#931 は複数 grammar での validator と lowering の順序を扱う。
+後続の #931 は複数 grammar での validator と lowering の順序を扱う。
 
 #918ではnativeだけが返していた不正な文字列値の位置付き `P-SETTING` を意図的に減らす。Javaのinventoryと構造検査の分担を採り、Java実装・既存のauthoring詳細診断・正しいv1/v2の結果を維持する。
+
+## 左再帰の生成時優先順位（#930）
+
+`left-recursion-priority.json` は13文法で、左再帰単独と global/rule whitespace、
+重複 whitespace、未定義規則、mapping capture 欠落、memoSafeToken、UBNF version と
+重複 version、root 欠落、assoc、字句定義、typeof との同居を検証する。
+Java のソース解析と同じく、生成では regex の直後に左再帰を検査する。
+check の inventory → schema → lowering の順序は維持する。
+期待値はこの契約と入力文字数から固定し、実装の出力から作らない。
+LF/CRLF、非BMPのコメント、生成失敗時の無出力も既存の両ホストのテストで照合する。
+
+循環 sum の既存 fixture（`spec-corpus/family-projection/invalid-cases.json`）でも、
+両 CLI は `E-LEFT-RECURSION` を先頭に返す。直接 emitter の schema 検査が
+`E-COMMONFIELD-MISMATCH` を返す層との違いは維持し、FamilyProjectionConformanceTest で区別する。
