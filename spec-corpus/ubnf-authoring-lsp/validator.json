@@ -1245,10 +1245,18 @@
    "id": "raising-unbounded",
    "source": [
     "grammar G {",
-    "@root Root ::= (COMMIT('x')){1,2147483647};",
+    "@root Root ::= COMMIT('x'){1,2147483647} Last;",
+    "Last ::= COMMIT('y'){1,2147483646};",
     "}"
    ],
-   "expected": []
+   "expected": [
+    {
+     "code": "E-RAISING-REPETITION",
+     "message": "E-RAISING-REPETITION: Root: unbounded repetition of COMMIT or LABEL always ends with that failure",
+     "rule": "Root",
+     "hint": "Name only labels raised by LABEL(...) and give CATCH at least one label."
+    }
+   ]
   },
   {
    "id": "whitespace-spelling",
