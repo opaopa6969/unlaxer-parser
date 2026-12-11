@@ -10,6 +10,10 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
+- Rust UBNF authoring LSP の構文・module 診断の共通ケース205件を、すべて全JSONで Java と照合する（#894）。hover だけを見ていた9件を全JSONへ移し、ディスク上の module の変更・削除、package cache の破損と復旧を、次の文書通知で再診断することを固定した。
+- Rust UBNF authoring LSP の構文認識を Java に揃える。構文診断と fallback hover は base LSP の parse、AST・検証・編集は `UBNFMapper` の parse に分ける。境界のない keyword、複数引数の parameterized 呼出し、mapper の値の失敗（Java と同じく `Valid UBNF`・診断なし・rename 拒否）、1024 frame を超える文書（Java と同じく保存も publish もしない）を共通17件の実 stdio で照合する（#1050）。通常 frontend と Java 製品は変更しない。
+- Rust UBNF authoring LSP の import 先の失敗本文を Java `UBNFMapper` に揃える。root 失敗と残入力の `UBNF パース失敗: …`（80 UTF-16 単位）、CHAR_RANGE・REGEX 廃止・`@eval` 重複・parameterized 規則の値失敗、1024 frame の資源上限、境界のない keyword（`grammarT{…}`・`tokenA`）の受理と拒否を、共通34件の実 stdio 全JSONで照合する（#1049）。通常 frontend の診断と Java 製品は変更しない。
 - Rust UBNF authoring LSP の本文失敗を Java bootstrap parser graph で再現する。annotation/FQN/group・EOFコメント・parameterized call・複数grammarの最遠位置、期待候補、deepest parser、全dataを独立39ケースで照合する（#1048）。通常frontendとJava製品は変更せず、import先本文とmapper値失敗・資源上限のhoverは #1049/#1050 で継続する。
 
 公開済み 3.3.0 以降の開発版では互換性に注意し、生成物と利用側を更新する順序は [移行・再生成の手順](docs/migration-after-3.3.0.md) を参照してください (#769)。
@@ -59,6 +63,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `@nestedCaptures` の capture で、Optional / List を選択肢に持つ choice を使えるようにした (#693)。値は `NestedValue` の `Optional` / `List` variant になる。[契約](docs/nested-mixed-values.md#container-を選択肢に持つ-choice693)。
+- `check --target java` を Java-host と native Rust の CLI に追加 (#1068)。Java の生成 CLI がその文法を受理するかを、生成物を書かずに同じ JSON・終了コードで答える。[契約](docs/portability-check.md#java-向け生成の検査1068)。
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。
 
 - Rust runtime に構築時の名前解決 `RuleNames` / `RuleNameError` を追加し、Java の Class/Supplier factory・lazy children・`ReferenceByNameParser`・`ReferenceParser` の移植経路を Java 6 経路・Rust 5 経路の共通 corpus（`conformance/parser-construction`）で固定した (#845)。[移植の契約](docs/rust-shared-grammar.md#java-parser構築からの移植845)。

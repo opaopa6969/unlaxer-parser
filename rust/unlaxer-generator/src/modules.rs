@@ -51,6 +51,28 @@ pub fn resolve(
     resolve_root(source, path, packages, false, true).map_err(|error| error.to_string())
 }
 
+/// Parses one imported module body. An editor supplies the host-specific failure text.
+pub type ModuleParser<'a> = &'a dyn Fn(SourceText, &Path) -> Result<UbnfFile, String>;
+
+/// Link a root that the caller already parsed, as Java's editor does. Imported
+/// modules go through `parse`; like an AST without a source snapshot, failures
+/// in a multi-grammar root have no grammar-location wrapper.
+pub fn resolve_ast(
+    file: UbnfFile,
+    path: &Path,
+    packages: &mut crate::packages::Resolver,
+    parse: ModuleParser<'_>,
+) -> Result<UbnfFile, String> {
+    let path = normalize(path)?;
+    link_root(file, &path, packages, parse, false, false).map_err(|error| error.to_string())
+}
+
+fn parse_module(source: SourceText, _: &Path) -> Result<UbnfFile, String> {
+    parse_source(source)
+        .map(LosslessSourceSnapshot::into_ast)
+        .map_err(|error| error.to_string())
+}
+
 /// Java's vocabulary inspection resolves an AST without a source snapshot, so
 /// even multi-grammar I/O failures have no grammar-location wrapper.
 pub(crate) fn resolve_for_inspect(
@@ -69,16 +91,35 @@ fn resolve_root(
     include_location: bool,
 ) -> Result<UbnfFile, FileError> {
     let path = normalize(path)?;
-    let mut file = parse(source).map_err(|e| e.to_string())?;
+    let file = parse(source).map_err(|e| e.to_string())?;
+    link_root(
+        file,
+        &path,
+        packages,
+        &parse_module,
+        root_spans_only,
+        include_location,
+    )
+}
+
+fn link_root(
+    mut file: UbnfFile,
+    path: &Path,
+    packages: &mut crate::packages::Resolver,
+    parse: ModuleParser<'_>,
+    root_spans_only: bool,
+    include_location: bool,
+) -> Result<UbnfFile, FileError> {
     let mut loader = Loader {
         packages,
+        parse,
         cache: BTreeMap::new(),
-        stack: BTreeSet::from([path.clone()]),
+        stack: BTreeSet::from([path.to_owned()]),
     };
     let multiple = file.grammars.len() > 1;
     for grammar in &mut file.grammars {
         let root_tokens = grammar.tokens.len();
-        loader.link(grammar, &path).map_err(|error| {
+        loader.link(grammar, path).map_err(|error| {
             if multiple && include_location {
                 error.context(&format!(
                     "grammar {} [{},{})",
@@ -114,8 +155,15 @@ pub fn normalize(path: &Path) -> Result<PathBuf, String> {
     Ok(crate::packages::normalize(&absolute))
 }
 pub fn import_specifier(source: &SourceText) -> Result<&str, String> {
-    let SourceText::Units(units) = source else {
-        return Ok(source.as_str().expect("scalar source"));
+    let units = match source {
+        // java.nio.file.Path rejects NUL; a network or package reference fails earlier.
+        SourceText::Scalar(text)
+            if text.contains('\0') && !text.contains("://") && !text.starts_with("pkg:") =>
+        {
+            return Err(format!("Nul character not allowed: {text}"));
+        }
+        SourceText::Scalar(text) => return Ok(text),
+        SourceText::Units(units) => units,
     };
     if units
         .windows(3)
@@ -143,6 +191,7 @@ fn error(message: impl std::fmt::Display) -> String {
 type Exports = BTreeMap<String, LexicalExpression>;
 struct Loader<'a> {
     packages: &'a mut crate::packages::Resolver,
+    parse: ModuleParser<'a>,
     cache: BTreeMap<PathBuf, Exports>,
     stack: BTreeSet<PathBuf>,
 }
@@ -161,7 +210,7 @@ impl Loader<'_> {
         self.stack.insert(path.clone());
         let result = (|| {
             let source = self.packages.read_source_with_errors(&path)?;
-            let mut file = parse_source(source).map_err(|e| e.to_string())?.into_ast();
+            let mut file = (self.parse)(source, &path)?;
             if file.grammars.len() != 1 {
                 return Err(error(format!(
                     "import requires exactly one grammar: {}",
