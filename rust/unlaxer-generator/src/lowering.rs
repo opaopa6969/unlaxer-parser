@@ -538,6 +538,16 @@ pub(crate) fn lower_for_check(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
     lower_in_order(grammar, true)
 }
 
+/// Validator-phase analyses that the authoring inventory does not repeat (#931).
+pub(crate) fn schema_rejects(grammar: &ast::GrammarDecl) -> bool {
+    grammar.tokens.iter().any(regex_retired)
+        || validate_name_predicates(grammar).is_err()
+        || crate::nested_captures::validate(grammar).is_err()
+        || validate_repeat_and_precedence_bounds(grammar).is_err()
+        || crate::common_fields::families(grammar).is_err()
+        || validate_enum_rules(grammar).is_err()
+}
+
 fn validate_repeat_and_precedence_bounds(grammar: &ast::GrammarDecl) -> Result<()> {
     crate::bounded::validate(grammar)?;
     for rule in &grammar.rules {
@@ -556,14 +566,15 @@ fn validate_repeat_and_precedence_bounds(grammar: &ast::GrammarDecl) -> Result<(
     Ok(())
 }
 
+fn regex_retired(token: &ast::TokenDecl) -> bool {
+    matches!(&token.kind, TokenKind::Regex { .. })
+        || matches!(&token.kind, TokenKind::Simple { parser_class }
+            if parser_class == "RegexTokenParser" || parser_class == "org.unlaxer.dsl.runtime.RegexTokenParser")
+}
+
 fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<GrammarIr> {
-    for token in &grammar.tokens {
-        if matches!(&token.kind, TokenKind::Regex { .. })
-            || matches!(&token.kind, TokenKind::Simple { parser_class }
-                if parser_class == "RegexTokenParser" || parser_class == "org.unlaxer.dsl.runtime.RegexTokenParser")
-        {
-            return Err("E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into());
-        }
+    if grammar.tokens.iter().any(regex_retired) {
+        return Err("E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into());
     }
     if !schema_checked {
         // Java validates source cycles immediately after retired regex tokens,
@@ -586,6 +597,7 @@ fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<Gr
     let mut ir = Lowering {
         grammar,
         nested_rule: false,
+        nested_captured: std::cell::Cell::new(false),
         ids: HashMap::new(),
         tokens: HashMap::new(),
         bodies: Vec::new(),
@@ -613,6 +625,8 @@ fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<Gr
 struct Lowering<'a> {
     grammar: &'a ast::GrammarDecl,
     nested_rule: bool,
+    /// Lowering the inside of a nested capture, where container alternatives keep their boundaries.
+    nested_captured: std::cell::Cell<bool>,
     ids: HashMap<String, usize>,
     tokens: HashMap<String, Expression>,
     bodies: Vec<Expression>,
@@ -1394,6 +1408,8 @@ impl Lowering<'_> {
             }
             if let Some(operator) = self.operators[i] {
                 match operator.associativity {
+                    // nested_captures::validate has already checked the fold of a nested owner.
+                    _ if crate::nested_captures::enabled(&self.grammar.rules[i]) => {}
                     Associativity::Left => self.check_assoc(i, mapping.as_ref())?,
                     Associativity::Right => {
                         self.lower_right_assoc(i, mapping.as_ref())?;
@@ -1776,10 +1792,7 @@ impl Lowering<'_> {
             return Err("empty choice".into());
         }
         let mixed_nested = self.nested_rule
-            && matches!(
-                crate::nested_captures::body_shape(self.grammar, body, 0),
-                Ok(Kind::Value)
-            );
+            && crate::nested_captures::mixed(self.grammar, body, self.nested_captured.get());
         let mut alternatives = Vec::new();
         for sequence in &body.alternatives {
             if sequence.elements.is_empty() {
@@ -1795,7 +1808,9 @@ impl Lowering<'_> {
                         Expression::Capture {
                             name: name.clone(),
                             expression: Box::new(crate::nested_captures::boundary(
-                                self.atomic(&expanded)?,
+                                self.captured(&expanded, true)?,
+                                None,
+                                crate::nested_captures::reads_trivia(self.grammar),
                             )),
                         }
                     } else {
@@ -1819,6 +1834,11 @@ impl Lowering<'_> {
                 value = match kind {
                     Kind::Text => Expression::TextValue(Box::new(value)),
                     Kind::Integer => Expression::ValueBoundary(Box::new(value)),
+                    Kind::Nested { leaf, .. } => crate::nested_captures::boundary(
+                        value,
+                        Some(&leaf),
+                        crate::nested_captures::reads_trivia(self.grammar),
+                    ),
                     _ => value,
                 };
             }
@@ -1829,6 +1849,13 @@ impl Lowering<'_> {
         } else {
             Expression::Choice(alternatives)
         })
+    }
+
+    fn captured(&self, atom: &ast::AtomicElement, inside: bool) -> Result<Expression> {
+        let outer = self.nested_captured.replace(inside);
+        let result = self.atomic(atom);
+        self.nested_captured.set(outer);
+        result
     }
 
     fn atomic(&self, atom: &ast::AtomicElement) -> Result<Expression> {
@@ -1922,7 +1949,7 @@ impl Lowering<'_> {
             },
             ElementKind::Separated { element, separator } => Expression::Separated {
                 child: Box::new(self.atomic(element)?),
-                separator: Box::new(self.atomic(separator)?),
+                separator: Box::new(self.captured(separator, false)?),
             },
             ElementKind::Error(message) => Expression::ErrorExpected(message.clone()),
         })
@@ -3428,7 +3455,7 @@ fn enum_literals(rule: &ast::RuleDecl) -> Result<Vec<String>> {
     }
     Ok(result)
 }
-fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
+pub(crate) fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
     let mut types = HashSet::new();
     types.insert(format!("{}AST", grammar.name));
     for rule in &grammar.rules {
@@ -3437,10 +3464,9 @@ fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
             .iter()
             .any(|a| matches!(a.kind, AnnotationKind::Enum))
         {
-            for annotation in &rule.annotations {
-                if let AnnotationKind::Mapping { class_name, .. } = &annotation.kind {
-                    types.insert(class_name.clone());
-                }
+            // Java publishes a rule's first mapping; a skipped rule has none.
+            if let Some((class_name, _)) = crate::common_fields::mapping(rule) {
+                types.insert(class_name.to_owned());
             }
         }
     }

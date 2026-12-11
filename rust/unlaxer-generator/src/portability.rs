@@ -27,8 +27,28 @@ pub struct Report {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// Generation target of a check. The host running the check does not matter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Rust,
+    Java,
+}
+
+impl Target {
+    pub fn name(self) -> &'static str {
+        match self {
+            Target::Rust => "rust",
+            Target::Java => "java",
+        }
+    }
+}
+
 impl Report {
     pub fn to_json(&self) -> String {
+        self.to_json_for(Target::Rust)
+    }
+
+    pub fn to_json_for(&self, target: Target) -> String {
         let diagnostics = self
             .diagnostics
             .iter()
@@ -54,8 +74,8 @@ impl Report {
             })
             .collect::<Vec<_>>()
             .join(",");
-        format!("{{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":{},\"structure\":{},\"diagnostics\":[{}]}}",
-            self.portable, quote(self.structure), diagnostics)
+        format!("{{\"schemaVersion\":1,\"target\":{},\"portable\":{},\"structure\":{},\"diagnostics\":[{}]}}",
+            quote(target.name()), self.portable, quote(self.structure), diagnostics)
     }
 }
 
@@ -78,6 +98,10 @@ fn quote(value: &str) -> String {
 /// Inventory every unsupported construct in the complete AST. Structural errors
 /// remain fail-first per grammar, and are explicitly blocked by capability errors.
 pub fn check(source: &str) -> Report {
+    check_for(source, Target::Rust)
+}
+
+pub fn check_for(source: &str, target: Target) -> Report {
     let snapshot = match parse_with_source(source) {
         Ok(snapshot) => snapshot,
         Err(error) if error.message.starts_with("E-REGEX-RETIRED:") => {
@@ -117,7 +141,7 @@ pub fn check(source: &str) -> Report {
             }
         }
     };
-    check_ast(snapshot.ast())
+    check_ast_for(snapshot.ast(), target)
 }
 
 /// Positioned parameterized-rule rejections (#701) keep their own code and span.
@@ -143,6 +167,10 @@ fn parameterized_code(message: &str) -> Option<&'static str> {
 }
 
 pub fn check_file(path: &std::path::Path) -> Report {
+    check_file_for(path, Target::Rust)
+}
+
+pub fn check_file_for(path: &std::path::Path, target: Target) -> Report {
     if let Ok(source) = crate::modules::normalize(path)
         .and_then(|path| std::fs::read_to_string(path).map_err(|e| e.to_string()))
     {
@@ -155,11 +183,11 @@ pub fn check_file(path: &std::path::Path) -> Report {
                                 && matches!(&s.value, SettingValue::String(v) if v == "v2")
                         })
                 }) => {}
-            _ => return check(&source),
+            _ => return check_for(&source, target),
         }
     }
     match crate::modules::load_linked(path) {
-        Ok(linked) => check_linked(&linked),
+        Ok(linked) => check_linked_for(&linked, target),
         Err(_) => Report {
             portable: false,
             structure: "blocked",
@@ -174,17 +202,28 @@ pub fn check_file(path: &std::path::Path) -> Report {
 }
 
 pub fn check_ast(file: &UbnfFile) -> Report {
-    report(file, |_| None)
+    check_ast_for(file, Target::Rust)
+}
+
+pub fn check_ast_for(file: &UbnfFile, target: Target) -> Report {
+    report(file, target, |_| None)
 }
 
 /// Like [`check_ast`], locating the diagnostics of imported rules in their own source.
 pub fn check_linked(linked: &crate::modules::LinkedFile) -> Report {
-    report(linked.ast(), |span| {
+    check_linked_for(linked, Target::Rust)
+}
+
+pub fn check_linked_for(linked: &crate::modules::LinkedFile, target: Target) -> Report {
+    report(linked.ast(), target, |span| {
         linked.imported_source(span).map(str::to_owned)
     })
 }
 
-fn report(file: &UbnfFile, source: impl Fn(Span) -> Option<String>) -> Report {
+fn report(file: &UbnfFile, target: Target, source: impl Fn(Span) -> Option<String>) -> Report {
+    if target == Target::Java {
+        return check_java(file, source);
+    }
     let mut inventory = Inventory {
         diagnostics: Vec::new(),
     };
@@ -232,38 +271,87 @@ fn report(file: &UbnfFile, source: impl Fn(Span) -> Option<String>) -> Report {
     } else {
         "blocked"
     };
-    for diagnostic in &mut inventory.diagnostics {
-        diagnostic.source = diagnostic.span.and_then(&source);
-        // A report names positions by source and code points alone.
-        if diagnostic.source.is_some() {
-            if let Some(span) = &mut diagnostic.span {
-                (span.byte_start, span.byte_end) = (usize::MAX, usize::MAX);
+    inventory.report(structure, source)
+}
+
+/// #1068: the Java generators' verdict. See `java_target` for the checks themselves.
+fn check_java(file: &UbnfFile, source: impl Fn(Span) -> Option<String>) -> Report {
+    let mut inventory = Inventory {
+        diagnostics: Vec::new(),
+    };
+    if file.grammars.is_empty() {
+        inventory.add("P-GRAMMAR-COUNT", "expected one grammar", file.span);
+    }
+    for grammar in &file.grammars {
+        if !crate::grammar_files::valid_name(grammar) {
+            inventory.add("P-GRAMMAR-NAME", &grammar.name, grammar.span);
+        }
+    }
+    // Java destinations collide by package and case-insensitive class name, unlike Rust modules.
+    let mut owners = std::collections::HashSet::new();
+    for grammar in &file.grammars {
+        let package = grammar
+            .settings
+            .iter()
+            .find(|setting| setting.key == "package")
+            .map_or("generated", |setting| match &setting.value {
+                SettingValue::String(value) => value.as_str(),
+                _ => "",
+            });
+        if !owners.insert(format!("{package}/{}", grammar.name.to_ascii_lowercase())) {
+            inventory.add(
+                "P-OUTPUT-COLLISION",
+                format!("{package}.{}", grammar.name),
+                grammar.span,
+            );
+        }
+    }
+    if !inventory.diagnostics.is_empty() {
+        return inventory.report("blocked", source);
+    }
+    for grammar in &file.grammars {
+        match crate::java_target::validator(grammar) {
+            Ok(errors) => {
+                for (code, name) in errors {
+                    let rule = name
+                        .as_ref()
+                        .and_then(|name| grammar.rules.iter().find(|rule| rule.name == *name));
+                    let (subject, span) = rule.map_or((&grammar.name, grammar.span), |rule| {
+                        (&rule.name, rule.span)
+                    });
+                    inventory.add(interned(&code), subject, span);
+                }
+            }
+            Err(_) => inventory.add("P-STRUCTURE", "Java structural constraints", grammar.span),
+        }
+    }
+    // Emission starts only when every grammar is valid, like the Java CLI.
+    if inventory.diagnostics.is_empty() {
+        for grammar in &file.grammars {
+            if crate::java_target::emission(grammar).is_err() {
+                inventory.add("P-STRUCTURE", "Java structural constraints", grammar.span);
             }
         }
     }
-    // Root positions first, then each imported source, then unlocated diagnostics.
-    inventory.diagnostics.sort_by(|a, b| {
-        fn key(d: &Diagnostic) -> (bool, Option<&str>, usize, usize) {
-            d.span.map_or((true, None, 0, 0), |s| {
-                (
-                    false,
-                    d.source.as_deref(),
-                    s.codepoint_start,
-                    s.codepoint_end,
-                )
-            })
-        }
-        key(a)
-            .cmp(&key(b))
-            .then_with(|| a.code.cmp(b.code))
-            .then_with(|| a.subject.cmp(&b.subject))
-    });
-    inventory.diagnostics.dedup();
-    Report {
-        portable: inventory.diagnostics.is_empty(),
-        structure,
-        diagnostics: inventory.diagnostics,
+    let structure = if inventory.diagnostics.is_empty() {
+        "passed"
+    } else {
+        "failed"
+    };
+    inventory.report(structure, source)
+}
+
+/// Validator codes are a small fixed vocabulary; keep the public field's static type.
+fn interned(code: &str) -> &'static str {
+    use std::sync::{Mutex, OnceLock};
+    static CODES: OnceLock<Mutex<std::collections::BTreeSet<&'static str>>> = OnceLock::new();
+    let mut codes = CODES.get_or_init(Mutex::default).lock().unwrap();
+    if let Some(known) = codes.get(code) {
+        return known;
     }
+    let owned: &'static str = Box::leak(code.to_owned().into_boxed_str());
+    codes.insert(owned);
+    owned
 }
 
 struct Inventory {
@@ -271,6 +359,44 @@ struct Inventory {
 }
 
 impl Inventory {
+    fn report(
+        mut self,
+        structure: &'static str,
+        source: impl Fn(Span) -> Option<String>,
+    ) -> Report {
+        for diagnostic in &mut self.diagnostics {
+            diagnostic.source = diagnostic.span.and_then(&source);
+            // A report names positions by source and code points alone.
+            if diagnostic.source.is_some() {
+                if let Some(span) = &mut diagnostic.span {
+                    (span.byte_start, span.byte_end) = (usize::MAX, usize::MAX);
+                }
+            }
+        }
+        // Root positions first, then each imported source, then unlocated diagnostics.
+        self.diagnostics.sort_by(|a, b| {
+            fn key(d: &Diagnostic) -> (bool, Option<&str>, usize, usize) {
+                d.span.map_or((true, None, 0, 0), |s| {
+                    (
+                        false,
+                        d.source.as_deref(),
+                        s.codepoint_start,
+                        s.codepoint_end,
+                    )
+                })
+            }
+            key(a)
+                .cmp(&key(b))
+                .then_with(|| a.code.cmp(b.code))
+                .then_with(|| a.subject.cmp(&b.subject))
+        });
+        self.diagnostics.dedup();
+        Report {
+            portable: self.diagnostics.is_empty(),
+            structure,
+            diagnostics: self.diagnostics,
+        }
+    }
     fn add(&mut self, code: &'static str, subject: impl Into<String>, span: Span) {
         self.diagnostics.push(Diagnostic {
             code,

@@ -1,5 +1,8 @@
 //! Bounded validation and per-call work accounting for generated CST mappers.
 //! These limits cover graph traversal and requested text, not the input or returned AST allocation.
+#[path = "mapping_recovered.rs"]
+pub mod recovered;
+
 use crate::{Span, Tree};
 use std::cell::Cell;
 use std::ops::Deref;

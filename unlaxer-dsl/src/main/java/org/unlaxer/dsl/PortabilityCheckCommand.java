@@ -16,7 +16,7 @@ final class PortabilityCheckCommand {
 
     static int run(String[] args, PrintStream out, PrintStream err) {
         if (args.length == 2 && "--help".equals(args[1])) {
-            out.println("Usage: check --target rust --grammar <file.ubnf> [--format json]");
+            out.println("Usage: check --target <java|rust> --grammar <file.ubnf> [--format json]");
             return CodegenMain.EXIT_OK;
         }
         Map<String, String> options = new HashMap<>();
@@ -31,17 +31,18 @@ final class PortabilityCheckCommand {
                 if (value.isEmpty()) throw new IllegalArgumentException("empty value for " + option);
                 if (options.putIfAbsent(option, value) != null) throw new IllegalArgumentException("duplicate " + option);
             }
-            if (!"rust".equals(options.get("--target")) || !options.containsKey("--grammar")
+            if (!Set.of("java", "rust").contains(options.getOrDefault("--target", "")) || !options.containsKey("--grammar")
                 || !"json".equals(options.getOrDefault("--format", "json"))) {
-                throw new IllegalArgumentException("required: --target rust --grammar <file.ubnf> [--format json]");
+                throw new IllegalArgumentException("required: --target <java|rust> --grammar <file.ubnf> [--format json]");
             }
         } catch (IllegalArgumentException error) {
             err.println(error.getMessage());
             return CodegenMain.EXIT_CLI_ERROR;
         }
         try {
-            PortabilityCheck.Result result = PortabilityCheck.checkFile(Path.of(options.get("--grammar")));
-            out.println(toJson(result));
+            PortabilityCheck.Result result = PortabilityCheck.checkFile(Path.of(options.get("--grammar")),
+                options.get("--target").equals("java") ? PortabilityCheck.Target.JAVA : PortabilityCheck.Target.RUST);
+            out.println(toJson(options.get("--target"), result));
             return result.portable() ? CodegenMain.EXIT_OK : CodegenMain.EXIT_VALIDATION_ERROR;
         } catch (IOException | InvalidPathException error) {
             err.println("I/O error: " + error.getMessage());
@@ -49,8 +50,8 @@ final class PortabilityCheckCommand {
         }
     }
 
-    private static String toJson(PortabilityCheck.Result result) {
-        StringBuilder json = new StringBuilder("{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":")
+    private static String toJson(String target, PortabilityCheck.Result result) {
+        StringBuilder json = new StringBuilder("{\"schemaVersion\":1,\"target\":").append(quote(target)).append(",\"portable\":")
             .append(result.portable()).append(",\"structure\":\"").append(result.structure())
             .append("\",\"diagnostics\":[");
         for (int i = 0; i < result.diagnostics().size(); i++) {

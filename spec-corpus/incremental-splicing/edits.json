@@ -1,0 +1,2551 @@
+[
+ {
+  "id": "statements",
+  "grammar": "Script",
+  "steps": [
+   {
+    "id": "no-document",
+    "op": "edit",
+    "edits": [
+     [
+      0,
+      0,
+      "a;"
+     ]
+    ],
+    "expected": {
+     "text": "",
+     "rejected": true
+    }
+   },
+   {
+    "id": "initial",
+    "op": "parse",
+    "text": "a;\r\nbb = '😀';\r\n{ c; d = 'x'; }\r\n/* note */ e;\n{ f; // tail\n}\ng = 'y';\nh;\n",
+    "expected": {
+     "text": "a;\r\nbb = '😀';\r\n{ c; d = 'x'; }\r\n/* note */ e;\n{ f; // tail\n}\ng = 'y';\nh;\n",
+     "mode": "initial",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       73
+      ]
+     ],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       73
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          4,
+          15
+         ],
+         "fields": {
+          "name": "bb",
+          "value": "😀"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          15,
+          43
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             17,
+             20
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             20,
+             29
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          43,
+          46
+         ],
+         "fields": {
+          "name": "e"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          46,
+          61
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             48,
+             59
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          61,
+          70
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          70,
+          73
+         ],
+         "fields": {
+          "name": "h"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "replace-non-bmp",
+    "op": "edit",
+    "edits": [
+     [
+      10,
+      11,
+      "👨‍👩‍👧 x"
+     ]
+    ],
+    "expected": {
+     "text": "a;\r\nbb = '👨‍👩‍👧 x';\r\n{ c; d = 'x'; }\r\n/* note */ e;\n{ f; // tail\n}\ng = 'y';\nh;\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       21,
+       49
+      ],
+      [
+       49,
+       52
+      ],
+      [
+       52,
+       67
+      ],
+      [
+       67,
+       76
+      ],
+      [
+       76,
+       79
+      ]
+     ],
+     "reparsed": [
+      [
+       0,
+       21
+      ]
+     ],
+     "invalidated": 2,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       79
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          4,
+          21
+         ],
+         "fields": {
+          "name": "bb",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          21,
+          49
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             23,
+             26
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             26,
+             35
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          49,
+          52
+         ],
+         "fields": {
+          "name": "e"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          52,
+          67
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             54,
+             65
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          67,
+          76
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          76,
+          79
+         ],
+         "fields": {
+          "name": "h"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "insert-at-start",
+    "op": "edit",
+    "edits": [
+     [
+      0,
+      0,
+      "x;\r\n"
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nbb = '👨‍👩‍👧 x';\r\n{ c; d = 'x'; }\r\n/* note */ e;\n{ f; // tail\n}\ng = 'y';\nh;\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       4,
+       8
+      ],
+      [
+       8,
+       25
+      ],
+      [
+       25,
+       53
+      ],
+      [
+       53,
+       56
+      ],
+      [
+       56,
+       71
+      ],
+      [
+       71,
+       80
+      ],
+      [
+       80,
+       83
+      ]
+     ],
+     "reparsed": [
+      [
+       0,
+       4
+      ]
+     ],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       83
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          25
+         ],
+         "fields": {
+          "name": "bb",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          25,
+          53
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             27,
+             30
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             30,
+             39
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          53,
+          56
+         ],
+         "fields": {
+          "name": "e"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          56,
+          71
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             58,
+             69
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          71,
+          80
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          80,
+          83
+         ],
+         "fields": {
+          "name": "h"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "delete-at-end",
+    "op": "edit",
+    "edits": [
+     [
+      80,
+      83,
+      ""
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nbb = '👨‍👩‍👧 x';\r\n{ c; d = 'x'; }\r\n/* note */ e;\n{ f; // tail\n}\ng = 'y';\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       4
+      ],
+      [
+       4,
+       8
+      ],
+      [
+       8,
+       25
+      ],
+      [
+       25,
+       53
+      ],
+      [
+       53,
+       56
+      ],
+      [
+       56,
+       71
+      ]
+     ],
+     "reparsed": [
+      [
+       71,
+       80
+      ]
+     ],
+     "invalidated": 2,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       80
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          25
+         ],
+         "fields": {
+          "name": "bb",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          25,
+          53
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             27,
+             30
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             30,
+             39
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          53,
+          56
+         ],
+         "fields": {
+          "name": "e"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          56,
+          71
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             58,
+             69
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          71,
+          80
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "crlf-to-lf",
+    "op": "edit",
+    "edits": [
+     [
+      23,
+      26,
+      "\n{"
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nbb = '👨‍👩‍👧 x';\n{ c; d = 'x'; }\r\n/* note */ e;\n{ f; // tail\n}\ng = 'y';\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       4
+      ],
+      [
+       4,
+       8
+      ],
+      [
+       26,
+       29
+      ],
+      [
+       29,
+       38
+      ],
+      [
+       52,
+       55
+      ],
+      [
+       55,
+       70
+      ],
+      [
+       70,
+       79
+      ]
+     ],
+     "reparsed": [
+      [
+       8,
+       26
+      ],
+      [
+       38,
+       52
+      ]
+     ],
+     "invalidated": 2,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       79
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          24
+         ],
+         "fields": {
+          "name": "bb",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          24,
+          52
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             26,
+             29
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             29,
+             38
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          52,
+          55
+         ],
+         "fields": {
+          "name": "e"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          55,
+          70
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             57,
+             68
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          70,
+          79
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "several-edits",
+    "op": "edit",
+    "edits": [
+     [
+      52,
+      54,
+      "ee = '/*';"
+     ],
+     [
+      8,
+      10,
+      "b"
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // tail\n}\ng = 'y';\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       25,
+       28
+      ],
+      [
+       28,
+       37
+      ],
+      [
+       62,
+       77
+      ],
+      [
+       77,
+       86
+      ]
+     ],
+     "reparsed": [
+      [
+       0,
+       25
+      ],
+      [
+       37,
+       62
+      ]
+     ],
+     "invalidated": 5,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       86
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          23
+         ],
+         "fields": {
+          "name": "b",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          23,
+          51
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             25,
+             28
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             28,
+             37
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          51,
+          62
+         ],
+         "fields": {
+          "name": "ee",
+          "value": "/*"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          62,
+          77
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             64,
+             75
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          77,
+          86
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "nested",
+    "op": "edit",
+    "edits": [
+     [
+      25,
+      27,
+      "c; cc;"
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // tail\n}\ng = 'y';\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       4
+      ],
+      [
+       4,
+       8
+      ],
+      [
+       32,
+       41
+      ],
+      [
+       55,
+       66
+      ],
+      [
+       66,
+       81
+      ],
+      [
+       81,
+       90
+      ]
+     ],
+     "reparsed": [
+      [
+       8,
+       32
+      ],
+      [
+       41,
+       55
+      ]
+     ],
+     "invalidated": 3,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       90
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          23
+         ],
+         "fields": {
+          "name": "b",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          23,
+          55
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             25,
+             28
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             28,
+             32
+            ],
+            "fields": {
+             "name": "cc"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             32,
+             41
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          55,
+          66
+         ],
+         "fields": {
+          "name": "ee",
+          "value": "/*"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          66,
+          81
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             68,
+             79
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          81,
+          90
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "no-edit",
+    "op": "edit",
+    "edits": [],
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // tail\n}\ng = 'y';\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       4
+      ],
+      [
+       4,
+       8
+      ],
+      [
+       8,
+       23
+      ],
+      [
+       23,
+       55
+      ],
+      [
+       55,
+       66
+      ],
+      [
+       66,
+       81
+      ],
+      [
+       81,
+       90
+      ]
+     ],
+     "reparsed": [],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       90
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          23
+         ],
+         "fields": {
+          "name": "b",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          23,
+          55
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             25,
+             28
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             28,
+             32
+            ],
+            "fields": {
+             "name": "cc"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             32,
+             41
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          55,
+          66
+         ],
+         "fields": {
+          "name": "ee",
+          "value": "/*"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          66,
+          81
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             68,
+             79
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          81,
+          90
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "outside",
+    "op": "edit",
+    "edits": [
+     [
+      0,
+      1000,
+      ""
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // tail\n}\ng = 'y';\n",
+     "rejected": true
+    }
+   },
+   {
+    "id": "overlapping",
+    "op": "edit",
+    "edits": [
+     [
+      0,
+      3,
+      ""
+     ],
+     [
+      2,
+      4,
+      ""
+     ]
+    ],
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // tail\n}\ng = 'y';\n",
+     "rejected": true
+    }
+   },
+   {
+    "id": "whole-text",
+    "op": "parse",
+    "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // end\n}\ng = 'y';\n",
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // end\n}\ng = 'y';\n",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       4
+      ],
+      [
+       4,
+       8
+      ],
+      [
+       8,
+       23
+      ],
+      [
+       23,
+       55
+      ],
+      [
+       55,
+       66
+      ],
+      [
+       80,
+       89
+      ]
+     ],
+     "reparsed": [
+      [
+       66,
+       80
+      ]
+     ],
+     "invalidated": 2,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       89
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          23
+         ],
+         "fields": {
+          "name": "b",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          23,
+          55
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             25,
+             28
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             28,
+             32
+            ],
+            "fields": {
+             "name": "cc"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             32,
+             41
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          55,
+          66
+         ],
+         "fields": {
+          "name": "ee",
+          "value": "/*"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          66,
+          80
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             68,
+             78
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          80,
+          89
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "state-changed",
+    "op": "invalidate",
+    "expected": {
+     "text": "x;\r\na;\r\nb = '👨‍👩‍👧 x';\n{ c; cc; d = 'x'; }\r\n/* note */ ee = '/*';\n{ f; // end\n}\ng = 'y';\n",
+     "mode": "initial",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       89
+      ]
+     ],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       89
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          4
+         ],
+         "fields": {
+          "name": "x"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          8
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          8,
+          23
+         ],
+         "fields": {
+          "name": "b",
+          "value": "👨‍👩‍👧 x"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          23,
+          55
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             25,
+             28
+            ],
+            "fields": {
+             "name": "c"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             28,
+             32
+            ],
+            "fields": {
+             "name": "cc"
+            }
+           },
+           {
+            "type": "Assign",
+            "span": [
+             32,
+             41
+            ],
+            "fields": {
+             "name": "d",
+             "value": "x"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          55,
+          66
+         ],
+         "fields": {
+          "name": "ee",
+          "value": "/*"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          66,
+          80
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             68,
+             78
+            ],
+            "fields": {
+             "name": "f"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          80,
+          89
+         ],
+         "fields": {
+          "name": "g",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "delete-everything",
+    "op": "edit",
+    "edits": [
+     [
+      0,
+      89,
+      ""
+     ]
+    ],
+    "expected": {
+     "text": "",
+     "mode": "incremental",
+     "reused": [],
+     "reparsed": [],
+     "invalidated": 11,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       0
+      ],
+      "fields": {
+       "statements": []
+      }
+     },
+     "diagnostic": null
+    }
+   }
+  ]
+ },
+ {
+  "id": "dependencies",
+  "grammar": "Script",
+  "steps": [
+   {
+    "id": "initial",
+    "op": "parse",
+    "text": "a;{bbbb;cccc;ddddddddd;eeeeeeeee;ffffffff;",
+    "expected": {
+     "text": "a;{bbbb;cccc;ddddddddd;eeeeeeeee;ffffffff;",
+     "mode": "initial",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       42
+      ]
+     ],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       42
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          2
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Open",
+         "span": [
+          2,
+          3
+         ],
+         "fields": {
+          "mark": "{"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          3,
+          8
+         ],
+         "fields": {
+          "name": "bbbb"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          8,
+          13
+         ],
+         "fields": {
+          "name": "cccc"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          13,
+          23
+         ],
+         "fields": {
+          "name": "ddddddddd"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          23,
+          33
+         ],
+         "fields": {
+          "name": "eeeeeeeee"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          33,
+          42
+         ],
+         "fields": {
+          "name": "ffffffff"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "close-block",
+    "op": "edit",
+    "edits": [
+     [
+      42,
+      42,
+      "}"
+     ]
+    ],
+    "expected": {
+     "text": "a;{bbbb;cccc;ddddddddd;eeeeeeeee;ffffffff;}",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       2
+      ],
+      [
+       3,
+       8
+      ],
+      [
+       8,
+       13
+      ],
+      [
+       13,
+       23
+      ],
+      [
+       23,
+       33
+      ]
+     ],
+     "reparsed": [
+      [
+       2,
+       3
+      ],
+      [
+       33,
+       43
+      ]
+     ],
+     "invalidated": 2,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       43
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          2
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Block",
+         "span": [
+          2,
+          43
+         ],
+         "fields": {
+          "body": [
+           {
+            "type": "Call",
+            "span": [
+             3,
+             8
+            ],
+            "fields": {
+             "name": "bbbb"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             8,
+             13
+            ],
+            "fields": {
+             "name": "cccc"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             13,
+             23
+            ],
+            "fields": {
+             "name": "ddddddddd"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             23,
+             33
+            ],
+            "fields": {
+             "name": "eeeeeeeee"
+            }
+           },
+           {
+            "type": "Call",
+            "span": [
+             33,
+             42
+            ],
+            "fields": {
+             "name": "ffffffff"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "reopen-block",
+    "op": "edit",
+    "edits": [
+     [
+      42,
+      43,
+      ""
+     ]
+    ],
+    "expected": {
+     "text": "a;{bbbb;cccc;ddddddddd;eeeeeeeee;ffffffff;",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       2
+      ],
+      [
+       3,
+       8
+      ],
+      [
+       8,
+       13
+      ],
+      [
+       13,
+       23
+      ],
+      [
+       23,
+       33
+      ]
+     ],
+     "reparsed": [
+      [
+       2,
+       3
+      ],
+      [
+       33,
+       42
+      ]
+     ],
+     "invalidated": 2,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       42
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          2
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Open",
+         "span": [
+          2,
+          3
+         ],
+         "fields": {
+          "mark": "{"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          3,
+          8
+         ],
+         "fields": {
+          "name": "bbbb"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          8,
+          13
+         ],
+         "fields": {
+          "name": "cccc"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          13,
+          23
+         ],
+         "fields": {
+          "name": "ddddddddd"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          23,
+          33
+         ],
+         "fields": {
+          "name": "eeeeeeeee"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          33,
+          42
+         ],
+         "fields": {
+          "name": "ffffffff"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "open-comment",
+    "op": "edit",
+    "edits": [
+     [
+      33,
+      33,
+      "/*"
+     ]
+    ],
+    "expected": {
+     "text": "a;{bbbb;cccc;ddddddddd;eeeeeeeee;/*ffffffff;",
+     "mode": "failure",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       44
+      ]
+     ],
+     "invalidated": 2,
+     "ast": null,
+     "diagnostic": 33
+    }
+   },
+   {
+    "id": "edit-while-failing",
+    "op": "edit",
+    "edits": [
+     [
+      0,
+      2,
+      "aa;"
+     ]
+    ],
+    "expected": {
+     "text": "aa;{bbbb;cccc;ddddddddd;eeeeeeeee;/*ffffffff;",
+     "mode": "failure",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       45
+      ]
+     ],
+     "invalidated": 1,
+     "ast": null,
+     "diagnostic": 34
+    }
+   },
+   {
+    "id": "close-comment",
+    "op": "edit",
+    "edits": [
+     [
+      38,
+      38,
+      "*/"
+     ]
+    ],
+    "expected": {
+     "text": "aa;{bbbb;cccc;ddddddddd;eeeeeeeee;/*ff*/ffffff;",
+     "mode": "incremental",
+     "reused": [
+      [
+       0,
+       3
+      ],
+      [
+       4,
+       9
+      ],
+      [
+       9,
+       14
+      ],
+      [
+       14,
+       24
+      ]
+     ],
+     "reparsed": [
+      [
+       3,
+       4
+      ],
+      [
+       24,
+       47
+      ]
+     ],
+     "invalidated": 3,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       47
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          3
+         ],
+         "fields": {
+          "name": "aa"
+         }
+        },
+        {
+         "type": "Open",
+         "span": [
+          3,
+          4
+         ],
+         "fields": {
+          "mark": "{"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          9
+         ],
+         "fields": {
+          "name": "bbbb"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          9,
+          14
+         ],
+         "fields": {
+          "name": "cccc"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          14,
+          24
+         ],
+         "fields": {
+          "name": "ddddddddd"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          24,
+          40
+         ],
+         "fields": {
+          "name": "eeeeeeeee"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          40,
+          47
+         ],
+         "fields": {
+          "name": "ffffff"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "remove-separator",
+    "op": "edit",
+    "edits": [
+     [
+      9,
+      14,
+      "cccc="
+     ]
+    ],
+    "expected": {
+     "text": "aa;{bbbb;cccc=ddddddddd;eeeeeeeee;/*ff*/ffffff;",
+     "mode": "failure",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       47
+      ]
+     ],
+     "invalidated": 4,
+     "ast": null,
+     "diagnostic": 9
+    }
+   },
+   {
+    "id": "restore-separator",
+    "op": "edit",
+    "edits": [
+     [
+      9,
+      14,
+      "cccc;"
+     ]
+    ],
+    "expected": {
+     "text": "aa;{bbbb;cccc;ddddddddd;eeeeeeeee;/*ff*/ffffff;",
+     "mode": "incremental",
+     "reused": [
+      [
+       14,
+       24
+      ],
+      [
+       24,
+       40
+      ],
+      [
+       40,
+       47
+      ]
+     ],
+     "reparsed": [
+      [
+       0,
+       14
+      ]
+     ],
+     "invalidated": 3,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       47
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          3
+         ],
+         "fields": {
+          "name": "aa"
+         }
+        },
+        {
+         "type": "Open",
+         "span": [
+          3,
+          4
+         ],
+         "fields": {
+          "mark": "{"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          4,
+          9
+         ],
+         "fields": {
+          "name": "bbbb"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          9,
+          14
+         ],
+         "fields": {
+          "name": "cccc"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          14,
+          24
+         ],
+         "fields": {
+          "name": "ddddddddd"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          24,
+          40
+         ],
+         "fields": {
+          "name": "eeeeeeeee"
+         }
+        },
+        {
+         "type": "Call",
+         "span": [
+          40,
+          47
+         ],
+         "fields": {
+          "name": "ffffff"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   }
+  ]
+ },
+ {
+  "id": "unbounded",
+  "grammar": "Longest",
+  "steps": [
+   {
+    "id": "initial",
+    "op": "parse",
+    "text": "a; b = 'x';",
+    "expected": {
+     "text": "a; b = 'x';",
+     "mode": "unknown-dependency",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       11
+      ]
+     ],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       11
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          3
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          3,
+          11
+         ],
+         "fields": {
+          "name": "b",
+          "value": "x"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "edit",
+    "op": "edit",
+    "edits": [
+     [
+      8,
+      9,
+      "y"
+     ]
+    ],
+    "expected": {
+     "text": "a; b = 'y';",
+     "mode": "unknown-dependency",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       11
+      ]
+     ],
+     "invalidated": 0,
+     "ast": {
+      "type": "Script",
+      "span": [
+       0,
+       11
+      ],
+      "fields": {
+       "statements": [
+        {
+         "type": "Call",
+         "span": [
+          0,
+          3
+         ],
+         "fields": {
+          "name": "a"
+         }
+        },
+        {
+         "type": "Assign",
+         "span": [
+          3,
+          11
+         ],
+         "fields": {
+          "name": "b",
+          "value": "y"
+         }
+        }
+       ]
+      }
+     },
+     "diagnostic": null
+    }
+   },
+   {
+    "id": "failure",
+    "op": "edit",
+    "edits": [
+     [
+      5,
+      7,
+      ""
+     ]
+    ],
+    "expected": {
+     "text": "a; b 'y';",
+     "mode": "unknown-dependency",
+     "reused": [],
+     "reparsed": [
+      [
+       0,
+       9
+      ]
+     ],
+     "invalidated": 0,
+     "ast": null,
+     "diagnostic": 3
+    }
+   }
+  ]
+ }
+]

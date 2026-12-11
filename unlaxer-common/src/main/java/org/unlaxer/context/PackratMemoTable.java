@@ -86,6 +86,11 @@ public final class PackratMemoTable {
       this.raised = raised;
     }
 
+    /** A retained subtree of an incremental parse, already rebased for its only replay (#1062). */
+    Entry(TokenList tokens, int end, Parser chosenChild, Map<ChoiceInterface, Parser> choices) {
+      this(null, tokens, end, end, chosenChild, choices, null, 0, RETURNED_COMMITTED, Parsed.Status.succeeded, "");
+    }
+
     private Entry(ParseContext.FailureDiagnostic diagnostic, TokenList tokens,
         int endConsumed, int endMatched, Parser chosenChild, Map<ChoiceInterface, Parser> choices, Token.MemoSnapshot snapshot, long payloadCharge,
         byte returnedShape, Parsed.Status returnedStatus, String returnedMessage) {
@@ -116,6 +121,8 @@ public final class PackratMemoTable {
    */
   public static Entry lookup(
       ParseContext parseContext, Parser parser, TokenKind tokenKind, boolean invertMatch) {
+    IncrementalParseContext incremental = parseContext.incremental();
+    if (incremental != null) return incremental.enter(parser, tokenKind, invertMatch);
     if (false == parseContext.isMemoizationSessionSafe()) {
       return null;
     }
@@ -168,7 +175,7 @@ public final class PackratMemoTable {
     else context.begin(parser);
     Token.MemoSnapshot.Replay copies = entry.returnedShape == RETURNED_COMMITTED ? null
         : java.util.Objects.requireNonNull(entry.snapshot.replay(), "immutable memo snapshot");
-    context.getCurrent().getTokens().addAll(copies == null
+    context.getCurrent().getTokens().addAll(entry.snapshot == null ? entry.tokens : copies == null
         ? java.util.Objects.requireNonNull(entry.snapshot.copy(), "immutable memo snapshot")
         : copies.roots());
     int consumeDelta = entry.endConsumed - context.getConsumedPosition().value();
@@ -210,6 +217,8 @@ public final class PackratMemoTable {
   public static Parsed commitSuccess(ParseContext context, Parser parser, TokenKind tokenKind,
       boolean invertMatch, PositionKey startKey, ParseContext.FailureDiagnostic diagnostic,
       Parser chosenChild, Parsed originalParsed) {
+    IncrementalParseContext incremental = context.incremental();
+    if (incremental != null) incremental.leave(parser, chosenChild, originalParsed);
     Token.MemoSnapshot plan = null;
     Map<ChoiceInterface, Parser> choices = Map.of();
     long payloadCharge = 0;
@@ -296,6 +305,8 @@ public final class PackratMemoTable {
   public static void memoizeFailure(
       ParseContext parseContext, Parser parser, TokenKind tokenKind, boolean invertMatch,
       ParseContext.FailureDiagnostic diagnostic) {
+    IncrementalParseContext incremental = parseContext.incremental();
+    if (incremental != null) incremental.abandon(parser);
     if (diagnostic == null) return;
     parseContext.discardMemoDiagnosticFrame(diagnostic);
     if (false == parseContext.isMemoizationSessionSafe() || false == isExactSafeClass(parser)) return;

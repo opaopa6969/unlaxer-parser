@@ -1,12 +1,13 @@
 # Nested mixed scalar oracle (#653)
 
-`cases.json` は 20 文法・54 入力。期待値は生成 mapper の JSON をコピーせず、原文を CP で数えて記述した。`expected.value` の tuple は次の独立表現を使う。
+`cases.json` は 27 文法・87 入力（うち 7 文法・33 入力は #693 の container の選択肢）。期待値は生成 mapper の JSON をコピーせず、原文を CP で数えて記述した。`expected.value` の tuple は次の独立表現を使う。
 
 - `["list", children]` / `["some", child]` / `["none"]`: container 境界。
 - `["text", source, startCP, endCP]`: trim しない原文。
 - `["integer", i32, startCP, endCP]`: 数値 variant。
 - `["enum", enumName, literal, startCP, endCP]`: enum の型・値。
 - `["node", "Leaf", text, startCP, endCP]`: 元 mapped AST。
+- `["vsome", child, startCP, endCP]` / `["vnone", startCP, endCP]` / `["vlist", children, startCP, endCP]`: `NestedValue` の Optional / List variant（#693）。
 
 EOF は成功する zero length parser として使用する。空文字の WordParser は成功する EOF の代用にならない。`list-optional` の最後の `None` は nullable Repeat が成功した zero progress iteration を 1 回保持する既存契約を表す。
 
@@ -14,9 +15,9 @@ EOF は成功する zero length parser として使用する。空文字の Word
 
 各 successful case は通常 mapper・manual evaluator・DAP の独立期待値に加えて preferred default candidate と同値であること、source snapshot の保持、公開 CST に cycle を追加した場合の拒否を検証する。失敗時は別の正常入力が再び処理できることを確認する。
 
-同じ grammar を Java host で Java / Rust に、native host で Rust に生成する。Rust は基本 5 ファイルと DAP を byte 比較したうえで、双方の出力を別々に compile / run する。各入力を memoization 2 × diagnostics 3 の 6 mode で実行し、合計 972 観測を比較する。生成 schema / impact の variant payload 型も両 host で確認する。
+同じ grammar を Java host で Java / Rust に、native host で Rust に生成する。Rust は基本 5 ファイルと DAP を byte 比較したうえで、双方の出力を別々に compile / run する。各入力を memoization 2 × diagnostics 3 の 6 mode で実行し、全件を比較する。生成 schema / impact の variant payload 型も両 host で確認する。
 
-`invalid.json` は choice 内 container、多要素 mixed group、reserved generated type、深さ上限、shared mapping の異なる形を拒否する source rule の独立 CP 範囲を記録する。`grammar-and-helper-namespace` は `NestedValue` という文法名・helper 名を許可し、生成型名の予約を過剰に拡張しないことを確認する。
+`invalid.json` は CATCH・多要素 group・helper 経由の choice 内 container、多要素 mixed group、reserved generated type、深さ上限、shared mapping の異なる形を拒否する source rule の独立 CP 範囲を記録する。`grammar-and-helper-namespace` は `NestedValue` という文法名・helper 名を許可し、生成型名の予約を過剰に拡張しないことを確認する。
 
 修正前の direct mixed choice は Java/native のいずれも `E-NESTED-SHAPE: ... heterogeneous/container/mapped choice requires the remaining #583 implementation` として拒否された。旧 mapped-choice / enum-choice rejection 2 件は、本 corpus の `same-node-choice` / `same-enum-choice` positive consumer へ移した。旧 flat の `MixedEnumConformanceTest` と既存 typed / mapped / shared / preferred corpus は別に回帰検証する。
 

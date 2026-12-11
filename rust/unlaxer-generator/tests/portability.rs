@@ -370,7 +370,7 @@ fn cli_is_read_only_without_java_and_has_stable_exit_codes() {
     }
     for args in [
         vec!["check"],
-        vec!["check", "--target", "java", "--grammar", "good.ubnf"],
+        vec!["check", "--target", "cobol", "--grammar", "good.ubnf"],
         vec!["check", "--target", "rust", "--grammar", ""],
         vec![
             "check",

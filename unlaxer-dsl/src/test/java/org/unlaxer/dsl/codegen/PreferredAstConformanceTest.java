@@ -532,14 +532,17 @@ public class PreferredAstConformanceTest {
         return new GsonBuilder().disableHtmlEscaping().create().toJson(value);
     }
 
-    private URLClassLoader compile(GrammarDecl grammar, String methods) throws Exception {
+    protected List<CodeGenerator> generators() {
+        return List.of(
+                new ParserGenerator(),
+                new ASTGenerator(),
+                new MapperGenerator(),
+                new EvaluatorGenerator(21));
+    }
+
+    protected URLClassLoader compile(GrammarDecl grammar, String methods) throws Exception {
         var units = new ArrayList<JavaFileObject>();
-        for (CodeGenerator generator :
-                List.of(
-                        new ParserGenerator(),
-                        new ASTGenerator(),
-                        new MapperGenerator(),
-                        new EvaluatorGenerator(21))) {
+        for (CodeGenerator generator : generators()) {
             var source = generator.generate(grammar);
             units.add(unit(source.packageName() + "." + source.className(), source.source()));
         }

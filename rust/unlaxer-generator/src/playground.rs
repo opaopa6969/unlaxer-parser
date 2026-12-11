@@ -197,6 +197,7 @@ fn generate_resolved(
     runtime!("pipeline.rs");
     runtime!("lexing.rs");
     runtime!("mapping.rs");
+    runtime!("mapping_recovered.rs");
     runtime!("first.rs");
     runtime!("lexical.rs");
     runtime!("unicode_xid.rs");
@@ -210,6 +211,8 @@ fn generate_resolved(
     runtime!("diagnostic_format.rs");
     runtime!("recipes.rs");
     runtime!("selection.rs");
+    runtime!("matched_tokens.rs");
+    runtime!("cst.rs");
     let wrapper = include_str!("../../../unlaxer-dsl/src/main/resources/playground/lib.rs")
         .replace(
             "@@DOCS@@",

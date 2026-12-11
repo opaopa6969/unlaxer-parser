@@ -101,7 +101,7 @@ public class PortabilityCheckTest {
             {"check", "--target", "rust", "--grammar", ""},
             {"check", "--target", "rust", "--target", "rust", "--grammar", "x"},
             {"check", "--target", "rust", "--grammar", "x", "--output", "out"},
-            {"check", "--target", "java", "--grammar", "x"},
+            {"check", "--target", "kotlin", "--grammar", "x"},
             {"check", "--target", "rust", "--grammar", "x", "--format", "text"}
         }) {
             var run = CodegenTestHelper.runCodegen(args);
@@ -109,10 +109,12 @@ public class PortabilityCheckTest {
             assertEquals("", run.out());
             assertFalse(run.err().isBlank());
         }
-        var missing = CodegenTestHelper.runCodegen("check", "--target", "rust", "--grammar", "/missing/portability-check.ubnf");
-        assertEquals(4, missing.exitCode());
-        assertEquals("", missing.out());
-        assertFalse(missing.err().isBlank());
+        for (String target : new String[] {"rust", "java"}) {
+            var missing = CodegenTestHelper.runCodegen("check", "--target", target, "--grammar", "/missing/portability-check.ubnf");
+            assertEquals(4, missing.exitCode());
+            assertEquals("", missing.out());
+            assertFalse(missing.err().isBlank());
+        }
     }
 
     @Test

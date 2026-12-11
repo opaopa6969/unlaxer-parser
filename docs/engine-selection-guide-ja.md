@@ -24,7 +24,7 @@ tinyexpression 2.0.0 からは ubnfc parser が既定エンジン、Classic は 
 | **コード内でパーサを組み立てる** | 文法ファイル無しに Java で `Parsers.sequence(...)` のように合成する（例: 旧 `FormulaInfoBlockParser`） | 無い。`.ubnf` を書いて生成する |
 | **解析中に利用者の状態を持つ** | `TransactionalState`・memo state hook で、利用者の状態を transaction と一緒に巻き戻す。インデント依存の字句、Forth 系の parsing word、解析中に育つ記号表をコードで操作 | 宣言的 scope（`@scopeTree` / `@declares` / `@backref`）で書ける範囲のみ。`@extern` scanner は純粋関数で状態を持てない |
 | **完全な CST（Token 木）** | 全 rule 呼び出しのノードを持つ木。整形・railroad・旧 DAP が利用 | typed AST ＋ `lexical()`（字句列と span）。全ノードの木は無い |
-| **増分解析** | 大きな文書を編集のたびに部分再解析 | 全文再解析（P4 20 KB で約 16 ms）。長期課題 |
+| **増分解析** | 大きな文書を編集のたびに部分再解析 | [部分 CST の再接合](incremental-cache.md#編集後の増分解析)。依存範囲が確定できない文法と生成 LSP は全文再解析（P4 20 KB で約 16 ms） |
 | **memo 方針の実行時切替** | `Memoization.OFF / SAFE_FAILURES …` を実行時に選ぶ | front が静的に決める。切替は diag / tree / scan のみ |
 | **全試行の診断** | DETAILED の trial 木・stack snapshot で「なぜ候補が落ちたか」を全部見る | 主位置・expected・最深 rule 経路・回復のみ。詳細は DAP の文法デバッガで |
 | railroad 図、UBNF→BNF | 文書生成 | 未移植 |

@@ -132,8 +132,13 @@ public class MapperGenerator implements CodeGenerator {
         // ----- Entry Point -----
         emitEntryPoint(sb, grammar, astClass, parsersClass, rootClassName, rootRule);
 
+        // The trivia chain around a repeated nested value is not a level of the source shape.
+        String depthStep = NestedCaptures.readsTrivia(grammar) ? "mappedDepthStep(token)" : "1";
+        if (NestedCaptures.readsTrivia(grammar))
+            sb.append("    private static int mappedDepthStep(Token token) {\n        return token.parser instanceof ")
+                .append(parsersClass).append(".__NestedItem ? 0 : 1;\n    }\n\n");
         sb.append(MapperRuleEmitter.emitMappedTree(astClass,
-            grammar.rules().stream().anyMatch(MapperElementUtil::isSkipped)));
+            grammar.rules().stream().anyMatch(MapperElementUtil::isSkipped), depthStep));
 
         sb.append("    /** Bounded editor-only EOF repair. Captures crossing inserted syntax stay synthetic. */\n");
         sb.append("    public static synchronized org.unlaxer.editor.EditorCst parseEditorCst(String source, List<String> completions, org.unlaxer.editor.EditorCst.Options options) {\n");
@@ -157,12 +162,14 @@ public class MapperGenerator implements CodeGenerator {
         }
         sb.append("            default -> null;\n        };\n    }\n\n");
 
+        sb.append(RecoveredMapperEmitter.mapper(grammar, astClass, parsersClass, mapperClass));
+
         // ----- mapToken -----
         sb.append(MapperRuleEmitter.emitMapTokenMethod(astClass, parsersClass, allMappingRules));
 
         // ----- findBestMappedToken -----
         sb.append(MapperRuleEmitter.emitFindBestMappedToken(astClass, parsersClass,
-            grammar.rules().stream().filter(MapperElementUtil::isSkipped).map(RuleDecl::name).toList()));
+            grammar.rules().stream().filter(MapperElementUtil::isSkipped).map(RuleDecl::name).toList(), depthStep));
 
         // ----- mapTransparentValue (heterogeneous @value node resolution) -----
         sb.append(MapperRuleEmitter.emitMapTransparentValue(astClass,
@@ -177,6 +184,9 @@ public class MapperGenerator implements CodeGenerator {
                 sb.append("        if (value instanceof ").append(astClass).append(".NestedValue.Text) return java.lang.String.class;\n")
                     .append("        if (value instanceof ").append(astClass).append(".NestedValue.Integer) return java.lang.Integer.class;\n")
                     .append("        if (value instanceof ").append(astClass).append(".NestedValue.Node item) return semanticType(item.value());\n");
+                if (NestedCaptures.hasMixedContainers(grammar))
+                    sb.append("        if (value instanceof ").append(astClass).append(".NestedValue.Optional) return java.util.Optional.class;\n")
+                        .append("        if (value instanceof ").append(astClass).append(".NestedValue.List) return java.util.List.class;\n");
                 for (RuleDecl rule : grammar.rules()) if (EnumSchema.isEnum(rule))
                     sb.append("        if (value instanceof ").append(astClass).append(".NestedValue.Enum").append(rule.name()).append(" item) return item.value().getDeclaringClass();\n");
             }
@@ -218,7 +228,7 @@ public class MapperGenerator implements CodeGenerator {
         // ----- Utilities -----
         sb.append(MapperRuleEmitter.emitUtilities(parsersClass, mappedClassByRuleName.keySet()));
         if (hasTypeof || grammar.rules().stream().anyMatch(rule -> !MapperElementUtil.isSkipped(rule)
-                && !SemanticCardinality.associative(rule)
+                && (!SemanticCardinality.associative(rule) || NestedCaptures.enabled(rule))
                 && MapperElementUtil.getMappingAnnotation(rule).isPresent())) {
             sb.append(MapperRuleEmitter.emitCaptureOccurrenceUtilities(parsersClass, ruleByName.keySet()));
         }

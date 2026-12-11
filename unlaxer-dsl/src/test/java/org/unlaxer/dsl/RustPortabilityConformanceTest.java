@@ -77,7 +77,7 @@ public class RustPortabilityConformanceTest {
         }
         for (String[] options : List.of(
                 new String[] {"check"},
-                new String[] {"check", "--target", "java", "--grammar", "absent"},
+                new String[] {"check", "--target", "cobol", "--grammar", "absent"},
                 new String[] {"check", "--target", "rust", "--grammar", ""},
                 new String[] {"check", "--target", "rust", "--grammar", "absent", "--output", cwd.resolve("out").toString()},
                 new String[] {"check", "--target", "rust", "--grammar", "absent", "--format", "text"},

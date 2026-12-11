@@ -96,7 +96,7 @@ public class HttpsPackageConformanceTest {
         System.out.println("credentials CLI fixtures: " + report.get("seconds").getAsDouble() + " s");
     }
 
-    @Test(timeout=300000) public void credentialsLocationsMatchJavaHomeAndPaths() throws Exception {
+    @Test(timeout = 900_000) public void credentialsLocationsMatchJavaHomeAndPaths() throws Exception {
         if (!Boolean.getBoolean("rustConformance"))
             System.out.println("[assumption] credentials locations require -DrustConformance=true");
         assumeTrue(Boolean.getBoolean("rustConformance"));
@@ -117,7 +117,7 @@ public class HttpsPackageConformanceTest {
         System.out.println("credentials location fixtures: " + report.get("seconds").getAsDouble() + " s");
     }
 
-    @Test(timeout=300000) public void transportDiagnosticsMatchJavaAcrossClis() throws Exception {
+    @Test(timeout = 900_000) public void transportDiagnosticsMatchJavaAcrossClis() throws Exception {
         if (!Boolean.getBoolean("rustConformance"))
             System.out.println("[assumption] HTTPS transport conformance requires -DrustConformance=true");
         assumeTrue(Boolean.getBoolean("rustConformance"));

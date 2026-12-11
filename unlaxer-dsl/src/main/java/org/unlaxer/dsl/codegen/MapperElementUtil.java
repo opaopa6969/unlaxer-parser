@@ -39,7 +39,8 @@ class MapperElementUtil {
 
     static boolean isLeftAssocRule(RuleDecl rule, MappingAnnotation mapping) {
         boolean hasLeftAssoc = rule.annotations().stream().anyMatch(a -> a instanceof LeftAssocAnnotation);
-        if (!hasLeftAssoc) {
+        // A nested owner keeps its own capture boundaries instead of the flat fold (#695).
+        if (!hasLeftAssoc || NestedCaptures.enabled(rule)) {
             return false;
         }
         List<String> params = mapping.paramNames();
@@ -48,7 +49,8 @@ class MapperElementUtil {
 
     static boolean isRightAssocRule(RuleDecl rule, MappingAnnotation mapping) {
         boolean hasRightAssoc = rule.annotations().stream().anyMatch(a -> a instanceof RightAssocAnnotation);
-        if (!hasRightAssoc) {
+        // A nested owner keeps its own capture boundaries instead of the flat fold (#695).
+        if (!hasRightAssoc || NestedCaptures.enabled(rule)) {
             return false;
         }
         List<String> params = mapping.paramNames();
