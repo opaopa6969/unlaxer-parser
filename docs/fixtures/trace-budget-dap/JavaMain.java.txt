@@ -1,0 +1,51 @@
+package wire.budget;
+
+import java.util.Map;
+import java.util.function.Predicate;
+import java.util.List;
+import org.unlaxer.*;
+import org.unlaxer.context.ParseContext;
+import org.unlaxer.parser.combinator.*;
+import org.unlaxer.parser.elementary.WordParser;
+
+/** Shared fixture host for the generated Java adapter (#1076). Java has no trace budget API. */
+public final class JavaMain {
+    public static void main(String[] args) throws Exception {
+        var server = new BudgetInspectionDebugAdapter() {
+            @Override protected DebugSource resolveDebugSource(String program, String original, Map<String, Object> arguments) {
+                return debugSource(arguments.getOrDefault("sourceText", original).toString(),
+                    ((Number) arguments.getOrDefault("lineOffset", 0)).intValue());
+            }
+        };
+        var launcher = org.eclipse.lsp4j.debug.launch.DSPLauncher.createServerLauncher(server, System.in, System.out);
+        server.connect(launcher.getRemoteProxy());
+        launcher.startListening().get();
+    }
+}
+/** Every recognized leaf is returned. */
+class BothParser extends Chain {
+    private static final long serialVersionUID = 1L;
+    public BothParser() { super(new WordParser("😀"), new WordParser("\r\n")); }
+}
+/** The first leaf is recognized but not returned. */
+class LastParser extends BothParser {
+    private static final long serialVersionUID = 1L;
+    @Override public Token collect(List<Token> tokens, TokenKind kind, Predicate<Token> filter) {
+        return tokens.get(tokens.size() - 1);
+    }
+}
+/** Returned leaves which the consumed collectors remove. */
+class HiddenParser extends MatchOnly {
+    private static final long serialVersionUID = 1L;
+    public HiddenParser() { super(new BothParser()); }
+}
+class VirtualParser extends BothParser {
+    private static final long serialVersionUID = 1L;
+    @Override public Parsed parse(ParseContext context, TokenKind kind, boolean invert) {
+        return super.parse(context, TokenKind.virtualTokenConsumed, invert);
+    }
+}
+/** Java has no declaration: its real leaves are the same as BothParser's. */
+class UndeclaredParser extends BothParser {
+    private static final long serialVersionUID = 1L;
+}

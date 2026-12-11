@@ -1,0 +1,26 @@
+// #1076: custom token callbacks whose recognized leaves are kept, removed, or undeclared.
+grammar BudgetInspection {
+  @package: wire.budget
+  @tokenAdapter: { id: 'budget.both' version: '1' java: 'wire.budget.BothParser' rust: 'crate::both' }
+  @tokenAdapter: { id: 'budget.last' version: '1' java: 'wire.budget.LastParser' rust: 'crate::last' }
+  @tokenAdapter: { id: 'budget.hidden' version: '1' java: 'wire.budget.HiddenParser' rust: 'crate::hidden' }
+  @tokenAdapter: { id: 'budget.virtual' version: '1' java: 'wire.budget.VirtualParser' rust: 'crate::virtual_only' }
+  @tokenAdapter: { id: 'budget.undeclared' version: '1' java: 'wire.budget.UndeclaredParser' rust: 'crate::undeclared' }
+  token BOTH = ADAPTER('budget.both', version=1)
+  token LAST = ADAPTER('budget.last', version=1)
+  token HIDDEN = ADAPTER('budget.hidden', version=1)
+  token VIRTUAL = ADAPTER('budget.virtual', version=1)
+  token UNDECLARED = ADAPTER('budget.undeclared', version=1)
+  token END = EOF
+  @root
+  @mapping(Program, params=[value])
+  Root ::= '<' @value (
+      'b' BOTH
+    | 'u' LAST
+    | 'w' LAST LAST LAST
+    | 'h' HIDDEN '😀' '\r\n'
+    | 'v' VIRTUAL
+    | 'c' (BOTH '>' END 'z' | UNDECLARED 'y' | '😀\r\n')
+    | 'x' UNDECLARED
+  ) '>' END;
+}
