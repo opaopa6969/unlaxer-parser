@@ -427,7 +427,7 @@ fn module_rules(
             detail: parsed.slice(rule.span).expect("parser returned rule span"),
             origin: origin.into(),
             uri: uri.into(),
-            range: text::range(&source, start, end),
+            range: text::Range::new(&source, start, end),
             start,
             end,
             exported: true,
