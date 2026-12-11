@@ -5257,25 +5257,25 @@
         "LF": {
           "check": {
             "exit": 3,
-            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":119,\"end\":149},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical1\"}]}\n",
+            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":119,\"end\":149},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical1\"}]}\n",
             "lastError": ""
           },
           "playground": {
             "exit": 3,
             "stdout": "",
-            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=119, end=149], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical1]]"
+            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=119, end=149], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical1]]"
           }
         },
         "CRLF": {
           "check": {
             "exit": 3,
-            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":124,\"end\":154},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical1\"}]}\n",
+            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":124,\"end\":154},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical1\"}]}\n",
             "lastError": ""
           },
           "playground": {
             "exit": 3,
             "stdout": "",
-            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=124, end=154], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical1]]"
+            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=124, end=154], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical1]]"
           }
         }
       }
