@@ -169,14 +169,15 @@ public class AnalysisServiceConformanceTest {
         }
     }
 
+    /** Shared: {@code HttpClient} is not {@code AutoCloseable} on JDK 17. */
+    private static final HttpClient CLIENT = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+
     private static HttpResponse<String> send(String url, String method, String path, String body, String origin)
             throws Exception {
         var request = HttpRequest.newBuilder(URI.create(url + path)).method(method, body.isEmpty()
             ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
         if (origin != null) request.header("Origin", origin);
-        try (var client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
-            return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
-        }
+        return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private static BufferedReader reader(Process process) {

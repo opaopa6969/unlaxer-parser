@@ -48,8 +48,9 @@ final class MappingShape {
         var group = NestedCaptures.capturedGroup(rule);
         if (group == null) return rule.body();
         RuleBody body = ((GroupElement) group.element()).body();
-        while (NestedCaptures.single(body) instanceof SequenceBody inner && inner.elements().size() == 1
-                && inner.elements().get(0).captureName().isEmpty() && inner.elements().get(0).element() instanceof GroupElement nested)
+        for (SequenceBody inner = NestedCaptures.single(body); inner != null && inner.elements().size() == 1
+                && inner.elements().get(0).captureName().isEmpty() && inner.elements().get(0).element() instanceof GroupElement nested;
+                inner = NestedCaptures.single(body))
             body = nested.body();
         return body instanceof SequenceBody sequence ? new ChoiceBody(List.of(sequence)) : body;
     }
