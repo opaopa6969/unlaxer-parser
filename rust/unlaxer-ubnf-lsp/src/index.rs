@@ -48,6 +48,7 @@ impl Scope {
 impl Index {
     pub fn new(uri: &str, source: &str, sources: BTreeMap<PathBuf, String>) -> Self {
         let lex = text::scan(source);
+        let code = text::mask(source);
         // Every binding owns its source lifetime, but shares the immutable text.
         let shared_source: Arc<str> = source.into();
         let failure::Document { base, parsed } = failure::document(source);
@@ -80,7 +81,6 @@ impl Index {
                 };
                 // Java's recovery regex consumes a declaration before searching
                 // again; keywords used as names cannot start overlapping matches.
-                let code = text::mask(source);
                 let mut cursor = 0;
                 while cursor + 1 < lex.len() {
                     let first = &lex[cursor];
@@ -124,26 +124,10 @@ impl Index {
                 }
                 result.scopes.push(scope);
                 // Recover complete import declarations only; the real frontend validates each.
-                let mut imports = Vec::new();
-                for pair in lex.windows(2) {
-                    if pair[0].text == "@" && pair[1].text == "import" {
-                        for end in source[pair[0].start..]
-                            .match_indices('\'')
-                            .map(|(i, _)| pair[0].start + i + 1)
-                        {
-                            if let Ok(file) = parse(&format!(
-                                "grammar Editor {{ {} }}",
-                                &source[pair[0].start..end]
-                            )) {
-                                imports.extend(file.grammars[0].imports.clone());
-                                break;
-                            }
-                        }
-                    }
-                }
+                let imports = recovered_imports(source, &code);
                 if let Some(error) = text::file_path(uri)
                     .err()
-                    .filter(|_| text::mask(source).contains("@import"))
+                    .filter(|_| code.contains("@import"))
                 {
                     result.module_failure(source, error);
                     return result;
@@ -159,7 +143,7 @@ impl Index {
         };
         let AuthoringParse { written, mut file } = parsed;
         // Before linking replaces the file: Java ranges use this document's declarations.
-        let declarations = declarations(&file, source, &lex);
+        let declarations = declarations(&file, source, &code);
         for grammar in &file.grammars {
             let mut scope = Scope {
                 start: grammar.span.byte_start,
@@ -182,7 +166,7 @@ impl Index {
                             .map(|r| (&r.name, "rule", r.span, false)),
                     )
             {
-                if let Some(symbol) = symbol(&shared_source, &lex, uri, name, kind, span, exported)
+                if let Some(symbol) = symbol(&shared_source, &code, uri, name, kind, span, exported)
                 {
                     result.declarations.push(symbol.clone());
                     if kind != "grammar" {
@@ -234,11 +218,7 @@ impl Index {
             result.scopes.push(scope);
         }
         let path = text::file_path(uri);
-        if let Some(error) = path
-            .as_ref()
-            .err()
-            .filter(|_| text::mask(source).contains("@import"))
-        {
+        if let Some(error) = path.as_ref().err().filter(|_| code.contains("@import")) {
             result.module_failure(source, error.clone());
             return result;
         }
@@ -401,34 +381,109 @@ impl Index {
 fn parse_module(source: SourceText, path: &Path) -> Result<UbnfFile, String> {
     failure::parse_module(source, path).map(LosslessSourceSnapshot::into_ast)
 }
+/// `UbnfEditorIndex.recoveredImports`: complete declarations in the raw text whose
+/// `@import` is code. A nonmatching attempt resumes after its first character.
+fn recovered_imports(source: &str, code: &str) -> Vec<ImportDecl> {
+    let space = |text: &str| text.len() - text.trim_start_matches(text::regex_space).len();
+    let word = |text: &str| text.len() - text.trim_start_matches(text::word).len();
+    let declaration = |start: usize| -> Option<usize> {
+        let mut at = start + "@import".len();
+        for keyword in [None, Some("from")] {
+            let gap = space(&source[at..]);
+            let name = &source[at + gap..][..word(&source[at + gap..])];
+            if gap == 0 || !keyword.map_or(text::identifier(name), |k| name == k) {
+                return None;
+            }
+            at += gap + name.len();
+        }
+        let gap = space(&source[at..]);
+        at += gap;
+        let mut rest = source[at..].char_indices();
+        if gap == 0 || rest.next()?.1 != '\'' {
+            return None;
+        }
+        while let Some((i, c)) = rest.next() {
+            match c {
+                '\'' => return Some(at + i + 1),
+                // Java's '.' excludes every line terminator.
+                '\\' => {
+                    rest.next().filter(|(_, c)| {
+                        !matches!(c, '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
+                    })?;
+                }
+                _ => {}
+            }
+        }
+        None
+    };
+    let mut imports = Vec::new();
+    let mut from = 0;
+    while let Some(start) = source[from..].find("@import").map(|i| from + i) {
+        let Some(end) = declaration(start) else {
+            from = start + 1;
+            continue;
+        };
+        if code[start..].starts_with("@import") {
+            let text = format!("grammar Editor {{ {} }}", &source[start..end]);
+            imports.extend(
+                parse(&text)
+                    .into_iter()
+                    .flat_map(|f| f.grammars)
+                    .flat_map(|g| g.imports),
+            );
+        }
+        from = end;
+    }
+    imports
+}
+
+/// `UbnfEditorIndex.symbol`: the declared name inside its declaration. The search
+/// region bounds the text, so a keyword at its start needs no boundary before it.
+fn declared_at(code: &str, name: &str, kind: &str, span: Span) -> Option<usize> {
+    let region = &code[span.byte_start..span.byte_end];
+    let boundary = |at: usize| !region[..at].chars().next_back().is_some_and(text::word);
+    let rest = |at: usize| region[at..].trim_start_matches(text::regex_space);
+    let head = if kind == "rule" { name } else { kind };
+    region
+        .match_indices(head)
+        .find_map(|(at, _)| {
+            let end = at + head.len();
+            if !boundary(at) {
+                return None;
+            }
+            if kind == "rule" {
+                return rest(end).starts_with("::=").then_some(at);
+            }
+            let after = rest(end);
+            let start = region.len() - after.len();
+            let named = start > end
+                && after
+                    .strip_prefix(name)
+                    .is_some_and(|after| !after.chars().next().is_some_and(text::word));
+            named.then_some(start)
+        })
+        .map(|at| span.byte_start + at)
+}
 fn symbol(
     source: &Arc<str>,
-    lex: &[Lexeme],
+    code: &str,
     uri: &str,
     name: &str,
     kind: &'static str,
     span: Span,
     exported: bool,
 ) -> Option<Symbol> {
-    let (_, t) = lex.iter().enumerate().find(|(i, t)| {
-        t.start >= span.byte_start
-            && t.end <= span.byte_end
-            && t.text == name
-            && if kind == "rule" {
-                lex.get(i + 1).is_some_and(|v| v.text == "::=")
-            } else {
-                *i > 0 && lex[i - 1].start >= span.byte_start && lex[i - 1].text == kind
-            }
-    })?;
+    let start = declared_at(code, name, kind, span)?;
+    let end = start + name.len();
     Some(Symbol {
         name: name.into(),
         kind,
         detail: source[span.byte_start..span.byte_end].into(),
         origin: uri.into(),
         uri: uri.into(),
-        range: text::range(source, t.start, t.end),
-        start: t.start,
-        end: t.end,
+        range: text::range(source, start, end),
+        start,
+        end,
         exported,
     })
 }
@@ -572,23 +627,14 @@ struct Declaration {
     detail: Option<String>,
 }
 
-fn declarations(file: &UbnfFile, source: &str, lex: &[Lexeme]) -> Vec<Declaration> {
+fn declarations(file: &UbnfFile, source: &str, code: &str) -> Vec<Declaration> {
     let mut out = vec![];
     let mut find = |name: &str, span: Span, kind: &str| {
-        let site = lex.iter().enumerate().find(|(i, t)| {
-            t.start >= span.byte_start
-                && t.end <= span.byte_end
-                && t.text == name
-                && match kind {
-                    "rule" => lex.get(i + 1).is_some_and(|n| n.text == "::="),
-                    keyword => *i > 0 && lex[i - 1].text == keyword,
-                }
-        });
-        if let Some((_, t)) = site {
+        if let Some(start) = declared_at(code, name, kind, span) {
             out.push(Declaration {
                 name: name.into(),
-                start: t.start,
-                end: t.end,
+                start,
+                end: start + name.len(),
                 detail: (kind == "token")
                     .then(|| token_detail(&source[span.byte_start..span.byte_end])),
             });

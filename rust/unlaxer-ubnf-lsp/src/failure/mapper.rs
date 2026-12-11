@@ -125,18 +125,19 @@ fn scalar(source: &SourceText) -> String {
 /// that could reach Java's parser-frame limit.
 fn needs_recognition(source: &str) -> bool {
     let lexemes = text::scan(source);
-    deep(&lexemes) || lexemes.iter().enumerate().any(|(i, lexeme)| {
-        let at = i > 0 && lexemes[i - 1].text == "@" && lexemes[i - 1].end == lexeme.start;
-        text::identifier(&lexeme.text)
-            && graph::keywords().any(|word| {
-                let word = match word.strip_prefix('@') {
-                    Some(word) if at => word,
-                    None if !at => word,
-                    _ => return false,
-                };
-                lexeme.text.len() > word.len() && lexeme.text.starts_with(word)
-            })
-    })
+    deep(&lexemes)
+        || lexemes.iter().enumerate().any(|(i, lexeme)| {
+            let at = i > 0 && lexemes[i - 1].text == "@" && lexemes[i - 1].end == lexeme.start;
+            text::identifier(&lexeme.text)
+                && graph::keywords().any(|word| {
+                    let word = match word.strip_prefix('@') {
+                        Some(word) if at => word,
+                        None if !at => word,
+                        _ => return false,
+                    };
+                    lexeme.text.len() > word.len() && lexeme.text.starts_with(word)
+                })
+        })
 }
 
 /// `parseInternal`: the root must succeed and consume every unit.

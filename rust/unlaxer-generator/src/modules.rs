@@ -155,8 +155,15 @@ pub fn normalize(path: &Path) -> Result<PathBuf, String> {
     Ok(crate::packages::normalize(&absolute))
 }
 pub fn import_specifier(source: &SourceText) -> Result<&str, String> {
-    let SourceText::Units(units) = source else {
-        return Ok(source.as_str().expect("scalar source"));
+    let units = match source {
+        // java.nio.file.Path rejects NUL; a network or package reference fails earlier.
+        SourceText::Scalar(text)
+            if text.contains('\0') && !text.contains("://") && !text.starts_with("pkg:") =>
+        {
+            return Err(format!("Nul character not allowed: {text}"));
+        }
+        SourceText::Scalar(text) => return Ok(text),
+        SourceText::Units(units) => units,
     };
     if units
         .windows(3)
