@@ -89,13 +89,6 @@ pub fn validate(grammar: &GrammarDecl) -> Result<(), String> {
         None => Ok(()),
     }
 }
-/// Rules that own a rejected nested shape, in declaration order.
-pub(crate) fn problem_rules(grammar: &GrammarDecl) -> Vec<String> {
-    problems(grammar)
-        .into_iter()
-        .map(|(rule, _)| rule)
-        .collect()
-}
 fn problems(grammar: &GrammarDecl) -> Vec<(String, String)> {
     let mut result = Vec::new();
     for rule in grammar.rules.iter().filter(|rule| enabled(rule)) {
@@ -251,14 +244,14 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
     }
     Ok(())
 }
-fn associative(rule: &RuleDecl) -> bool {
+pub(crate) fn associative(rule: &RuleDecl) -> bool {
     has_annotation(rule, |k| {
         matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)
     })
 }
 /// The repetition `op right` that an associative rule folds over; its occurrences are the outer
 /// list of both fields (#695). None when the rule is not associative or has another shape.
-fn spine(rule: &RuleDecl) -> Option<&RuleBody> {
+pub(crate) fn spine(rule: &RuleDecl) -> Option<&RuleBody> {
     fn single(body: &RuleBody) -> Option<&[unlaxer_ubnf::AnnotatedElement]> {
         match body.alternatives.as_slice() {
             [sequence] => Some(&sequence.elements),
@@ -732,7 +725,8 @@ fn body_shape_in(
     // alternative would change that classification and its preferred depth. This also keeps mixed
     // detection of choices outside a capture (lowering `mixed_nested`) unchanged: such choices were
     // never mixed before helpers had a nested shape.
-    if matches!(result, Kind::Value) {
+    // The leaf counts, as in Java: `((A | B) % H)` around a mixed choice is checked as a whole.
+    if matches!(parts(result.clone()), (Kind::Value, _)) {
         for sequence in &body.alternatives {
             if let Some(name) = sequence
                 .elements

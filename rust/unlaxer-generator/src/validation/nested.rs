@@ -2,8 +2,9 @@
 //! themselves come from the shared analysis; only the order, the owning rule and the text
 //! (without the generator's code point suffix) are the validator's own.
 use super::*;
-use crate::nested_captures::{enabled, expand_aliases, nominal_leaf, shape};
-use unlaxer_codegen::Kind;
+use crate::common_fields::grouped_sum;
+use crate::nested_captures::{associative, enabled, expand_aliases, nominal_leaf, shape, spine};
+use unlaxer_codegen::{Cardinality, Kind};
 
 const CODE: &str = "E-NESTED-SHAPE";
 
@@ -71,28 +72,36 @@ fn owner(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
     let Some((_, params)) = crate::common_fields::mapping(rule) else {
         return Err(invalid(rule, "@mapping required"));
     };
-    if annotated(|a| matches!(a, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)) {
+    let right_associative = annotated(|a| matches!(a, AnnotationKind::RightAssoc));
+    if associative(rule) && (spine(rule).is_none() || params != ["left", "op", "right"]) {
         return Err(invalid(
             rule,
-            "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)",
+            if right_associative {
+                "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
+            } else {
+                "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+            },
         ));
     }
-    if annotated(|a| matches!(a, AnnotationKind::Eval { .. })) {
-        return Err(invalid(
-            rule,
-            "@eval on a nested capture owner is not supported yet (#694)",
-        ));
+    // These kinds read fixed flat fields; a container has no such meaning.
+    for annotation in &rule.annotations {
+        if let AnnotationKind::Eval { kind, strategy, .. } = &annotation.kind {
+            if let Some(kind @ ("conditional" | "binary_arithmetic" | "variable_ref")) =
+                kind.as_str()
+            {
+                if strategy != "manual" {
+                    return Err(invalid(
+                        rule,
+                        format!("@eval(kind='{kind}') on a nested capture owner is not supported"),
+                    ));
+                }
+            }
+        }
     }
     if !params.is_empty() && annotated(|a| matches!(a, AnnotationKind::CommonField { .. })) {
         return Err(invalid(
             rule,
-            "@commonField on a nested owner with fields is not supported yet (#697)",
-        ));
-    }
-    if grammar.settings.iter().any(|s| s.key == "tokenStream") {
-        return Err(invalid(
-            rule,
-            "token stream with nested captures is not supported yet (#696)",
+            "@commonField on a nested owner requires one captured group of mapped rules and no fields",
         ));
     }
     let elements = rules::elements(&rule.body, true);
@@ -115,14 +124,23 @@ fn owner(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             ));
         }
     }
-    // Mapping parameters first, then the captures used by @typeof.
+    if associative(rule) && elements.iter().any(|e| e.typeof_constraint.is_some()) {
+        return Err(invalid(
+            rule,
+            "@typeof in a nested associative rule is not supported",
+        ));
+    }
+    // Mapping parameters first, then the captures used by @typeof. A grouped sum owner
+    // publishes its captured node itself, not a field (#697).
+    let group = grouped_sum(grammar, rule);
     let names = rules::unique(
         params.iter().map(String::as_str).chain(
             elements
                 .iter()
                 .filter(|e| e.typeof_constraint.is_some())
                 .flat_map(|e| [e.capture.as_deref(), e.typeof_constraint.as_deref()])
-                .flatten(),
+                .flatten()
+                .chain(group),
         ),
     );
     if sites.len() != names.len() {
@@ -161,13 +179,53 @@ fn owner(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             || candidate.name == "NestedValue"
                 && has(candidate, |a| matches!(a, AnnotationKind::Enum))
     };
-    if mixed && grammar.rules.iter().any(reserved) {
+    if mixed && group.is_none() && grammar.rules.iter().any(reserved) {
         return Err(invalid(
             rule,
             "NestedValue is reserved for the nested mixed sum type",
         ));
     }
+    // Both sides of a left fold have one element type; a right fold's right side is the rule itself.
+    if associative(rule)
+        && !right_associative
+        && site(grammar, rule, "left")? != site(grammar, rule, "right")?
+    {
+        return Err(invalid(
+            rule,
+            "nested @leftAssoc requires the same shape for left and right",
+        ));
+    }
     outer(rule, &rule.body, false)
+}
+
+/// Java `GrammarIR.NestedShape`: the leaf, its containers and the mapped class of a node leaf.
+pub(super) type NestedShape = (Kind, Vec<Cardinality>, Option<String>);
+
+/// The shape of the element that the first site of a capture holds.
+fn site(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<NestedShape, String> {
+    let site = rules::elements(&rule.body, true)
+        .into_iter()
+        .find(|e| e.capture.as_deref() == Some(name))
+        .ok_or_else(|| format!("{CODE}: missing capture {name}"))?;
+    let (leaf, containers) = match shaped(grammar, &site.element)? {
+        Kind::Nested { leaf, containers } => (*leaf, containers),
+        leaf => (leaf, vec![]),
+    };
+    Ok((leaf, containers, nominal_leaf(grammar, &site.element)))
+}
+
+/// Java `NestedCaptures.field`: each occurrence that a fold repeats is one item of its list (#695).
+pub(super) fn field(
+    grammar: &GrammarDecl,
+    rule: &RuleDecl,
+    name: &str,
+) -> Result<NestedShape, String> {
+    traversal(&rule.body, 0)?;
+    let mut shape = site(grammar, rule, name)?;
+    if matches!(name, "op" | "right") && spine(rule).is_some() {
+        shape.1.insert(0, Cardinality::Many);
+    }
+    Ok(shape)
 }
 
 /// Recursive containers share their explicit leaf type and complete container shape.
@@ -194,22 +252,8 @@ fn shared(
             ));
         }
         for name in params {
-            let site = |rule| {
-                rules::elements(rule, true)
-                    .into_iter()
-                    .filter(|e| e.capture.as_ref() == Some(name))
-                    .map(|e| &e.element)
-                    .collect::<Vec<_>>()
-            };
-            let (own, theirs) = (site(&owner.body), site(&candidate.body));
-            let same = match theirs.as_slice() {
-                [theirs] => {
-                    shaped(grammar, own[0])? == shaped(grammar, theirs)?
-                        && nominal_leaf(grammar, own[0]) == nominal_leaf(grammar, theirs)
-                }
-                _ => false,
-            };
-            if !same {
+            // Both owners passed, so each field has one site.
+            if field(grammar, owner, name)? != field(grammar, candidate, name)? {
                 return Err(invalid(
                     owner,
                     format!(
@@ -223,7 +267,7 @@ fn shared(
     Ok(())
 }
 
-/// A capture hidden by an enclosing quantifier would need an implicit container.
+/// A capture hidden by an enclosing quantifier, other than a fold, would need an implicit container.
 fn outer(rule: &RuleDecl, body: &RuleBody, inside: bool) -> Result<(), String> {
     for element in body.alternatives.iter().flat_map(|s| &s.elements) {
         if inside && element.capture.is_some() {
@@ -241,7 +285,11 @@ fn outer_atom(rule: &RuleDecl, atom: &AtomicElement, inside: bool) -> Result<(),
         | ElementKind::Commit { body, .. }
         | ElementKind::Label { body, .. }
         | ElementKind::Catch { choice: body, .. } => outer(rule, body, inside),
-        ElementKind::Optional(body) | ElementKind::Repeat(body) => outer(rule, body, true),
+        ElementKind::Optional(body) => outer(rule, body, true),
+        ElementKind::Repeat(body) => {
+            let fold = spine(rule).is_some_and(|fold| std::ptr::eq(fold, body));
+            outer(rule, body, inside || !fold)
+        }
         ElementKind::OneOrMore(element) | ElementKind::BoundedRepeat { element, .. } => {
             outer_atom(rule, element, true)
         }
@@ -254,7 +302,7 @@ fn outer_atom(rule: &RuleDecl, atom: &AtomicElement, inside: bool) -> Result<(),
 }
 
 /// Bound the recursive capture and typeof visitors before they run.
-pub(super) fn traversal(body: &RuleBody, depth: usize) -> Result<(), String> {
+fn traversal(body: &RuleBody, depth: usize) -> Result<(), String> {
     limit(depth)?;
     for element in body.alternatives.iter().flat_map(|s| &s.elements) {
         traversal_atom(&element.element, depth + 1)?;

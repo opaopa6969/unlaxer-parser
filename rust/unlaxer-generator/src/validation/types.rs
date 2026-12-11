@@ -45,8 +45,10 @@ fn associative(rule: &RuleDecl) -> bool {
     })
 }
 /// An associativity annotation folds only a mapping with all three operator parameters.
+/// A nested owner keeps its own capture boundaries instead of the flat fold (#695).
 fn folds(rule: &RuleDecl) -> bool {
     associative(rule)
+        && !crate::nested_captures::enabled(rule)
         && mapping(rule)
             .is_some_and(|(_, params)| ["left", "op", "right"].iter().all(|p| named(params, p)))
 }
@@ -321,27 +323,12 @@ impl<'a> Types<'a> {
 
     /// Java `NestedCaptures.javaType`.
     fn nested(&self, rule: &RuleDecl, name: &str) -> Result<String> {
-        super::nested::traversal(&rule.body, 0)?;
-        let site = super::rules::elements(&rule.body, true)
-            .into_iter()
-            .find(|e| e.capture.as_deref() == Some(name))
-            .ok_or_else(|| format!("E-NESTED-SHAPE: missing capture {name}"))?;
-        let shape = crate::nested_captures::shape(self.grammar, &site.element, 0)
-            .map_err(|detail| format!("E-NESTED-SHAPE: {detail}"))?;
-        let (leaf, containers) = match shape {
-            Kind::Nested { leaf, containers } => (*leaf, containers),
-            leaf => (leaf, vec![]),
-        };
+        let (leaf, containers, nominal) = super::nested::field(self.grammar, rule, name)?;
         let mut java = match leaf {
             Kind::Integer => "Integer".into(),
             Kind::Enum(name) => format!("{}.{name}", self.ast),
             Kind::Value => format!("{}.NestedValue", self.ast),
-            Kind::Node => format!(
-                "{}.{}",
-                self.ast,
-                crate::nested_captures::nominal_leaf(self.grammar, &site.element)
-                    .unwrap_or_default()
-            ),
+            Kind::Node => format!("{}.{}", self.ast, nominal.unwrap_or_default()),
             _ => "String".into(),
         };
         for wrapper in containers.iter().rev() {
