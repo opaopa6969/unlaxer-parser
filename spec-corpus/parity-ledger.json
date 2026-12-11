@@ -763,6 +763,10 @@
       "state": "OPEN",
       "title": "Classic DAP: live evaluator と高度なデバッグ操作を対称にする（本PR merge待ち）"
     },
+    "1059": {
+      "state": "OPEN",
+      "title": "実験用の既存 engine 再利用を Java/Rust 共通の facade で検証する"
+    },
     "1076": {
       "state": "OPEN",
       "title": "Classic DAP: #866 修正後の custom trace 予算境界を最終統合検証する"
@@ -1957,17 +1961,20 @@
     },
     {
       "id": "engine-facade",
-      "category": "unresolved",
+      "category": "contract",
       "title": "既存engine再利用のJava facade",
       "hosts": "Java / Rust実験driver",
       "issues": [
         111,
-        197
+        197,
+        1059
       ],
-      "observation": "Rust限定の隔離driverは存在するがJavaは共通oracle/proof参照まで。lean facade/共通APIは未実装であり、共通製品機能の完成とはしない。性能改善は本PRの対象外。",
+      "observation": "#1059: 固定文法の隔離driverを Java（examples/engine-reuse/Driver.java）にも置き、Rust driver.rs と同じ capability/proof 規則・engine 選択・明示 fallback・binding 検査・上限で、run.py が同じ fixture（実 engine の18入力×Java/Rust probe と故障注入）を両 driver に通して全行の一致を求める。既存の製品入口には導入しない（固定1文法の認定、生成IRからの proof 抽出なし、性能は #197 で凍結）。共通製品 API の完成とはしない。",
       "evidence": [
         "docs/engine-reuse-experiment-ja.md",
-        "docs/parser-execution-design-qa-ja.md"
+        "docs/parser-execution-design-qa-ja.md",
+        "examples/engine-reuse/Driver.java",
+        "examples/engine-reuse/run.py"
       ]
     },
     {
