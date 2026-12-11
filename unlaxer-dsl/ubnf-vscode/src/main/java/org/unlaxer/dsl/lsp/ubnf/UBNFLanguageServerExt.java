@@ -321,8 +321,15 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
         "operator", "comment", "function", "namespace");
     static final List<String> TOKEN_MODIFIERS = List.of("declaration");
 
+    /** The authoring document service below replaces the generated edit transports and keeps Full sync. */
+    @Override
+    protected java.util.Set<String> languageQueryTransports() {
+        return java.util.Set.of("VALIDATE", "COMPLETION", "HOVER", "DEFINITION");
+    }
+
     @Override
     protected void configureAdditionalCapabilities(ServerCapabilities capabilities) {
+        capabilities.setTextDocumentSync(org.eclipse.lsp4j.TextDocumentSyncKind.Full);
         CompletionOptions completion = new CompletionOptions();
         completion.setResolveProvider(false);
         completion.setTriggerCharacters(List.of("@", "=", "."));

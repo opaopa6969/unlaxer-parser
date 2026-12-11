@@ -72,5 +72,11 @@
     "code": "E-WHITESPACE-GLOBAL-STYLE",
     "portabilityCode": "P-WHITESPACE",
     "subject": "GAP"
+  },
+  {
+    "name": "nested-external-token",
+    "grammar": "grammar Input { @ubnf: v2 @package: example.lexing @tokenStream: enabled token N = NumberParser @root @nestedCaptures @mapping(Value, params=[value]) Root ::= [ N ] @value; }",
+    "code": "E-TOKEN-STREAM-TOKEN",
+    "subject": "N"
   }
 ]

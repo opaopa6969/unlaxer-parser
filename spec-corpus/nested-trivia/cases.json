@@ -1,0 +1,236 @@
+[
+  {
+    "name": "JavaStyle",
+    "grammar": "grammar JavaStyle { @package: preferredprobe @whitespace: javaStyle @root @nestedCaptures @mapping(Doc,params=[items,marks,last]) Doc ::= { ( Leaf | '!' | '😀' ) } @items '?'{1,3} @marks [ ( 'x' | 'y' ) ] @last ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | 'b') @text '>'; }",
+    "java": "private String v(JavaStyleAST.NestedValue v){if(v instanceof JavaStyleAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof JavaStyleAST.NestedValue.Node m)return \"n:\"+eval(m.value());throw new AssertionError(v);} protected String evalLeaf(JavaStyleAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(JavaStyleAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\"/\"+String.join(\"|\",n.marks())+\"/\"+n.last().orElse(\"none\");}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,marks:&Vec<String>,last:&Option<String>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items}/{}/{}\",marks.join(\"|\"),last.as_deref().unwrap_or(\"none\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "?;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            "/?/none"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": " ! /*x*/ <a> 😀 ! ? ?\r\n? // y\n x ;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            33,
+            "t:!|n:a|t:😀|t:!/?|?|?/x"
+          ],
+          [
+            "Leaf",
+            6,
+            9,
+            13,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "!!<b>?y;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            8,
+            "t:!|t:!|n:b/?/y"
+          ],
+          [
+            "Leaf",
+            6,
+            2,
+            5,
+            "b"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "! ! ;",
+        "stage": "parse"
+      },
+      {
+        "input": "? ? ? ?;",
+        "stage": "parse"
+      },
+      {
+        "input": "? x y;",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "LineComment",
+    "grammar": "grammar LineComment { @package: preferredprobe @comment: { line: '//' } @root @nestedCaptures @mapping(Doc,params=[items,marks,last]) Doc ::= { ( Leaf | '!' | '😀' ) } @items '?'{1,3} @marks [ ( 'x' | 'y' ) ] @last ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | 'b') @text '>'; }",
+    "java": "private String v(LineCommentAST.NestedValue v){if(v instanceof LineCommentAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof LineCommentAST.NestedValue.Node m)return \"n:\"+eval(m.value());throw new AssertionError(v);} protected String evalLeaf(LineCommentAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(LineCommentAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\"/\"+String.join(\"|\",n.marks())+\"/\"+n.last().orElse(\"none\");}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,marks:&Vec<String>,last:&Option<String>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items}/{}/{}\",marks.join(\"|\"),last.as_deref().unwrap_or(\"none\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "!//a\n?;",
+        "stage": "parse"
+      },
+      {
+        "input": "!// c",
+        "stage": "parse"
+      },
+      {
+        "input": "!<a>??y;// end",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            14,
+            "t:!|n:a/?|?/y"
+          ],
+          [
+            "Leaf",
+            6,
+            1,
+            4,
+            "a"
+          ]
+        ],
+        "select": 0
+      }
+    ]
+  },
+  {
+    "name": "NamedGap",
+    "grammar": "grammar NamedGap { @package: preferredprobe @ubnf: v2 @whitespace: GAP token GAP ::= '_'+; @root @nestedCaptures @mapping(Doc,params=[items,marks,last]) Doc ::= { ( Leaf | '!' | '😀' ) } @items '?'{1,3} @marks [ ( 'x' | 'y' ) ] @last ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | 'b') @text '>'; }",
+    "java": "private String v(NamedGapAST.NestedValue v){if(v instanceof NamedGapAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof NamedGapAST.NestedValue.Node m)return \"n:\"+eval(m.value());throw new AssertionError(v);} protected String evalLeaf(NamedGapAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(NamedGapAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\"/\"+String.join(\"|\",n.marks())+\"/\"+n.last().orElse(\"none\");}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,marks:&Vec<String>,last:&Option<String>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items}/{}/{}\",marks.join(\"|\"),last.as_deref().unwrap_or(\"none\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "__!_!_<a>_?_?_x_;_",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            18,
+            "t:!|t:!|n:a/?|?/x"
+          ],
+          [
+            "Leaf",
+            6,
+            6,
+            10,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "! ?;",
+        "stage": "parse"
+      },
+      {
+        "input": "!_<_a_>_?;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            10,
+            "t:!|n:a/?/none"
+          ],
+          [
+            "Leaf",
+            6,
+            2,
+            8,
+            "a"
+          ]
+        ],
+        "select": 0
+      }
+    ]
+  },
+  {
+    "name": "RuleLocal",
+    "grammar": "grammar RuleLocal { @package: preferredprobe @root @nestedCaptures @whitespace(javaStyle) @mapping(Doc,params=[items,marks,last]) Doc ::= { ( Leaf | '!' | '😀' ) } @items '?'{1,3} @marks [ ( 'x' | 'y' ) ] @last ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | 'b') @text '>'; }",
+    "java": "private String v(RuleLocalAST.NestedValue v){if(v instanceof RuleLocalAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof RuleLocalAST.NestedValue.Node m)return \"n:\"+eval(m.value());throw new AssertionError(v);} protected String evalLeaf(RuleLocalAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(RuleLocalAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\"/\"+String.join(\"|\",n.marks())+\"/\"+n.last().orElse(\"none\");}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,marks:&Vec<String>,last:&Option<String>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items}/{}/{}\",marks.join(\"|\"),last.as_deref().unwrap_or(\"none\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "! ! <a> ? ? y ;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            15,
+            "t:!|t:!|n:a/?|?/y"
+          ],
+          [
+            "Leaf",
+            6,
+            4,
+            7,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "! < a> ?;",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "RuleLocalNone",
+    "grammar": "grammar RuleLocalNone { @package: preferredprobe @whitespace: javaStyle @root @nestedCaptures @whitespace(none) @mapping(Doc,params=[items,marks,last]) Doc ::= { ( Leaf | '!' | '😀' ) } @items '?'{1,3} @marks [ ( 'x' | 'y' ) ] @last ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ('a' | 'b') @text '>'; }",
+    "java": "private String v(RuleLocalNoneAST.NestedValue v){if(v instanceof RuleLocalNoneAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof RuleLocalNoneAST.NestedValue.Node m)return \"n:\"+eval(m.value());throw new AssertionError(v);} protected String evalLeaf(RuleLocalNoneAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(RuleLocalNoneAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\"/\"+String.join(\"|\",n.marks())+\"/\"+n.last().orElse(\"none\");}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,marks:&Vec<String>,last:&Option<String>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items}/{}/{}\",marks.join(\"|\"),last.as_deref().unwrap_or(\"none\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "!!< a > ??x;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            12,
+            "t:!|t:!|n:a/?|?/x"
+          ],
+          [
+            "Leaf",
+            6,
+            2,
+            8,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "! !?;",
+        "stage": "parse"
+      },
+      {
+        "input": "!? ?;",
+        "stage": "parse"
+      }
+    ]
+  }
+]

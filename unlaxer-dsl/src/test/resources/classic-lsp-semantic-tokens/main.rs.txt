@@ -1,0 +1,31 @@
+//! Same observable provider as InkMain.java.txt.
+mod ink;
+mod lexed;
+use unlaxer_lsp::{Backend, Diagnostic, GrammarBackend, SemanticTokensLegend};
+use unlaxer_runtime::source::Snapshot;
+
+struct Ink(GrammarBackend);
+impl Backend for Ink {
+    fn grammar(&self) -> &str { self.0.grammar() }
+    fn entry(&self) -> &str { self.0.entry() }
+    fn keywords(&self) -> &[String] { self.0.keywords() }
+    fn validate(&mut self, snapshot: &Snapshot) -> Vec<Diagnostic> { self.0.validate(snapshot) }
+    fn semantic_tokens_legend(&self) -> SemanticTokensLegend { self.0.semantic_tokens_legend() }
+    fn semantic_tokens(&mut self, snapshot: &Snapshot) -> Result<Vec<u32>, String> {
+        match snapshot.text.as_str() {
+            "!fail" => Err("provider failure".into()),
+            "!invalid" => Ok(vec![0, 0, 99, 99, 0]),
+            _ => self.0.semantic_tokens(snapshot),
+        }
+    }
+}
+fn main() {
+    let status = if std::env::args().nth(1).as_deref() == Some("Ink") {
+        let mut server = unlaxer_lsp::Server::new(Ink(ink::lsp::backend()));
+        server.serve_stdio().unwrap();
+        server.exit_code()
+    } else {
+        lexed::lsp::serve_stdio_status().unwrap()
+    };
+    std::process::exit(status);
+}

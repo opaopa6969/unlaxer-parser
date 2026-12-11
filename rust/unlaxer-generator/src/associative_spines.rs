@@ -175,7 +175,7 @@ pub(crate) fn refine(g: &GrammarDecl, ir: &mut GrammarIr) -> Result<(), String> 
     let mut names = HashSet::new();
     let mut work = 0;
     for rule in &g.rules {
-        if !assoc(rule) || skipped(rule) {
+        if !assoc(rule) || skipped(rule) || crate::nested_captures::enabled(rule) {
             continue;
         }
         let Some(name) = mapping(rule) else { continue };

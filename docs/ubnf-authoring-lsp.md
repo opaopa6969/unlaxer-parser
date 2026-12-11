@@ -49,7 +49,7 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 | `initialize`, `initialized`, `shutdown`, `exit` | Full sync、UTF-16、初期化前/終了後 request を拒否 | 実 stdio 共通 fixture |
 | `textDocument/didOpen`, `didChange`, `didClose`, `didSave` | open buffer を索引化し import 元を更新。Full change、close 後は disk に戻る | 実 stdio 共通 fixture |
 | `$/setTrace`, `$/cancelRequest`, workspace configuration / watched files | 標準通知（基準 server の no-op を含む） | no-op、同期処理 |
-| `textDocument/publishDiagnostics` | parse `ULX-PARSE-001`、GrammarValidator、GenerationWarnings、module error | syntax / generation warnings / module error、validatorの接続済み範囲は後述。全 validator と syntax expected/stack は未完了 |
+| `textDocument/publishDiagnostics` | parse `ULX-PARSE-001`、GrammarValidator、GenerationWarnings、module error | syntax / generation warnings / module error、validatorの接続済み範囲は後述（残りは #893） |
 | `hoverProvider`: `textDocument/hover` | catalog/annotation、宣言・由来・文書内参照数、parse status | catalog/annotation、ローカル/直接 import token の hover、共通 fixture |
 | `completionProvider`: `textDocument/completion` | resolve=false、trigger `@`, `=`, `.`。annotation/FQN/snippet、lexical/whitespace/scope別候補と textEdit | 同じ data と scope/直接 import 候補、共通 fixture |
 | `definitionProvider`: `textDocument/definition` | AST の binding、外部 token / package URI | #886 第一単位、共通実 stdio / packaged VSIX |
@@ -114,11 +114,9 @@ completion は順序・snippet・documentation・textEdit を含む全 JSON、�
 BMP 内の Unicode 分類は `char::is_alphanumeric` による近似で、結合文字（Mn/Mc）と Nl/No は未照合（#902、親 #886）。
 同じ version 以下の `didChange` も Java と同じく適用する（#885 の診断76文法で検証）。
 
-構文エラー時の fallback hover は Java の consumed offset と Rust の最初の error offset を区別する（#885）。
-構文エラーは両方の拒否を確認するが、native frontend の最初のエラー位置と
-Java の farthest failure / expected / rule stack の同値性は未達成（#885）。
+構文エラーと module error も、診断の全 JSON を両 server で比べる（#1024）。第一段では、構文エラーは両方が拒否することだけを、
+module error は一部のキーだけを見ていた。構文エラーの各欄の独立した期待値は `syntax-status.json` にある（後述）。
 重複ルール宣言の fixture は補完候補の抑制と、両validatorが診断しないことを全JSONで比較する。
-module error は共通 fixture の code/severity/source/range を比較し、resolver の説明文は別契約として残す。
 
 ローカル module の未保存変更、change/close/save 後の再通知、percent encoded URI、
 package の固定 hash/由来、hash 不一致・lock 欠落・package 境界逸脱の拒否を検証する。
@@ -630,10 +628,10 @@ LF/CR/CRLF/VT/FF/非BMPと成功prefix後の2個目・3個目のgrammarを含む
 20件を超える候補の切捨てとinnermost terminalはsynthetic graphのunit testで検証し、
 この入力域で20件を超える候補を実stdioで検査したとは主張しない。
 
-未完了は [#1048](https://github.com/opaopa6969/unlaxer-parser/issues/1048)（本文診断・EOF comment）、
+この段階で残した [#1048](https://github.com/opaopa6969/unlaxer-parser/issues/1048)（本文診断・EOF comment、後述の節で接続済み）、
 [#1049](https://github.com/opaopa6969/unlaxer-parser/issues/1049)（import先parse本文、後述の節で接続済み）、
 [#1050](https://github.com/opaopa6969/unlaxer-parser/issues/1050)（hover構文認識、後述の節で接続済み）。
-#1024/#894/#885/#864/#111 は閉じない。Java製品、通常parser、公開3.3.0、新crate、
+全体の結果は後述の「syntax failure provenance の完了条件（#1024）」にまとめる。Java製品、通常parser、公開3.3.0、新crate、
 resolverのネットワーク/lock/実行境界に変更はない。
 
 ### ClientCapabilities enum reader の追補（#1031）
@@ -880,3 +878,35 @@ Java の editor は1つの文書を独立に2回 parse する。native も `fail
 
 graph replay は候補名の集合を毎回作っていたため、実用の文法（`ubnf.ubnf`、約15KB）で1回約100msかかっていた。
 失敗した節点を bit 集合で持ち、名前は最後に展開する形にして約8msになった。正常な文法では recognizer を動かさない。
+
+### syntax failure provenance の完了条件（#1024）
+
+| 完了条件 | 満たしたもの |
+|---|---|
+| 失敗時専用の recognizer で、期待候補の展開・innermost terminal・整列と上限20・deepest parser・UTF-16 位置・キーの有無を再現する | `failure/graph.rs` の replay（ヘッダー、#1048 の本文）。364ノードの構造は必須の `authoringDataMatchesTheJavaReference` で Java と照合する |
+| 独立した全JSON oracle を両実 stdio（JDK 17 / 21）で検査する | `syntax-status.json` の全205件。期待値は手書きで、応答から作らない |
+| fallback hover と構文認識を統合し、値の失敗で root の成功を消さない | #1050 の `failure::document` |
+| import 先の失敗を全 `E-MODULE` JSON で比較する | #1049 の `moduleParses` 34件と、#894 の module / package 30形 × LF / CRLF |
+| 正常入力で退行しない | 下の計測 |
+| 第一段の限定一致を完全一致にする | baseline 175件の構文エラーと module error も、診断の全 JSON を比べる。`syntax-accept-reject-only` のラベルを廃止した |
+| packaged VSIX | 診断3件（#1048）に、base だけの構文失敗と、値だけの失敗（診断なし・`Valid UBNF`）を加え、両 backend で検査する |
+
+正常な文書を開くときの時間を、入力ごとに新しい server で測り直した。シンボルごとに JSON の範囲を組み立てて
+複製していたため、規則の多い文書（`ubnf.ubnf`）が遅くなっていた。範囲を小さな構造体にし、字句の文字列と走査の複製を減らした。
+
+release build、20周の warmup 後 200周、master `ce26e979` と同じ入力を交互に送った中央値（ms、2回）:
+
+| 入力 | master | この変更 |
+|---|---|---|
+| 小さい文法 | 0.127 / 0.129 | 0.124 / 0.122 |
+| parameterized | 0.141 / 0.139 | 0.181 / 0.169 |
+| `ubnf.ubnf`（約13KB） | 3.864 / 3.521 | 3.948 / 3.645 |
+| `boundaries.ubnf` | 0.167 / 0.163 | 0.159 / 0.155 |
+| CRLF・非BMP | 0.131 / 0.142 | 0.128 / 0.140 |
+
+共用マシンの load average は約50で、差の数%は揺れの範囲である。
+
+recognizer を必要としない文書で増えるのは、字句の走査だけである。parameterized の文書は、base LSP の parse を
+別に行うため、この処理の分だけ時間が増える。通常の parser（`unlaxer_ubnf::parse`）に処理は加えていない。
+
+ここで扱わない差は、native だけの AST 上限（入れ子128段、#893）、`@ typeof` のような綴りと URI の全域（#902）である。

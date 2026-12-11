@@ -19,6 +19,13 @@ pub(crate) fn ty(leaf: &Kind, containers: &[Cardinality]) -> String {
     }
     value
 }
+/// Each op/right occurrence of an associative rule is one item of the field's outer list (#695).
+pub(crate) fn repeated(rule: &crate::Rule, field: &crate::Field) -> bool {
+    rule.operator
+        .is_some_and(|op| op.associativity != crate::Associativity::None)
+        && matches!(field.name.as_str(), "op" | "right")
+        && matches!(&field.kind, Kind::Nested { containers, .. } if containers.first() == Some(&Cardinality::Many))
+}
 pub(crate) fn json(leaf: &Kind, containers: &[Cardinality], value: &str, depth: usize) -> String {
     let Some((container, tail)) = containers.split_first() else {
         return if *leaf == Kind::Integer {
@@ -137,6 +144,34 @@ fn nested_project<T>(tree: &Tree, value: &unlaxer_runtime::capture_tree::Element
 }
 "#;
 
+pub(crate) fn containers(expression: &crate::Expression, mut in_value: bool) -> bool {
+    use crate::BoundaryKind;
+    if let crate::Expression::CaptureBoundary { kind, .. } = expression {
+        if in_value && matches!(kind, BoundaryKind::Optional | BoundaryKind::List) {
+            return true;
+        }
+        in_value = *kind == BoundaryKind::Value;
+    }
+    crate::children(expression)
+        .into_iter()
+        .any(|child| containers(child, in_value))
+}
+pub(crate) fn ast_values(ir: &crate::GrammarIr, values: &str) -> String {
+    let result = values.replace("AstValue","NestedValue")
+        .replace("    Node(Box<Ast>),\n","    Integer { value: i32, span: Span },\n    Node(Box<Ast>),\n")
+        .replace("            Self::Node(node) => node.span(),\n","            Self::Integer { span, .. } => *span,\n            Self::Node(node) => node.span(),\n")
+        .replace("            Self::Node(node) => node.canonical_json(),\n","            Self::Integer { value, .. } => value.to_string(),\n            Self::Node(node) => node.canonical_json(),\n");
+    if !crate::has_nested_containers(ir) {
+        return result;
+    }
+    result.replace("    Node(Box<Ast>),\n","    Node(Box<Ast>),\n    Optional { value: Option<Box<NestedValue>>, span: Span },\n    List { value: Vec<NestedValue>, span: Span },\n")
+        .replace("            Self::Node(node) => node.span(),\n","            Self::Node(node) => node.span(),\n            Self::Optional { span, .. } | Self::List { span, .. } => *span,\n")
+        .replace("            Self::Node(node) => node.canonical_json(),\n","            Self::Node(node) => node.canonical_json(),\n            Self::Optional { value, .. } => value.as_ref().map_or_else(|| \"null\".to_owned(), |value| value.canonical_json()),\n            Self::List { value, .. } => format!(\"[{}]\", value.iter().map(Self::canonical_json).collect::<Vec<_>>().join(\",\")),\n")
+}
+pub(crate) const DAP_CONTAINERS: &str = "\n#[allow(dead_code)]\nfn collect_nested(value: &super::ast::NestedValue, out: &mut Vec<unlaxer_dap::Step>) {\n    match value {\n        super::ast::NestedValue::Node(child) => collect(child, out),\n        super::ast::NestedValue::Optional { value, .. } => { if let Some(child) = value { collect_nested(child, out); } }\n        super::ast::NestedValue::List { value, .. } => { for child in value { collect_nested(child, out); } }\n        _ => {}\n    }\n}\n";
+const CONTAINER_ARMS: &str = "            rule if unlaxer_runtime::capture_tree::Kind::of_rule(rule) == Some(unlaxer_runtime::capture_tree::Kind::Optional) => {\n                let mut items = map_nested_items(tree, &node.children)?;\n                if items.len() > 1 { return Err(\"expected nested optional boundary\".into()); }\n                found.push(NestedValue::Optional { value: items.pop().map(Box::new), span: node.span });\n            }\n            rule if unlaxer_runtime::capture_tree::Kind::of_rule(rule) == Some(unlaxer_runtime::capture_tree::Kind::List) => found.push(NestedValue::List { value: map_nested_items(tree, &node.children)?, span: node.span }),\n";
+const CONTAINER_ITEMS: &str = "\n// Items of a container alternative: each direct boundary is one value; separators are opaque.\nfn map_nested_items(tree: &Tree, ids: &[usize]) -> Result<Vec<NestedValue>, String> {\n    let mut found = Vec::new();\n    let mut pending: Vec<usize> = ids.iter().rev().copied().collect();\n    while let Some(id) = pending.pop() {\n        tree.visit(id)?;\n        let node = &tree.nodes[id];\n        match unlaxer_runtime::capture_tree::Kind::of_rule(node.rule) {\n            None => pending.extend(node.children.iter().rev()),\n            Some(unlaxer_runtime::capture_tree::Kind::Separator) => {}\n            Some(unlaxer_runtime::capture_tree::Kind::Value) => {\n                let mut values = map_nested_values(tree, &node.children)?;\n                if values.len() != 1 { return Err(format!(\"expected one nested mixed value at {}..{}, got {}\", node.span.start, node.span.end, values.len())); }\n                found.append(&mut values);\n            }\n            Some(_) => found.append(&mut map_nested_values(tree, &[id])?),\n        }\n    }\n    Ok(found)\n}\n";
+
 pub(crate) fn mixed_mapper(ir: &crate::GrammarIr) -> String {
     use std::fmt::Write;
     let mut out=String::from("\nfn map_nested_values(tree: &Tree, ids: &[usize]) -> Result<Vec<NestedValue>, String> {\n    let mut found = Vec::new();\n    for &id in ids {\n        tree.visit(id)?;\n        let node = &tree.nodes[id];\n        match node.rule {\n            unlaxer_runtime::TEXT_VALUE_RULE => found.push(NestedValue::Text { text: tree.text(node.span)?.to_owned(), span: node.span }),\n            unlaxer_runtime::VALUE_BOUNDARY_RULE => found.push(NestedValue::Integer { value: tree.text(node.span)?.trim_matches(|ch: char| ch <= '\\u{20}').parse().map_err(|_| format!(\"invalid i32 nested mixed capture at {}..{}\", node.span.start, node.span.end))?, span: node.span }),\n");
@@ -159,7 +194,14 @@ pub(crate) fn mixed_mapper(ir: &crate::GrammarIr) -> String {
         .map(|(id, _)| id.to_string())
         .collect::<Vec<_>>();
     writeln!(out,"            {} => found.extend(map_node(tree, id)?.into_iter().map(|node| NestedValue::Node(Box::new(node)))),",ids.join(" | ")).unwrap();
+    let containers = crate::has_nested_containers(ir);
+    if containers {
+        out.push_str(CONTAINER_ARMS);
+    }
     out.push_str("            _ => found.extend(map_nested_values(tree, &node.children)?),\n        }\n    }\n    Ok(found)\n}\n");
+    if containers {
+        out.push_str(CONTAINER_ITEMS);
+    }
     out
 }
 
@@ -171,10 +213,13 @@ pub(crate) fn dap_walk(
     containers: &[Cardinality],
     value: &str,
     depth: usize,
+    mixed_containers: bool,
 ) -> String {
     let Some((container, tail)) = containers.split_first() else {
         return if *leaf == Kind::Node {
             format!("collect({value}, out);")
+        } else if mixed_containers {
+            format!("collect_nested({value}, out);")
         } else {
             format!(
                 "if let super::ast::NestedValue::Node(child) = {value} {{ collect(child, out); }}"
@@ -182,7 +227,7 @@ pub(crate) fn dap_walk(
         };
     };
     let child = format!("nested_{depth}");
-    let inner = dap_walk(leaf, tail, &child, depth + 1);
+    let inner = dap_walk(leaf, tail, &child, depth + 1, mixed_containers);
     if *container == Cardinality::Optional {
         format!("if let Some({child}) = {value} {{ {inner} }}")
     } else {

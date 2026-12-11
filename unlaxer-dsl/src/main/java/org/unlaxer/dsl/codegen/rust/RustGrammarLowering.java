@@ -37,6 +37,8 @@ public final class RustGrammarLowering {
     private final Set<Integer> nullableRules = new HashSet<>();
     private int analysisDepth;
     private boolean nestedRule;
+    /** Lowering the inside of a nested capture, where container alternatives keep their boundaries (#693). */
+    private boolean nestedCaptured;
     private String deferredAssocError;
     /** Solved recursive rule shapes, without and with enum nodes; null until the first revisit. */
     private final Shape[][] recursiveShapes = new Shape[2][];
@@ -425,10 +427,12 @@ public final class RustGrammarLowering {
                 }
                 mapping = new Mapping(annotation.className(), fields);
             }
-            if (operators.get(i) != null && operators.get(i).associativity() == Associativity.LEFT) {
+            // NestedCaptures has already checked the fold of a nested owner.
+            boolean flat = !org.unlaxer.dsl.codegen.NestedCaptures.enabled(grammar.rules().get(i));
+            if (flat && operators.get(i) != null && operators.get(i).associativity() == Associativity.LEFT) {
                 checkLeftAssoc(i, mapping);
             }
-            if (operators.get(i) != null && operators.get(i).associativity() == Associativity.RIGHT) {
+            if (flat && operators.get(i) != null && operators.get(i).associativity() == Associativity.RIGHT) {
                 lowerRightAssoc(i, mapping);
             }
             if (skips.get(i)) mapping = null;
@@ -760,8 +764,7 @@ public final class RustGrammarLowering {
 
     private boolean nestedMixed(RuleBody body) {
         if(!nestedRule)return false;
-        try { return org.unlaxer.dsl.codegen.NestedCaptures.body(grammar,body,0).leaf()==Kind.VALUE; }
-        catch(IllegalArgumentException ignored){return false;}
+        return org.unlaxer.dsl.codegen.NestedCaptures.mixed(grammar,body,nestedCaptured);
     }
     private Expression body(RuleBody body) {
         if (body instanceof ChoiceBody choice) {
@@ -770,8 +773,10 @@ public final class RustGrammarLowering {
                     Expression lowered = body(alt);
                     Expression value=alt.elements().size() == 1 ? ((Sequence) lowered).elements().get(0) : lowered;
                     if (nestedMixed(body)) {
-                        var leaf=org.unlaxer.dsl.codegen.NestedCaptures.body(grammar,alt,0).leaf();
-                        if(leaf==Kind.TEXT)value=new TextValue(value);
+                        var shape=org.unlaxer.dsl.codegen.NestedCaptures.body(grammar,alt,0);
+                        var leaf=shape.leaf();
+                        if(!shape.containers().isEmpty())value=nestedBoundary(value,leaf);
+                        else if(leaf==Kind.TEXT)value=new TextValue(value);
                         else if(leaf==Kind.INTEGER)value=new ValueBoundary(value);
                     }
                     return value;
@@ -781,11 +786,17 @@ public final class RustGrammarLowering {
             return new Sequence(sequence.elements().stream().map(element -> {
                 if (element.captureName().isEmpty()) return atomic(element.element());
                 // Nested captures lower transparent aliases as their single body element (see NestedCaptures.inlinedAlias).
-                if (nestedRule) return new Capture(element.captureName().get(), nestedBoundary(atomic(org.unlaxer.dsl.codegen.NestedCaptures.expandAliases(grammar,element.element()))));
+                if (nestedRule) return new Capture(element.captureName().get(), nestedBoundary(captured(org.unlaxer.dsl.codegen.NestedCaptures.expandAliases(grammar,element.element()),true),null));
                 return capture(element.captureName().get(), atomic(element.element()));
             }).toList());
         }
         throw new IllegalStateException("unhandled " + body);
+    }
+
+    private Expression captured(AtomicElement element, boolean inside) {
+        boolean outer=nestedCaptured;
+        nestedCaptured=inside;
+        try { return atomic(element); } finally { nestedCaptured=outer; }
     }
 
     private Expression atomic(AtomicElement element) {
@@ -840,7 +851,7 @@ public final class RustGrammarLowering {
                 repeat.max() == BoundedRepeatElement.UNBOUNDED ? null : repeat.max());
         }
         if (element instanceof SeparatedElement separated) {
-            return new Separated(atomic(separated.element()), atomic(separated.separator()));
+            return new Separated(atomic(separated.element()), captured(separated.separator(),false));
         }
         throw unsupported(element.getClass().getSimpleName());
     }
@@ -868,20 +879,28 @@ public final class RustGrammarLowering {
             ? child : new Sequence(List.of(child));
     }
 
-    private CaptureBoundary nestedBoundary(Expression expression) {
+    /** {@code leaf} marks each scalar leaf of a mixed container alternative, else null. */
+    private Expression nestedBoundary(Expression expression, Kind leaf) {
+        // Trivia of a one-element sequence or repeated item belongs around the value, as in Java's item chain.
+        var whole=wholeBoundary(expression,leaf);
+        if (whole.kind()!=BoundaryKind.VALUE || !org.unlaxer.dsl.codegen.NestedCaptures.readsTrivia(grammar)) return whole;
+        if (expression instanceof Sequence s && s.elements().size()==1) return new Sequence(List.of(nestedBoundary(s.elements().get(0),leaf)));
+        return expression instanceof Delimited d ? new Delimited(nestedBoundary(d.child(),leaf)) : whole;
+    }
+    private CaptureBoundary wholeBoundary(Expression expression, Kind leaf) {
         if (expression instanceof Sequence s && s.elements().size()==1) {
-            var inner=nestedBoundary(s.elements().get(0));
+            var inner=wholeBoundary(s.elements().get(0),leaf);
             return new CaptureBoundary(inner.kind(),new Sequence(List.of(inner.child())));
         }
         if (expression instanceof GeneralBody general) {
-            var inner=nestedBoundary(general.child());
+            var inner=wholeBoundary(general.child(),leaf);
             return new CaptureBoundary(inner.kind(),general.withChild(inner.child()));
         }
-        if (expression instanceof Delimited d) { var inner=nestedBoundary(d.child()); return new CaptureBoundary(inner.kind(),new Delimited(inner.child())); }
-        if (expression instanceof OptionalExpr o) return new CaptureBoundary(BoundaryKind.OPTIONAL,new OptionalExpr(nestedBoundary(o.child())));
-        if (expression instanceof Repeat r) return new CaptureBoundary(BoundaryKind.LIST,new Repeat(nestedBoundary(r.child()),r.min(),r.max()));
-        if (expression instanceof Separated s) return new CaptureBoundary(BoundaryKind.LIST,new Separated(nestedBoundary(s.child()),new CaptureBoundary(BoundaryKind.SEPARATOR,s.separator())));
-        return new CaptureBoundary(BoundaryKind.VALUE,expression);
+        if (expression instanceof Delimited d) { var inner=wholeBoundary(d.child(),leaf); return new CaptureBoundary(inner.kind(),new Delimited(inner.child())); }
+        if (expression instanceof OptionalExpr o) return new CaptureBoundary(BoundaryKind.OPTIONAL,new OptionalExpr(nestedBoundary(o.child(),leaf)));
+        if (expression instanceof Repeat r) return new CaptureBoundary(BoundaryKind.LIST,new Repeat(nestedBoundary(r.child(),leaf),r.min(),r.max()));
+        if (expression instanceof Separated s) return new CaptureBoundary(BoundaryKind.LIST,new Separated(nestedBoundary(s.child(),leaf),new CaptureBoundary(BoundaryKind.SEPARATOR,s.separator())));
+        return new CaptureBoundary(BoundaryKind.VALUE,leaf==Kind.TEXT?new TextValue(expression):leaf==Kind.INTEGER?new ValueBoundary(expression):expression);
     }
 
     // A capture on a quantifier denotes its elements, not the concatenated text of the wrapper.

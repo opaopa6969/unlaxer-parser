@@ -42,7 +42,7 @@ public class Slicer implements Supplier<Source>{
 	 */
 	public Slicer begin(CodePointIndex beginIndexInclusive){
 		this.beginIndexInclusive = beginIndexInclusive.isNegative() ?
-				beginIndexInclusive.newWithPlus(word.length()):
+				beginIndexInclusive.newWithPlus(length()):
 				beginIndexInclusive;
 		return this;
 	}
@@ -59,7 +59,7 @@ public class Slicer implements Supplier<Source>{
 	 */
 	public Slicer end(CodePointIndex endIndexExclusive){
 		this.endIndexExclusive = endIndexExclusive.isNegative() ?
-				endIndexExclusive.newWithPlus(word.length()):
+				endIndexExclusive.newWithPlus(length()):
 				endIndexExclusive;
 		return this;
 	}
@@ -126,8 +126,9 @@ public class Slicer implements Supplier<Source>{
 				get();
 	}
 	
+	/** The number of code points: every index of this class counts code points (#852). */
 	public int length(){
-		return word.length();
+		return word.codePointLength().value();
 	}
 	
 	public Slicer pythonian(String colonSeparatedValue){

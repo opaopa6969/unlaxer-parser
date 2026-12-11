@@ -1,6 +1,8 @@
-use unlaxer_runtime::source::Snapshot;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use unlaxer_runtime::source::{Position, Snapshot};
 
-/// Ordered indices used by the full semantic-token provider. No automatic coloring is implied.
+/// Ordered names of the token type and modifier indices in semantic-token data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SemanticTokensLegend {
     pub token_types: Vec<String>,
@@ -120,4 +122,89 @@ pub(crate) fn validate(
         previous_end = previous_end.max(end);
     }
     Ok(())
+}
+
+/// Per-document base of the next delta. Only the latest result is retained.
+#[derive(Default)]
+pub(crate) struct Results {
+    serial: u64,
+    pub latest: HashMap<String, (String, Vec<u32>)>,
+}
+impl Results {
+    pub fn full(&mut self, uri: &str, data: Vec<u32>) -> Value {
+        let id = self.remember(uri, &data);
+        json!({"resultId":id,"data":data})
+    }
+    /// An expired or unknown `previous` result is answered in full.
+    pub fn delta(&mut self, uri: &str, previous: &str, data: Vec<u32>) -> Value {
+        let base = self.latest.remove(uri).filter(|(id, _)| id == previous);
+        let id = self.remember(uri, &data);
+        match base {
+            Some((_, base)) => json!({"resultId":id,"edits":edits(&base, &data)}),
+            None => json!({"resultId":id,"data":data}),
+        }
+    }
+    fn remember(&mut self, uri: &str, data: &[u32]) -> String {
+        self.serial += 1;
+        let id = self.serial.to_string();
+        self.latest.insert(uri.into(), (id.clone(), data.to_vec()));
+        id
+    }
+}
+
+/// At most one edit, on whole five-integer groups, turning `previous` into `current`.
+fn edits(previous: &[u32], current: &[u32]) -> Vec<Value> {
+    let same = |(a, b): &(&[u32], &[u32])| a == b;
+    let prefix = previous
+        .chunks_exact(5)
+        .zip(current.chunks_exact(5))
+        .take_while(same)
+        .count()
+        * 5;
+    let (previous, current) = (&previous[prefix..], &current[prefix..]);
+    let suffix = previous
+        .rchunks_exact(5)
+        .zip(current.rchunks_exact(5))
+        .take_while(same)
+        .count()
+        * 5;
+    let deleted = previous.len() - suffix;
+    let inserted = &current[..current.len() - suffix];
+    if deleted == 0 && inserted.is_empty() {
+        return vec![];
+    }
+    vec![json!({"start":prefix,"deleteCount":deleted,"data":inserted})]
+}
+
+/// Tokens of validated `data` intersecting a range, re-encoded. Positions past a line or
+/// the document are clamped; a reversed range is empty.
+pub(crate) fn range(text: &str, data: &[u32], start: Position, end: Position) -> Vec<u32> {
+    let index = Index::new(text);
+    let offset = |position: Position| match index.starts.get(position.line) {
+        Some(start) => start
+            .saturating_add(position.character)
+            .min(index.ends[position.line]),
+        None => *index.ends.last().unwrap(),
+    };
+    let (from, to) = (offset(start), offset(end));
+    let mut result = vec![];
+    let (mut line, mut character) = (0, 0);
+    let (mut previous_line, mut previous_character) = (0, 0);
+    for token in data.chunks_exact(5) {
+        line += token[0];
+        character = token[1] + if token[0] == 0 { character } else { 0 };
+        let start = index.starts[line as usize] + character as usize;
+        if start >= to || start + token[2] as usize <= from {
+            continue;
+        }
+        result.push(line - previous_line);
+        result.push(if line == previous_line {
+            character - previous_character
+        } else {
+            character
+        });
+        result.extend_from_slice(&token[2..]);
+        (previous_line, previous_character) = (line, character);
+    }
+    result
 }

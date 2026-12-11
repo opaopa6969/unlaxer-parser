@@ -1,0 +1,666 @@
+{
+ "parts": {
+  "valid": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": null
+  },
+  "duplicate-rule": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nStart ::= 'y';",
+   "phase": "lowering",
+   "java": "Rust subset: duplicate rule/token Start",
+   "native": "duplicate rule/token Start"
+  },
+  "multiple-root": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n@root B ::= 'y';",
+   "phase": "lowering",
+   "java": "Rust subset: multiple @root annotations",
+   "native": "multiple @root annotations"
+  },
+  "root-missing": {
+   "body": "Start ::= 'x';",
+   "phase": "lowering",
+   "java": "Rust subset: exactly one @root is required",
+   "native": "exactly one @root is required"
+  },
+  "unmapped-root": {
+   "body": "@root Start ::= 'x';",
+   "phase": "lowering",
+   "java": "Rust subset: root must resolve to exactly one AST node",
+   "native": "root must resolve to exactly one AST node"
+  },
+  "method-collision": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n@mapping(ROOT, params=[value]) B ::= 'y' @value;",
+   "phase": "lowering",
+   "java": "Rust subset: mapping method collision Root / ROOT",
+   "native": "mapping method collision Root / ROOT"
+  },
+  "unknown-setting": {
+   "body": "@unknown: value\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "lowering",
+   "java": "Rust subset: setting unknown",
+   "native": "unsupported setting unknown: value",
+   "check": [
+    [
+     "P-SETTING",
+     "unknown",
+     "@unknown: value"
+    ]
+   ]
+  },
+  "external-token": {
+   "body": "token X = example.UnportedParser\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= X;",
+   "phase": "lowering",
+   "java": "Rust subset: external token example.UnportedParser",
+   "native": "unsupported external token example.UnportedParser",
+   "check": [
+    [
+     "P-EXTERNAL-TOKEN",
+     "example.UnportedParser",
+     "token X = example.UnportedParser"
+    ]
+   ]
+  },
+  "ubnf-version": {
+   "body": "@ubnf: v3\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-UBNF-VERSION",
+   "java": "@ubnf must be format version v1 or v2",
+   "native": "@ubnf must be format version v1 or v2"
+  },
+  "ubnf-duplicate": {
+   "body": "@ubnf: v1\n@ubnf: v2\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-UBNF-VERSION-DUPLICATE",
+   "java": "duplicate global @ubnf setting",
+   "native": "duplicate global @ubnf setting"
+  },
+  "undefined": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= Missing @value;",
+   "phase": "validator",
+   "javaCode": "E-RULE-UNDEFINED",
+   "java": "rule Start references undefined rule or token 'Missing'",
+   "native": "E-RULE-UNDEFINED: unknown reference Missing"
+  },
+  "lexical": {
+   "body": "@ubnf: v2\ntoken A ::= Missing;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-LEXICAL",
+   "java": "E-LEXICAL: undefined declarative token Missing",
+   "native": "E-LEXICAL: undefined declarative token Missing"
+  },
+  "feature": {
+   "body": "@ubnf: v2\n@feature: nope\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-FEATURE-UNKNOWN",
+   "java": "E-FEATURE-UNKNOWN: feature",
+   "native": "E-FEATURE-UNKNOWN: feature"
+  },
+  "left-recursion": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'y' @value;",
+   "phase": "validator",
+   "javaCode": "E-LEFT-RECURSION",
+   "java": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+   "native": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion"
+  },
+  "whitespace": {
+   "body": "@whitespace: bad\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-WHITESPACE-GLOBAL-STYLE",
+   "java": "global @whitespace style must be javaStyle, none, or a non-nullable declarative token: bad",
+   "native": "E-WHITESPACE-GLOBAL-STYLE: unsupported setting whitespace: bad",
+   "check": [
+    [
+     "P-WHITESPACE",
+     "bad",
+     "bad"
+    ]
+   ]
+  },
+  "mapping-capture": {
+   "body": "@root @mapping(Root, params=[value, other]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-MAPPING-MISSING-CAPTURE",
+   "java": "rule Start @mapping(Root) param 'other' has no matching capture",
+   "native": "E-MAPPING-MISSING-CAPTURE: @mapping params must match capture names on Start"
+  },
+  "common-field": {
+   "body": "@root @mapping(Root, params=[value]) @commonField(value) Start ::= A @value | B @value;\n@mapping(A, params=[a]) A ::= 'a' @a;\n@mapping(B, params=[value]) B ::= 'b' @value;",
+   "phase": "validator",
+   "javaCode": "E-COMMONFIELD-MISMATCH",
+   "java": "E-COMMONFIELD-MISMATCH: Start: requires a mapped sum family",
+   "native": "E-COMMONFIELD-MISMATCH: Start: requires a mapped sum family",
+   "check": [
+    [
+     "P-COMMONFIELD",
+     "commonField schema",
+     "@root @mapping(Root, params=[value]) @commonField(value) Start ::= A @value | B @value;"
+    ]
+   ]
+  },
+  "nested": {
+   "body": "@root @nestedCaptures @mapping(Root, params=[value]) Start ::= [ Item @value ];\nItem ::= 'x';",
+   "phase": "validator",
+   "javaCode": "E-NESTED-SHAPE",
+   "java": "E-NESTED-SHAPE: Start: ",
+   "native": "E-NESTED-SHAPE: Start: ",
+   "check": [
+    [
+     "P-NESTED-SHAPE",
+     "nested capture schema",
+     "@root @nestedCaptures @mapping(Root, params=[value]) Start ::= [ Item @value ];"
+    ]
+   ]
+  },
+  "enum": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n@enum E ::= Start;",
+   "phase": "validator",
+   "javaCode": "E-ENUM",
+   "java": "E-ENUM: E: requires uncaptured literal alternatives",
+   "native": "E-ENUM: requires literal alternatives"
+  },
+  "memo-safe-token": {
+   "body": "@memoSafeToken: NOPE\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-MEMO-SAFE-TOKEN-UNDEFINED",
+   "java": "global @memoSafeToken references undefined token alias: NOPE",
+   "native": "memoSafeToken undefined token alias NOPE"
+  },
+  "token-stream": {
+   "body": "@tokenStream: bad\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-TOKEN-STREAM-SETTING",
+   "java": "tokenStream",
+   "native": "E-TOKEN-STREAM-SETTING: tokenStream",
+   "check": [
+    [
+     "E-TOKEN-STREAM-SETTING",
+     "tokenStream",
+     "@tokenStream: bad"
+    ],
+    [
+     "E-TOKEN-STREAM-VERSION",
+     "tokenStream",
+     "@tokenStream: bad"
+    ]
+   ]
+  },
+  "comment": {
+   "body": "@comment: bad\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
+   "phase": "validator",
+   "javaCode": "E-COMMENT-SETTING",
+   "java": "comment",
+   "native": "E-COMMENT-SETTING: comment",
+   "check": [
+    [
+     "E-COMMENT-SETTING",
+     "comment",
+     "@comment: bad"
+    ]
+   ]
+  },
+  "name-predicate": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n@namePredicate(snapshot='s',version='1',name='x',kind='type') B ::= 'y';",
+   "phase": "validator",
+   "javaCode": "E-NAME-PREDICATE-CAPTURE",
+   "java": "E-NAME-PREDICATE-CAPTURE: B:x",
+   "native": "E-NAME-PREDICATE-CAPTURE: B"
+  },
+  "catch-empty": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= CATCH('x' | 'y', none);",
+   "phase": "validator",
+   "javaCode": "E-CATCH-EMPTY",
+   "java": "E-CATCH-EMPTY: B: CATCH requires at least one label",
+   "native": "E-CATCH-EMPTY: B: CATCH requires at least one label",
+   "check": [
+    [
+     "E-CATCH-EMPTY",
+     "CATCH requires at least one label",
+     "CATCH('x' | 'y', none)"
+    ]
+   ]
+  },
+  "precedence": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n@precedence(level=10) B ::= 'y';",
+   "phase": "validator",
+   "javaCode": "E-PRECEDENCE-NO-ASSOC",
+   "java": "rule B uses @precedence but has no @leftAssoc/@rightAssoc",
+   "native": "E-PRECEDENCE-NO-ASSOC: associativity and @precedence must occur together on B"
+  },
+  "adapter": {
+   "body": "@ubnf: v2\ntoken X = ADAPTER('example.missing', version=1)\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= X;",
+   "phase": "validator",
+   "javaCode": "P-ADAPTER-UNKNOWN",
+   "java": "P-ADAPTER-UNKNOWN: ",
+   "native": "P-ADAPTER-UNKNOWN: ",
+   "check": [
+    [
+     "P-ADAPTER-UNKNOWN",
+     "example.missing",
+     "token X = ADAPTER('example.missing', version=1)"
+    ]
+   ]
+  },
+  "typeof": {
+   "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= @typeof(absent) 'y';",
+   "phase": "validator",
+   "javaCode": "E-TYPEOF-MAPPING",
+   "java": "@typeof requires a non-skipped @mapping rule",
+   "native": "E-TYPEOF-MISSING-CAPTURE: @typeof must be paired with its own capture"
+  }
+ },
+ "cases": [
+  {
+   "grammars": [
+    "duplicate-rule",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "ubnf-duplicate"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "lexical"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "feature"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "left-recursion"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "mapping-capture"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "common-field"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "enum"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "memo-safe-token"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "token-stream"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "comment"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "name-predicate"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "catch-empty"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "precedence"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "adapter"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "typeof"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "multiple-root",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "multiple-root",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "multiple-root",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "multiple-root",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "root-missing",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "root-missing",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "root-missing",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "root-missing",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unmapped-root",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unmapped-root",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unmapped-root",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unmapped-root",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "method-collision",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "method-collision",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "method-collision",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "method-collision",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unknown-setting",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unknown-setting",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unknown-setting",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "unknown-setting",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "external-token",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "external-token",
+    "undefined"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "external-token",
+    "whitespace"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "external-token",
+    "nested"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "valid",
+    "ubnf-version"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "valid",
+    "duplicate-rule"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "valid"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "multiple-root"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "multiple-root",
+    "duplicate-rule"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "unknown-setting",
+    "external-token"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "ubnf-version",
+    "duplicate-rule"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "undefined",
+    "lexical"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "lexical",
+    "undefined"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "whitespace",
+    "unknown-setting"
+   ],
+   "first": 0
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "valid",
+    "undefined"
+   ],
+   "first": 2
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "multiple-root",
+    "feature"
+   ],
+   "first": 2
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "undefined",
+    "lexical"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "valid",
+    "root-missing",
+    "common-field",
+    "ubnf-version"
+   ],
+   "first": 2
+  },
+  {
+   "grammars": [
+    "unmapped-root",
+    "valid",
+    "valid",
+    "left-recursion"
+   ],
+   "first": 3
+  }
+ ]
+}
