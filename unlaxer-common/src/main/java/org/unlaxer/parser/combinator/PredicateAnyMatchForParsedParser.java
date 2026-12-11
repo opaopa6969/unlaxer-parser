@@ -30,24 +30,20 @@ public class PredicateAnyMatchForParsedParser extends ConstructedSingleChildPars
 		try {
 		
 			parseContext.startParse(this, parseContext, tokenKind, invertMatch);
+			// A rejected parse takes nothing: what the child consumed and recorded is rolled back (#851).
+			parseContext.beginPreservingMatched(BOUNDARY);
 			Parsed parsed = getChild().parse(parseContext,tokenKind , invertMatch);
-			if(parsed.status == Status.succeeded) {
-	//			List<Token> list = parsed.getRootToken().flatten().stream()
-	//					.peek(_token-> {
-	//						_token.parent.ifPresent(_parent->
-	//						System.err.println("##"+TokenPrinter.get(_parent, 0,OutputLevel.withTag,false)));
-	//						System.out.println("##"+TokenPrinter.get(_token, 0,OutputLevel.withTag,false));
-	//						System.err.println("##parent:"+Token.hasTagInParent(Tag.of("ab-Coice")).test(_token));
-	//						System.err.println("##this:"+Token.hasTag(Tag.of("a")).test(_token));
-	//
-	//					})
-	//					.filter(predicate).toList();
-				boolean anyMatch = parsed.getRootToken().flatten().stream().anyMatch(predicate);
-				if(false == anyMatch) {
-					parsed = parsed.negate();
-				}
+			if(parsed.status == Status.succeeded
+				&& false == parsed.getRootToken().flatten().stream().anyMatch(predicate)) {
+				parsed = parsed.negate();
 			}
+			// End the parse first, so that a rejection is reported where the child ended.
 			parseContext.endParse(this , parsed, parseContext, tokenKind, invertMatch);
+			if(parsed.isFailed()) {
+				parseContext.rollback(BOUNDARY);
+			}else {
+				parseContext.commit(BOUNDARY, tokenKind);
+			}
 			return parsed;
 		} catch (RuntimeException | Error failure) {
 			parseContext.failParserCall(failure);
@@ -57,5 +53,14 @@ public class PredicateAnyMatchForParsedParser extends ConstructedSingleChildPars
 		}
 	}
 
-	
+	private static final Parser BOUNDARY = new Boundary();
+
+	/** Transaction owner only: committing this parser itself would add a collector token. */
+	private static final class Boundary extends NoneChildParser {
+		private static final long serialVersionUID = 1L;
+		@Override public Parser createParser() { return this; }
+		@Override public Parsed parse(ParseContext parseContext, TokenKind tokenKind, boolean invertMatch) {
+			throw new UnsupportedOperationException("internal predicate transaction boundary");
+		}
+	}
 }

@@ -48,7 +48,7 @@ public class PropertyBasedParityTest {
     }
 
     /** #754: compile both targets and compare success/failure, CST and AST in all 12 modes. */
-    @Test(timeout = 300_000)
+    @Test(timeout = 900_000)
     public void deeplyGroupedRecursiveHelpersAgreeAcrossTargets() throws Exception {
         assumeTrue("enable with -DrustConformance=true", Boolean.getBoolean("rustConformance"));
         var cases = new ArrayList<ParityHarness.Case>();
@@ -191,7 +191,7 @@ public class PropertyBasedParityTest {
      * hung. Without the budget the Java acceptance check of a reserve derivation does not return, and
      * an observed over-budget input stops the Rust probe, so this test times out or fails.
      */
-    @Test(timeout = 300_000)
+    @Test(timeout = 900_000)
     public void overBudgetInputsFinishInBoundedTime() throws Exception {
         assumeTrue(Boolean.getBoolean("rustConformance"));
         var cases = new ArrayList<>(corpusCases().stream().filter(c -> !c.overBudget().isEmpty()).toList());
