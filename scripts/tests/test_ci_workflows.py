@@ -176,5 +176,27 @@ class NetworkRetryTest(unittest.TestCase):
         self.assertIn('deployment-retry.outputs.page_url', deploy['environment']['url'])
 
 
+class ParityIssueCheckTest(unittest.TestCase):
+
+    def test_open_parity_issues_are_checked_with_issues_read_only_outside_forks(self):
+        # #1144: the only job that reads the issues API gets issues:read (and contents:read to
+        # check out), does not keep the token in git, and never runs a fork's code with it.
+        documents = {name: document for name, document, _ in workflows()}
+        job = documents['maven.yml']['jobs']['parity-issues']
+        self.assertEqual(job['permissions'], {'contents': 'read', 'issues': 'read'})
+        self.assertEqual(job['if'], "github.event_name != 'pull_request' || "
+                         'github.event.pull_request.head.repo.full_name == github.repository')
+        checkout = next(step for step in job['steps'] if str(step.get('uses', '')).startswith('actions/checkout@'))
+        self.assertIs(checkout['with']['persist-credentials'], False)
+        check = job['steps'][-1]
+        self.assertEqual(check['run'], 'python3 scripts/check-parity-ledger.py --check-open-issues')
+        self.assertEqual(check['env'], {'GITHUB_TOKEN': '${{ github.token }}'})
+        for name, document, _ in workflows():
+            for job_name, other in document['jobs'].items():
+                if (name, job_name) != ('maven.yml', 'parity-issues'):
+                    for step in other.get('steps', []):
+                        self.assertNotIn('--check-open-issues', step.get('run', ''), (name, job_name))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -250,13 +250,23 @@ header のない `jdk*-legacy-delta.tsv` は4列を検査し、JDK比較列を `
 |---|---|---|
 | [rust/unlaxer-ubnf/tests/spec_corpus.rs](../rust/unlaxer-ubnf/tests/spec_corpus.rs) | `countedSkip` (1) | spec-driver-coverage |
 
+## 台帳の外に置く open の parity issue
+
+題が `parity` で始まる（または parity ラベルの）open の issue は、台帳のどれかの項目から参照する。Java/Rust の差を追う issue でないなど、意図して台帳の外に置くものだけを理由付きでここに書く。
+
+| issue | 理由 |
+|---|---|
+| [#1144](https://github.com/opaopa6969/unlaxer-parser/issues/1144) | 台帳と open の parity issue の照合そのものを追う issue で、Java/Rust の差ではない。 |
+
 ## 検査と更新
 
 ```sh
 python3 scripts/check-parity-ledger.py
+GITHUB_TOKEN=... python3 scripts/check-parity-ledger.py --check-open-issues
 python3 scripts/tests/test_parity_ledger.py
 ```
 
+`--check-open-issues` は GitHub の issues API（issues:read）で open の parity issue を読み、台帳の項目からも除外一覧からも参照されないものがあれば失敗する。CI では fork でない PR と master の push のときに、issues:read の token だけを持つ別 job で実行する。
 既存 Maven CI の build job で両コマンドを実行する。#719 の opt-in 実行証跡検査とは役割を分ける。
 JSON の分類・issue 参照・根拠ファイル・corpus とテスト内の除外の完全一致・この Markdown の生成差分を検査する。
 未修正/両方未対応の項目には OPEN の追跡 issue が必須。CLOSED の実装 issue だけで残課題を完了扱いにしない。

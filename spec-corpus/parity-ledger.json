@@ -864,6 +864,12 @@
       "title": "Classic LSP: semantic tokens の range/delta と文法由来の色付け"
     }
   },
+  "open_issue_exclusions": [
+    {
+      "issue": 1144,
+      "reason": "台帳と open の parity issue の照合そのものを追う issue で、Java/Rust の差ではない。"
+    }
+  ],
   "entries": [
     {
       "id": "package-credentials-json",
