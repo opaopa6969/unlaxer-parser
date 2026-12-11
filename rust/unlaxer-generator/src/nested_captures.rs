@@ -251,14 +251,14 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
     }
     Ok(())
 }
-fn associative(rule: &RuleDecl) -> bool {
+pub(crate) fn associative(rule: &RuleDecl) -> bool {
     has_annotation(rule, |k| {
         matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)
     })
 }
 /// The repetition `op right` that an associative rule folds over; its occurrences are the outer
 /// list of both fields (#695). None when the rule is not associative or has another shape.
-fn spine(rule: &RuleDecl) -> Option<&RuleBody> {
+pub(crate) fn spine(rule: &RuleDecl) -> Option<&RuleBody> {
     fn single(body: &RuleBody) -> Option<&[unlaxer_ubnf::AnnotatedElement]> {
         match body.alternatives.as_slice() {
             [sequence] => Some(&sequence.elements),
