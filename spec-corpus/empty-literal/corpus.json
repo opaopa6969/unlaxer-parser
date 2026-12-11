@@ -385,5 +385,60 @@
       {"id":"other-branch","input":"a?","prefix":[true,2,2],"classic":[[true,2,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":null,"ruleStack":[null,null],"ast":{"type":"Root","span":[0,2],"fields":{"word":"a","empty":"?"}},"cst":"Root[0,2)"},
       {"id":"missing-word","input":"!x","prefix":[false,0,0],"classic":[[false,0,0],[true,0,0],[false,0,0],[true,0,0]],"classicCst":[null,"Root[0,0)",null,"Root[0,0)"],"classicFailure":[0,null,0,null],"diagnostic":{"kind":"syntax","offset":0,"expected":["ID"],"farthestOffset":0,"farthestExpected":["ID"]},"javaDiagnostic":{"kind":"syntax","offset":0,"expected":["!","ID"],"farthestOffset":0,"farthestExpected":["!","ID"]},"ruleStack":["0:Root@0|0",null],"ast":null,"cst":null}
     ]
+  },
+  {
+    "name":"EmptyTokenTrailing",
+    "grammar":"grammar EmptyTokenTrailing { @package: org.example.emptyliteral @ubnf: v2 token E = EMPTY token ID ::= CHAR_RANGE('a','z')+; @root @mapping(Root, params=[word, empty]) Root ::= ID @word [ '!' ] ( '?' | E ) @empty; }",
+    "cases":[
+      {"id":"unread-identifier","input":"a!x","prefix":[true,2,3],"classic":[[true,2,3],[false,0,0],[true,0,3],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,3)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["?","end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["'?'"]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"unread-supplementary","input":"a😀x","prefix":[true,1,2],"classic":[[true,1,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,1)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":1,"farthestExpected":["!","?","end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":1,"farthestExpected":["'!'","'?'"]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"unread-supplementary-after-literal","input":"a!😀x","prefix":[true,2,3],"classic":[[true,2,3],[false,0,0],[true,0,3],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,3)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["?","end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["'?'"]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"unread-crlf","input":"a!\r\n","prefix":[true,2,3],"classic":[[true,2,3],[false,0,0],[true,0,3],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,3)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["?","end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["'?'"]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"end","input":"a!","prefix":[true,2,2],"classic":[[true,2,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":null,"ruleStack":[null,null],"ast":{"type":"Root","span":[0,2],"fields":{"word":"a","empty":""}},"cst":"Root[0,2)"},
+      {"id":"other-branch","input":"a?","prefix":[true,2,2],"classic":[[true,2,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,2)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":null,"ruleStack":[null,null],"ast":{"type":"Root","span":[0,2],"fields":{"word":"a","empty":"?"}},"cst":"Root[0,2)"},
+      {"id":"missing-word","input":"!x","prefix":[false,0,0],"classic":[[false,0,0],[true,1,1],[false,0,0],[true,0,1]],"classicCst":[null,"Root[0,1)",null,"Root[0,1)"],"classicFailure":[0,null,0,null],"diagnostic":{"kind":"syntax","offset":0,"expected":["ID"],"farthestOffset":0,"farthestExpected":["ID"]},"javaDiagnostic":{"kind":"syntax","offset":0,"expected":["'!'","ID"],"farthestOffset":0,"farthestExpected":["'!'","ID"]},"ruleStack":["0:Root@0|0",null],"ast":null,"cst":null}
+    ]
+  },
+  {
+    "name":"EmptyTokenTrailingTrivia",
+    "grammar":"grammar EmptyTokenTrailingTrivia { @package: org.example.emptyliteral @ubnf: v2 @whitespace: javaStyle token E = EMPTY token ID ::= CHAR_RANGE('a','z')+; @root @mapping(Root, params=[word, empty]) Root ::= ID @word [ '!' ] ( '?' | E ) @empty; }",
+    "cases":[
+      {"id":"unread-identifier","input":"a! x","prefix":[true,3,4],"classic":[[true,3,4],[true,4,4],[true,0,4],[true,0,4]],"classicCst":["Root[0,3)","Root[0,4)","Root[0,4)","Root[0,4)"],"classicFailure":[null,null,null,null],"diagnostic":{"kind":"trailing_input","offset":3,"expected":["end of input"],"farthestOffset":4,"farthestExpected":["end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":3,"expected":["end of input"],"farthestOffset":4,"farthestExpected":["' '","'*/'","'/*'","'//'"]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"unread-supplementary","input":"a /* é */ 😀x","prefix":[true,10,11],"classic":[[true,10,11],[true,12,12],[true,0,11],[true,0,12]],"classicCst":["Root[0,10)","Root[0,12)","Root[0,11)","Root[0,12)"],"classicFailure":[null,null,null,null],"diagnostic":{"kind":"trailing_input","offset":10,"expected":["end of input"],"farthestOffset":11,"farthestExpected":["end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":10,"expected":["end of input"],"farthestOffset":11,"farthestExpected":["' '","'*/'","'/*'","'//'"]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"end","input":"a! ","prefix":[true,3,3],"classic":[[true,3,3],[true,3,3],[true,0,3],[true,0,3]],"classicCst":["Root[0,3)","Root[0,3)","Root[0,3)","Root[0,3)"],"classicFailure":[null,null,null,null],"diagnostic":null,"ruleStack":[null,null],"ast":{"type":"Root","span":[0,3],"fields":{"word":"a","empty":""}},"cst":"Root[0,3)"}
+    ]
+  },
+  {
+    "name":"EmptyTokenTrailingNoFailure",
+    "grammar":"grammar EmptyTokenTrailingNoFailure { @package: org.example.emptyliteral @ubnf: v2 token E = EMPTY @root @mapping(Root, params=[v]) Root ::= 'a' @v E; }",
+    "cases":[
+      {"id":"unread","input":"ax","prefix":[true,1,2],"classic":[[true,1,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,1)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":2,"farthestExpected":[]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"unread-supplementary","input":"a😀b","prefix":[true,1,2],"classic":[[true,1,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,1)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":2,"farthestExpected":[]},"ruleStack":[null,null],"ast":null,"cst":null},
+      {"id":"end","input":"a","prefix":[true,1,1],"classic":[[true,1,1],[false,0,0],[true,0,1],[false,0,0]],"classicCst":["Root[0,1)",null,"Root[0,1)",null],"classicFailure":[null,0,null,0],"diagnostic":null,"ruleStack":[null,null],"ast":{"type":"Root","span":[0,1],"fields":{"v":"a"}},"cst":"Root[0,1)"}
+    ]
+  },
+  {
+    "name":"EmptyTokenTrailingRule",
+    "grammar":"grammar EmptyTokenTrailingRule { @package: org.example.emptyliteral @ubnf: v2 token E = EMPTY @root @mapping(Root, params=[v]) Root ::= 'a' @v ( Q | E ); Q ::= '?' '!'; }",
+    "cases":[
+      {"id":"rule-fails-at-rest","input":"a😀x","prefix":[true,1,2],"classic":[[true,1,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,1)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":1,"farthestExpected":["?","end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":1,"farthestExpected":["'!'","'?'"]},"ruleStack":[null,"1:Root@0>Q@1|0"],"ast":null,"cst":null},
+      {"id":"rule-fails-at-reach","input":"a?x","prefix":[true,1,2],"classic":[[true,1,2],[false,0,0],[true,0,2],[false,0,0]],"classicCst":["Root[0,1)",null,"Root[0,2)",null],"classicFailure":[null,0,null,0],"diagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["!","end of input"]},"javaDiagnostic":{"kind":"trailing_input","offset":1,"expected":["end of input"],"farthestOffset":2,"farthestExpected":["'!'"]},"ruleStack":[null,"2:Root@0>Q@1|0"],"ast":null,"cst":null}
+    ]
+  },
+  {
+    "name":"LookaheadTriviaFrame",
+    "grammar":"grammar LookaheadTriviaFrame { @package: org.example.emptyliteral @ubnf: v2 @whitespace: javaStyle token AH = LOOKAHEAD('x😀z') @root @mapping(Root, params=[v]) Root ::= 'a' @v AH 'x' 'q'; }",
+    "cases":[
+      {"id":"fails-behind-lookahead","input":"ax😀z","prefix":[false,0,0],"classic":[[false,0,0],[false,0,0],[false,0,0],[false,0,0]],"classicCst":[null,null,null,null],"classicFailure":[4,4,4,4],"diagnostic":{"kind":"syntax","offset":4,"expected":[],"farthestOffset":4,"farthestExpected":[]},"javaDiagnostic":{"kind":"syntax","offset":4,"expected":["' '","'*/'","'/*'","'//'"],"farthestOffset":4,"farthestExpected":["' '","'*/'","'/*'","'//'"]},"ruleStack":["4:Root@0|0",null],"ast":null,"cst":null},
+      {"id":"after-trivia","input":"a x😀z","prefix":[false,0,0],"classic":[[false,0,0],[false,0,0],[false,0,0],[false,0,0]],"classicCst":[null,null,null,null],"classicFailure":[5,5,5,5],"diagnostic":{"kind":"syntax","offset":5,"expected":[],"farthestOffset":5,"farthestExpected":[]},"javaDiagnostic":{"kind":"syntax","offset":5,"expected":["' '","'*/'","'/*'","'//'"],"farthestOffset":5,"farthestExpected":["' '","'*/'","'/*'","'//'"]},"ruleStack":["5:Root@0|0",null],"ast":null,"cst":null},
+      {"id":"lookahead-fails","input":"axyz","prefix":[false,0,0],"classic":[[false,0,0],[false,0,0],[false,0,0],[false,0,0]],"classicCst":[null,null,null,null],"classicFailure":[1,4,1,4],"diagnostic":{"kind":"syntax","offset":1,"expected":["x😀z"],"farthestOffset":1,"farthestExpected":["x😀z"]},"javaDiagnostic":{"kind":"syntax","offset":1,"expected":["' '","'*/'","'/*'","'//'","'x😀z'"],"farthestOffset":1,"farthestExpected":["' '","'*/'","'/*'","'//'","'x😀z'"]},"ruleStack":["1:Root@0|0",null],"ast":null,"cst":null}
+    ]
+  },
+  {
+    "name":"LookaheadTriviaTrailing",
+    "grammar":"grammar LookaheadTriviaTrailing { @package: org.example.emptyliteral @ubnf: v2 @whitespace: javaStyle token AH = LOOKAHEAD('x😀z') @root @mapping(Root, params=[v]) Root ::= 'a' @v AH 'x'; }",
+    "cases":[
+      {"id":"unread-behind-lookahead","input":"ax😀z","prefix":[true,2,2],"classic":[[true,2,2],[false,0,0],[false,0,0],[false,0,0]],"classicCst":["Root[0,2)",null,null,null],"classicFailure":[null,4,4,4],"diagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":4,"farthestExpected":[]},"javaDiagnostic":{"kind":"trailing_input","offset":2,"expected":["end of input"],"farthestOffset":4,"farthestExpected":["' '","'*/'","'/*'","'//'"]},"ruleStack":[null,null],"ast":null,"cst":null}
+    ]
   }
 ]

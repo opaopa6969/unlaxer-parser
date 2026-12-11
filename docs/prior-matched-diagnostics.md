@@ -206,3 +206,39 @@ PEG assertion の両極性、成功・失敗 memo の実 hit と候補の破棄�
 offset=0 と全入力 API の Detailed 再試行も区別する。Rust の
 `grammar_and_native_frontiers_do_not_share_failure_or_success_memos` は、親の成功・失敗 memo の
 両方で入口の切り替え後に CP2 を保ち、native 内の2回目は実 memo hit（OFF=0 / ON=1）となることを確認する。
+
+## 入力の余りと trivia の失敗位置（#1118）
+
+[#1118](https://github.com/opaopa6969/unlaxer-parser/issues/1118) では、`EMPTY` や正の `LOOKAHEAD` が matched cursor を
+進めた後に入力が余ると、全入力診断の farthest が Rust だけ先になっていた。調べると、空白を読む文法では
+構文失敗の位置そのものも違っていた。
+
+| 文法と入力 | Java | 修正前の Rust | 修正後の Rust |
+|---|---|---|---|
+| `Root ::= ID [ '!' ] ( '?' \| E )`（`E = EMPTY`）に `a!x` | trailing CP2、farthest CP2 | farthest CP3 | farthest CP2 |
+| `Root ::= 'a' E` に `ax`（失敗なし） | farthest CP2 | farthest CP2 | farthest CP2 |
+| javaStyle の `Root ::= 'a' LOOKAHEAD('x😀z') 'x' 'q'` に `ax😀z` | syntax CP4 | syntax CP2 | syntax CP4 |
+
+Java の全入力診断は、余った入力を規則の外の consumed cursor での失敗として扱い、farthest には記録済みの最遠の失敗を使う。
+失敗が一つもなければ、parse frame が届いた位置（max(consumed, matched)）を使う。空白を読む文法では、Java の trivia parser
+（javaStyle・`@comment`・名前付き whitespace）は各要素の後で最後の試行に失敗し、その frame は max(consumed, matched) から
+始まるので、`EMPTY` や先読みの到達が失敗位置になる。
+
+**揃え方**: Rust の全入力 API は、余った入力の `end of input` を consumed cursor に記録する。ただし、それより前に失敗が
+記録されていないとき、または記録済みの失敗が matched の到達まで届いているときは、従来どおり #706 の frontier に記録する。
+後者で frontier に記録するのは、既存の候補（`end of input` を含む）を変えないためである。
+grammar の trivia を読んだ後に matched cursor が consumed より先に残っていれば、その位置で frame の失敗を記録する（#753 の
+`fail_parser_frame` と同じ。期待候補は足さない）。Classic token mode と token stream の lexing session は従来どおり対象外。
+
+**変えないもの**: 受理・拒否、両 cursor、CST、AST、rule stack の選び方は変えない。matched cursor が consumed を越えない
+grammar の診断も変わらない。Rust の farthest は余りの位置より前にならない、という既存の性質は残す。Java では、余りの位置より
+前の失敗（`[ '?' ] 'abc'` に `abcx` なら CP0）がそのまま farthest になる。Rust は余りそのものを失敗として数えるので CP3 になる。
+これは `EMPTY` を使わない文法でも同じ既存の差で、生成 LSP が「farthest が余りの位置以上なら余りの診断だけを出す」前提で
+使っているので変えない。
+
+**費用**: trivia を読むたびに比較が 1 回増える。記録は Detailed の cold path だけで、割当は増えない。
+
+**検証**: `spec-corpus/empty-literal` の EmptyTokenTrailing* と LookaheadTrivia* の6文法19入力（BMP 外・CRLF・
+javaStyle trivia・規則の中の失敗と rule stack・先読みの後ろの trivia）を、`EmptyLiteralConformanceTest` が Java と
+両 Rust host の memo 2 種 × 診断 3 種で照合する。Rust `prior_matched_diagnostics` の
+`trailing_input_and_trivia_measure_the_java_frontier` も同じ 6 設定で確かめる。

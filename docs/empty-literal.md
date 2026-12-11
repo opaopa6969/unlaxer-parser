@@ -71,7 +71,7 @@ Java の生成器は grammar の字句方式によって `''` を別の parser �
 
 ## 共通 oracle と検証
 
-[`spec-corpus/empty-literal`](../spec-corpus/empty-literal/) は 30 文法 196 入力。root / sequence / choice の rollback /
+[`spec-corpus/empty-literal`](../spec-corpus/empty-literal/) は 37 文法 220 入力。root / sequence / choice の rollback /
 field capture の rollback / optional・repeat（capture 付き）/ `''+`・`''{0,3}`・`'' % ','`・`{ [ '' ] }` の進捗停止 /
 `javaStyle` trivia / 先読み後の matched cursor / 宣言的 token の `''`・`LOOKAHEAD('')`・`NEGATIVE_LOOKAHEAD('')` /
 tokenStream / lexicalContext / 左結合の prefix・tail delimiter / `COMMIT('')`・`[ COMMIT('', 'never') ]` /
@@ -128,6 +128,8 @@ Rust の非空 literal を引用符付きに変えるのは既存の表示を全
   置き換えた対照文法でも、後続要素（`'c'`・`'z'`）・`RootParser` が期待候補に加わる。
 - 以前は MatchedCursor（先読みで matched cursor が進んだ後の失敗）の farthest も Java は matched 位置、Rust は consumed 位置で異なっていたが、
   #706 で Rust が Java に揃ったので、現在の差は引用符の表示だけである。
+- 入力が余ったときの farthest も、`EMPTY` や先読みが matched cursor を進めた文法で Rust だけ先になっていたが、#1118 で揃えた
+  （[入力の余りと trivia の失敗位置](prior-matched-diagnostics.md#入力の余りと-trivia-の失敗位置1118)）。EmptyToken* / Lookahead* の6文法で確かめる。
 
 choice root の CST 差としていた CaptureRollback / Labeled / AutoCommit の3件は、Java の返却 `Parsed` の部分木と
 Rust の commit 済み CST を比較した観測対象の誤りだった（#767）。Java 3.3.0 も choice root を context に commit し、
