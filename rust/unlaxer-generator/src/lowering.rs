@@ -3447,10 +3447,9 @@ pub(crate) fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
             .iter()
             .any(|a| matches!(a.kind, AnnotationKind::Enum))
         {
-            for annotation in &rule.annotations {
-                if let AnnotationKind::Mapping { class_name, .. } = &annotation.kind {
-                    types.insert(class_name.clone());
-                }
+            // Java publishes a rule's first mapping; a skipped rule has none.
+            if let Some((class_name, _)) = crate::common_fields::mapping(rule) {
+                types.insert(class_name.to_owned());
             }
         }
     }

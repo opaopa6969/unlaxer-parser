@@ -78,7 +78,9 @@ fn enums(grammar: &GrammarDecl) -> Result<Result<(), String>, String> {
         methods.insert(portable_method(class), class.to_owned());
     }
     for rule in grammar.rules.iter().filter(|rule| is_enum(rule)) {
-        types.insert(rule.name.clone());
+        if !types.insert(rule.name.clone()) {
+            return Ok(Err("enum type name collision".into()));
+        }
     }
     if types.contains("EnumValue") {
         return Ok(Err(
@@ -198,8 +200,11 @@ pub(crate) fn emission(grammar: &GrammarDecl) -> Result<(), String> {
             continue;
         }
         source.shared_associative(rule, class, &classes[class])?;
-        for field in params {
-            source.field(rule, field, &classes[class])?;
+        // One record is emitted per class, from its first contributor.
+        if std::ptr::eq(rule, classes[class][0]) {
+            for field in params {
+                source.field(rule, field, &classes[class])?;
+            }
         }
     }
     crate::evaluation::validate(grammar)?;

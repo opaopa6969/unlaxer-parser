@@ -317,7 +317,7 @@ pub(crate) fn source_contract(
             nominal = "Object".into();
         }
         if java && crate::nested_captures::enabled(rule) {
-            (nominal, cardinality) = nested_java_type(grammar, rule, field, sites[0])?;
+            (nominal, cardinality) = nested_java_type(grammar, sites[0])?;
         } else if crate::nested_captures::enabled(rule) {
             // Nested inference normalizes containers and transparent groups. Its
             // leaf kind (including numeric/enum) and mapped nominal are the Java
@@ -347,12 +347,10 @@ pub(crate) fn source_contract(
 /// A nested field in the spelling of an ordinary one: its outer container and the type inside.
 fn nested_java_type(
     grammar: &GrammarDecl,
-    rule: &RuleDecl,
-    field: &str,
     site: &AtomicElement,
 ) -> Result<(String, unlaxer_codegen::Cardinality), String> {
     use unlaxer_codegen::Cardinality;
-    let (leaf, containers) = match crate::nested_captures::field(grammar, rule, field)? {
+    let (leaf, containers) = match crate::nested_captures::shape(grammar, site, 0)? {
         Kind::Nested { leaf, containers } => (*leaf, containers),
         leaf => (leaf, Vec::new()),
     };
