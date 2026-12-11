@@ -13,6 +13,15 @@ public final class NestedCaptures {
     public static boolean enabled(RuleDecl rule) {
         return rule.annotations().stream().anyMatch(a -> a instanceof SimpleAnnotation s && s.name().equals("nestedCaptures"));
     }
+    /** A nested capture may read trivia around its values: the values then exclude it. */
+    public static boolean readsTrivia(GrammarDecl grammar) {
+        return grammar.rules().stream().anyMatch(NestedCaptures::enabled)
+            && (grammar.settings().stream().anyMatch(s -> s.key().equals("comment") || s.key().equals("whitespace")
+                    && !(s.value() instanceof StringSettingValue v && v.value().trim().equalsIgnoreCase("none")))
+                || grammar.rules().stream().flatMap(rule -> rule.annotations().stream())
+                    .anyMatch(a -> a instanceof InterleaveAnnotation || a instanceof WhitespaceAnnotation w
+                        && !w.style().map(style -> style.equalsIgnoreCase("none")).orElse(false)));
+    }
     public static void requireValid(GrammarDecl grammar) {
         var issues=problems(grammar);
         if (!issues.isEmpty()) throw new IllegalArgumentException(issues.get(0).message());
@@ -49,8 +58,6 @@ public final class NestedCaptures {
                     throw invalid(rule,"@eval(kind='"+eval.kind()+"') on a nested capture owner is not supported");
             if (rule.annotations().stream().anyMatch(a -> a instanceof CommonFieldAnnotation) && !mapping.paramNames().isEmpty())
                 throw invalid(rule,"@commonField on a nested owner with fields is not supported yet (#697)");
-            if (TokenStreamGrammar.enabled(grammar))
-                throw invalid(rule,"token stream with nested captures is not supported yet (#696)");
             for (var problem : TypeofConstraints.problems(rule))
                 throw new IllegalArgumentException(problem.code() + ": " + problem.message());
             if (associative(rule) && !TypeofConstraints.captures(rule).isEmpty())

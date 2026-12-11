@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use unlaxer_codegen::{BoundaryKind, Cardinality, Expression, Kind};
 use unlaxer_ubnf::{
-    AnnotationKind, AtomicElement, ElementKind, GrammarDecl, RuleBody, RuleDecl, TokenKind,
+    AnnotationKind, AtomicElement, ElementKind, GrammarDecl, RuleBody, RuleDecl, SettingValue,
+    TokenKind,
 };
 
 pub fn enabled(rule: &RuleDecl) -> bool {
@@ -170,12 +171,6 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
         return Err(error(
             rule,
             "@commonField on a nested owner with fields is not supported yet (#697)",
-        ));
-    }
-    if grammar.settings.iter().any(|s| s.key == "tokenStream") {
-        return Err(error(
-            rule,
-            "token stream with nested captures is not supported yet (#696)",
         ));
     }
     let values = sites(rule)?;
@@ -744,6 +739,25 @@ fn body_shape_in(
     }
     Ok(result)
 }
+/// A nested capture may read trivia around its values: the values then exclude it.
+pub fn reads_trivia(grammar: &GrammarDecl) -> bool {
+    grammar.rules.iter().any(enabled)
+        && (grammar.settings.iter().any(|s| {
+            s.key == "comment"
+                || s.key == "whitespace"
+                    && !matches!(&s.value, SettingValue::String(v) if v.trim().eq_ignore_ascii_case("none"))
+        }) || grammar
+            .rules
+            .iter()
+            .flat_map(|rule| &rule.annotations)
+            .any(|a| match &a.kind {
+                AnnotationKind::Interleave { .. } => true,
+                AnnotationKind::Whitespace { style } => !style
+                    .as_ref()
+                    .is_some_and(|style| style.eq_ignore_ascii_case("none")),
+                _ => false,
+            }))
+}
 pub fn field(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<Kind, String> {
     let values = sites(rule)?;
     let (leaf, mut containers) = parts(shape(grammar, values[name], 0)?);
@@ -756,52 +770,85 @@ pub fn field(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<Kind,
     })
 }
 /// `leaf` marks each scalar leaf of a mixed container alternative.
-pub fn boundary(expression: Expression, leaf: Option<&Kind>) -> Expression {
+/// With `trivia`, what a one-element sequence or repeated item skips belongs around its value.
+pub fn boundary(expression: Expression, leaf: Option<&Kind>, trivia: bool) -> Expression {
+    match expression {
+        Expression::Sequence(mut v) if trivia && v.len() == 1 && one_value(&v[0]) => {
+            Expression::Sequence(vec![boundary(v.remove(0), leaf, trivia)])
+        }
+        Expression::Delimited(v) if trivia && one_value(&v) => {
+            Expression::Delimited(Box::new(boundary(*v, leaf, trivia)))
+        }
+        other => whole_boundary(other, leaf, trivia),
+    }
+}
+fn one_value(expression: &Expression) -> bool {
+    match expression {
+        Expression::Sequence(v) if v.len() == 1 => one_value(&v[0]),
+        Expression::OwnedCapture { child, .. }
+        | Expression::CaptureScope(child)
+        | Expression::Commit { child, .. }
+        | Expression::Label { child, .. }
+        | Expression::Delimited(child) => one_value(child),
+        Expression::OptionalExpr(_) | Expression::Repeat { .. } | Expression::Separated { .. } => {
+            false
+        }
+        _ => true,
+    }
+}
+fn whole_boundary(expression: Expression, leaf: Option<&Kind>, trivia: bool) -> Expression {
     let (kind, child) = match expression {
         Expression::Sequence(mut v) if v.len() == 1 => {
-            let Expression::CaptureBoundary { kind, child } = boundary(v.remove(0), leaf) else {
+            let Expression::CaptureBoundary { kind, child } =
+                whole_boundary(v.remove(0), leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Sequence(vec![*child]))
         }
         Expression::OwnedCapture { name, child } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*child, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::OwnedCapture { name, child })
         }
         Expression::CaptureScope(v) => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*v, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*v, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::CaptureScope(child))
         }
         Expression::Commit { child, message } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*child, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Commit { child, message })
         }
         Expression::Label { label, child } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*child, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Label { label, child })
         }
         Expression::Delimited(v) => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*v, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*v, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Delimited(child))
         }
         Expression::OptionalExpr(v) => (
             BoundaryKind::Optional,
-            Expression::OptionalExpr(Box::new(boundary(*v, leaf))),
+            Expression::OptionalExpr(Box::new(boundary(*v, leaf, trivia))),
         ),
         Expression::Repeat { child, min, max } => (
             BoundaryKind::List,
             Expression::Repeat {
-                child: Box::new(boundary(*child, leaf)),
+                child: Box::new(boundary(*child, leaf, trivia)),
                 min,
                 max,
             },
@@ -809,7 +856,7 @@ pub fn boundary(expression: Expression, leaf: Option<&Kind>) -> Expression {
         Expression::Separated { child, separator } => (
             BoundaryKind::List,
             Expression::Separated {
-                child: Box::new(boundary(*child, leaf)),
+                child: Box::new(boundary(*child, leaf, trivia)),
                 separator: Box::new(Expression::CaptureBoundary {
                     kind: BoundaryKind::Separator,
                     child: separator,

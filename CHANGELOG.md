@@ -63,6 +63,9 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `@nestedCaptures` を `@tokenStream: enabled` の文法でも使えるようにした (#696)。4 つの字句 mode と型・値・位置は変わらない。[意味](docs/token-stream.md#nested-capture-との併用696)。
+- 空白・コメントを読み飛ばす文法の `@nestedCaptures` を Java と Rust で揃えた (#696)。`{ '!' } @value` のような反復で、Java は 2 回目の前に空白があると失敗し、Rust は値に後ろの空白を混ぜていた。どちらも空白を値の外に置く。空白を読まない文法の生成物は変わらない。
+
 - `@nestedCaptures` の規則に `@leftAssoc` / `@rightAssoc` を付けられるようにした (#695)。反復の各回の `op` / `right` が外側の List の 1 要素になり、その中の Optional / List は形を保つ。[型と値](docs/associative-projection.md#nested-capture-を所有する結合規則695)。
 
 - 生成 Classic LSP（Java/Rust）の semantic tokens に、文法からの自動色付けと `full/delta`・`range` を追加 (#1063)。既定の legend は `valid`・`invalid` の後ろに `keyword`・`operator`・`number`・`string`・`variable` が加わり、`additionalSemanticTokenData` を上書きしていない Java サーバーも token を返す。色付けしないままにするには空の配列を返す。Rust の `ParseOptions` に公開 field `editor_token_trace` を追加した（構造体を直接組み立てる利用箇所は `..Default::default()` を使う）。[契約](docs/classic-rust-lsp.md#semantic-tokens)。

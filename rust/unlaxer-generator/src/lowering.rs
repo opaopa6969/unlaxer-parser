@@ -1809,6 +1809,7 @@ impl Lowering<'_> {
                             expression: Box::new(crate::nested_captures::boundary(
                                 self.captured(&expanded, true)?,
                                 None,
+                                crate::nested_captures::reads_trivia(self.grammar),
                             )),
                         }
                     } else {
@@ -1832,9 +1833,11 @@ impl Lowering<'_> {
                 value = match kind {
                     Kind::Text => Expression::TextValue(Box::new(value)),
                     Kind::Integer => Expression::ValueBoundary(Box::new(value)),
-                    Kind::Nested { leaf, .. } => {
-                        crate::nested_captures::boundary(value, Some(&leaf))
-                    }
+                    Kind::Nested { leaf, .. } => crate::nested_captures::boundary(
+                        value,
+                        Some(&leaf),
+                        crate::nested_captures::reads_trivia(self.grammar),
+                    ),
                     _ => value,
                 };
             }

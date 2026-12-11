@@ -132,8 +132,13 @@ public class MapperGenerator implements CodeGenerator {
         // ----- Entry Point -----
         emitEntryPoint(sb, grammar, astClass, parsersClass, rootClassName, rootRule);
 
+        // The trivia chain around a repeated nested value is not a level of the source shape.
+        String depthStep = NestedCaptures.readsTrivia(grammar) ? "mappedDepthStep(token)" : "1";
+        if (NestedCaptures.readsTrivia(grammar))
+            sb.append("    private static int mappedDepthStep(Token token) {\n        return token.parser instanceof ")
+                .append(parsersClass).append(".__NestedItem ? 0 : 1;\n    }\n\n");
         sb.append(MapperRuleEmitter.emitMappedTree(astClass,
-            grammar.rules().stream().anyMatch(MapperElementUtil::isSkipped)));
+            grammar.rules().stream().anyMatch(MapperElementUtil::isSkipped), depthStep));
 
         sb.append("    /** Bounded editor-only EOF repair. Captures crossing inserted syntax stay synthetic. */\n");
         sb.append("    public static synchronized org.unlaxer.editor.EditorCst parseEditorCst(String source, List<String> completions, org.unlaxer.editor.EditorCst.Options options) {\n");
@@ -164,7 +169,7 @@ public class MapperGenerator implements CodeGenerator {
 
         // ----- findBestMappedToken -----
         sb.append(MapperRuleEmitter.emitFindBestMappedToken(astClass, parsersClass,
-            grammar.rules().stream().filter(MapperElementUtil::isSkipped).map(RuleDecl::name).toList()));
+            grammar.rules().stream().filter(MapperElementUtil::isSkipped).map(RuleDecl::name).toList(), depthStep));
 
         // ----- mapTransparentValue (heterogeneous @value node resolution) -----
         sb.append(MapperRuleEmitter.emitMapTransparentValue(astClass,

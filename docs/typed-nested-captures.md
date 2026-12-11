@@ -20,6 +20,7 @@ grammar Example {
 - capture 自体は container 全体に一度束縛される。annotation のない flat capture と異なり、個々の要素を同じ名前の独立 capture として再列挙しない。
 - Java/Rust の生成 parser が実解析時に Value/Optional/List 境界を CST に保存し、mapper はその境界から型付き値を作る。capture 復元のために原文を再解析しない。
 - text は元の Unicode scalar 列を保持する。正規化、quote 除去、trimming をしない。整数変換だけ Java `String.trim()` と同じ U+0000..U+0020 の端の文字を除外してから十進 `i32` として変換する。小数・範囲外は捕捉位置付き mapping error とする。
+- 空白・コメントを読み飛ばす文法（`@whitespace` / `@comment` / `@interleave`）では、反復の各回と 1 要素の group の前後の trivia を値の外に置く（#696）。`{ '!' } @value` に `! /*x*/ !` を渡すと `["!", "!"]` になる。規則参照 1 つだけの反復（`{ ID }`・`Leaf+`）は、flat capture と同じく反復の間の trivia を自分では読まない。複数要素の scalar group の text は従来どおり 1 続きの原文なので、要素間と末尾の trivia を含む。
 - AST root の source map は既存 CP span 契約。個々の container / leaf の原文 CP span は元 CST の `CaptureSnapshot` / `capture_tree::snapshot` から取得する。primitive / String 自体に新たな identity source map を付ける API ではない。
 - manual evaluator には再帰型全体を渡す。Rust `Semantics` 引数は `&Option<Vec<String>>` のように集約値全体を借用する。既存 flat field の借用型は変更しない。
 - Java API schema と両ホストの Rust API schema / impact は実際の再帰型、外側の cardinality、evaluator 引数型を報告する。
@@ -92,8 +93,8 @@ Glyph ::= '😀' | 'a';
 | nested 規則の `@leftAssoc` / `@rightAssoc` | #695 で対応。反復の各回を外側の List の 1 要素にする。[型と値](associative-projection.md#nested-capture-を所有する結合規則695)参照 |
 | nested 所有規則自身の `@eval`（literal / passthrough / `strategy='manual'` / 未知の kind） | #694 で対応。container 全体を 1 つの値として渡す。[意味](evaluation-strategies.md#nested-capture-owners)参照。`conditional` / `binary_arithmetic` / `variable_ref` は平らな scalar field を読む kind なので両版で位置付き拒否 |
 | nested 所有規則の `@skip` / `@enum` | 公開 mapping / 列挙値と nested field が両立しないため、両版で位置付き拒否で確定 |
-| token-stream と nested の併用 | 両版で位置付き拒否、拡張は #696 |
-| nested 値を扱う family commonField / preferred snapshot | #626 で直接 mapped family 葉の commonField と preferred を実検証。#583 は完了済みで、残る組合せは #696・#697 と [台帳](parity-ledger.md) へ分離 |
+| token-stream と nested の併用 | #696 で対応。4 つの字句 mode で同じ型と境界を使う。[意味](token-stream.md#nested-capture-との併用696)参照 |
+| nested 値を扱う family commonField / preferred snapshot | #626 で直接 mapped family 葉の commonField と preferred を実検証。#583 は完了済みで、残る組合せは #697 と [台帳](parity-ledger.md) へ分離 |
 
 上表の「位置付き拒否」は Java（`NestedCaptures`）・Java host の Rust 生成・native Rust（`nested_captures.rs`）が同じ `E-NESTED-SHAPE` code、同じ規則 CP 範囲、同じ説明文で生成前に拒否し、出力を書かないことを意味する。説明文には追跡 issue 番号を含め、`spec-corpus/typed-nested-captures/invalid.json` の `detail` で 3 経路の一致を検査する。今後の拡張は各子 issue で扱う。
 

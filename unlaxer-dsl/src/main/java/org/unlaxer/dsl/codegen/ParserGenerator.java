@@ -304,6 +304,7 @@ public class ParserGenerator implements CodeGenerator {
         if (!ctx.lineCommentRules.isEmpty()) sb.append(generateLineCommentChainClass(ctx));
 
         sb.append(generateNamedWhitespaceClasses(ctx));
+        if (NestedCaptures.readsTrivia(grammar)) sb.append(generateNestedItemClasses(ctx));
 
         // Simple / NEGATION / CHAR_RANGE トークン用の生成内部クラス
         sb.append(ParserTokenEmitter.generateSimpleTokenWrappers(ctx));
@@ -557,6 +558,18 @@ public class ParserGenerator implements CodeGenerator {
     // =========================================================================
     // デリミタ・基底チェーン生成
     // =========================================================================
+
+    /** Trivia around one repeated nested value; the marker keeps preferred AST depths of the flat source shape. */
+    private String generateNestedItemClasses(GenContext ctx) {
+        var chains = new java.util.LinkedHashSet<String>();
+        if (ctx.hasDelimitedChain) chains.add(ctx.grammarName + "LazyChain");
+        if (!ctx.lineCommentRules.isEmpty()) chains.add(ctx.grammarName + "LineCommentLazyChain");
+        for (String style : ctx.namedWhitespaceByRule.values()) chains.add(ctx.grammarName + style + "LazyChain");
+        var result = new StringBuilder("    public interface __NestedItem {}\n");
+        for (String chain : chains) result.append("    public static abstract class __NestedItem").append(chain)
+            .append(" extends ").append(chain).append(" implements __NestedItem {}\n");
+        return result.append("\n").toString();
+    }
 
     private String generateNamedWhitespaceClasses(GenContext ctx) {
         StringBuilder result = new StringBuilder();
