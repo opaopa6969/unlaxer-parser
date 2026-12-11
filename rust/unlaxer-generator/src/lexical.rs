@@ -30,10 +30,11 @@ pub(crate) fn compile_syntax(grammar: &GrammarDecl) -> Result<HashMap<String, Sy
     }
     let mut compiled = HashMap::new();
     for token in &grammar.tokens {
-        let name = &token.name;
-        if !definitions.contains_key(name) {
+        // Another kind of token may reuse the name; only declarations are compiled, in order.
+        if !matches!(token.kind, TokenKind::Declarative { .. }) {
             continue;
         }
+        let name = &token.name;
         let expression = expand(
             &Syntax::leaf(Op::REF, name.clone()),
             &definitions,

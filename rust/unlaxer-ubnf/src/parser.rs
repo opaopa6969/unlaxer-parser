@@ -9,6 +9,15 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 mod recognition;
 
 pub(crate) fn parse(source: crate::source::SourceRef<'_>, tokens: Vec<Token>) -> Result<UbnfFile> {
+    parse_within(source, tokens, MAX_NESTING)
+}
+
+/// `nesting` bounds the rule bodies only; a lexical expression keeps [`MAX_NESTING`].
+pub(crate) fn parse_within(
+    source: crate::source::SourceRef<'_>,
+    tokens: Vec<Token>,
+    nesting: usize,
+) -> Result<UbnfFile> {
     let mut parser = Parser {
         source,
         scans: crate::params::prescan(&tokens),
@@ -16,6 +25,7 @@ pub(crate) fn parse(source: crate::source::SourceRef<'_>, tokens: Vec<Token>) ->
         tokens,
         pos: 0,
         depth: 0,
+        nesting,
         calls: Vec::new(),
         rule_params: Vec::new(),
         pending_value: None,
@@ -55,6 +65,7 @@ struct Parser<'a> {
     tokens: Vec<Token>,
     pos: usize,
     depth: usize,
+    nesting: usize,
     /// Per grammar in source order: rules defined as `Name(params) ::=`.
     scans: Vec<std::collections::HashSet<String>>,
     /// The entry of `scans` for the grammar being parsed.
@@ -211,12 +222,14 @@ impl Parser<'_> {
         }
         Ok(value)
     }
+    /// Java reads `@import` and `@typeof` as one word: trivia after `@` makes it a plain
+    /// annotation or capture (#902).
     fn annotation_is(&self, name: &str) -> bool {
         self.is('@')
-            && self
-                .tokens
-                .get(self.pos + 1)
-                .is_some_and(|t| matches!(&t.kind, Kind::Identifier(s) if s == name))
+            && self.tokens.get(self.pos + 1).is_some_and(|t| {
+                t.span.codepoint_start == self.current().span.codepoint_end
+                    && matches!(&t.kind, Kind::Identifier(s) if s == name)
+            })
     }
     fn setting_ahead(&self) -> bool {
         self.is('@')
@@ -934,7 +947,7 @@ impl Parser<'_> {
         Ok(AnnotationKind::Simple { name })
     }
     fn body(&mut self) -> Result<RuleBody> {
-        if self.depth >= MAX_NESTING {
+        if self.depth >= self.nesting {
             return self.recognize_limited_body();
         }
         self.depth += 1;

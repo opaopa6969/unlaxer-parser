@@ -231,7 +231,7 @@ public class ASTGenerator implements CodeGenerator {
      * @mapping のないルールや別の sealed 配下の record はスキップ。
      */
     private List<String> computeMidSealedPermits(RuleDecl midSealedRule, GrammarDecl grammar) {
-        if (!(midSealedRule.body() instanceof ChoiceBody choice)) {
+        if (!(MappingShape.sumBody(midSealedRule) instanceof ChoiceBody choice)) {
             return List.of();
         }
         String midSealedName = getMappingAnnotation(midSealedRule).map(MappingAnnotation::className).orElse("");

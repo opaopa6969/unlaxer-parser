@@ -304,7 +304,7 @@ pub(super) fn validate(ir: &GrammarIr) -> Result<(), GenerateError> {
                             Kind::Text | Kind::Integer | Kind::Node | Kind::Enum(_) | Kind::Value
                         )
                         || containers.contains(&Cardinality::One)
-                        || rule.operator.is_some()
+                        || rule.operator.is_some() && !nested_fold(mapping)
                     {
                         return Err(fail(
                             "E-NESTED-SHAPE: invalid or unsupported nested capture schema",
@@ -765,4 +765,13 @@ fn predicate_name(name: &str) -> Result<(), GenerateError> {
         return Err(fail("invalid semantic predicate name"));
     }
     Ok(())
+}
+
+/// A nested associative owner keeps `left` and collects each `op` / `right` occurrence (#695).
+fn nested_fold(mapping: &Mapping) -> bool {
+    let names: Vec<_> = mapping.fields.iter().map(|f| f.name.as_str()).collect();
+    names == ["left", "op", "right"]
+        && mapping.fields[1..].iter().all(|f| {
+            matches!(&f.kind, Kind::Nested { containers, .. } if containers.first() == Some(&Cardinality::Many))
+        })
 }

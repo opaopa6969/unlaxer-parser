@@ -46,6 +46,8 @@ final class UbnfEditorIndex {
     final Map<String, String> virtualSources = new LinkedHashMap<>();
     final UBNFSourceSnapshot snapshot;
     List<GrammarDecl> linked;
+    /** Origins of {@link #linked} when it has imports. */
+    UBNFSourceSnapshot linkedSnapshot;
     boolean safe = true;
     private static final Pattern WORD = Pattern.compile("[A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_]\\w*)*");
 
@@ -59,8 +61,10 @@ final class UbnfEditorIndex {
                 int[] bounds = bounds(parsed, grammar);
                 var scope = new Scope(bounds[0], bounds[1], grammar); scopes.add(scope);
                 declare(scope, grammar, grammar.name(), "grammar", false);
-                for (var token : grammar.tokens()) declare(scope, token, token.name(), "token", grammar.rules().isEmpty());
-                for (var rule : grammar.rules()) declare(scope, rule, rule.name(), "rule", false);
+                // Other files may refer to a rule module, so this document alone cannot rename it.
+                boolean exportsRules = UBNFModuleLoader.exportsRules(grammar);
+                for (var token : grammar.tokens()) declare(scope, token, token.name(), "token", grammar.rules().isEmpty() || exportsRules);
+                for (var rule : grammar.rules()) declare(scope, rule, rule.name(), "rule", exportsRules);
                 for (var token : grammar.tokens()) if (token instanceof TokenDecl.Declarative lexical) lexicalUses(scope, lexical);
                 for (var setting : grammar.settings()) if (setting.key().equals("whitespace") && setting.value() instanceof StringSettingValue value)
                     policyUse(scope, setting, value.value());
@@ -86,7 +90,7 @@ final class UbnfEditorIndex {
         }
         if (!code.contains("@import")) return;
         try {
-            Path file = Path.of(URI.create(uri)).toAbsolutePath().normalize();
+            Path file = localPath(uri);
             var sources = new LinkedHashMap<Path, String>();
             sources.put(file, source);
             UBNFModuleLoader.SourceReader stable = new UBNFModuleLoader.SourceReader() {
@@ -121,12 +125,20 @@ final class UbnfEditorIndex {
                             if (symbol != null) scope.add(declaration.alias() + "." + token.name(), new Symbol(symbol.name(), symbol.kind(), symbol.uri(),
                                 symbol.source(), symbol.start(), symbol.end(), symbol.detail(), true, origin));
                         }
+                        for (var rule : moduleSnapshot.ast().grammars().get(0).rules()) {
+                            var symbol = symbol(moduleSnapshot, rule, rule.name(), "rule", moduleUri, true);
+                            if (symbol != null) scope.add(declaration.alias() + "." + rule.name(), new Symbol(symbol.name(), symbol.kind(), symbol.uri(),
+                                symbol.source(), symbol.start(), symbol.end(), symbol.detail(), true, origin));
+                        }
                     } catch (IOException | RuntimeException error) {
                         problems.add(new Problem("import " + declaration.alias() + ": " + error.getMessage(), importRange(declaration)));
                     }
                 }
             }
-            if (snapshot != null && problems.isEmpty()) linked = UBNFModuleLoader.resolve(snapshot.ast(), file, stable).grammars();
+            if (snapshot != null && problems.isEmpty()) {
+                linkedSnapshot = UBNFModuleLoader.linkWithSource(snapshot, file, stable);
+                linked = linkedSnapshot.ast().grammars();
+            }
         } catch (IOException | RuntimeException error) {
             problems.add(new Problem("import を解決できません。保存場所・alias・token 名を確認してください: " + error.getMessage(), rangeOf(source, 0, Math.min(1, source.length()))));
         }
@@ -171,7 +183,9 @@ final class UbnfEditorIndex {
 
     private void lexicalUses(Scope scope, TokenDecl.Declarative token) {
         int[] b = bounds(snapshot, token);
-        int begin = code.indexOf("::=", b[0]) + 3;
+        // A builtin such as XID_IDENTIFIER is a declarative token without its own expression.
+        int declaration = code.indexOf("::=", b[0]);
+        int begin = declaration < 0 || declaration >= b[1] ? b[1] : declaration + 3;
         var expected = new ArrayList<String>(); lexicalRefs(token.expression(), expected);
         var actual = new ArrayList<Use>();
         var matcher = WORD.matcher(code).region(begin, b[1]);
@@ -250,6 +264,16 @@ final class UbnfEditorIndex {
         for (int line = 0; line < position.getLine(); line++) { int next = text.indexOf('\n', start); if (next < 0) return text.length(); start = next + 1; }
         int end = text.indexOf('\n', start); if (end < 0) end = text.length();
         return Math.min(end, start + Math.max(0, position.getCharacter()));
+    }
+    /** The local file that a document URI names. Other file systems are never opened (#902). */
+    static Path localPath(String uri) {
+        URI location = URI.create(uri);
+        if (location.getScheme() != null && !location.getScheme().equalsIgnoreCase("file"))
+            throw new IllegalArgumentException("Provider \"" + location.getScheme() + "\" not installed");
+        Path path = Path.of(location).toAbsolutePath().normalize();
+        // An import is resolved next to its document, so the root itself is not one.
+        if (path.getParent() == null) throw new IllegalArgumentException("URI does not name a file");
+        return path;
     }
     private static int[] bounds(UBNFSourceSnapshot snapshot, Object node) {
         var span = snapshot.spanOf(node).orElseThrow(() -> new IllegalStateException("missing source origin"));

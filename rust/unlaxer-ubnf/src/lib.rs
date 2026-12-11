@@ -6,13 +6,20 @@ mod lexer;
 pub mod lexical;
 mod params;
 mod parser;
+pub mod recovery;
 pub mod source;
 pub use ast::*;
 pub use params::{MAX_EXPANDED_ELEMENTS, MAX_EXPANDED_NESTING};
+pub use recovery::parse_with_recovery;
 pub use source::SourceText;
 
 /// A finite recursion budget also bounds recursive AST destruction.
 pub const MAX_NESTING: usize = 128;
+
+/// The editor's budget for rule bodies (#893). Java has no such count: it drops a buffer at
+/// 1024 parser frames, which is below this depth, and reports what is wrong with the rest.
+/// The caller provides the stack.
+const AUTHORING_NESTING: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiagnosticKind {
@@ -115,15 +122,23 @@ pub fn parse_with_source(source: impl Into<String>) -> Result<SourceSnapshot, Di
 /// On a non-scalar source, spans have CP coordinates and unavailable byte bounds
 /// (`usize::MAX`); use the snapshot's CP slice to retrieve original units.
 pub fn parse_source(source: source::SourceText) -> Result<LosslessSourceSnapshot, Diagnostic> {
-    parse_source_with_breaks(source, &[])
+    parse_source_within(source, &[], MAX_NESTING)
 }
 
-/// Like [`parse_source`], but an identifier also ends at each code point in `breaks`.
+/// Like [`parse_source`] for an editor: more rule-body nesting, and an identifier also ends at each code point in `breaks`.
 /// The Java bootstrap keywords need no boundary (`tokenA` is `token A`); the editor
 /// passes the boundaries its recognizer established. Positions stay those of the input.
 pub fn parse_source_with_breaks(
     source: source::SourceText,
     breaks: &[usize],
+) -> Result<LosslessSourceSnapshot, Diagnostic> {
+    parse_source_within(source, breaks, AUTHORING_NESTING)
+}
+
+fn parse_source_within(
+    source: source::SourceText,
+    breaks: &[usize],
+    nesting: usize,
 ) -> Result<LosslessSourceSnapshot, Diagnostic> {
     let mut tokens = match &source {
         source::SourceText::Scalar(text) => lexer::lex(text)?,
@@ -132,7 +147,8 @@ pub fn parse_source_with_breaks(
     if !breaks.is_empty() {
         tokens = lexer::break_identifiers(tokens, breaks);
     }
-    let ast = parser::parse(source.as_ref(), tokens).map(auto_commit::apply_file)?;
+    let ast =
+        parser::parse_within(source.as_ref(), tokens, nesting).map(auto_commit::apply_file)?;
     Ok(LosslessSourceSnapshot { source, ast })
 }
 
@@ -145,7 +161,8 @@ pub struct AuthoringParse {
 
 pub fn parse_authoring(source: &str, breaks: &[usize]) -> Result<AuthoringParse, Diagnostic> {
     let tokens = lexer::break_identifiers(lexer::lex(source)?, breaks);
-    let written = parser::parse(source::SourceRef::Scalar(source), tokens)?;
+    let written =
+        parser::parse_within(source::SourceRef::Scalar(source), tokens, AUTHORING_NESTING)?;
     let file = auto_commit::apply_file(written.clone());
     Ok(AuthoringParse { written, file })
 }

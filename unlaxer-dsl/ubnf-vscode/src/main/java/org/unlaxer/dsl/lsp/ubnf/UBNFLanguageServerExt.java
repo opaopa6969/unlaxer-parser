@@ -62,6 +62,7 @@ import org.unlaxer.dsl.bootstrap.generated.UBNFLanguageServer;
 import org.unlaxer.dsl.codegen.GenerationWarnings;
 import org.unlaxer.dsl.codegen.GlobalComment;
 import org.unlaxer.dsl.codegen.GrammarValidator;
+import org.unlaxer.dsl.codegen.ImportedRules;
 import org.unlaxer.dsl.tooling.AuthoringCatalog;
 
 /**
@@ -194,7 +195,7 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
             @Override public String read(java.nio.file.Path path) throws java.io.IOException {
                 for (var state : documents.values()) {
                     try {
-                        if (java.nio.file.Path.of(java.net.URI.create(state.uri())).toAbsolutePath().normalize().equals(path)) return state.content();
+                        if (UbnfEditorIndex.localPath(state.uri()).equals(path)) return state.content();
                     } catch (IllegalArgumentException ignored) { /* Non-file editor. */ }
                 }
                 return org.unlaxer.dsl.bootstrap.UBNFPackageResolver.readLocalSource(path);
@@ -249,7 +250,7 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
         }
         for (UBNFAST.GrammarDecl grammar : grammars) {
             List<GrammarValidator.ValidationIssue> issues =
-                new ArrayList<>(GrammarValidator.validate(grammar));
+                new ArrayList<>(GrammarValidator.validateForEditor(grammar));
             issues.addAll(GrammarValidator.detectLeftRecursionIssues(grammar));
             for (GrammarValidator.ValidationIssue issue : issues) {
                 // The validator API keeps this warning; the collector above supplies its source span.
@@ -262,8 +263,13 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
                 diagnostic.setSeverity("WARNING".equals(issue.severity())
                     ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error);
                 String hint = issue.hint() == null ? "" : " — " + issue.hint();
-                diagnostic.setMessage(issue.message() + hint);
-                diagnostic.setRange(rangeForIssue(content, index, issue));
+                diagnostic.setMessage(issue.message()
+                    + ImportedRules.suffix(grammar, issue.rule(), index.editor.linkedSnapshot) + hint);
+                // An imported rule has no text here: show the reference that imports it.
+                diagnostic.setRange(ImportedRules.reference(grammar, issue.rule(), index.editor.linkedSnapshot)
+                    .map(span -> UbnfEditorIndex.rangeOf(content, content.offsetByCodePoints(0, span.start()),
+                        content.offsetByCodePoints(0, span.end())))
+                    .orElseGet(() -> rangeForIssue(content, index, issue)));
                 index.validation.add(diagnostic);
             }
         }
@@ -315,8 +321,15 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
         "operator", "comment", "function", "namespace");
     static final List<String> TOKEN_MODIFIERS = List.of("declaration");
 
+    /** The authoring document service below replaces the generated edit transports and keeps Full sync. */
+    @Override
+    protected java.util.Set<String> languageQueryTransports() {
+        return java.util.Set.of("VALIDATE", "COMPLETION", "HOVER", "DEFINITION");
+    }
+
     @Override
     protected void configureAdditionalCapabilities(ServerCapabilities capabilities) {
+        capabilities.setTextDocumentSync(org.eclipse.lsp4j.TextDocumentSyncKind.Full);
         CompletionOptions completion = new CompletionOptions();
         completion.setResolveProvider(false);
         completion.setTriggerCharacters(List.of("@", "=", "."));

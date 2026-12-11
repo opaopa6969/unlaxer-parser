@@ -608,7 +608,7 @@ public class RustPortabilityConformanceTest {
         for (var value : expected.getAsJsonArray("diagnostics")) {
             JsonObject diagnostic = value.getAsJsonObject();
             assertEquals("error", diagnostic.get("severity").getAsString());
-            if (!diagnostic.get("span").isJsonNull()) {
+            if (!diagnostic.has("source") && !diagnostic.get("span").isJsonNull()) {
                 JsonObject span = diagnostic.getAsJsonObject("span");
                 int start = span.get("start").getAsInt(), end = span.get("end").getAsInt();
                 assertTrue(start >= 0 && end > start && end <= source.codePointCount(0, source.length()));

@@ -51,9 +51,8 @@ public class UBNFIdentifierBoundaryTest {
             assertTrue(Parser.get(UBNFParsers.IdentifierParser.class).parse(context).isSucceeded());
             assertEquals(1, context.getPosition(TokenKind.consumed).value());
         }
-        // UBNF has // comments, not block comments; fixing identifier boundaries
-        // must not silently extend the grammar's comment syntax.
-        assertThrows(IllegalArgumentException.class, () -> elements("T/* comment */Root"));
+        assertEquals(2, elements("T/* comment */Root").size());
+        assertThrows(IllegalArgumentException.class, () -> elements("T/* comment Root"));
     }
 
     @Test public void adjacentBareReferencesRemainOrderedDistinctElements() {

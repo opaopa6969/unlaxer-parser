@@ -1,0 +1,154 @@
+{
+ "valid": [
+  {
+   "name": "positions-crlf-comments-non-bmp",
+   "source": "// 😀\r\n/* 😀 grammar No { */ grammar G { // 一\r\n  @ubnf: v2\r\n  token A ::= '😀' /* ; */ ;\r\n  token B = CHAR_RANGE('😀', '\\u{1F64F}')\r\n  @root /* @skip */ R ::= A @x /* } */ [ '\\'' ] | { B } @y ;\r\nS ::= R/**/+ ;\r\n}\r\ngrammar H { R ::= a.b. /* 😀 */ C; }\r\n",
+   "nodes": [
+    [
+     "GrammarDecl",
+     27,
+     210
+    ],
+    [
+     "TokenDecl",
+     60,
+     89
+    ],
+    [
+     "TokenDecl",
+     89,
+     131
+    ],
+    [
+     "RuleDecl",
+     131,
+     191
+    ],
+    [
+     "AnnotatedElement",
+     155,
+     168
+    ],
+    [
+     "AnnotatedElement",
+     168,
+     177
+    ],
+    [
+     "AnnotatedElement",
+     170,
+     175
+    ],
+    [
+     "AnnotatedElement",
+     179,
+     188
+    ],
+    [
+     "AnnotatedElement",
+     181,
+     183
+    ],
+    [
+     "RuleDecl",
+     191,
+     207
+    ],
+    [
+     "AnnotatedElement",
+     197,
+     204
+    ],
+    [
+     "GrammarDecl",
+     210,
+     247
+    ],
+    [
+     "RuleDecl",
+     222,
+     244
+    ],
+    [
+     "AnnotatedElement",
+     228,
+     242
+    ]
+   ]
+  },
+  {
+   "name": "settings-imports-annotations",
+   "source": "grammar G {\n  @import left from 'a/b.ubnf'\n  @package: a.b.c\n  @comment: { line: '//' other: 'x\\ty' }\n  @root @mapping(Value, params=[a, b]) @doc('it\\'s') @precedence(level=3) @leftAssoc A ::= left.Rule @a ['b' @b];\n  @mapping(Outer.Inner) @rightAssoc @whitespace(none) @interleave(profile=p) B ::= 'x';\n  @eval(kind='k', strategy='s', z='1', a='2') @backref(name=x) @scopeTree(mode=lexical) C ::= 'x' @x;\n  @declares(symbol=x, description=text) @catalog(context='c d') D ::= 'x' @x;\n  @lexicalContext(tokens=['A','B'], literals=[]) @recovery(sync=';,}') @commonField(a, b) E ::= 'x';\n  @recovery(auto) @skip @enum @custom F ::= 'x';\n  @longestChoice @predictiveChoice @predicate('p') G ::= 'x' | 'y';\n  @uniqueLongestChoice @namePredicate(snapshot='s', version='1', name='n', kind='k') H ::= 'x';\n}\n"
+  },
+  {
+   "name": "elements",
+   "source": "grammar G {\n  A ::= @typeof(x) B @x C+ D? E* F{2} G{2,3} H{2,} I % ',' J @y;\n  B ::= ('a' | { C } [ D | E F ] ) ERROR('no \\\\ way') '' ;\n  C ::= CAPTURE(n, 'a' | B) SAME_AS(n) CAPTURE_SCOPE('x') COMMIT(A, 'm') COMMIT(B) LABEL(l, A) CATCH(A | B, C, l, m);\n  D ::= one.two.Three ('x')+ [ 'y' ]? @z;\n}\n"
+  },
+  {
+   "name": "tokens",
+   "source": "grammar G {\n  token A = ANY token B = EOF token C = EMPTY token D = UNTIL('*/') token E = NEGATION('ab')\n  token F = LOOKAHEAD('x') token G = NEGATIVE_LOOKAHEAD('y') token H = CHAR_RANGE('a','z') token I = CI('select')\n  token J = ADAPTER('org.example', version=12) token K = org.example.Parser token L = XID_IDENTIFIER\n  token M ::= A? 'x'* (B | C+) ['y'] {'z'} 'a'{2} 'b'{2,} 'c'{2,3};\n  token N ::= LOOKAHEAD('a') NEGATIVE_LOOKAHEAD('b' | 'c') CAPTURE(n, 'x') SAME_AS(n);\n  token O ::= CHAR_RANGE('a','z') NEGATION('\\'\\n') ANY EOF XID_IDENTIFIER other.Token;\n}\n"
+  },
+  {
+   "name": "format-two-classes",
+   "source": "grammar G { @ubnf: 2\n  token A = NEGATION('\\u{1F600}\\\\') token B = CHAR_RANGE('\\u{41}', 'Z') token C ::= NEGATION('\\u{2028}'); }\n"
+  }
+ ],
+ "invalid": [
+  {
+   "name": "unterminated-block-comment",
+   "source": "grammar G { /* A ::= 'x'; }"
+  },
+  {
+   "name": "nested-block-comment",
+   "source": "grammar G { /* /* */ */ A ::= 'x'; }"
+  },
+  {
+   "name": "missing-semicolon",
+   "source": "grammar G { A ::= 'x' }"
+  },
+  {
+   "name": "empty-rule",
+   "source": "grammar G { A ::= ; }"
+  },
+  {
+   "name": "empty-alternative",
+   "source": "grammar G { A ::= 'x' | ; }"
+  },
+  {
+   "name": "unclosed-grammar",
+   "source": "grammar G { A ::= 'x';"
+  },
+  {
+   "name": "unclosed-literal",
+   "source": "grammar G { A ::= 'x; }"
+  },
+  {
+   "name": "unclosed-group",
+   "source": "grammar G { A ::= ('x'; }"
+  },
+  {
+   "name": "text-after-grammar",
+   "source": "grammar G { A ::= 'x'; } 😀"
+  },
+  {
+   "name": "setting-after-rule",
+   "source": "grammar G { A ::= 'x'; @package: a }"
+  },
+  {
+   "name": "parameterized-unknown-annotation",
+   "source": "grammar G { @custom(x) A ::= 'x'; }"
+  },
+  {
+   "name": "non-ascii-rule-name",
+   "source": "grammar G { 規則 ::= 'x'; }"
+  },
+  {
+   "name": "catch-without-alternative",
+   "source": "grammar G { A ::= CATCH('x'); }"
+  },
+  {
+   "name": "open-bound",
+   "source": "grammar G { A ::= 'x'{,2}; }"
+  }
+ ]
+}

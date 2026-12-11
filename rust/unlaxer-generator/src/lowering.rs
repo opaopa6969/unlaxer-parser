@@ -101,7 +101,7 @@ pub(crate) fn validate_name_predicates(
         if crate::preferred_plan::capture_contract(grammar, rule, name, &recursive)?
             != Some((false, Cardinality::One))
         {
-            return Err(format!("E-NAME-PREDICATE-CAPTURE: {}", rule.name));
+            return Err(format!("E-NAME-PREDICATE-CAPTURE: {}:{name}", rule.name));
         }
     }
     // Java checks every rule first, then resolves grammar-wide snapshot versions.
@@ -944,6 +944,7 @@ impl Lowering<'_> {
                             | "parseBindingsV1"
                             | "tokenProgressContractsV1"
                             | "declarativeTokensV1"
+                            | crate::modules::RULE_MODULES
                     ) => {}
                 "whitespace" => {
                     global_style = value.clone();
@@ -1407,6 +1408,8 @@ impl Lowering<'_> {
             }
             if let Some(operator) = self.operators[i] {
                 match operator.associativity {
+                    // nested_captures::validate has already checked the fold of a nested owner.
+                    _ if crate::nested_captures::enabled(&self.grammar.rules[i]) => {}
                     Associativity::Left => self.check_assoc(i, mapping.as_ref())?,
                     Associativity::Right => {
                         self.lower_right_assoc(i, mapping.as_ref())?;
@@ -1807,6 +1810,7 @@ impl Lowering<'_> {
                             expression: Box::new(crate::nested_captures::boundary(
                                 self.captured(&expanded, true)?,
                                 None,
+                                crate::nested_captures::reads_trivia(self.grammar),
                             )),
                         }
                     } else {
@@ -1830,9 +1834,11 @@ impl Lowering<'_> {
                 value = match kind {
                     Kind::Text => Expression::TextValue(Box::new(value)),
                     Kind::Integer => Expression::ValueBoundary(Box::new(value)),
-                    Kind::Nested { leaf, .. } => {
-                        crate::nested_captures::boundary(value, Some(&leaf))
-                    }
+                    Kind::Nested { leaf, .. } => crate::nested_captures::boundary(
+                        value,
+                        Some(&leaf),
+                        crate::nested_captures::reads_trivia(self.grammar),
+                    ),
                     _ => value,
                 };
             }

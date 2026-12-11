@@ -1,0 +1,5 @@
+grammar Spaced {
+  // Trivia after `@` makes `typeof` an ordinary capture name (#902).
+  R ::= 'x' @ typeof ('y' | 'z') @
+    typeof;
+}

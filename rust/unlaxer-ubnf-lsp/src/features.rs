@@ -1,4 +1,9 @@
-use crate::{index::Index, rpc, text, Error};
+use crate::{
+    index::Index,
+    rpc,
+    text::{self, Cursor},
+    Error,
+};
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 use unlaxer_ubnf::*;
@@ -146,53 +151,93 @@ fn atom_words(atom: &AtomicElement, out: &mut Vec<String>) {
         _ => {}
     }
 }
+/// Whether the last `::=` starting at or before the offset opened a token whose expression
+/// is still open there. Java: `\btoken\s+\w+\s*` ahead of it, and no `;` after it.
+fn lexical_context(source: &str, offset: usize) -> bool {
+    let code = text::mask(source);
+    let Some(assignment) = code.as_bytes()[..code.len().min(offset + 3)]
+        .windows(3)
+        .rposition(|window| window == b"::=")
+    else {
+        return false;
+    };
+    let name = code[..assignment].trim_end_matches(text::regex_space);
+    let gap = name.trim_end_matches(text::word);
+    let head = gap.trim_end_matches(text::regex_space);
+    name.len() > gap.len()
+        && gap.len() > head.len()
+        && head
+            .strip_suffix("token")
+            .is_some_and(|before| text::java_boundary(head, before.len()))
+        && !code[assignment..offset.max(assignment)].contains(';')
+}
 pub fn completion(
     source: &str,
     index: &Index,
-    offset: usize,
+    cursor: Cursor,
     empty_line: bool,
     index_offset: Option<usize>,
 ) -> Value {
+    let offset = cursor.byte;
     let line_start = source[..offset].rfind('\n').map_or(0, |i| i + 1);
-    let prefix = if empty_line {
-        ""
+    let mut prefix = if empty_line {
+        String::new()
     } else {
-        &source[line_start..offset]
+        source[line_start..offset].to_owned()
     };
+    if cursor.inside {
+        // Java keeps the leading surrogate, which no class below matches.
+        prefix.push(char::REPLACEMENT_CHARACTER);
+    }
+    let prefix = prefix.as_str();
+    // Java's leading `.*` stays on one line, and its `\s` is ASCII.
+    let one_line = |text: &str| !text.contains(text::java_line_terminator);
     let suffix = prefix.trim_end_matches(text::word);
-    if suffix.ends_with('@') {
+    if suffix.strip_suffix('@').is_some_and(one_line) {
         return Value::Array(data()["annotations"].as_array().unwrap().iter().map(|a|{
             let label=string(a,"label");
             json!({"label":label,"kind":23,"detail":a["signature"],"documentation":markdown(help(&label[1..]).unwrap_or_else(||string(a,"doc").into())),"insertTextFormat":2,"insertText":&string(a,"snippet")[1..],"filterText":&label[1..]})
         }).collect());
     }
     if prefix.split_once('=').is_some_and(|(before, after)| {
-        let parts: Vec<_> = before.split_whitespace().collect();
-        parts.len() == 2
-            && parts[0] == "token"
-            && parts[1].chars().all(text::word)
-            && !after.trim_start().contains(char::is_whitespace)
+        let mut parts = before
+            .split(text::regex_space)
+            .filter(|part| !part.is_empty());
+        parts.next() == Some("token")
+            && parts
+                .next()
+                .is_some_and(|name| name.chars().all(text::word))
+            && parts.next().is_none()
+            && !after
+                .trim_start_matches(text::regex_space)
+                .contains(text::regex_space)
     }) {
         return Value::Array(data()["parsers"].as_array().unwrap().iter().map(|p|json!({"label":p,"kind":7,"detail":"bundled unlaxer parser","sortText":format!("0{}",p.as_str().unwrap())})).collect());
     }
-    let whitespace = prefix.rsplit_once("@whitespace").is_some_and(|(_, tail)| {
-        let tail = tail.trim_start();
-        (tail.starts_with(':') || tail.starts_with('('))
-            && tail[1..]
-                .trim_start()
-                .chars()
-                .all(|c| text::word(c) || c == '.')
-    });
+    let whitespace = prefix
+        .rsplit_once("@whitespace")
+        .is_some_and(|(head, tail)| {
+            let tail = tail.trim_start_matches(text::regex_space);
+            one_line(head)
+                && (tail.starts_with(':') || tail.starts_with('('))
+                && tail[1..]
+                    .trim_start_matches(text::regex_space)
+                    .chars()
+                    .all(|c| text::word(c) || c == '.')
+        });
     let mut start = offset;
     while let Some((i, c)) = source[..start].char_indices().next_back() {
-        if text::java_letter_or_digit(c) || c == '_' || c == '.' {
+        if !cursor.inside && (text::java_letter_or_digit(c) || c == '_' || c == '.') {
             start = i;
         } else {
             break;
         }
     }
     // Java: `([A-Za-z_]\w*\.)\w*$` on the line prefix (ASCII \w, last qualifier only).
+    // Its `$` also matches before a final line terminator, such as the CR of a CRLF line.
     let qualifier = prefix
+        .strip_suffix(text::java_line_terminator)
+        .unwrap_or(prefix)
         .trim_end_matches(text::word)
         .strip_suffix('.')
         .and_then(|before| {
@@ -200,10 +245,13 @@ pub fn completion(
             let first = run.find(|c: char| c.is_ascii_alphabetic() || c == '_')?;
             Some(format!("{}.", &run[first..]))
         });
-    let lex = text::scan(&source[..index_offset.unwrap_or(0)]);
-    let lexical = lex.iter().rposition(|t| t.text == "::=").is_some_and(|i| {
-        i >= 2 && lex[i - 2].text == "token" && !lex[i + 1..].iter().any(|t| t.text == ";")
-    });
+    let lexical = index_offset.is_some_and(|offset| lexical_context(source, offset));
+    let range = if cursor.inside {
+        text::inside(source, offset)
+    } else {
+        text::Range::new(source, start, offset)
+    }
+    .json();
     let mut items = Vec::new();
     if whitespace {
         items.push(
@@ -257,7 +305,7 @@ pub fn completion(
             {
                 continue;
             }
-            items.push(json!({"label":name,"kind":if symbol.kind=="token" {21}else{7},"detail":format!("{} · {}",symbol.kind,symbol.origin),"documentation":markdown(format!("```ubnf\n{}\n```",symbol.detail.java_utf8_stream())),"textEdit":{"range":text::range(source,start,offset),"newText":name}}));
+            items.push(json!({"label":name,"kind":if symbol.kind=="token" {21}else{7},"detail":format!("{} · {}",symbol.kind,symbol.origin),"documentation":markdown(format!("```ubnf\n{}\n```",symbol.detail.java_utf8_stream())),"textEdit":{"range":range,"newText":name}}));
         }
     }
     Value::Array(items)
@@ -265,10 +313,16 @@ pub fn completion(
 pub fn hover(
     source: &str,
     index: &Index,
-    offset: usize,
+    cursor: Cursor,
     empty_line: bool,
     index_offset: Option<usize>,
 ) -> Value {
+    let parsed = || json!({"contents":markdown(if index.valid {"Valid UBNF".into()}else{format!("Parse error at offset {}", index.consumed_length)})});
+    // No word or declaration continues through a surrogate pair.
+    if cursor.inside {
+        return parsed();
+    }
+    let offset = cursor.byte;
     let mut start = offset;
     let mut end = offset;
     while let Some((i, c)) = source[..start].char_indices().next_back() {
@@ -321,5 +375,5 @@ pub fn hover(
             }
         }
     }
-    json!({"contents":markdown(if index.valid {"Valid UBNF".into()}else{format!("Parse error at offset {}", index.consumed_length)})})
+    parsed()
 }

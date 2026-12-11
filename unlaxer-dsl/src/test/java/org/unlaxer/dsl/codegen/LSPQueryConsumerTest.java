@@ -109,10 +109,10 @@ public class LSPQueryConsumerTest {
                 var value = table.getAsJsonObject(operation);
                 assertTrue(value.get("providerRegistered").getAsBoolean());
                 assertTrue(value.get("profileAllowed").getAsBoolean());
-                assertFalse(value.get("transport").getAsBoolean());
-                assertFalse(value.get("available").getAsBoolean());
+                assertTrue(value.get("transport").getAsBoolean());
+                assertTrue(value.get("available").getAsBoolean());
             }
-            assertNull(capabilities.getRenameProvider());assertNull(capabilities.getDocumentFormattingProvider());assertNull(capabilities.getCodeActionProvider());
+            assertTrue(capabilities.getRenameProvider().getLeft());assertTrue(capabilities.getDocumentFormattingProvider().getLeft());assertTrue(capabilities.getCodeActionProvider().getLeft());
             service.didOpen(new DidOpenTextDocumentParams(new TextDocumentItem("file:///symbols", "typed", 1, "😀{foo far foo f }H")));
             var local = service.definition(new DefinitionParams(new TextDocumentIdentifier("file:///symbols"), new Position(0, 12))).join().getLeft();
             assertEquals(1, local.size()); assertEquals("file:///symbols", local.get(0).getUri());

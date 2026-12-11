@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use unlaxer_codegen::{BoundaryKind, Cardinality, Expression, Kind};
 use unlaxer_ubnf::{
-    AnnotationKind, AtomicElement, ElementKind, GrammarDecl, RuleBody, RuleDecl, TokenKind,
+    AnnotationKind, AtomicElement, ElementKind, GrammarDecl, RuleBody, RuleDecl, SettingValue,
+    TokenKind,
 };
 
 pub fn enabled(rule: &RuleDecl) -> bool {
@@ -55,6 +56,9 @@ pub fn sites(rule: &RuleDecl) -> Result<BTreeMap<String, &AtomicElement>, String
             return Err(error(rule, "capture traversal depth exceeds 64"));
         }
         match &value.kind {
+            ElementKind::Repeat(v) if spine(rule).is_some_and(|fold| std::ptr::eq(fold, v)) => {
+                body(rule, v, inside, depth + 1, result)?
+            }
             ElementKind::OwnedCapture { body: v, .. }
             | ElementKind::CaptureScope(v)
             | ElementKind::Commit { body: v, .. }
@@ -137,10 +141,15 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             }
         })
         .ok_or_else(|| error(rule, "@mapping required"))?;
-    if has(|k| matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)) {
+    let right_associative = has(|k| matches!(k, AnnotationKind::RightAssoc));
+    if associative(rule) && (spine(rule).is_none() || *mapping.1 != ["left", "op", "right"]) {
         return Err(error(
             rule,
-            "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)",
+            if right_associative {
+                "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
+            } else {
+                "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+            },
         ));
     }
     // These kinds read fixed flat fields (condition, name, left/op/right); a container has no such meaning.
@@ -161,13 +170,7 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
     if !mapping.1.is_empty() && has(|k| matches!(k, AnnotationKind::CommonField { .. })) {
         return Err(error(
             rule,
-            "@commonField on a nested owner with fields is not supported yet (#697)",
-        ));
-    }
-    if grammar.settings.iter().any(|s| s.key == "tokenStream") {
-        return Err(error(
-            rule,
-            "token stream with nested captures is not supported yet (#696)",
+            "@commonField on a nested owner requires one captured group of mapped rules and no fields",
         ));
     }
     let values = sites(rule)?;
@@ -178,7 +181,18 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             return Err(format!("E-TYPEOF-UNKNOWN-CAPTURE: {reference}"));
         }
     }
-    let typeof_names: Vec<String> = usages.into_iter().flat_map(|(a, b)| [a, b]).collect();
+    if associative(rule) && !usages.is_empty() {
+        return Err(error(
+            rule,
+            "@typeof in a nested associative rule is not supported",
+        ));
+    }
+    let typeof_names: Vec<String> = usages
+        .into_iter()
+        .flat_map(|(a, b)| [a, b])
+        // A grouped sum owner publishes its captured node itself, not a field (#697).
+        .chain(crate::common_fields::grouped_sum(grammar, rule).map(String::from))
+        .collect();
     let names: HashSet<_> = mapping
         .1
         .iter()
@@ -211,9 +225,10 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             ));
         }
     }
-    if values
-        .values()
-        .any(|value| matches!(shape(grammar, value, 0).map(parts), Ok((Kind::Value, _))))
+    if crate::common_fields::grouped_sum(grammar, rule).is_none()
+        && values
+            .values()
+            .any(|value| matches!(shape(grammar, value, 0).map(parts), Ok((Kind::Value, _))))
     {
         for candidate in &grammar.rules {
             if candidate.annotations.iter().any(|a| matches!(&a.kind,AnnotationKind::Mapping{class_name,..} if class_name=="NestedValue" || class_name.starts_with("NestedValue.")))
@@ -222,7 +237,62 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             }
         }
     }
+    // Both sides of a left fold have one element type; a right fold's right side is the rule itself.
+    if associative(rule) && !right_associative {
+        let (left, right) = (values["left"], values["right"]);
+        if shape(grammar, left, 0)? != shape(grammar, right, 0)?
+            || nominal_leaf(grammar, left) != nominal_leaf(grammar, right)
+        {
+            return Err(error(
+                rule,
+                "nested @leftAssoc requires the same shape for left and right",
+            ));
+        }
+    }
     Ok(())
+}
+fn associative(rule: &RuleDecl) -> bool {
+    has_annotation(rule, |k| {
+        matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)
+    })
+}
+/// The repetition `op right` that an associative rule folds over; its occurrences are the outer
+/// list of both fields (#695). None when the rule is not associative or has another shape.
+fn spine(rule: &RuleDecl) -> Option<&RuleBody> {
+    fn single(body: &RuleBody) -> Option<&[unlaxer_ubnf::AnnotatedElement]> {
+        match body.alternatives.as_slice() {
+            [sequence] => Some(&sequence.elements),
+            _ => None,
+        }
+    }
+    fn captured(elements: &[unlaxer_ubnf::AnnotatedElement]) -> Vec<&str> {
+        elements
+            .iter()
+            .filter_map(|e| e.capture.as_deref())
+            .collect()
+    }
+    if !associative(rule) {
+        return None;
+    }
+    let right = has_annotation(rule, |k| matches!(k, AnnotationKind::RightAssoc));
+    let top = single(&rule.body)?;
+    if right && top.len() != 2 || captured(top) != ["left"] {
+        return None;
+    }
+    top.iter()
+        .skip_while(|e| e.capture.is_none())
+        .skip(1)
+        .find_map(|e| {
+            let ElementKind::Repeat(body) = &e.element.kind else {
+                return None;
+            };
+            let tail = single(body)?;
+            let fold = captured(tail) == ["op", "right"]
+                && (!right
+                    || tail.len() == 2
+                        && matches!(&tail[1].element.kind, ElementKind::RuleRef { name, .. } if *name == rule.name));
+            fold.then_some(body)
+        })
 }
 fn validate_shared(
     grammar: &GrammarDecl,
@@ -265,8 +335,8 @@ fn validate_shared(
             let Some(other) = other_sites.get(name) else {
                 return Err(error(rule, "shared nested mapping is missing a capture"));
             };
-            if shape(grammar, own, 0).map_err(|e| error(rule, &e))?
-                != shape(grammar, other, 0).map_err(|e| error(rule, &e))?
+            if field(grammar, rule, name).map_err(|e| error(rule, &e))?
+                != field(grammar, candidate, name).map_err(|e| error(rule, &e))?
                 || nominal_leaf(grammar, own) != nominal_leaf(grammar, other)
             {
                 return Err(error(
@@ -399,7 +469,7 @@ fn shape_in(
                     .rules
                     .iter()
                     .find(|r| &r.name == name)
-                    .ok_or("unknown nested rule")?;
+                    .ok_or_else(|| format!("unknown rule {name}"))?;
                 if has_annotation(target, |k| matches!(k, AnnotationKind::Enum)) {
                     Kind::Enum(target.name.clone())
                 } else if !has_annotation(target, |k| matches!(k, AnnotationKind::Skip))
@@ -411,7 +481,7 @@ fn shape_in(
                 }
             }
         }
-        _ => return Err("unsupported nested element".into()),
+        _ => return Err("unsupported element ErrorElement".into()),
     })
 }
 fn has_annotation(rule: &RuleDecl, pred: fn(&AnnotationKind) -> bool) -> bool {
@@ -631,7 +701,9 @@ fn body_shape_in(
                     shape_in(grammar, &element.element, depth + 1, helpers)?,
                     Kind::Nested { .. } | Kind::Node | Kind::Enum(_) | Kind::Value
                 ) {
-                    return Err("multi-element container group needs explicit mapped node".into());
+                    return Err(
+                        "multi-element container/mapped group needs an explicit mapped node".into(),
+                    );
                 }
             }
             Kind::Text
@@ -675,61 +747,123 @@ fn body_shape_in(
     }
     Ok(result)
 }
+/// A nested capture may read trivia around its values: the values then exclude it.
+pub fn reads_trivia(grammar: &GrammarDecl) -> bool {
+    grammar.rules.iter().any(enabled)
+        && (grammar.settings.iter().any(|s| {
+            s.key == "comment"
+                || s.key == "whitespace"
+                    && !matches!(&s.value, SettingValue::String(v) if v.trim().eq_ignore_ascii_case("none"))
+        }) || grammar
+            .rules
+            .iter()
+            .flat_map(|rule| &rule.annotations)
+            .any(|a| match &a.kind {
+                AnnotationKind::Interleave { .. } => true,
+                AnnotationKind::Whitespace { style } => !style
+                    .as_ref()
+                    .is_some_and(|style| style.eq_ignore_ascii_case("none")),
+                _ => false,
+            }))
+}
 pub fn field(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<Kind, String> {
+    // The captured group of a sum owner is the family node itself, whichever variant it holds (#697).
+    if crate::common_fields::grouped_sum(grammar, rule).is_some() {
+        return Ok(Kind::Nested {
+            leaf: Box::new(Kind::Node),
+            containers: vec![],
+        });
+    }
     let values = sites(rule)?;
-    let (leaf, containers) = parts(shape(grammar, values[name], 0)?);
+    let (leaf, mut containers) = parts(shape(grammar, values[name], 0)?);
+    if matches!(name, "op" | "right") && spine(rule).is_some() {
+        containers.insert(0, Cardinality::Many);
+    }
     Ok(Kind::Nested {
         leaf: Box::new(leaf),
         containers,
     })
 }
 /// `leaf` marks each scalar leaf of a mixed container alternative.
-pub fn boundary(expression: Expression, leaf: Option<&Kind>) -> Expression {
+/// With `trivia`, what a one-element sequence or repeated item skips belongs around its value.
+pub fn boundary(expression: Expression, leaf: Option<&Kind>, trivia: bool) -> Expression {
+    match expression {
+        Expression::Sequence(mut v) if trivia && v.len() == 1 && one_value(&v[0]) => {
+            Expression::Sequence(vec![boundary(v.remove(0), leaf, trivia)])
+        }
+        Expression::Delimited(v) if trivia && one_value(&v) => {
+            Expression::Delimited(Box::new(boundary(*v, leaf, trivia)))
+        }
+        other => whole_boundary(other, leaf, trivia),
+    }
+}
+fn one_value(expression: &Expression) -> bool {
+    match expression {
+        Expression::Sequence(v) if v.len() == 1 => one_value(&v[0]),
+        Expression::OwnedCapture { child, .. }
+        | Expression::CaptureScope(child)
+        | Expression::Commit { child, .. }
+        | Expression::Label { child, .. }
+        | Expression::Delimited(child) => one_value(child),
+        Expression::OptionalExpr(_) | Expression::Repeat { .. } | Expression::Separated { .. } => {
+            false
+        }
+        _ => true,
+    }
+}
+fn whole_boundary(expression: Expression, leaf: Option<&Kind>, trivia: bool) -> Expression {
     let (kind, child) = match expression {
         Expression::Sequence(mut v) if v.len() == 1 => {
-            let Expression::CaptureBoundary { kind, child } = boundary(v.remove(0), leaf) else {
+            let Expression::CaptureBoundary { kind, child } =
+                whole_boundary(v.remove(0), leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Sequence(vec![*child]))
         }
         Expression::OwnedCapture { name, child } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*child, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::OwnedCapture { name, child })
         }
         Expression::CaptureScope(v) => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*v, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*v, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::CaptureScope(child))
         }
         Expression::Commit { child, message } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*child, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Commit { child, message })
         }
         Expression::Label { label, child } => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*child, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*child, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Label { label, child })
         }
         Expression::Delimited(v) => {
-            let Expression::CaptureBoundary { kind, child } = boundary(*v, leaf) else {
+            let Expression::CaptureBoundary { kind, child } = whole_boundary(*v, leaf, trivia)
+            else {
                 unreachable!()
             };
             (kind, Expression::Delimited(child))
         }
         Expression::OptionalExpr(v) => (
             BoundaryKind::Optional,
-            Expression::OptionalExpr(Box::new(boundary(*v, leaf))),
+            Expression::OptionalExpr(Box::new(boundary(*v, leaf, trivia))),
         ),
         Expression::Repeat { child, min, max } => (
             BoundaryKind::List,
             Expression::Repeat {
-                child: Box::new(boundary(*child, leaf)),
+                child: Box::new(boundary(*child, leaf, trivia)),
                 min,
                 max,
             },
@@ -737,7 +871,7 @@ pub fn boundary(expression: Expression, leaf: Option<&Kind>) -> Expression {
         Expression::Separated { child, separator } => (
             BoundaryKind::List,
             Expression::Separated {
-                child: Box::new(boundary(*child, leaf)),
+                child: Box::new(boundary(*child, leaf, trivia)),
                 separator: Box::new(Expression::CaptureBoundary {
                     kind: BoundaryKind::Separator,
                     child: separator,

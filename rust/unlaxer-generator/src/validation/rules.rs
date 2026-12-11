@@ -8,7 +8,7 @@ fn push(
 ) {
     out.push(Issue::new(code, message, hint, Some(&rule.name)));
 }
-fn unique<T: PartialEq>(values: impl IntoIterator<Item = T>) -> Vec<T> {
+pub(super) fn unique<T: PartialEq>(values: impl IntoIterator<Item = T>) -> Vec<T> {
     let mut result = vec![];
     for value in values {
         if !result.contains(&value) {
@@ -43,7 +43,7 @@ fn atom_elements<'a>(atom: &'a AtomicElement, all: bool, out: &mut Vec<&'a Annot
         _ => {}
     }
 }
-fn elements(body: &RuleBody, all: bool) -> Vec<&AnnotatedElement> {
+pub(super) fn elements(body: &RuleBody, all: bool) -> Vec<&AnnotatedElement> {
     let mut v = vec![];
     body_elements(body, all, &mut v);
     v
@@ -96,11 +96,12 @@ fn canonical(rule: &RuleDecl) -> bool {
         && b.alternatives[0].elements.len() == 2
         && matches!(&b.alternatives[0].elements[1].element.kind,ElementKind::RuleRef {name,..} if name==&rule.name)
 }
-pub(super) fn collect(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
-    // Bounded definitions precede per-rule annotation diagnostics in Java.
+pub(super) fn bounds(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
     for rule in &grammar.rules {
         bounded(&rule.body, rule, out);
     }
+}
+pub(super) fn collect(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
     for rule in &grammar.rules {
         let name = &rule.name;
         let all = elements(&rule.body, true);

@@ -86,8 +86,9 @@ export はそのファイルに宣言した token のみで、入れ子の alias
 呼出し側に同名 token があっても意味は変化しない。token 参照ごとの capture scope も維持する。
 import 先の package、trivia、root、設定は呼出し側へ継承しない。
 
-この段階での共通 module loader の対象は **一ファイル一 grammar、宣言的 token のみの部品**。
-相互再帰する expression 規則は主 grammar に残す。規則 module、従来の FQN token module、
+共通 module loader の対象は **一ファイル一 grammar** の部品。宣言的 token だけの module が既定で、
+規則を共有するときは module に `@feature: ruleModulesV1` を書く（[rule module](ubnf-rule-modules.md)、#1065）。
+従来の FQN token module、
 複数 grammar を含む曖昧な import、重複 alias、循環、未定義 export、ネットワーク import は拒否する。
 暗黙の上書き、wildcard import、外部 package registry は導入しない。import 深さの上限は 64。
 ファイル群は信頼する build 入力として扱い、ローカル絶対パスと `..` も利用できる。

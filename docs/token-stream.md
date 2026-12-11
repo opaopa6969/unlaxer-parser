@@ -79,6 +79,7 @@ token mode は、構文 rule に書かれた非空 literal と、構文 rule か
 | 全体の `@whitespace: javaStyle` / `none` / non-nullable宣言token名 | 対応 | 対応 |
 | token 内部の先読み・BOL・EOF・CAPTURE・SAME_AS・SCOPE | 対応 | 対応 |
 | 構文の `token END = EOF` / `token E = EMPTY` | ゼロ幅 | ゼロ幅 |
+| `@nestedCaptures`（#696） | 対応 | 対応 |
 | 外部 Java parser、adapter、旧形式の ANY 等 | 明示拒否 | 明示拒否 |
 | 空一致する token を構文から参照 | 明示拒否 | 明示拒否 |
 | 独自 `@comment`、rule ごとの `@whitespace` / `@interleave` | 明示拒否 | 明示拒否 |
@@ -86,11 +87,44 @@ token mode は、構文 rule に書かれた非空 literal と、構文 rule か
 
 空一致する fragment は、非空 token の内部で使える。`EOF` と `EMPTY` は token 列へ項目を追加しないゼロ幅の条件。profile を有効にした Java の `EMPTY` は純粋な空一致で、従来の `EmptyParser` 内部の文字先読みを行わない。profile のない文法は従来どおり。
 
-literal の AST capture は、この profile が生成する `Lexing.LiteralParser` の token から値を取り出す。通常 grammar の `WordParser` を探して値を欠落させない。`@lexicalContext` だけを使う grammar も同じ選択になる。scalar / optional / list と同値反復は capture-site ごとに分け、構造 delimiter を値へ混ぜない。single quote 除去等の既存 text mapping と原文 CP span は維持する。これは既存 flat capture の修正（#668）であり、nested container と tokenStream の新しい合成を開放するものではない。
+literal の AST capture は、この profile が生成する `Lexing.LiteralParser` の token から値を取り出す。通常 grammar の `WordParser` を探して値を欠落させない。`@lexicalContext` だけを使う grammar も同じ選択になる。scalar / optional / list と同値反復は capture-site ごとに分け、構造 delimiter を値へ混ぜない。single quote 除去等の既存 text mapping と原文 CP span は維持する。これは既存 flat capture の修正（#668）である。
 
 不正な設定・未対応機能は `E-TOKEN-STREAM-SETTING` / `VERSION` / `TOKEN` / `TRIVIA` / `ANNOTATION` で生成前に拒否する。Java validator と Java / native Rust の portability check で位置も報告する。文法自体の既存の制限も引き続き適用する。
 
 字句 mode の切替・文脈依存キーワード・構文解析中の字句規則変更は [#377](https://github.com/opaopa6969/unlaxer-parser/issues/377)、入れ子の異言語 grammar の振分けは [#369](https://github.com/opaopa6969/unlaxer-parser/issues/369) の範囲。ここでは字句定義と原文を解析中に変えない。
+
+## nested capture との併用（#696）
+
+`@tokenStream: enabled` の文法でも、規則に [`@nestedCaptures`](typed-nested-captures.md) を書ける。
+
+```ubnf
+grammar Containers {
+  @ubnf: v2
+  @package: example.lexing
+  @tokenStream: enabled
+  @whitespace: javaStyle
+  token ID ::= CHAR_RANGE('a','z')+;
+  @root @nestedCaptures @mapping(Doc, params=[head, items, names])
+  Doc ::= 'let' @head [ Leaf % ',' ] @items { ID % ':' } @names ';';
+  @mapping(Leaf, params=[text])
+  Leaf ::= '<' ID @text '>';
+}
+```
+
+| | 意味 |
+|---|---|
+| 型 | tokenStream でない文法と同じ。上の `items` は Java `Optional<List<Leaf>>` / Rust `Option<Vec<Box<Ast>>>`、`names` は `List<List<String>>` / `Vec<Vec<String>>` |
+| 値 | text の葉は、その位置で選ばれた token または literal の原文。値の前後の空白・コメントは含まない |
+| 位置 | 原文の CP の半開区間。4 つの mode と `preserveTrivia` の有無で変わらない |
+| 空と欠損 | `[ … ]` が一致しなければ欠損、`{ … }` が 0 回なら空の list。`token E = EMPTY` を選んだ葉は空文字列 |
+| mode による差 | token の切り方だけ。`Mark ::= '!' \| '!!'` の `{ Mark }` に `!!` を渡すと、直接解析は `["!", "!"]`、token mode は `["!!"]` になる |
+| 失敗 | 受理されない入力では AST を作らない。`consumed` / `matched` / `farthest` は「原文、trivia、診断の契約」のとおり |
+
+葉になれるのは literal、宣言的 token、mapped 規則、enum、それらの mixed choice と container。`NumberParser` などの外部 parser は tokenStream が拒否するので、i32 の葉は書けない（`E-TOKEN-STREAM-TOKEN`）。nested の拒否規則（`E-NESTED-SHAPE`）は同じように働く。`@leftAssoc` / `@rightAssoc` の nested 規則、透過 alias、`@lexicalContext` の規則とも組み合わせられる。
+
+Rust の `map_parsed_tree`（preferred snapshot）は `parse_tree_for_mapping` の CST だけを受け取る。`parse_with_lexing` の CST は、nested かどうかによらず `map` に渡す。
+
+共通の期待値は `spec-corpus/nested-token-stream/`、検査は `NestedTokenStreamConformanceTest`。
 
 ## 原文、trivia、診断の契約
 

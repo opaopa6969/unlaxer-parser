@@ -72,17 +72,14 @@ public class JavaTargetCheckConformanceTest {
     /** The native host has no class path, so its list of bundled final parsers is pinned here. */
     @Test public void bundledFinalClassesMatchTheSharedList() throws Exception {
         TreeSet<String> actual = new TreeSet<>();
-        for (Path root : List.of(repo.resolve("unlaxer-common/target/classes"),
-                repo.resolve("unlaxer-dsl/target/classes"))) {
-            try (var files = Files.walk(root)) {
-                for (Path file : (Iterable<Path>) files::iterator) {
-                    String name = root.relativize(file).toString().replace('/', '.');
-                    if (!name.endsWith(".class") || JavaTargetCheck.BUNDLED.stream().noneMatch(name::startsWith))
-                        continue;
-                    Class<?> type = Class.forName(name.substring(0, name.length() - ".class".length()),
-                        false, getClass().getClassLoader());
-                    if (Modifier.isFinal(type.getModifiers()) && type.getCanonicalName() != null)
-                        actual.add(type.getCanonicalName());
+        // Directories or jars, so the JDK 17 modules and a packaged reactor read their own classes.
+        for (Class<?> owner : List.of(org.unlaxer.parser.Parser.class, GrammarValidator.class)) {
+            Path location = Path.of(owner.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (Files.isDirectory(location)) {
+                addBundledFinals(location, actual);
+            } else {
+                try (var jar = java.nio.file.FileSystems.newFileSystem(location)) {
+                    addBundledFinals(jar.getPath("/"), actual);
                 }
             }
         }
@@ -98,6 +95,20 @@ public class JavaTargetCheckConformanceTest {
         }
     }
 
+    private static void addBundledFinals(Path root, TreeSet<String> result) throws Exception {
+        try (var files = Files.walk(root)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                String name = root.relativize(file).toString().replace('/', '.');
+                if (!name.endsWith(".class") || JavaTargetCheck.BUNDLED.stream().noneMatch(name::startsWith))
+                    continue;
+                Class<?> type = Class.forName(name.substring(0, name.length() - ".class".length()),
+                    false, JavaTargetCheckConformanceTest.class.getClassLoader());
+                if (Modifier.isFinal(type.getModifiers()) && type.getCanonicalName() != null)
+                    result.add(type.getCanonicalName());
+            }
+        }
+    }
+
     private List<Prepared> prepared() throws Exception {
         List<Prepared> result = new ArrayList<>();
         for (JsonElement element : JsonParser.parseString(Files.readString(
@@ -105,13 +116,13 @@ public class JavaTargetCheckConformanceTest {
             JsonObject row = element.getAsJsonObject();
             for (String ending : List.of("\n", "\r\n")) {
                 Path directory = temporary.newFolder().toPath();
-                List<int[]> spans = new ArrayList<>();
-                Files.writeString(directory.resolve("main.ubnf"),
-                    unmark(row.get("source").getAsString().replace("\n", ending), spans));
+                Map<String, List<int[]>> sources = new TreeMap<>();
+                Files.writeString(directory.resolve("main.ubnf"), unmark(
+                    row.get("source").getAsString().replace("\n", ending), sources, "main.ubnf"));
                 if (row.has("modules"))
                     for (var module : row.getAsJsonObject("modules").entrySet())
-                        Files.writeString(directory.resolve(module.getKey()),
-                            module.getValue().getAsString().replace("\n", ending));
+                        Files.writeString(directory.resolve(module.getKey()), unmark(
+                            module.getValue().getAsString().replace("\n", ending), sources, module.getKey()));
                 JsonArray diagnostics = new JsonArray();
                 for (JsonElement value : row.getAsJsonArray("diagnostics")) {
                     JsonArray fields = value.getAsJsonArray();
@@ -120,11 +131,14 @@ public class JavaTargetCheckConformanceTest {
                     diagnostic.addProperty("severity", "error");
                     JsonElement span = JsonNull.INSTANCE;
                     if (!fields.get(2).isJsonNull()) {
+                        int[] marked = sources.get(fields.size() > 3 ? fields.get(3).getAsString() : "main.ubnf")
+                            .get(fields.get(2).getAsInt());
                         JsonObject range = new JsonObject();
-                        range.addProperty("start", spans.get(fields.get(2).getAsInt())[0]);
-                        range.addProperty("end", spans.get(fields.get(2).getAsInt())[1]);
+                        range.addProperty("start", marked[0]);
+                        range.addProperty("end", marked[1]);
                         span = range;
                     }
+                    if (fields.size() > 3) diagnostic.add("source", fields.get(3));
                     diagnostic.add("span", span);
                     diagnostic.add("subject", fields.get(1));
                     diagnostics.add(diagnostic);
@@ -143,7 +157,9 @@ public class JavaTargetCheckConformanceTest {
     }
 
     /** Removes the {@code ⟦ ⟧} marks and records the marked code point ranges in opening order. */
-    private static String unmark(String source, List<int[]> spans) {
+    private static String unmark(String source, Map<String, List<int[]>> sources, String name) {
+        List<int[]> spans = new ArrayList<>();
+        sources.put(name, spans);
         StringBuilder text = new StringBuilder();
         ArrayDeque<int[]> open = new ArrayDeque<>();
         int length = 0;

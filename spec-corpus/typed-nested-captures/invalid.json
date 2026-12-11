@@ -48,14 +48,98 @@
     "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @mapping(Root, params=[value]) Root ::= 'a' @value; }",
     "startCP": 56,
     "endCP": 140,
-    "detail": "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)"
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
   },
   {
     "id": "right-assoc",
     "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @rightAssoc @mapping(Root, params=[value]) Root ::= 'a' @value; }",
     "startCP": 56,
     "endCP": 141,
-    "detail": "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)"
+    "detail": "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-optional-fold",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= 'a' @left [ { '+' @op 'b' @right } ]; }",
+    "startCP": 56,
+    "endCP": 195,
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-fold-first",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= { '+' @op 'b' @right } 'a' @left; }",
+    "startCP": 56,
+    "endCP": 191,
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-fold-order",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= 'a' @left { 'b' @right '+' @op }; }",
+    "startCP": 56,
+    "endCP": 191,
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-fold-plus",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= 'a' @left ('+' @op 'b' @right)+; }",
+    "startCP": 56,
+    "endCP": 190,
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-extra-capture",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right,tail]) Root ::= 'a' @left { '+' @op 'b' @right } 'z' @tail; }",
+    "startCP": 56,
+    "endCP": 206,
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-params",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[op,left,right]) Root ::= 'a' @left { '+' @op 'b' @right }; }",
+    "startCP": 56,
+    "endCP": 191,
+    "detail": "nested @leftAssoc requires left { op right } with params=[left, op, right]"
+  },
+  {
+    "id": "left-assoc-operand-shape",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= ['a'] @left { '+' @op {'b'} @right }; }",
+    "startCP": 56,
+    "endCP": 195,
+    "detail": "nested @leftAssoc requires the same shape for left and right"
+  },
+  {
+    "id": "left-assoc-operand-type",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= [A] @left { '+' @op [B] @right }; @mapping(A,params=[t]) A ::= 'a' @t; @mapping(B,params=[t]) B ::= 'b' @t; }",
+    "startCP": 56,
+    "endCP": 191,
+    "detail": "nested @leftAssoc requires the same shape for left and right"
+  },
+  {
+    "id": "left-assoc-typeof",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @leftAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= A @left { '+' @op @typeof(left) A @right }; @mapping(A,params=[t]) A ::= 'a' @t; }",
+    "startCP": 56,
+    "endCP": 201,
+    "detail": "@typeof in a nested associative rule is not supported"
+  },
+  {
+    "id": "right-assoc-contained-self",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @rightAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= 'a' @left { '+' @op [ Root ] @right }; }",
+    "startCP": 56,
+    "endCP": 197,
+    "detail": "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
+  },
+  {
+    "id": "right-assoc-delimiter",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @rightAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= 'a' @left { '+' @op Root @right } ';'; }",
+    "startCP": 56,
+    "endCP": 197,
+    "detail": "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
+  },
+  {
+    "id": "right-assoc-other",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @rightAssoc @precedence(level=10) @mapping(Root,params=[left,op,right]) Root ::= 'a' @left { '+' @op Other @right }; @mapping(Other,params=[t]) Other ::= 'b' @t; }",
+    "startCP": 56,
+    "endCP": 194,
+    "detail": "nested @rightAssoc requires left { op Self } with params=[left, op, right]"
   },
   {
     "id": "skip",
@@ -95,14 +179,14 @@
     "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @commonField(value) @nestedCaptures @mapping(Root, params=[value]) Root ::= 'a' @value; }",
     "startCP": 56,
     "endCP": 149,
-    "detail": "@commonField on a nested owner with fields is not supported yet (#697)"
+    "detail": "@commonField on a nested owner requires one captured group of mapped rules and no fields"
   },
   {
     "id": "token-stream",
-    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @tokenStream: enabled @root @nestedCaptures @mapping(Root, params=[value]) Root ::= 'a' @value; }",
-    "startCP": 78,
-    "endCP": 151,
-    "detail": "token stream with nested captures is not supported yet (#696)"
+    "grammar": "grammar Invalid { @ubnf: v2 @package: org.example.nestedcaptures @tokenStream: enabled @root @nestedCaptures @mapping(Root, params=[value]) Root ::= { Child ';' } @value; @mapping(Child, params=[text]) Child ::= 'c' @text; }",
+    "startCP": 87,
+    "endCP": 170,
+    "detail": "multi-element container"
   },
   {
     "id": "preparatory-depth",

@@ -1,10 +1,85 @@
-# Snapshot cache と編集後の無効化
+# Snapshot cache と編集後の増分解析
 
-Java / Rust は、上限付きの **同一 snapshot の全文結果再利用**と、呼び出し側が管理する
-chunk memo を提供する。編集された文書は全再解析する。部分 CST を編集位置に合わせて
-再配置・接合する機能、依存範囲を計算する invalidation-range API は両版とも未実装。
-旧 Java `IncrementalParseCache` にもこれらの機能はなく、chunk 分割と text-keyed memo
-だけがあった。chunk の一致だけで文書全体の受理結果を決定してはならない。
+Java / Rust は次の 3 つを提供する。
+
+| 機能 | 再利用の単位 | 編集したとき |
+|---|---|---|
+| [`IncrementalParser`](#編集後の増分解析) | 指定した規則の部分 CST | 編集の影響を受けない部分 CST を再配置・接合し、残りを解析する |
+| [`SnapshotParseCache`](#snapshotparsecache) | 同一 snapshot の全文結果 | 全文を解析し直す |
+| [`IncrementalParseCache`](#既存-chunk-api-の範囲) | 呼び出し側が分割した chunk | 呼び出し側が管理する |
+
+chunk の一致だけで文書全体の受理結果を決定してはならない。
+
+## 編集後の増分解析
+
+Java: `org.unlaxer.parser.incremental.IncrementalParser`
+
+Rust: `unlaxer_runtime::incremental::IncrementalParser`
+
+1 つの文書を編集しながら繰り返し解析する。結果の CST・位置・診断は、その時点の原文を最初から
+解析したものと同じになる。`units` には、部分 CST を再利用する規則を渡す。文や宣言のように、
+繰り返しの要素になる規則を選ぶ。
+
+```java
+var parser = new IncrementalParser(Parser.get(StartParser.class), Set.of(StatementParser.class));
+parser.parse("a = 1; b = 2;");
+var outcome = parser.edit(List.of(new LanguageRegions.Edit(new DocumentSnapshot.Span(4, 5), "10")));
+```
+
+```rust
+let mut parser = IncrementalParser::new(&grammar, root, true, &["Statement"])?;
+parser.parse("a = 1; b = 2;");
+let outcome = parser.edit(&[Edit { span: Span { start: 4, end: 5 }, replacement: "10".into() }])?;
+```
+
+位置はすべて code point。`edit` は現在の原文に対する、互いに重ならない編集の列を受け取る。
+不正な編集は、文書も保持した部分 CST も変えずに失敗する。`parse` に全文を渡したときは、
+前の原文との共通の先頭と末尾を除いた範囲を 1 つの編集とみなす。
+
+### 再利用の範囲
+
+各単位の解析では、到達した最も遠い位置を記録する。捨てた選択肢、先読み、空白とコメントの
+走査も含む。これに、cursor を動かさずに読める余裕（8 code point。より長い literal を持つ文法ではその
+長さ）を足したところまでを、その単位の**依存範囲**とする。編集ごとに、保持した部分 CST を次のように扱う。
+
+| 部分 CST と編集の関係 | 扱い |
+|---|---|
+| 依存範囲が編集の開始以前に終わる | 保持する |
+| 開始が編集の終わり以後 | 増減した長さだけ位置をずらして保持する |
+| それ以外 | 破棄し、`invalidated` に数える |
+
+解析中に単位の規則を同じ位置で評価するとき、保持した部分 CST があれば、規則を評価せずに
+それを接合する。開始位置での規則の呼び出しの深さが記録したときより深い場合は、
+深さの上限の判定が変わるので再利用しない。
+
+| `mode` | 意味 |
+|---|---|
+| `initial` | 最初の解析、または `invalidate()` の後の解析 |
+| `incremental` | 依存範囲の外の部分 CST を再利用できる解析 |
+| `unknown-dependency` | 依存範囲が確定できない文法。**常に全文を解析する** |
+| `failure` | 編集後の原文が受理されない。診断は**全文解析**のもの |
+
+`reused` は最終的な CST に残った再利用部分（最も外側）、`reparsed` はその補集合で、どちらも
+現在の原文の位置を使う。失敗しても原文と保持した部分 CST は残るので、次の編集で直せば再利用が続く。
+保持する部分 CST は 65,536 個までで、超えた分は毎回解析する。
+資源の上限に達したときも全文解析の結果を返す。文法の外の状態が変わったときは `invalidate()` を呼ぶ。
+
+### 依存範囲が確定できない文法
+
+次のどれかに当てはまる文法は `unknown-dependency` になる。
+
+- 開始規則から到達する範囲に、成功 memo の[安全性の証明](pure-success-memo.md)がない規則がある
+  （capture の比較、scope、`@declares`、callback、未知の parser など）。
+- `@longest` または予測分岐を含む。採用しなかった選択肢の到達位置が結果を左右する。
+- 行頭・source 先頭など、開始位置より前の原文を見る parser を含む。
+- Rust ではさらに、`UNTIL` 系、grapheme 境界、code block の開始と終了、lexical mode を含む。
+
+Java では `token X = <class>` が任意の class を参照するため、`@memoSafeToken: X` を
+付けないと `unknown-dependency` になる。Rust の組み込み token は監査済みなので、この宣言がなくても
+増分解析できる。どちらの場合も CST・位置・診断は全文解析と一致する。
+
+生成 LSP は、引き続き全文を解析する。`IncrementalParser` を LSP の
+増分同期に接続することは、この機能の範囲に含まない。
 
 ## SnapshotParseCache
 
@@ -90,6 +165,11 @@ UTF-8 化で同じ置換 byte になる場合も異なる原文を取り違え�
 
 ## 共通証拠
 
+- `spec-corpus/incremental-splicing/edits.json`: 増分解析の 3 文書の編集列。挿入・削除・置換・複数編集・
+  不正な編集、CRLF、非BMP、閉じない block・コメントによる依存、失敗後の再編集、`@longest` による全文解析を、
+  生成 Java / Rust で実行する。mode・`reused`・`reparsed`・`invalidated`・AST・失敗位置を期待値と、
+  CST・AST・診断を全文解析の結果と照合する。受理・AST の期待値は、unlaxer を使わない
+  `generate.py` の参照 reader が計算し、再利用の期待値は手書きする。
 - `spec-corpus/incremental-cache/edits.json`: 27 snapshot/edit/revision ケース。insert/delete/
   replace、CRLF、補助文字、EOF、空入力、受理/拒否、grammar/profile/state、並行 snapshot、
   回復を、生成 Java / Rust の全再解析と独立の CST/AST/span/診断/回復期待値と CP/UTF-16/UTF-8 座標に照合。
@@ -101,14 +181,14 @@ UTF-8 化で同じ置換 byte になる場合も異なる原文を取り違え�
 
 ```sh
 RUSTUP_TOOLCHAIN=1.85.0 mvn -pl unlaxer-common,unlaxer-dsl -am test \
-  -Dtest=SnapshotParseCacheTest,IncrementalParseCacheTest,IncrementalCacheConformanceTest,ClassicLspProtocolConformanceTest \
+  -Dtest=SnapshotParseCacheTest,IncrementalParseCacheTest,IncrementalCacheConformanceTest,IncrementalSplicingConformanceTest,ClassicLspProtocolConformanceTest \
   -Dsurefire.failIfNoSpecifiedTests=false -DrustConformance=true
-cargo +1.85.0 test --locked --manifest-path rust/Cargo.toml -p unlaxer-runtime --test incremental
+cargo +1.85.0 test --locked --manifest-path rust/Cargo.toml -p unlaxer-runtime --test incremental --test incremental_splice
 cargo +1.85.0 test --locked --manifest-path rust/Cargo.toml -p unlaxer-lsp
 ```
 
 素の Maven 実行では新しい Java oracle を実行し、Rust 生成コードとの cross-check は
-`-DrustConformance=true` が必要。真の部分再解析を完了したという証拠にはしない。
+`-DrustConformance=true` が必要。
 
 LSP設定の成功時だけcacheを無効化し、設定失敗時は現在の設定とcacheを保持する。
 Java/Rustとも外部state revisionが変わるとLSP cacheを全無効化する。

@@ -205,15 +205,15 @@ fn real_project_provider_owns_utf16_definition_hover_completion_and_rejects_stal
             ["operations"][operation];
         assert_eq!(value["providerRegistered"], true);
         assert_eq!(value["profileAllowed"], true);
-        assert_eq!(value["transport"], false);
-        assert_eq!(value["available"], false);
+        assert_eq!(value["transport"], true);
+        assert_eq!(value["available"], true);
     }
     for field in [
         "renameProvider",
         "documentFormattingProvider",
         "codeActionProvider",
     ] {
-        assert!(caps[0]["result"]["capabilities"].get(field).is_none());
+        assert_eq!(caps[0]["result"]["capabilities"][field], true);
     }
     assert_eq!(
         true,

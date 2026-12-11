@@ -668,6 +668,10 @@ pub struct ParseOptions {
     /// `None` uses [`DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT`]. Full-input entries keep the
     /// winner's state instead of re-running it and are not charged (#1030).
     pub longest_choice_attempt_limit: Option<std::num::NonZeroU32>,
+    /// Records `token_trace` for editor coloring instead of Java trace parity: terminals
+    /// without a trace contract are left out rather than failing the trace, and a lexical
+    /// literal has its own label, `LiteralParser` (#1063).
+    pub editor_token_trace: bool,
 }
 
 impl ParseOptions {
@@ -677,6 +681,7 @@ impl ParseOptions {
             diagnostics: Diagnostics::Auto,
             token_trace: None,
             longest_choice_attempt_limit: None,
+            editor_token_trace: false,
         }
     }
 
@@ -697,6 +702,13 @@ impl ParseOptions {
     /// Opts into bounded committed terminal metadata without changing the CST.
     pub const fn with_token_trace(mut self, limits: token_trace::Limits) -> Self {
         self.token_trace = Some(limits);
+        self
+    }
+
+    /// Opts into the terminal trace used for editor coloring; see [`Self::editor_token_trace`].
+    pub const fn with_editor_token_trace(mut self, limits: token_trace::Limits) -> Self {
+        self.token_trace = Some(limits);
+        self.editor_token_trace = true;
         self
     }
 
@@ -1906,6 +1918,8 @@ pub struct ParseContext<'a> {
     raised: Option<RaisedFailure>,
     // Rule stacks of the final error (#703); untouched unless diagnostics are detailed.
     rule_stacks: rule_stack::RuleStacks,
+    // Subtrees of the previous edit of this document (#1062); only an incremental parse sets it.
+    reuse: Option<Box<incremental::Reuse>>,
 }
 
 /// Ordered choice with rollback and full-input acceptance. Rule nesting is bounded
@@ -2369,10 +2383,13 @@ impl<'a> ParseContext<'a> {
             next_token_generation: 1,
             unique_choice_failure_seen: false,
             names_state: names::State::default(),
-            token_trace: options.token_trace.map(token_trace::Trace::new),
+            token_trace: options
+                .token_trace
+                .map(|limits| token_trace::Trace::new(limits, options.editor_token_trace)),
             trace_custom_contracts: Vec::new(),
             raised: None,
             rule_stacks: rule_stack::RuleStacks::default(),
+            reuse: None,
         }
         .with_candidate_exclusion()
     }
@@ -2992,6 +3009,9 @@ impl<'a> ParseContext<'a> {
                 metrics.rolled_back += 1;
             }
         }
+        if let Some(reuse) = &mut self.reuse {
+            reuse.observe(self.position.max(self.matched_position));
+        }
         self.match_cursor_policy = checkpoint.match_cursor_policy;
         self.position = checkpoint.position;
         self.matched_position = checkpoint.matched_position;
@@ -3244,7 +3264,9 @@ impl<'a> ParseContext<'a> {
         if tracked {
             self.enter_rule_frame(id);
         }
-        let result = if self.options.memoization == Memoization::SafeFailures
+        let result = if self.reuse.is_some() {
+            self.reusable_rule(id, depth)
+        } else if self.options.memoization == Memoization::SafeFailures
             && self.names_state.frames.is_empty()
             && self.lexical_trivia.is_none()
             && self.lexical_context.is_none()
@@ -6318,6 +6340,8 @@ impl<'a> ParseContext<'a> {
             } else if let Some(comment) = rest.strip_prefix("/*") {
                 if let Some(end) = comment.find("*/") {
                     self.position += end + 4;
+                } else if let Some(reuse) = &mut self.reuse {
+                    reuse.observe(self.input.len());
                 }
                 // An unterminated comment is not trivia and will be rejected by full consumption.
             }
@@ -8785,8 +8809,10 @@ mod pure_success_memo_tests {
                     context.token_mode = Some(token::ParseMode::default());
                 }
                 if traced {
-                    context.token_trace =
-                        Some(token_trace::Trace::new(token_trace::Limits::default()));
+                    context.token_trace = Some(token_trace::Trace::new(
+                        token_trace::Limits::default(),
+                        false,
+                    ));
                 }
                 warm(&mut context);
                 let root = context.rule(0, 0).unwrap();

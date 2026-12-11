@@ -4,6 +4,14 @@ import org.unlaxer.dsl.codegen.rust.GrammarIR.*;
 
 final class NestedEmitter {
     private NestedEmitter() {}
+    /** Each op/right occurrence of an associative rule is one item of the field's outer list (#695). */
+    static boolean repeated(Rule rule, Field field) {
+        return rule.operator()!=null && rule.operator().associativity()!=Associativity.NONE && (field.name().equals("op") || field.name().equals("right"))
+            && field.kind()==Kind.NESTED && !field.nested().containers().isEmpty() && field.nested().containers().get(0)==Cardinality.MANY;
+    }
+    static NestedShape item(NestedShape shape) {
+        return new NestedShape(shape.leaf(),shape.enumName(),shape.containers().subList(1,shape.containers().size()),shape.javaLeafType());
+    }
     static String type(NestedShape shape) {
         String type=switch(shape.leaf()) { case INTEGER -> "i32"; case NODE -> "Box<Ast>"; case ENUM -> shape.enumName(); case VALUE -> "NestedValue"; default -> "String"; };
         for(int i=shape.containers().size()-1;i>=0;i--) type=(shape.containers().get(i)==Cardinality.OPTIONAL?"Option":"Vec")+"<"+type+">";
