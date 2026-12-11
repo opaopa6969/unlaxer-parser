@@ -1211,3 +1211,149 @@ fn custom_callbacks_generated_text_and_reuse_keep_exact_budget_boundaries() {
         .unwrap();
     assert_eq!(context.token_trace().unwrap(), Err(Error::Limit));
 }
+
+/// Callbacks of a grammar without a token mode, as generated parsers call them (#1076).
+#[test]
+fn grammar_callbacks_count_only_the_leaves_their_java_collector_keeps() {
+    use unlaxer_runtime::token::TokenSource;
+    fn hidden(context: &mut ParseContext<'_>, kind: TokenKind) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        context.parse_with_token_mode(&word("b"), kind, false)
+    }
+    fn match_only(context: &mut ParseContext<'_>) -> ParseResult {
+        hidden(context, TokenKind::MatchOnly)
+    }
+    fn match_only_chain(context: &mut ParseContext<'_>) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        let chain = Expr::Sequence(vec![word("b"), word("c")]);
+        context.parse_with_token_mode(&chain, TokenKind::MatchOnly, false)
+    }
+    fn virtual_consumed(context: &mut ParseContext<'_>) -> ParseResult {
+        hidden(context, TokenKind::VirtualConsumed)
+    }
+    fn nested(context: &mut ParseContext<'_>) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        context.parse(&Expr::Sequence(vec![
+            Expr::Custom(match_only),
+            word("b"),
+            Expr::Custom(consumed),
+        ]))
+    }
+    fn consumed(context: &mut ParseContext<'_>) -> ParseResult {
+        consumed_chain(context, "c")
+    }
+    fn consumed_chain(context: &mut ParseContext<'_>, text: &'static str) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        context.parse_with_token_mode(
+            &Expr::Sequence(vec![word(text), word("d").match_only()]),
+            TokenKind::Consumed,
+            false,
+        )
+    }
+    // A failed callback leaves neither its scope nor its leaves behind.
+    fn failing(context: &mut ParseContext<'_>) -> ParseResult {
+        match_only(context)?;
+        context.parse(&word("z"))
+    }
+    fn generated(context: &mut ParseContext<'_>) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        let at = context.position();
+        let source = TokenSource::Generated {
+            anchor: at,
+            text: "😀".into(),
+        };
+        let id = context
+            .add_token_node(0, TokenKind::VirtualConsumed, source)
+            .unwrap();
+        Ok(ParseMatch {
+            span: Span { start: at, end: at },
+            nodes: vec![id.index()],
+            captures: vec![],
+        })
+    }
+    fn unreturned(context: &mut ParseContext<'_>) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        context.parse_with_token_mode(&word("b"), TokenKind::Consumed, false)?;
+        context.parse_with_token_mode(&word("c"), TokenKind::Consumed, false)
+    }
+    // Untracked terminals have no node to return: a plain sequence of them stays.
+    fn plain(context: &mut ParseContext<'_>) -> ParseResult {
+        assert!(context.declare_complete_token_trace());
+        context.parse(&word("b"))?;
+        context.parse(&word("c"))
+    }
+    fn undeclared(context: &mut ParseContext<'_>) -> ParseResult {
+        context.parse_with_token_mode(&word("b"), TokenKind::MatchOnly, false)
+    }
+    let run = |body: &Expr, memo, limits| {
+        let options = ParseOptions::with_memoization(memo).with_token_trace(limits);
+        let mut context = ParseContext::with_options("abcd", options);
+        let rules = vec![Rule {
+            name: "Root",
+            expression: body.clone(),
+        }];
+        let result = context.parse_grammar(rules, 0, false);
+        observe(&context, &result)
+    };
+    let around = |callback, rest: &[&'static str]| {
+        let mut items = vec![word("a"), Expr::Custom(callback)];
+        items.extend(rest.iter().copied().map(word));
+        Expr::Sequence(items)
+    };
+    const ABCD: &str =
+        "WordParser,consumed,0,1,a;WordParser,consumed,1,2,b;WordParser,consumed,2,3,c;WordParser,consumed,3,4,d";
+    const A_CD: &str =
+        "WordParser,consumed,0,1,a;WordParser,consumed,2,3,c;WordParser,consumed,3,4,d";
+    type Callback = fn(&mut ParseContext<'_>) -> ParseResult;
+    let exact: [(&str, Callback, &[&'static str], &str); 7] = [
+        ("match-only", match_only, &["b", "c", "d"], ABCD),
+        ("match-only chain", match_only_chain, &["b", "c", "d"], ABCD),
+        ("virtual consumed", virtual_consumed, &["c", "d"], A_CD),
+        ("nested", nested, &["d"], ABCD),
+        ("plain", plain, &["d"], ABCD),
+        (
+            "generated",
+            generated,
+            &["b"],
+            "WordParser,consumed,0,1,a;GeneratedToken,virtualTokenConsumed,1,1,😀;WordParser,consumed,1,2,b",
+        ),
+        ("undeclared", undeclared, &["b", "c", "d"], ""),
+    ];
+    for memo in [Memoization::Off, Memoization::SafeFailures] {
+        for (name, callback, rest, leaves) in exact {
+            let direct = around(callback, rest);
+            let fallback = Expr::Choice(vec![around(failing, &[]), direct.clone()]);
+            for body in [direct, fallback] {
+                if name == "undeclared" {
+                    let ample = run(&body, memo, Limits::default());
+                    assert!(matches!(ample.trace, Err(Error::Unsupported(_))));
+                    continue;
+                }
+                let ample = assert_budget_boundaries(name, &|limits| run(&body, memo, limits));
+                assert!(ample.accepted, "{name}");
+                assert_eq!(ample.leaves, leaves, "{name}");
+            }
+        }
+        // An unreturned leaf is counted until its callback ends, and never shown.
+        let body = around(unreturned, &["d"]);
+        let ample = run(&body, memo, Limits::default());
+        assert_eq!(ample.leaves, A_CD);
+        for (leaves, source_bytes, fits) in [(3, 3, true), (2, 3, false), (3, 2, false)] {
+            let limited = run(
+                &body,
+                memo,
+                Limits {
+                    leaves,
+                    source_bytes,
+                },
+            );
+            assert_eq!(limited.syntax, ample.syntax);
+            let expected = if fits {
+                ample.trace.clone()
+            } else {
+                Err(Error::Limit)
+            };
+            assert_eq!(limited.trace, expected, "{leaves}/{source_bytes}");
+        }
+    }
+}
