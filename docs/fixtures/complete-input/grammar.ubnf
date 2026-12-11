@@ -1,0 +1,21 @@
+// #1133: a callback whose consumed token leaves no text in the root token.
+grammar CompleteInput {
+  @package: wire.complete
+  @tokenAdapter: { id: 'complete.virtual' version: '1' java: 'wire.complete.VirtualParser' rust: 'crate::virtual_only' }
+  token VIRTUAL = ADAPTER('complete.virtual', version=1)
+  token ID = org.unlaxer.parser.clang.IdentifierParser
+
+  @root
+  @mapping(Program, params=[statements])
+  Program ::= { Statement @statements };
+
+  Statement ::= Decl | Use;
+
+  @declares(symbol=name)
+  @mapping(Decl, params=[name])
+  Decl ::= 'let ' ID @name [VIRTUAL] ';';
+
+  @backref(name=name)
+  @mapping(Use, params=[name])
+  Use ::= 'use ' ID @name [VIRTUAL] ';';
+}

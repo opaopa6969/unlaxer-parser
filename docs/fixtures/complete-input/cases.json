@@ -1,0 +1,7 @@
+[
+  {"name": "plain", "input": "let a;use a;"},
+  {"name": "virtual", "input": "let a😀;use a😀;"},
+  {"name": "partial", "input": "let a;?"},
+  {"name": "partial-virtual", "input": "let a😀;?"},
+  {"name": "failed-virtual", "input": "let a😀?"}
+]

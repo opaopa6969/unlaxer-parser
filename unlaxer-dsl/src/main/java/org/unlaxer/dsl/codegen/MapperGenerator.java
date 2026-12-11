@@ -284,7 +284,7 @@ public class MapperGenerator implements CodeGenerator {
         sb.append("""
                     try (ParseContext context = ParseContext.withOptions(createRootSourceCompat(source), options)) {
                         Parsed parsed = rootParser.parse(context);
-                        int consumed = consumedLengthCompat(parsed.getConsumed());
+                        int consumed = consumedLengthCompat(context, source);
                         if (parsed.isSucceeded() && consumed == source.length()) {
             """);
         if (mayRecover) sb.append("""
@@ -339,7 +339,7 @@ public class MapperGenerator implements CodeGenerator {
                     List<String> hints = nativeFailure.getExpectedTokens().stream().sorted().toList();
                     int farthest = nativeFailure.getFarthestOffset();
                     if (parsed.isSucceeded()) {
-                        int offset = source.codePointCount(0, consumedLengthCompat(parsed.getConsumed()));
+                        int offset = source.codePointCount(0, consumedLengthCompat(context, source));
                         return new ParseDiagnostic("trailing_input", offset, List.of("end of input"), farthest, hints);
                     }
             """);
@@ -595,7 +595,7 @@ public class MapperGenerator implements CodeGenerator {
         sb.append("        } finally {\n");
         sb.append("            context.close();\n");
         sb.append("        }\n");
-        sb.append("        int consumed = consumedLengthCompat(parsed.getConsumed());\n");
+        sb.append("        int consumed = consumedLengthCompat(context, source);\n");
         if (mayRecover) sb.append("        if (recovered) throw new IllegalArgumentException(\"cannot map recovered syntax\");\n");
         sb.append("        if ((!parsed.isSucceeded() || consumed != source.length())\n");
         sb.append("                && options.diagnostics() == ParseOptions.Diagnostics.DETAILED_ON_FAILURE) {\n");
@@ -651,7 +651,7 @@ public class MapperGenerator implements CodeGenerator {
                         try (ParseContext context = ParseContext.withOptions(createRootSourceCompat(source), options)) {
                             org.unlaxer.context.SemanticPredicateBindings.install(context, snapshot);
                             Parsed parsed = %s.getRootParser().parse(context);
-                            if (parsed.isSucceeded() && consumedLengthCompat(parsed.getConsumed()) == source.length()) {
+                            if (parsed.isSucceeded() && consumedLengthCompat(context, source) == source.length()) {
                                 %s
                                 return Optional.empty();
                             }
@@ -678,7 +678,7 @@ public class MapperGenerator implements CodeGenerator {
                         try (ParseContext context = ParseContext.withOptions(createRootSourceCompat(source), options)) {
                             org.unlaxer.context.SemanticPredicateBindings.install(context, snapshot);
                             Parsed parsed = %s.getRootParser().parse(context);
-                            if (parsed.isSucceeded() && consumedLengthCompat(parsed.getConsumed()) == source.length()) {
+                            if (parsed.isSucceeded() && consumedLengthCompat(context, source) == source.length()) {
                                 Token root = parsed.getRootToken(false);
                                 Parser syntaxRoot = %s.getRootSyntaxParser();
                                 for (Token committed : context.getCurrent().getTokens()) if (committed.parser == syntaxRoot) { root = committed; break; }
@@ -712,7 +712,7 @@ public class MapperGenerator implements CodeGenerator {
                     while (true) {
                         try (ParseContext context = ParseContext.withBindings(createRootSourceCompat(source), bindings, options)) {
                             Parsed parsed = %s.getRootParser().parse(context);
-                            if (parsed.isSucceeded() && consumedLengthCompat(parsed.getConsumed()) == source.length()) {
+                            if (parsed.isSucceeded() && consumedLengthCompat(context, source) == source.length()) {
                                 %s
                                 return Optional.empty();
                             }
@@ -735,7 +735,7 @@ public class MapperGenerator implements CodeGenerator {
                     while (true) {
                         try (ParseContext context = ParseContext.withBindings(createRootSourceCompat(source), bindings, options)) {
                             Parsed parsed = %s.getRootParser().parse(context);
-                            if (parsed.isSucceeded() && consumedLengthCompat(parsed.getConsumed()) == source.length()) {
+                            if (parsed.isSucceeded() && consumedLengthCompat(context, source) == source.length()) {
                                 Token root = parsed.getRootToken(false);
                                 Parser syntaxRoot = %s.getRootSyntaxParser();
                                 for (Token committed : context.getCurrent().getTokens()) if (committed.parser == syntaxRoot) { root = committed; break; }

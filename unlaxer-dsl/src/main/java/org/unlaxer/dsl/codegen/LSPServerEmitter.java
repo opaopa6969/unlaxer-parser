@@ -288,7 +288,7 @@ class LSPServerEmitter {
         w.line("int consumedLength = 0;");
         w.line("if (result.isSucceeded()) {");
         w.indent();
-        w.line("consumedLength = result.getConsumed().source.sourceAsString().length();");
+        w.line("consumedLength = codePointOffsetToStringOffset(content, context.getConsumedPosition().value());");
         w.dedent();
         w.line("}");
         w.line("ParseFailureDiagnostics failure = context.getParseFailureDiagnostics();");

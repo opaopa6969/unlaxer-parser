@@ -12,7 +12,7 @@ final class LSPScopeEmitter {
                     if (parse == null || !parse.succeeded() || parse.consumedLength() < parse.totalLength()) return null;
                     try (ParseContext context = new ParseContext(createRootSourceCompat(state.content()))) {
                         Parsed result = %s.getRootParser().parse(context);
-                        if (!result.isSucceeded() || result.getConsumed().source.sourceAsString().length() < state.content().length()) return null;
+                        if (!result.isSucceeded() || codePointOffsetToStringOffset(state.content(), context.getConsumedPosition().value()) < state.content().length()) return null;
                         return %s.scopeTree(result.getConsumed());
                     }
                 }
