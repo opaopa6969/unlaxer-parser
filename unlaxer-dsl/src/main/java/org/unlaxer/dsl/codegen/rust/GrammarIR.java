@@ -95,7 +95,7 @@ public record GrammarIR(List<Rule> rules, int root, boolean javaWhitespace) {
         }
     }
     public sealed interface Expression permits Literal, LexicalLiteral, EmptyWordToken, NumberToken, Reference, Sequence, Choice, LongestChoice, UniqueLongestChoice, PredictiveChoice, Capture,
-        CaptureBoundary, OptionalExpr, Repeat, Separated, AnyToken, EofToken, EmptyToken, CaseInsensitiveToken, ErrorExpected, CharRangeToken,
+        CaptureBoundary, OptionalExpr, Repeat, Separated, AnyToken, EofToken, EmptyToken, EmptyLiteralToken, CaseInsensitiveToken, ErrorExpected, CharRangeToken,
         ExceptToken, UntilToken, LookaheadToken, Delimited, IdentifierToken, GraphemeToken, QuotedToken,
         CodeStartToken, CodeEndToken, LongCodeBlockToken, CustomToken, TextValue, ValueBoundary, TriviaScope, RuleEffects,
         CaptureEquality, NamePredicate, NameResolutionScope, SemanticPredicate, SemanticPredicateScope, Recovery, LexicalToken, LexicalTriviaScope, LexicalContextScope, GeneralBody, Replay, CatchLabels {}
@@ -125,6 +125,8 @@ public record GrammarIR(List<Rule> rules, int root, boolean javaWhitespace) {
     public record AnyToken() implements Expression {}
     public record EofToken() implements Expression {}
     public record EmptyToken() implements Expression {}
+    /** {@code EMPTY} where Java generates {@code Lexing.LiteralParser("")}: zero width without {@code EmptyParser}'s lookahead. */
+    public record EmptyLiteralToken() implements Expression {}
     /** A nonempty word matched using the pinned Unicode simple case mapping. */
     public record CaseInsensitiveToken(String word) implements Expression {}
     /** A non-consuming, always-failing expected hint; distinct from recovery. */

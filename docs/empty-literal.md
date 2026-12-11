@@ -54,6 +54,7 @@ Java の生成器は grammar の字句方式によって `''` を別の parser �
   grammar 呼び出しの中では max(consumed, matched) に記録される。正の `LOOKAHEAD` の後の `''` の失敗（MatchedCursor）は、Rust でも Java と同じ CP2 になった。
   `JavaEmptyLiteral` は token stream / lexical context の grammar だけで生成され、失敗しない（Classic の反転を除く）ので、session 内の consumed frontier の例外とは交わらない。
   Java の `EMPTY`（matched-only の1文字先読み、Rust `JavaEmpty`）は `''` とは別の要素であり、本変更はその扱いを変えない。
+  ただし token stream / lexical context の grammar では Java が `EMPTY` にも `Lexing.LiteralParser("")` を使うので、Rust も `JavaEmptyLiteral` を生成する（[#1111](https://github.com/opaopa6969/unlaxer-parser/issues/1111)、IR は `EmptyLiteralToken`）。
 - cut とラベル付き失敗（[#700](cut-and-labeled-failures.md)）: `COMMIT('')`・`COMMIT('', 'message')`・`LABEL(L, '')` は本体が必ず失敗するので、到達すれば必ず raise する。
   `CATCH` は通常どおり label を捕まえて代替へ進む。`E-RAISING-REPETITION` の nullable 判定（[#749](https://github.com/opaopa6969/unlaxer-parser/issues/749)）は、
   `''` を lowering と同じ条件で分ける。通常の文法では成功しない（nullable でない）ので、`{ COMMIT('') }`・`{ COMMIT('', 'm') }`・捕まえない `{ LABEL(L, '') }` は

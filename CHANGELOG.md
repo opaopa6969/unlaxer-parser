@@ -128,6 +128,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- `@tokenStream: enabled` と `@lexicalContext` の文法で、`token E = EMPTY` が Rust だけ次の 1 文字を matched cursor で先読みしていた (#1111)。Java と同じく何も読まない空一致にした。どちらも使わない文法の `EMPTY` は変わらない。[意味](docs/token-stream.md#対応する-profile)。
 - Java の `PredicateAnyMatchForParsedParser` が条件に合わないときに位置と token を戻さない欠陥、parser の配下の探索（`addTagRecurciveChildrenOnly` など）と token の縮約が再帰する文法で `StackOverflowError` になる欠陥、`TokenPredicators` の前後・包含の判定が部分 source の中の位置を比べる欠陥を直した (#851)。
 - Java の `Slicer` が負の添字を UTF-16 の長さで数え、非BMP の文字を含む word で位置がずれる欠陥、token の predicate で作った `MatchedTokenParser` の `slice` / `effect` が `NullPointerException` になる欠陥、`OldMatchedTokenParser` が rollback 済みの token を使い続ける欠陥を直した。再照合する token がない失敗も、Java / Rust とも cursor の位置で報告する (#852)。
 - Rust で、種別を直接指定する入口（`parse_with_token_mode` / `parse_token`）が成功した後も `rule_stack()` が途中の失敗を返す欠陥を直した (#716)。

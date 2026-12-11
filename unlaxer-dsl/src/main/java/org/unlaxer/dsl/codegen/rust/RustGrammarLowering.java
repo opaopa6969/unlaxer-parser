@@ -799,14 +799,18 @@ public final class RustGrammarLowering {
         try { return atomic(element); } finally { nestedCaptured=outer; }
     }
 
+    /** Java generates {@code Lexing.LiteralParser} for literals and {@code EMPTY} in these grammars. */
+    private boolean lexicalLiterals() {
+        return org.unlaxer.dsl.codegen.TokenStreamGrammar.enabled(grammar)
+            || org.unlaxer.dsl.codegen.LexicalContexts.enabled(grammar);
+    }
+
     private Expression atomic(AtomicElement element) {
         if (element instanceof TerminalElement terminal) {
             // Java emits WordParser(""), which never matches, unless lexical
             // literals are enabled; then its literal parser accepts zero width.
-            if (terminal.value().isEmpty() && !org.unlaxer.dsl.codegen.TokenStreamGrammar.enabled(grammar)
-                && !org.unlaxer.dsl.codegen.LexicalContexts.enabled(grammar)) return new EmptyWordToken();
-            if (!terminal.value().isEmpty() && (org.unlaxer.dsl.codegen.TokenStreamGrammar.enabled(grammar)
-                || org.unlaxer.dsl.codegen.LexicalContexts.enabled(grammar))) {
+            if (terminal.value().isEmpty() && !lexicalLiterals()) return new EmptyWordToken();
+            if (!terminal.value().isEmpty() && lexicalLiterals()) {
                 return new LexicalLiteral(scalarText(terminal.value()));
             }
             return new Literal(scalarText(terminal.value()));
@@ -1047,7 +1051,7 @@ public final class RustGrammarLowering {
             // An external function can succeed without consuming; neither host may assume otherwise.
             return true;
         }
-        if (expression instanceof EmptyToken ignored) {
+        if (expression instanceof EmptyToken || expression instanceof EmptyLiteralToken) {
             return true;
         }
         if (expression instanceof EofToken ignored) {
@@ -1113,7 +1117,7 @@ public final class RustGrammarLowering {
             return new EofToken();
         }
         if (token instanceof TokenDecl.Empty ignored) {
-            return new EmptyToken();
+            return lexicalLiterals() ? new EmptyLiteralToken() : new EmptyToken();
         }
         if (token instanceof TokenDecl.CaseInsensitive ci) {
             if (ci.word().isEmpty()) throw unsupported("empty CI literal " + ci.name());
