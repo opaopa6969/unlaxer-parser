@@ -1407,6 +1407,8 @@ impl Lowering<'_> {
             }
             if let Some(operator) = self.operators[i] {
                 match operator.associativity {
+                    // nested_captures::validate has already checked the fold of a nested owner.
+                    _ if crate::nested_captures::enabled(&self.grammar.rules[i]) => {}
                     Associativity::Left => self.check_assoc(i, mapping.as_ref())?,
                     Associativity::Right => {
                         self.lower_right_assoc(i, mapping.as_ref())?;

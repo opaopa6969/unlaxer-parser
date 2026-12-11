@@ -427,10 +427,12 @@ public final class RustGrammarLowering {
                 }
                 mapping = new Mapping(annotation.className(), fields);
             }
-            if (operators.get(i) != null && operators.get(i).associativity() == Associativity.LEFT) {
+            // NestedCaptures has already checked the fold of a nested owner.
+            boolean flat = !org.unlaxer.dsl.codegen.NestedCaptures.enabled(grammar.rules().get(i));
+            if (flat && operators.get(i) != null && operators.get(i).associativity() == Associativity.LEFT) {
                 checkLeftAssoc(i, mapping);
             }
-            if (operators.get(i) != null && operators.get(i).associativity() == Associativity.RIGHT) {
+            if (flat && operators.get(i) != null && operators.get(i).associativity() == Associativity.RIGHT) {
                 lowerRightAssoc(i, mapping);
             }
             if (skips.get(i)) mapping = null;

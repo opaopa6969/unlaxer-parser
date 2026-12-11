@@ -767,7 +767,8 @@ public final class RustBackend {
                 String associative = AssociativeSpines.capture(mapping,field,"                ");
                 if (associative != null) out.append(associative);
                 else if (field.kind() == Kind.NESTED) {
-                    var shape=field.nested();
+                    boolean repeated=NestedEmitter.repeated(ir.rules().get(i),field);
+                    var shape=repeated?NestedEmitter.item(field.nested()):field.nested();
                     String projection=shape.leaf()==Kind.VALUE?"map_nested_values":shape.leaf()==Kind.NODE?"map_nodes":shape.leaf()==Kind.ENUM?"map_enum_"+java.util.stream.IntStream.range(0,ir.rules().size()).filter(id->ir.rules().get(id).name().equals(shape.enumName()) && !ir.rules().get(id).enumLiterals().isEmpty()).findFirst().orElseThrow():null;
                     out.append("                let nested = nested_capture(tree, capture)?;\n");
                     if(projection!=null)out.append("                let mut nested_sources = nested_source_nodes(tree, capture.nodes[0])?.into_iter();\n");
@@ -780,7 +781,7 @@ public final class RustBackend {
                 else if (graphemeCapture(ir, ir.rules().get(i).body(), field.name()))
                     out.append("                values.push(tree.text(capture.span)?.to_owned());\n");
                 else out.append("                values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());\n");
-                out.append("            }\n            ").append(mappedValue(field)).append("\n        },\n");
+                out.append("            }\n            ").append(NestedEmitter.repeated(ir.rules().get(i),field)?"values":mappedValue(field)).append("\n        },\n");
             }
             out.append("    }])\n}\n");
         }
