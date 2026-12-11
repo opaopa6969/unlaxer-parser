@@ -885,6 +885,9 @@ org.unlaxer.parser.elementary.QuotedParser.Parts
 org.unlaxer.parser.elementary.UnicodeCaseData
 org.unlaxer.parser.incremental.IncrementalParseCache.CacheStats
 org.unlaxer.parser.incremental.IncrementalParseCache.CachedChunk
+org.unlaxer.parser.incremental.IncrementalParser
+org.unlaxer.parser.incremental.IncrementalParser.Mode
+org.unlaxer.parser.incremental.IncrementalParser.Outcome
 org.unlaxer.parser.incremental.SnapshotParseCache
 org.unlaxer.parser.incremental.SnapshotParseCache.Key
 org.unlaxer.parser.incremental.SnapshotParseCache.Revisions

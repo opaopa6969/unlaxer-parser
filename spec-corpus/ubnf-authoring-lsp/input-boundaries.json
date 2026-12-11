@@ -55,7 +55,7 @@
   {"id": "import-space", "source": "grammar G { @ import m from 'absent.ubnf' @root R ::= 'x'; }", "code": "ULX-PARSE-001", "at": "from 'absent.ubnf'"},
   {"id": "root-space", "source": "grammar G { @ root R ::= 'x'; }", "codes": ["W-ANNOTATION-IGNORED", "W-GENERAL-NO-ROOT"]},
   {"id": "prefix-space", "source": "grammar G { @root R ::= a .N; }", "code": "ULX-PARSE-001", "at": ".N"},
-  {"id": "prefix-comment", "source": "grammar G { @root R ::= a/*x*/.N; }", "code": "ULX-PARSE-001", "at": "/*x*/"},
+  {"id": "prefix-comment", "source": "grammar G { @root R ::= a/*x*/.N; }", "code": "ULX-PARSE-001", "at": ".N"},
   {"id": "inner-prefix-space", "source": "grammar G { @root R ::= a. b.N; }", "code": "ULX-PARSE-001", "at": ".N"},
   {"id": "last-name-space", "source": "grammar G { @root R ::= a. N; }", "codes": ["E-RULE-UNDEFINED"]},
   {"id": "unused-parameterized", "source": "grammar G { @root R ::= 'x'; P<X> ::= X a .N; }", "code": "ULX-PARSE-001", "at": "<X>"},
