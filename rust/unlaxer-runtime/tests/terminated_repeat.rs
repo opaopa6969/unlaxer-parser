@@ -709,6 +709,24 @@ fn shared_wrapper_rule_and_lookahead_terminator_oracle_in_every_mode() {
     assert_eq!(parsers.len(), 23);
 }
 
+/// `new ParserWrapper(p, kind, invert)`: a custom parser that replaces the caller's mode.
+macro_rules! fixed_mode {
+    ($($name:ident = ($child:expr, $kind:ident, $invert:literal);)*) => {$(
+        fn $name(context: &mut ParseContext<'_>) -> ParseResult {
+            context.declare_complete_token_trace();
+            context.parse_with_token_mode(&$child, TokenKind::$kind, $invert)
+        }
+    )*};
+}
+fixed_mode! {
+    fixed_consumed_invert = (w(";"), Consumed, true);
+    fixed_consumed_invert_b = (w("b"), Consumed, true);
+    fixed_virtual_consumed = (Expr::sequence([w(";")]), VirtualConsumed, false);
+    fixed_virtual_consumed_a = (w("a"), VirtualConsumed, false);
+    fixed_virtual_match_only = (Expr::sequence([w(";")]), VirtualMatchOnly, false);
+    fixed_virtual_match_only_a = (w("a"), VirtualMatchOnly, false);
+}
+
 /// The Rust recipes of the Java ParserWrapper / ParserHolder / MappedSingleCharacterParserHolder
 /// constructions of `holders.tsv` (see README). Every recipe must reproduce every row.
 fn holder_parsers(scenario: &str) -> Vec<Expr> {
@@ -739,6 +757,22 @@ fn holder_parsers(scenario: &str) -> Vec<Expr> {
         ],
         "wrapper-matchonly-chain" => vec![until(semi_x().match_only())],
         "wrapper-matchonly-invert" => vec![until(w(";").invert_match().match_only())],
+        "wrapper-consumed-invert" => vec![until(holder(Expr::Custom(fixed_consumed_invert)))],
+        "wrapper-consumed-invert-body" => vec![body(holder(Expr::Custom(fixed_consumed_invert_b)))],
+        "wrapper-consumed-invert-chain" => vec![until(Expr::sequence([
+            holder(Expr::Custom(fixed_consumed_invert)),
+            w("x"),
+        ]))],
+        "wrapper-virtual-consumed" => vec![until(Expr::Custom(fixed_virtual_consumed))],
+        "wrapper-virtual-consumed-body" => {
+            vec![body(Expr::Custom(fixed_virtual_consumed_a))]
+        }
+        "wrapper-virtual-matchonly" => {
+            vec![until(Expr::Custom(fixed_virtual_match_only))]
+        }
+        "wrapper-virtual-matchonly-body" => {
+            vec![body(Expr::Custom(fixed_virtual_match_only_a))]
+        }
         "holder-of-matchonly" => vec![until(holder(w(";").match_only()))],
         "holder-of-matchonly-body" => vec![body(holder(w("a").match_only()))],
         _ => panic!("{scenario}"),
@@ -748,7 +782,7 @@ fn holder_parsers(scenario: &str) -> Vec<Expr> {
 #[test]
 fn shared_parser_wrapper_and_holder_terminator_oracle_in_every_mode() {
     let rows = rows(HOLDERS);
-    assert_eq!(rows.len(), 900);
+    assert_eq!(rows.len(), 1592);
     let mut parsers = std::collections::HashMap::new();
     let mut failures = Vec::new();
     for (memo, diagnostics) in MODES {
@@ -783,7 +817,7 @@ fn shared_parser_wrapper_and_holder_terminator_oracle_in_every_mode() {
         failures.len(),
         failures.join("\n")
     );
-    assert_eq!(parsers.len(), 9);
+    assert_eq!(parsers.len(), 16);
 }
 
 fn raised_state_parser(scenario: &str) -> Expr {

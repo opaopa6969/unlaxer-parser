@@ -140,9 +140,25 @@ fn require(
         Ok(())
     }
 }
-fn scalar(field: &Field, expression: &str) -> String {
-    match &field.kind {
-        Kind::Nested { .. } => unreachable!("validated nested evaluation restriction"),
+fn nested(leaf: &Kind, containers: &[Cardinality], expression: &str, depth: usize) -> String {
+    let Some((container, tail)) = containers.split_first() else {
+        return if *leaf == Kind::Value {
+            format!("eval_nested_value({expression})")
+        } else {
+            scalar(leaf, expression)
+        };
+    };
+    let child = format!("nested_{depth}");
+    let inner = nested(leaf, tail, &child, depth + 1);
+    if *container == Cardinality::Optional {
+        format!("EvalValue::Optional({expression}.as_ref().map(|{child}| Box::new({inner})))")
+    } else {
+        format!("EvalValue::Many({expression}.iter().map(|{child}| {inner}).collect())")
+    }
+}
+fn scalar(kind: &Kind, expression: &str) -> String {
+    match kind {
+        Kind::Nested { .. } => unreachable!("nested values are emitted by container"),
         Kind::Text => format!("EvalValue::Text({expression})"),
         Kind::Integer => format!("EvalValue::Integer(*{expression})"),
         Kind::Node => format!("EvalValue::Node({expression})"),
@@ -155,15 +171,18 @@ fn scalar(field: &Field, expression: &str) -> String {
     }
 }
 fn value(field: &Field, expression: &str) -> String {
+    if let Kind::Nested { leaf, containers } = &field.kind {
+        return nested(leaf, containers, expression, 0);
+    }
     match field.cardinality {
-        Cardinality::One => scalar(field, expression),
+        Cardinality::One => scalar(&field.kind, expression),
         Cardinality::Optional => format!(
             "EvalValue::Optional({expression}.map(|value| Box::new({})))",
-            scalar(field, "value")
+            scalar(&field.kind, "value")
         ),
         Cardinality::Many => format!(
             "EvalValue::Many({expression}.iter().map(|value| {}).collect())",
-            scalar(field, "value")
+            scalar(&field.kind, "value")
         ),
     }
 }
@@ -214,7 +233,9 @@ pub(crate) fn apply(
                 values = true;
                 let field = field(mapping, "value")?;
                 let value = value(field, "r#value");
-                if spec.kind == "passthrough" && field.cardinality == Cardinality::One {
+                let contained = matches!(&field.kind, Kind::Nested { containers, .. } if !containers.is_empty());
+                if spec.kind == "passthrough" && field.cardinality == Cardinality::One && !contained
+                {
                     format!("match {value} {{ EvalValue::Node(node) => evaluate(node, self), value => self.convert_value(value, span) }}")
                 } else {
                     format!("self.convert_value({value}, span)")
@@ -319,6 +340,22 @@ pub(crate) fn apply(
             for rule in &ir.rules {
                 if !rule.enum_literals.is_empty() {
                     ty+=&format!("        AstValue::Enum{} {{ value, .. }} => EvalValue::Enum {{ name: {}, text: value.text() }},\n",rule.name,quote(&rule.name));
+                }
+            }
+            ty += "    }\n}\n";
+        }
+        if mappings.iter().any(|m| {
+            m.fields
+                .iter()
+                .any(|f| matches!(&f.kind, Kind::Nested { leaf, .. } if **leaf == Kind::Value))
+        }) {
+            ty+="\nfn eval_nested_value(value: &NestedValue) -> EvalValue<'_> {\n    match value {\n        NestedValue::Text { text, .. } => EvalValue::Text(text),\n        NestedValue::Integer { value, .. } => EvalValue::Integer(*value),\n        NestedValue::Node(node) => EvalValue::Node(node),\n";
+            if unlaxer_codegen::has_nested_containers(ir) {
+                ty+="        NestedValue::Optional { value, .. } => EvalValue::Optional(value.as_ref().map(|value| Box::new(eval_nested_value(value)))),\n        NestedValue::List { value, .. } => EvalValue::Many(value.iter().map(eval_nested_value).collect()),\n";
+            }
+            for rule in &ir.rules {
+                if !rule.enum_literals.is_empty() {
+                    ty+=&format!("        NestedValue::Enum{} {{ value, .. }} => EvalValue::Enum {{ name: {}, text: value.text() }},\n",rule.name,quote(&rule.name));
                 }
             }
             ty += "    }\n}\n";

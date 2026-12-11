@@ -151,6 +151,7 @@ fn recovery_raw_ir_emits_runtime_wrapper_and_mapping_guard() {
         .find(|file| file.relative_path == "mapper.rs")
         .unwrap();
     assert!(mapper.content.contains("cannot map recovered syntax"));
+    assert!(mapper.content.contains("pub fn map_recovered("));
     grammar.rules[0].body = Expression::Recovery {
         child: Box::new(Expression::Literal("x".into())),
         mode: RecoveryMode::Sync,
@@ -174,6 +175,7 @@ fn custom_callback_without_visible_recovery_still_guards_mapper() {
         .unwrap()
         .content;
     assert!(mapper.contains("cannot map recovered syntax"));
+    assert!(!mapper.contains("map_recovered"));
 }
 
 #[test]

@@ -1,0 +1,272 @@
+[
+  {
+    "input": "s(on)",
+    "value": [
+      "enum",
+      "Mode",
+      "on"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "s(n(😀))",
+    "value": [
+      "node",
+      "😀"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "s(-7)",
+    "value": -7,
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "s(👨‍👩‍👧‍👦)",
+    "value": "👨‍👩‍👧‍👦",
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "o()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "o(off)",
+    "value": [
+      "some",
+      [
+        "enum",
+        "Mode",
+        "off"
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "o(n())",
+    "value": [
+      "some",
+      [
+        "node",
+        ""
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "o(12)",
+    "value": [
+      "some",
+      12
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "o(é)",
+    "value": [
+      "some",
+      "é"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      4
+    ]
+  },
+  {
+    "input": "a()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "a(on,n(a),5,raw)",
+    "value": [
+      "some",
+      [
+        "list",
+        [
+          [
+            "enum",
+            "Mode",
+            "on"
+          ],
+          [
+            "node",
+            "a"
+          ],
+          5,
+          "raw"
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      16
+    ]
+  },
+  {
+    "input": "p(on)",
+    "value": [
+      "enum",
+      "Mode",
+      "on"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "p(n(a))",
+    "value": "evaluated:a",
+    "events": [
+      "node:a"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "p(n(fail))",
+    "value": [
+      "error",
+      "requested failure"
+    ],
+    "events": [
+      "node:fail"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "p(3)",
+    "value": 3,
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      4
+    ]
+  },
+  {
+    "input": "p(raw)",
+    "value": "raw",
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "v()",
+    "value": [
+      "list",
+      []
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "v(n(a)onraw)",
+    "value": [
+      "list",
+      [
+        [
+          "node",
+          "a"
+        ],
+        [
+          "enum",
+          "Mode",
+          "on"
+        ],
+        "raw"
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      12
+    ]
+  }
+]

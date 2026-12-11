@@ -97,7 +97,7 @@ consumed の field span は `[0,0]`、値は空文字列のままである。
 `CAPTURE(w, R1 @f) SAME_AS(w)`（`R1 ::= AHEAD | 'q'`）では、入力 `x` の `w` は空文字列、
 context の consumed cursor は CP0、全入力解析は `trailing_input` CP0 になる。
 Java の `@f` は LazyChain の collector なので、Classic 経路の Rust も `@f` の子を現在の
-TokenKind で集め直す（#742）。直接の先読み token を `@f` にした
+TokenKind で集め直し、その種別の CST meta node（`__CaptureSite`）を作る（#742、#1023）。直接の先読み token を `@f` にした
 `CAPTURE(w, AHEAD @f) SAME_AS(w)` も、入力 `x` で `w` は空文字列、context の両 cursor は CP0。
 公開 `ParseContext::parse` の `ParseMatch.span` も commit 済み原文を使うため、
 `Choice[LOOKAHEAD('x'), 'q'].stop_consume()` を入力 `x` で解析すると `[0,0]` を返す。
@@ -142,3 +142,26 @@ native の規則は本体の収集を返し、node を持たない入力も含�
 Classic の match-only の再照合は matched cursor だけを進める。
 補助文字を含む値の幅と公開する span/cursor は CP 単位である。
 純 PEG assertion は token も cursor の前進も公開しないため、その空の結果とは区別する。
+
+## 過去の token を変換して照合する（Java `MatchedTokenParser`）
+
+`Replay` / `SAME_AS` は最新の値をそのまま照合する。Java の `MatchedTokenParser` のように、記録した
+値を古い順に試したり、切り出し・逆順などの変換をしてから照合したりするときは、Rust の custom parser
+から `ParseContext::parse_matched_token(name, project)` を呼ぶ（#852）。
+
+```rust
+fn reversed(context: &mut ParseContext<'_>) -> ParseResult {
+    context.parse_matched_token("word", |word| Slicer::new(word).reversed().unwrap())
+}
+// "abc-cba" を受理する
+Expr::sequence([word.capture_owned("word"), Expr::Literal("-"), Expr::Custom(reversed)])
+```
+
+- 候補は `capture_owned(name)` の履歴で、rollback・`capture_scope`・`MatchOnly` で消えた値は使わない。
+  一覧は `matched_tokens(name)` で読める。
+- Java は入れ子の列（open な transaction）の token を外側の token より先に試す。Rust では入れ子の列を
+  `with_token_frame(name, ...)` で囲む。囲まなければ記録した順になる。
+- 文字のない候補は飛ばす。変換で空になった候補は幅 0 で一致し、反転時は失敗する。
+- 一致した token は入力の範囲を持つ（変換した word ではない）。
+
+共通の期待値は `conformance/matched-token/`。

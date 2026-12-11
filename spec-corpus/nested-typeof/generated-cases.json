@@ -1037,5 +1037,102 @@
         }
       }
     ]
+  },
+  {
+    "name": "mixed-container-choice",
+    "grammar": "grammar Typeof { @package: typeofprobe @whitespace: none token N = NumberParser @enum Mode ::= 'sync' | 'auto'; @enum Heat ::= 'hot' | 'cold'; @mapping(Leaf,params=[text]) Leaf ::= '[' '😀' @text ']'; @mapping(Other,params=[text]) Other ::= '<' 'x' @text '>'; @root @nestedCaptures @mapping(Pair,params=[left,right]) Root ::= ( Leaf+ | Mode | [ N ] ) @left '=' @typeof(left) ( 'x'+ | Mode | [ N ] ) @right; }",
+    "javaMethods": "@Override protected Integer evalPair(TypeofAST.Pair node){return 42;} @Override protected Integer evalLeaf(TypeofAST.Leaf node){return 11;} @Override protected Integer evalOther(TypeofAST.Other node){return 12;}",
+    "rustMethods": "fn eval_pair(&mut self,_left:&NestedValue,_right:&NestedValue,_span:Span)->i32{42} fn eval_leaf(&mut self,_text:&str,_span:Span)->i32{11} fn eval_other(&mut self,_text:&str,_span:Span)->i32{12}",
+    "cases": [
+      {
+        "input": "[😀]=xx",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Pair",
+            "span": [
+              0,
+              6
+            ],
+            "fields": {
+              "left": [
+                {
+                  "type": "Leaf",
+                  "span": [
+                    0,
+                    3
+                  ],
+                  "fields": {
+                    "text": "😀"
+                  }
+                }
+              ],
+              "right": [
+                "x",
+                "x"
+              ]
+            }
+          },
+          "eval": 42
+        }
+      },
+      {
+        "input": "=",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Pair",
+            "span": [
+              0,
+              1
+            ],
+            "fields": {
+              "left": null,
+              "right": null
+            }
+          },
+          "eval": 42
+        }
+      },
+      {
+        "input": "1=2",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Pair",
+            "span": [
+              0,
+              3
+            ],
+            "fields": {
+              "left": 1,
+              "right": 2
+            }
+          },
+          "eval": 42
+        }
+      },
+      {
+        "input": "=xx",
+        "expected": {
+          "status": "map_error",
+          "message": "@typeof constraint violated: right must be same type as left, expected Optional but got List at CP 1:3"
+        }
+      },
+      {
+        "input": "[😀]=",
+        "expected": {
+          "status": "map_error",
+          "message": "@typeof constraint violated: right must be same type as left, expected List but got Optional at CP 4:4"
+        }
+      },
+      {
+        "input": "sync=1",
+        "expected": {
+          "status": "map_error",
+          "message": "@typeof constraint violated: right must be same type as left, expected Mode but got Optional at CP 5:6"
+        }
+      }
+    ]
   }
 ]

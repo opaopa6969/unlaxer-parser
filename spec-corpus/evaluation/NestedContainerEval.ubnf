@@ -1,0 +1,15 @@
+grammar NestedContainerEval {
+  @package: org.example.nestedcontainereval
+  @whitespace: none
+  token TEXT = UNTIL(')')
+  token NUM = NumberParser
+  @root Root ::= Single | Pass | Manual;
+  @enum Mode ::= 'on' | 'off';
+  @mapping(Node,params=[text]) Node ::= 'n(' TEXT @text ')';
+  @nestedCaptures @mapping(Single,params=[value]) @eval(kind='literal')
+  Single ::= 's(' (Mode+ | Node | 'raw' | [ NUM ]) @value ')';
+  @nestedCaptures @mapping(Pass,params=[value]) @eval(kind='passthrough')
+  Pass ::= 'p(' (Mode | Node | { 'raw' % ',' }) @value ')';
+  @nestedCaptures @mapping(Manual,params=[value]) @eval(kind='passthrough',strategy='manual')
+  Manual ::= 'w(' { Mode+ | Node } @value ')';
+}

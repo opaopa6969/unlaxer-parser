@@ -150,10 +150,7 @@ public final class RustBackend {
             : "use unlaxer_runtime::{Span, json_string};\n\n");
         out.append(enumDeclarations(ir));
         if (needsValues(ir)) out.append(astValues(ir));
-        if (hasNestedValues(ir)) out.append(astValues(ir).replace("AstValue","NestedValue")
-            .replace("    Node(Box<Ast>),\n","    Integer { value: i32, span: Span },\n    Node(Box<Ast>),\n")
-            .replace("            Self::Node(node) => node.span(),\n","            Self::Integer { span, .. } => *span,\n            Self::Node(node) => node.span(),\n")
-            .replace("            Self::Node(node) => node.canonical_json(),\n","            Self::Integer { value, .. } => value.to_string(),\n            Self::Node(node) => node.canonical_json(),\n"));
+        if (hasNestedValues(ir)) out.append(NestedEmitter.astValues(ir, astValues(ir)));
         out.append("#[allow(non_snake_case, non_camel_case_types)]\n#[derive(Debug, Clone, PartialEq)]\npub enum Ast {\n");
         for (Mapping mapping : ir.mappings()) {
             out.append("    r#").append(mapping.name()).append(" { span: Span");
@@ -787,6 +784,7 @@ public final class RustBackend {
             }
             out.append("    }])\n}\n");
         }
+        out.append(RecoveredEmitter.mapper(ir));
         return out.toString();
     }
 
@@ -921,33 +919,36 @@ public final class RustBackend {
     }
 
     private static boolean containsRecovery(Expression expression) {
-        if (expression instanceof GeneralBody value) return containsRecovery(value.child());
-        if (expression instanceof CatchLabels value) return containsRecovery(value.child()) || containsRecovery(value.alternative());
-        if (expression instanceof Recovery) return true;
         // A user adapter callback can parse a recovery expression inside its own provider.
-        if (expression instanceof CustomToken) return true;
-        if (expression instanceof RuleEffects value) return containsRecovery(value.child());
-        if (expression instanceof CaptureEquality value) return containsRecovery(value.child());
-        if (expression instanceof NamePredicate value) return containsRecovery(value.child());
-        if (expression instanceof NameResolutionScope value) return containsRecovery(value.child());
-        if (expression instanceof SemanticPredicate value) return containsRecovery(value.child());
-        if (expression instanceof SemanticPredicateScope value) return containsRecovery(value.child());
-        if (expression instanceof TriviaScope value) return containsRecovery(value.child());
-        if (expression instanceof LexicalContextScope value) return containsRecovery(value.child());
-        if (expression instanceof TextValue value) return containsRecovery(value.child());
-        if (expression instanceof ValueBoundary value) return containsRecovery(value.child());
-        if (expression instanceof CaptureBoundary value) return containsRecovery(value.child());
-        if (expression instanceof Delimited value) return containsRecovery(value.child());
-        if (expression instanceof Capture value) return containsRecovery(value.expression());
-        if (expression instanceof OptionalExpr value) return containsRecovery(value.child());
-        if (expression instanceof Repeat value) return containsRecovery(value.child());
-        if (expression instanceof Separated value) return containsRecovery(value.child()) || containsRecovery(value.separator());
-        if (expression instanceof Sequence value) return value.elements().stream().anyMatch(RustBackend::containsRecovery);
-        if (expression instanceof Choice value) return value.alternatives().stream().anyMatch(RustBackend::containsRecovery);
-        if (expression instanceof UniqueLongestChoice value) return value.alternatives().stream().anyMatch(RustBackend::containsRecovery);
-        if (expression instanceof LongestChoice value) return value.alternatives().stream().anyMatch(RustBackend::containsRecovery);
-        if (expression instanceof PredictiveChoice value) return value.alternatives().stream().anyMatch(RustBackend::containsRecovery);
-        return false;
+        return expression instanceof Recovery || expression instanceof CustomToken
+            || children(expression).stream().anyMatch(RustBackend::containsRecovery);
+    }
+
+    static List<Expression> children(Expression expression) {
+        if (expression instanceof GeneralBody value) return List.of(value.child());
+        if (expression instanceof CatchLabels value) return List.of(value.child(), value.alternative());
+        if (expression instanceof RuleEffects value) return List.of(value.child());
+        if (expression instanceof CaptureEquality value) return List.of(value.child());
+        if (expression instanceof NamePredicate value) return List.of(value.child());
+        if (expression instanceof NameResolutionScope value) return List.of(value.child());
+        if (expression instanceof SemanticPredicate value) return List.of(value.child());
+        if (expression instanceof SemanticPredicateScope value) return List.of(value.child());
+        if (expression instanceof TriviaScope value) return List.of(value.child());
+        if (expression instanceof LexicalContextScope value) return List.of(value.child());
+        if (expression instanceof TextValue value) return List.of(value.child());
+        if (expression instanceof ValueBoundary value) return List.of(value.child());
+        if (expression instanceof CaptureBoundary value) return List.of(value.child());
+        if (expression instanceof Delimited value) return List.of(value.child());
+        if (expression instanceof Capture value) return List.of(value.expression());
+        if (expression instanceof OptionalExpr value) return List.of(value.child());
+        if (expression instanceof Repeat value) return List.of(value.child());
+        if (expression instanceof Separated value) return List.of(value.child(), value.separator());
+        if (expression instanceof Sequence value) return value.elements();
+        if (expression instanceof Choice value) return value.alternatives();
+        if (expression instanceof UniqueLongestChoice value) return value.alternatives();
+        if (expression instanceof LongestChoice value) return value.alternatives();
+        if (expression instanceof PredictiveChoice value) return value.alternatives();
+        return List.of();
     }
 
     private static boolean needsValues(GrammarIR ir) {

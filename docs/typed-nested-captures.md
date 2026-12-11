@@ -82,7 +82,7 @@ Glyph ::= '😀' | 'a';
 | --- | --- |
 | text / i32 の直接 optional/list/group と manual evaluator | 本単位で両言語対応 |
 | 直接 mapped node / enum の再帰 container | 後続 #626 で対応。[契約と検証範囲](nested-mapped-leaves.md)参照 |
-| mixed value の再帰 container | #653 で直接 scalar choice の text/i32/node/enum を保持する専用 sum を生成。[型・CP・DAP・separated 合成](nested-mixed-values.md)参照。container alternative の choice は両版で位置付き拒否、拡張は #693 |
+| mixed value の再帰 container | #653 で直接 scalar choice の text/i32/node/enum を保持する専用 sum を生成。[型・CP・DAP・separated 合成](nested-mixed-values.md)参照。container を選択肢に持つ choice は #693 で対応（同文書の「container を選択肢に持つ choice」） |
 | 非再帰の透過 rule alias を経由する container | 両版で対応。下記「透過 rule alias」参照 |
 | 循環（再帰）helper を経由する nested capture | 両版で位置付き拒否で確定（`nested capture through recursive helper X is not supported`） |
 | separated list | #646 で対応。[型・値・separator 境界の契約](nested-separated-captures.md)参照 |
@@ -90,10 +90,10 @@ Glyph ::= '😀' | 'a';
 | nested family の `@commonField` | #637 で nested field の実 accessor と、field を持たない mapped sum の opt-in を検証。field を持つ nested owner 自身の `@commonField`（grouped sum owner）は両版で位置付き拒否、拡張は #697 |
 | nested 規則の `@typeof` | #660で既存の浅い意味型比較へ接続。[private/forward・空位置・shared/mixed](nested-typeof.md)参照 |
 | nested 規則の `@leftAssoc` / `@rightAssoc` | 両版で位置付き拒否、拡張は #695 |
-| nested 所有規則自身の `@eval`（literal / passthrough / `strategy='manual'`） | 両版で位置付き拒否、拡張は #694。通常 leaf の auto-eval との合成は [nested-auto-eval](../spec-corpus/nested-auto-eval/README.md) で検証済み |
+| nested 所有規則自身の `@eval`（literal / passthrough / `strategy='manual'` / 未知の kind） | #694 で対応。container 全体を 1 つの値として渡す。[意味](evaluation-strategies.md#nested-capture-owners)参照。`conditional` / `binary_arithmetic` / `variable_ref` は平らな scalar field を読む kind なので両版で位置付き拒否 |
 | nested 所有規則の `@skip` / `@enum` | 公開 mapping / 列挙値と nested field が両立しないため、両版で位置付き拒否で確定 |
 | token-stream と nested の併用 | 両版で位置付き拒否、拡張は #696 |
-| nested 値を扱う family commonField / preferred snapshot | #626 で直接 mapped family 葉の commonField と preferred を実検証。#583 は完了済みで、残る組合せは #693〜#697 と [台帳](parity-ledger.md) へ分離 |
+| nested 値を扱う family commonField / preferred snapshot | #626 で直接 mapped family 葉の commonField と preferred を実検証。#583 は完了済みで、残る組合せは #695〜#697 と [台帳](parity-ledger.md) へ分離 |
 
 上表の「位置付き拒否」は Java（`NestedCaptures`）・Java host の Rust 生成・native Rust（`nested_captures.rs`）が同じ `E-NESTED-SHAPE` code、同じ規則 CP 範囲、同じ説明文で生成前に拒否し、出力を書かないことを意味する。説明文には追跡 issue 番号を含め、`spec-corpus/typed-nested-captures/invalid.json` の `detail` で 3 経路の一致を検査する。今後の拡張は各子 issue で扱う。
 

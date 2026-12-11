@@ -881,9 +881,7 @@ fn custom_callbacks_generated_text_and_reuse_keep_exact_budget_boundaries() {
         assert!(context.declare_complete_token_trace());
         context.parse_with_token_mode(&word("|"), TokenKind::MatchOnly, false)
     }
-    // An AST value node takes a custom result's first node kind without filtering,
-    // so this match-only leaf survives a consumed collector. Outer collectors must
-    // not decide such a callback's leaves.
+    // Mixed kinds: a value node around it keeps only the leaf of its own kind (#1023).
     fn mixed(context: &mut ParseContext<'_>) -> ParseResult {
         assert!(context.declare_complete_token_trace());
         let first = context.parse_with_token_mode(&word("|"), TokenKind::Consumed, false)?;
@@ -931,19 +929,21 @@ fn custom_callbacks_generated_text_and_reuse_keep_exact_budget_boundaries() {
     let tail = || Expr::Sequence(vec![word("|"), word("x")]).match_only();
     let exact = [
         (
-            "discarded Unsupported cannot poison a removed value node",
+            // A value node collects its caller's kind (Java CaptureBoundaryParser is a Chain,
+            // #1023): the match-only leaf is never counted, the callback's empty Chain stays.
+            "discarded Unsupported below a value node",
             Expr::Sequence(vec![
                 word("a"),
                 Expr::Custom(hidden_with_rolled_back_unsupported).text_value(),
             ]),
             "a|",
-            "WordParser,consumed,0,1,a",
+            "WordParser,consumed,0,1,a;Chain,consumed,1,1,~",
         ),
         (
             "custom mixed result under value node",
             Expr::Sequence(vec![word("a"), Expr::Custom(mixed).text_value()]),
             "a|x",
-            "WordParser,consumed,0,1,a;WordParser,consumed,1,2,|;WordParser,matchOnly,2,3,x",
+            "WordParser,consumed,0,1,a;WordParser,consumed,1,2,|",
         ),
         (
             "collector removes a counted custom leaf",
@@ -952,18 +952,17 @@ fn custom_callbacks_generated_text_and_reuse_keep_exact_budget_boundaries() {
                 word("|"),
             ]),
             "a|",
-            "WordParser,consumed,0,1,a;WordParser,consumed,1,2,|",
+            "WordParser,consumed,0,1,a;CaptureBoundaryParser,consumed,1,1,~;WordParser,consumed,1,2,|",
         ),
         (
-            // The callback's leaf is counted until the value node takes its match-only
-            // kind, which the consumed collector removes; a Limit it raised is undone.
+            // The callback's match-only leaf is never counted; the value node that kept
+            // nothing is the leaf, as an empty Java Chain is.
             "value node of a removed kind",
             Expr::Sequence(vec![word("a"), Expr::Custom(foreign).text_value()]),
             "a|",
-            "WordParser,consumed,0,1,a",
+            "WordParser,consumed,0,1,a;CaptureBoundaryParser,consumed,1,1,~",
         ),
         (
-            // Removed when the value node completes, before the following leaf.
             "leaf after a removed value node",
             Expr::Sequence(vec![
                 word("a"),
@@ -971,13 +970,13 @@ fn custom_callbacks_generated_text_and_reuse_keep_exact_budget_boundaries() {
                 word("|"),
             ]),
             "a|",
-            "WordParser,consumed,0,1,a;WordParser,consumed,1,2,|",
+            "WordParser,consumed,0,1,a;CaptureBoundaryParser,consumed,1,1,~;WordParser,consumed,1,2,|",
         ),
         (
             "generated text below a removed value node",
             Expr::Sequence(vec![word("a"), Expr::Custom(generated).value_boundary()]),
             "a",
-            "WordParser,consumed,0,1,a",
+            "WordParser,consumed,0,1,a;CaptureBoundaryParser,consumed,1,1,~",
         ),
         (
             // Below collectors of different kinds nothing survives: never counted.
