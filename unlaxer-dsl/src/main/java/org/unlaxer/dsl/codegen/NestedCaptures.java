@@ -13,6 +13,15 @@ public final class NestedCaptures {
     public static boolean enabled(RuleDecl rule) {
         return rule.annotations().stream().anyMatch(a -> a instanceof SimpleAnnotation s && s.name().equals("nestedCaptures"));
     }
+    /** A nested capture may read trivia around its values: the values then exclude it. */
+    public static boolean readsTrivia(GrammarDecl grammar) {
+        return grammar.rules().stream().anyMatch(NestedCaptures::enabled)
+            && (grammar.settings().stream().anyMatch(s -> s.key().equals("comment") || s.key().equals("whitespace")
+                    && !(s.value() instanceof StringSettingValue v && v.value().trim().equalsIgnoreCase("none")))
+                || grammar.rules().stream().flatMap(rule -> rule.annotations().stream())
+                    .anyMatch(a -> a instanceof InterleaveAnnotation || a instanceof WhitespaceAnnotation w
+                        && !w.style().map(style -> style.equalsIgnoreCase("none")).orElse(false)));
+    }
     public static void requireValid(GrammarDecl grammar) {
         var issues=problems(grammar);
         if (!issues.isEmpty()) throw new IllegalArgumentException(issues.get(0).message());

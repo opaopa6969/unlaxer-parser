@@ -711,6 +711,126 @@
     ]
   },
   {
+    "name": "Repeated",
+    "grammar": "grammar Repeated { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: javaStyle token ID ::= CHAR_RANGE('a','z')+; @root @nestedCaptures @mapping(Doc,params=[items,marks,rows]) Doc ::= { ( Leaf | '!' | '!!' ) } @items '?'+ @marks { ( ID | '*' ) % ',' } @rows ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ID @text '>'; }",
+    "java": "private String v(RepeatedAST.NestedValue v){if(v instanceof RepeatedAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof RepeatedAST.NestedValue.Node m)return \"n:\"+eval(m.value());throw new AssertionError(v);} protected String evalLeaf(RepeatedAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(RepeatedAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\"/\"+String.join(\"|\",n.marks())+\"/\"+String.join(\"|\",n.rows().stream().map(r->String.join(\",\",r)).toList());}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,marks:&Vec<String>,rows:&Vec<Vec<String>>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items}/{}/{}\",marks.join(\"|\"),rows.iter().map(|r|r.join(\",\")).collect::<Vec<_>>().join(\"|\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "?;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            "/?/"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": " ! /*😀*/ <a> ! ! ? ? b , * // c\n d ;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            36,
+            "t:!|n:a|t:!|t:!/?|?/b,*|d"
+          ],
+          [
+            "Leaf",
+            6,
+            9,
+            13,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "!<a>!??b,*c;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            12,
+            "t:!|n:a|t:!/?|?/b,*|c"
+          ],
+          [
+            "Leaf",
+            6,
+            1,
+            4,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "!! ! ?;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            7,
+            "t:!|t:!|t:!/?/"
+          ]
+        ],
+        "select": 0,
+        "lexing": {
+          "tokens": "t:!!|t:!/?/"
+        }
+      },
+      {
+        "input": "! ! ;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "input": "! ? ? , ;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            6
+          ],
+          "tokens": [
+            0,
+            6
+          ]
+        }
+      },
+      {
+        "input": "! <a ? ;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            5
+          ],
+          "tokens": [
+            0,
+            5
+          ]
+        }
+      }
+    ]
+  },
+  {
     "name": "Context",
     "grammar": "grammar Context { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: javaStyle token ID ::= CHAR_RANGE('a','z')+; token SHIFT ::= '>>'; @root @nestedCaptures @mapping(Doc,params=[items,tail]) Doc ::= { ( Type | SHIFT ) } @items '.' [ SHIFT ] @tail; @nestedCaptures @lexicalContext(tokens=['ID'],literals=['<','>',',']) @mapping(Type,params=[name,args]) Type ::= ID @name [ Args ] @args; @nestedCaptures @mapping(Args,params=[types]) Args ::= '<' Type % ',' @types '>'; }",
     "java": "private String v(ContextAST.NestedValue v){return v instanceof ContextAST.NestedValue.Text t?\"t:\"+t.value():eval(((ContextAST.NestedValue.Node)v).value());} protected String evalDoc(ContextAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\";\"+n.tail().orElse(\"none\");} protected String evalType(ContextAST.Type n){return n.name()+n.args().map(this::eval).orElse(\"\");} protected String evalArgs(ContextAST.Args n){return \"[\"+String.join(\",\",n.types().stream().map(this::eval).toList())+\"]\";}",

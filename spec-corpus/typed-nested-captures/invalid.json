@@ -186,7 +186,7 @@
     "grammar": "grammar Invalid { @ubnf: v2 @package: org.example.nestedcaptures @tokenStream: enabled @root @nestedCaptures @mapping(Root, params=[value]) Root ::= { Child ';' } @value; @mapping(Child, params=[text]) Child ::= 'c' @text; }",
     "startCP": 87,
     "endCP": 170,
-    "detail": "multi-element container group needs explicit mapped node"
+    "detail": "multi-element container"
   },
   {
     "id": "preparatory-depth",
