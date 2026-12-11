@@ -283,3 +283,22 @@ Java / Rust の結果が一致したことでもなく、製品の `ParseOptions
    凍結中に導入せず #756 に将来候補として残す。
 
 関連: #40, #184, #192, #194, #269, #739, #756
+
+## #184 の受け入れ条件と根拠（2026-12-07 監査）
+
+#184（Java/Rust 生成 parser の context-aware memoization 方針）の条件ごとの根拠。
+
+| 条件 | 根拠 |
+|---|---|
+| 両版で OFF/ON を明示選択でき、既定は後方互換 | Java `ParseOptions#withMemoization(Memoization.SAFE_FAILURES)`、Rust `ParseOptions { memoization: Memoization::SafeFailures, .. }`。既定は両版とも OFF（#192 / #194、`FailureMemoConfigurationTest`、`JavaSafeFailureMemoizationGenerationTest`）。 |
+| 同一 corpus で OFF/ON の受理・AST・span・診断が一致 | `conformance/classic-memo`、`conformance/memo-reset-policy`、`conformance/pure-success-memo`、`conformance/stateful-failure-memo`、`conformance/failure-memo-budget`、`conformance/success-memo-budget`、`conformance/memo-scaling` を Java と Rust（`-DrustConformance=true` の生成 host を含む）で照合する。 |
+| capture/backreference・scope・rollback・user state・MatchedTokenParser 相当の状態依存 | stateful-failure-memo（scope enter/leave/declare、reference、診断、user state の version、owned binding、CaptureScope、rollback と commit の入れ子、`@scopeTree`/`@declares`/`@backref` の生成文法）、pure-success-memo の rollback.tsv。owned capture/replay（MatchedTokenParser 相当）は成功 memo の対象外で、失敗 memo は状態 version で区別する。 |
+| unsafe な custom parser の扱いを API 文書とテストで固定 | この文書の「契約」「安全規則の生成時解析」、[pure-success-memo.md](pure-success-memo.md) の経路表（custom・owned binding・recovery・scope/listener effect は対象外）、`SafeFailureMemoizationPolicyTest`、`SafeSuccessMemoizationTest`、Rust `stateful_failure_memo.rs` / `pure_success_memo.rs`。Java の memo 表 hook と marker は API 対応表の memo-table-hooks（言語固有）に移植境界を記録した（#854）。 |
+| 両版の benchmark と fixture 別の効果・overhead | tinyexpression の比較（[2026-09-20 結果](https://github.com/opaopa6969/tinyexpression/blob/master/benchmarks/results/2026-09-20-final-java-rust-complex.md)）、`conformance/pure-success-memo/benchmark-results.tsv`、`conformance/stateful-failure-memo/benchmark-results.tsv`、[classic-memo.md](classic-memo.md) の overhead 記録。 |
+| 生成コード・runtime・利用例を同じ PR 系列で更新 | Java/Rust emitter の option API（#193 / #195）、生成 marker `SafeSuccessMemoizable`（#274）、`JavaSafeSuccessMemoizationGenerationTest`、`PureSuccessMemoizationConformanceTest`。 |
+
+残る項目は結果の正しさではなく hit 率と性能で、#197（性能改善の凍結）で扱う:
+trace や trial を記録している間の成功 replay（両版とも保守的に通常実行へ戻す）、purity を証明できない
+stateful rule の成功 cache（#184 の方針どおり安全性の判定なしに cache しない）、production workload の
+期限（fraud 式など）。hit 数そのものは host 依存の内部会計で、言語間の一致は契約しない（#827）。
+

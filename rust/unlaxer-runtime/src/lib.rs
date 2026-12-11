@@ -8,6 +8,7 @@ use std::sync::Arc;
 pub mod call_inference;
 pub mod cancellation;
 pub mod capture_tree;
+pub mod diagnostic_format;
 pub mod editor;
 pub mod editor_cst;
 pub mod editor_queries;
@@ -27,9 +28,11 @@ pub mod names;
 pub mod pipeline;
 pub mod provider_process;
 pub mod provider_protocol;
+pub mod recipes;
 pub mod rule_names;
 mod rule_stack;
 mod scope;
+pub mod selection;
 pub mod semantic;
 pub mod semantic_predicates;
 pub mod semantic_project;
@@ -40,6 +43,7 @@ pub mod semantic_rules;
 pub mod shared_calls;
 pub mod source;
 pub mod source_edits;
+pub mod suggest;
 pub mod token;
 pub mod token_trace;
 pub mod type_system;
@@ -247,6 +251,9 @@ pub enum Expr {
         child: Box<Expr>,
         positive: bool,
     },
+    /// Java `Not(child)`: a negative assertion whose child runs match-only with the inherited
+    /// Classic inversion (#853). [`Expr::not_ahead`] is Java `PegLookahead`, which resets it.
+    JavaNot(Box<Expr>),
     Any,
     Eof,
     Empty,
@@ -555,6 +562,10 @@ impl Expr {
             positive: false,
         }
     }
+    /// Java `Not(child)`, see [`Expr::JavaNot`].
+    pub fn java_not(self) -> Self {
+        Self::JavaNot(Box::new(self))
+    }
     /// Cut with the default message, see [`Expr::Commit`].
     pub fn commit(self) -> Self {
         self.commit_with(DEFAULT_COMMIT_MESSAGE)
@@ -640,12 +651,21 @@ pub enum Diagnostics {
     DetailedOnFailure,
 }
 
+/// Default for [`ParseOptions::longest_choice_attempt_limit`], equal to Java's
+/// `ParseOptions.DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT` (#1029, #1030).
+pub const DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT: u32 = 1 << 20;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ParseOptions {
     pub memoization: Memoization,
     pub diagnostics: Diagnostics,
     /// Explicit debugging metadata; ordinary parsing retains no terminal trace.
     pub token_trace: Option<token_trace::Limits>,
+    /// Classic token-mode longest choices re-run the winner like Java. Trials and that
+    /// replay of one choice at one start offset within an outermost call are limited;
+    /// `None` uses [`DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT`]. Full-input entries keep the
+    /// winner's state instead of re-running it and are not charged (#1030).
+    pub longest_choice_attempt_limit: Option<std::num::NonZeroU32>,
 }
 
 impl ParseOptions {
@@ -654,6 +674,21 @@ impl ParseOptions {
             memoization,
             diagnostics: Diagnostics::Auto,
             token_trace: None,
+            longest_choice_attempt_limit: None,
+        }
+    }
+
+    /// Sets the per-choice, per-offset limit of Classic longest-choice trials and replays.
+    pub const fn with_longest_choice_attempt_limit(mut self, limit: std::num::NonZeroU32) -> Self {
+        self.longest_choice_attempt_limit = Some(limit);
+        self
+    }
+
+    /// The effective Classic longest-choice attempt limit.
+    pub const fn longest_choice_attempt_limit(&self) -> u32 {
+        match self.longest_choice_attempt_limit {
+            Some(limit) => limit.get(),
+            None => DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT,
         }
     }
 
@@ -1834,6 +1869,8 @@ pub struct ParseContext<'a> {
     scopes: ScopeStore,
     recoveries: Vec<RecoveryDiagnostic>,
     call_depth: usize,
+    /// Classic longest-choice trials and replays by (choice, start byte) in this outer call.
+    longest_choice_attempts: HashMap<(usize, usize), u32>,
     expression_depth: usize,
     resource_failure: Option<ParseError>,
     options: ParseOptions,
@@ -2306,6 +2343,7 @@ impl<'a> ParseContext<'a> {
             scopes: ScopeStore::default(),
             recoveries: Vec::new(),
             call_depth: 0,
+            longest_choice_attempts: HashMap::new(),
             grapheme_boundaries: None,
             expression_depth: 0,
             resource_failure: None,
@@ -2645,6 +2683,14 @@ impl<'a> ParseContext<'a> {
         }
     }
 
+    /// Starts a parser call; an outermost call resets the per-call work budgets.
+    fn enter_call(&mut self) {
+        if self.call_depth == 0 {
+            self.longest_choice_attempts.clear();
+        }
+        self.call_depth += 1;
+    }
+
     fn resource_error(&mut self, expected: &str) -> ParseError {
         let error = ParseError {
             offset: self.position(),
@@ -2660,7 +2706,7 @@ impl<'a> ParseContext<'a> {
         if self.call_depth >= 256 {
             return Err(self.resource_error("parser calls below 256"));
         }
-        self.call_depth += 1;
+        self.enter_call();
         // An expression entry keeps the native source frontier, also inside a grammar.
         let frontier = std::mem::replace(&mut self.grammar_frontier, false);
         let result = self.transaction(|context| parser.parse(context));
@@ -2742,7 +2788,7 @@ impl<'a> ParseContext<'a> {
         if self.call_depth >= 256 {
             return Err(self.resource_error("parser calls below 256"));
         }
-        self.call_depth += 1;
+        self.enter_call();
         let previous_definition = self.lexical_trivia.take();
         let previous_goal = self.lexical_context.take();
         let outer_entry = self.rules.is_empty();
@@ -3901,7 +3947,9 @@ impl<'a> ParseContext<'a> {
             Expr::JavaTerminatedRepeat { .. } => {
                 self.expression_terminated_repeat(expression, depth)
             }
-            Expr::Lookahead { .. } => self.expression_lookahead(expression, depth),
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
+                self.expression_lookahead(expression, depth)
+            }
             Expr::Capture(_, _) | Expr::OwnedCapture(_, _) => {
                 self.expression_capture(expression, depth)
             }
@@ -4123,6 +4171,7 @@ impl<'a> ParseContext<'a> {
                                 | Expr::JavaEmpty
                                 | Expr::Eof
                                 | Expr::Lookahead { .. }
+                                | Expr::JavaNot(_)
                         ))
                 {
                     self.fail_at(
@@ -4514,7 +4563,9 @@ impl<'a> ParseContext<'a> {
             | Expr::ZeroMatch(_) => {
                 unreachable!("recursive expression dispatched by expression")
             }
-            Expr::Lookahead { .. } => unreachable!("recursive expression dispatched by expression"),
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
+                unreachable!("recursive expression dispatched by expression")
+            }
             Expr::CaseInsensitive(word) => {
                 let mut input = self.input[self.position..].chars();
                 let mut bytes = 0;
@@ -5416,8 +5467,13 @@ impl<'a> ParseContext<'a> {
 
     #[inline(never)]
     fn expression_lookahead(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
+        let (child, positive, java_not) = match expression {
+            Expr::Lookahead { child, positive } => (child, positive, false),
+            Expr::JavaNot(child) => (child, &false, true),
+            _ => unreachable!("recursive expression dispatched by variant"),
+        };
         match expression {
-            Expr::Lookahead { child, positive } => {
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
                 let checkpoint = self.checkpoint();
                 let farthest = self.farthest;
                 let rule_speculation = self.begin_rule_speculation();
@@ -5425,8 +5481,17 @@ impl<'a> ParseContext<'a> {
                 let expected = self.expected.clone();
                 let diagnostic_frames = self.diagnostic_frames.clone();
                 let previous = self.token_mode;
-                if previous.is_some() {
-                    self.token_mode = Some(token::ParseMode::default());
+                if let Some(mode) = previous {
+                    // Java `Not` parses its child match-only with the inherited inversion;
+                    // `PegLookahead` parses it consumed and not inverted.
+                    self.token_mode = Some(if java_not {
+                        token::ParseMode {
+                            kind: token::TokenKind::MatchOnly,
+                            invert: mode.invert,
+                        }
+                    } else {
+                        token::ParseMode::default()
+                    });
                 }
                 let previous_hint = self.number_negative_hint;
                 self.number_negative_hint |=
@@ -6590,6 +6655,7 @@ fn deferred_diagnostics_visit(expression: &Expr) -> Visit<'_> {
         | Expr::Repeat { child, .. }
         | Expr::JavaRepeat { child, .. }
         | Expr::Lookahead { child, .. }
+        | Expr::JavaNot(child)
         | Expr::RuleEffects { child, .. }
         | Expr::CaptureEquality { child, .. }
         | Expr::NamePredicate { child, .. }
@@ -6733,6 +6799,7 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
             | Expr::Repeat { child, .. }
             | Expr::JavaRepeat { child, .. }
             | Expr::Lookahead { child, .. }
+            | Expr::JavaNot(child)
             | Expr::RuleEffects { child, .. }
             | Expr::CaptureEquality { child, .. }
             | Expr::NamePredicate { child, .. }
@@ -6886,6 +6953,7 @@ fn memo_safety_visit<'e>(
         | Expr::Repeat { child, .. }
         | Expr::JavaRepeat { child, .. }
         | Expr::Lookahead { child, .. }
+        | Expr::JavaNot(child)
         | Expr::RuleEffects { child, .. }
         | Expr::TriviaScope { child, .. }
         | Expr::LexicalTriviaScope { child, .. }
@@ -8385,6 +8453,7 @@ fn java_collector_label(expression: &Expr) -> Option<&'static str> {
         Expr::JavaLookahead {
             positive: false, ..
         } => Some("Not"),
+        Expr::JavaNot(_) => Some("Not"),
         Expr::Lookahead { .. } => Some("PegLookahead"),
         _ => None,
     })
@@ -8499,6 +8568,7 @@ fn requires_classic_mode<'a>(expression: &'a Expr, rules: &'a [Rule]) -> bool {
             | Expr::Repeat { child, .. }
             | Expr::JavaRepeat { child, .. }
             | Expr::Lookahead { child, .. }
+            | Expr::JavaNot(child)
             | Expr::RuleEffects { child, .. }
             | Expr::CaptureEquality { child, .. }
             | Expr::NamePredicate { child, .. }
