@@ -170,7 +170,7 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
     if !mapping.1.is_empty() && has(|k| matches!(k, AnnotationKind::CommonField { .. })) {
         return Err(error(
             rule,
-            "@commonField on a nested owner with fields is not supported yet (#697)",
+            "@commonField on a nested owner requires one captured group of mapped rules and no fields",
         ));
     }
     let values = sites(rule)?;
@@ -187,7 +187,12 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             "@typeof in a nested associative rule is not supported",
         ));
     }
-    let typeof_names: Vec<String> = usages.into_iter().flat_map(|(a, b)| [a, b]).collect();
+    let typeof_names: Vec<String> = usages
+        .into_iter()
+        .flat_map(|(a, b)| [a, b])
+        // A grouped sum owner publishes its captured node itself, not a field (#697).
+        .chain(crate::common_fields::grouped_sum(grammar, rule).map(String::from))
+        .collect();
     let names: HashSet<_> = mapping
         .1
         .iter()
@@ -220,9 +225,10 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             ));
         }
     }
-    if values
-        .values()
-        .any(|value| matches!(shape(grammar, value, 0).map(parts), Ok((Kind::Value, _))))
+    if crate::common_fields::grouped_sum(grammar, rule).is_none()
+        && values
+            .values()
+            .any(|value| matches!(shape(grammar, value, 0).map(parts), Ok((Kind::Value, _))))
     {
         for candidate in &grammar.rules {
             if candidate.annotations.iter().any(|a| matches!(&a.kind,AnnotationKind::Mapping{class_name,..} if class_name=="NestedValue" || class_name.starts_with("NestedValue.")))
@@ -759,6 +765,13 @@ pub fn reads_trivia(grammar: &GrammarDecl) -> bool {
             }))
 }
 pub fn field(grammar: &GrammarDecl, rule: &RuleDecl, name: &str) -> Result<Kind, String> {
+    // The captured group of a sum owner is the family node itself, whichever variant it holds (#697).
+    if crate::common_fields::grouped_sum(grammar, rule).is_some() {
+        return Ok(Kind::Nested {
+            leaf: Box::new(Kind::Node),
+            containers: vec![],
+        });
+    }
     let values = sites(rule)?;
     let (leaf, mut containers) = parts(shape(grammar, values[name], 0)?);
     if matches!(name, "op" | "right") && spine(rule).is_some() {
