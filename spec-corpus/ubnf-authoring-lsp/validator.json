@@ -68,13 +68,7 @@
     "Root ::= 'a' @value;",
     "}"
    ],
-   "expected": [
-    {
-     "code": "E-NESTED-SHAPE",
-     "message": "E-NESTED-SHAPE: Root: token stream with nested captures is not supported yet (#696)",
-     "rule": "Root"
-    }
-   ]
+   "expected": []
   },
   {
    "id": "nested-mapping-params",
