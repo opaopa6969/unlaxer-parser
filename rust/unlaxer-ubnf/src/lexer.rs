@@ -124,7 +124,7 @@ fn lex_points(
             cp += 1;
             let mut closed = false;
             let mut star = false;
-            while let Some((_, point)) = chars.next() {
+            for (_, point) in chars.by_ref() {
                 cp += 1;
                 if star && point == Ok('/') {
                     closed = true;
