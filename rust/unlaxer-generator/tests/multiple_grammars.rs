@@ -73,7 +73,7 @@ fn validator_errors_of_any_grammar_precede_lowering_errors() {
     ))
     .unwrap();
     let cases = corpus["cases"].as_array().unwrap();
-    assert_eq!(57, cases.len(), "all authored combinations execute");
+    assert_eq!(58, cases.len(), "all authored combinations execute");
     for case in cases {
         for newline in ["\n", "\r\n"] {
             let mut source = String::from("// 😀\n");

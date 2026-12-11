@@ -247,7 +247,7 @@ pub(crate) fn rejects_before_lowering(grammar: &GrammarDecl) -> bool {
     });
     collect(&grammar)
         .iter()
-        .any(|issue| issue.code.starts_with("E-"))
+        .any(|issue| !issue.code.starts_with("W-"))
         || crate::lowering::schema_rejects(&grammar)
 }
 fn has(rule: &RuleDecl, test: impl Fn(&AnnotationKind) -> bool) -> bool {

@@ -33,7 +33,7 @@ CI の必須実行契約と `rust-feature-lexical-diagnostics.tsv` の847行検�
 
 複数 grammar のファイルでは、生成前に全 grammar の validator 段階を終えてから lowering する（#931）。
 前の grammar の lowering 専用エラー（重複規則・複数 `@root` など）より、後の grammar の validator エラーが先になる。
-手書きの並び57件は [`multiple-grammars/diagnostic-order.json`](../multiple-grammars/diagnostic-order.json) に置く。
+手書きの並び58件は [`multiple-grammars/diagnostic-order.json`](../multiple-grammars/diagnostic-order.json) に置く。
 
 #918ではnativeだけが返していた不正な文字列値の位置付き `P-SETTING` を意図的に減らす。Javaのinventoryと構造検査の分担を採り、Java実装・既存のauthoring詳細診断・正しいv1/v2の結果を維持する。
 

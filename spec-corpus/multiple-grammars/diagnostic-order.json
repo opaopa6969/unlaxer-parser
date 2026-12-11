@@ -226,6 +226,20 @@
    "java": "rule B uses @precedence but has no @leftAssoc/@rightAssoc",
    "native": "E-PRECEDENCE-NO-ASSOC: associativity and @precedence must occur together on B"
   },
+  "adapter": {
+   "body": "@ubnf: v2\ntoken X = ADAPTER('example.missing', version=1)\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= X;",
+   "phase": "validator",
+   "javaCode": "P-ADAPTER-UNKNOWN",
+   "java": "P-ADAPTER-UNKNOWN: ",
+   "native": "P-ADAPTER-UNKNOWN: ",
+   "check": [
+    [
+     "P-ADAPTER-UNKNOWN",
+     "example.missing",
+     "token X = ADAPTER('example.missing', version=1)"
+    ]
+   ]
+  },
   "typeof": {
    "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= @typeof(absent) 'y';",
    "phase": "validator",
@@ -351,6 +365,13 @@
    "grammars": [
     "duplicate-rule",
     "precedence"
+   ],
+   "first": 1
+  },
+  {
+   "grammars": [
+    "duplicate-rule",
+    "adapter"
    ],
    "first": 1
   },

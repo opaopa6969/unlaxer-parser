@@ -152,7 +152,7 @@ public class MultiGrammarConformanceTest {
             repo.resolve("spec-corpus/multiple-grammars/diagnostic-order.json"))).getAsJsonObject();
         var parts = corpus.getAsJsonObject("parts");
         var cases = corpus.getAsJsonArray("cases");
-        assertEquals(57, cases.size());
+        assertEquals(58, cases.size());
         var evidence = new ArrayList<>(List.of("grammars\tending\tfirst"));
         for (var element : cases) {
             var fixture = element.getAsJsonObject();
