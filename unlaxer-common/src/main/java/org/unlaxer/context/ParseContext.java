@@ -713,6 +713,11 @@ public class ParseContext implements
 		}
 	}
 
+	/** The incremental parse this context runs, or null (#1062). */
+	IncrementalParseContext incremental() {
+		return null;
+	}
+
 	public boolean isMemoizeEnabled() {
 		return options.memoization() == Memoization.SAFE_FAILURES;
 	}
