@@ -104,10 +104,11 @@ pub fn index_offset(text: &str, pos: Position) -> i32 {
 pub fn word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
+type Ranges = Vec<(u32, u32)>;
 /// Categories of the reference JDK (21, Unicode 15.0), as inclusive hexadecimal ranges.
 /// A required Java test regenerates them, so neither host follows its own newer tables.
 fn java_category(name: &str) -> &'static [(u32, u32)] {
-    static TABLES: OnceLock<Vec<(&str, Vec<(u32, u32)>)>> = OnceLock::new();
+    static TABLES: OnceLock<Vec<(&str, Ranges)>> = OnceLock::new();
     let tables = TABLES.get_or_init(|| {
         include_str!("java-unicode.txt")
             .lines()
