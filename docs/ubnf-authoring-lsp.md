@@ -49,7 +49,7 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 | `initialize`, `initialized`, `shutdown`, `exit` | Full sync、UTF-16、初期化前/終了後 request を拒否 | 実 stdio 共通 fixture |
 | `textDocument/didOpen`, `didChange`, `didClose`, `didSave` | open buffer を索引化し import 元を更新。Full change、close 後は disk に戻る | 実 stdio 共通 fixture |
 | `$/setTrace`, `$/cancelRequest`, workspace configuration / watched files | 標準通知（基準 server の no-op を含む） | no-op、同期処理 |
-| `textDocument/publishDiagnostics` | parse `ULX-PARSE-001`、GrammarValidator、GenerationWarnings、module error | syntax / generation warnings / module error、validatorの接続済み範囲は後述。全 validator と syntax expected/stack は未完了 |
+| `textDocument/publishDiagnostics` | parse `ULX-PARSE-001`、GrammarValidator、GenerationWarnings、module error | syntax / generation warnings / module error、validatorの接続済み範囲は後述（残りは #893） |
 | `hoverProvider`: `textDocument/hover` | catalog/annotation、宣言・由来・文書内参照数、parse status | catalog/annotation、ローカル/直接 import token の hover、共通 fixture |
 | `completionProvider`: `textDocument/completion` | resolve=false、trigger `@`, `=`, `.`。annotation/FQN/snippet、lexical/whitespace/scope別候補と textEdit | 同じ data と scope/直接 import 候補、共通 fixture |
 | `definitionProvider`: `textDocument/definition` | AST の binding、外部 token / package URI | #886 第一単位、共通実 stdio / packaged VSIX |
@@ -114,11 +114,9 @@ completion は順序・snippet・documentation・textEdit を含む全 JSON、�
 BMP 内の Unicode 分類は `char::is_alphanumeric` による近似で、結合文字（Mn/Mc）と Nl/No は未照合（#902、親 #886）。
 同じ version 以下の `didChange` も Java と同じく適用する（#885 の診断76文法で検証）。
 
-構文エラー時の fallback hover は Java の consumed offset と Rust の最初の error offset を区別する（#885）。
-構文エラーは両方の拒否を確認するが、native frontend の最初のエラー位置と
-Java の farthest failure / expected / rule stack の同値性は未達成（#885）。
+構文エラーと module error も、診断の全 JSON を両 server で比べる（#1024）。第一段では、構文エラーは両方が拒否することだけを、
+module error は一部のキーだけを見ていた。構文エラーの各欄の独立した期待値は `syntax-status.json` にある（後述）。
 重複ルール宣言の fixture は補完候補の抑制と、両validatorが診断しないことを全JSONで比較する。
-module error は共通 fixture の code/severity/source/range を比較し、resolver の説明文は別契約として残す。
 
 ローカル module の未保存変更、change/close/save 後の再通知、percent encoded URI、
 package の固定 hash/由来、hash 不一致・lock 欠落・package 境界逸脱の拒否を検証する。
@@ -890,6 +888,7 @@ graph replay は候補名の集合を毎回作っていたため、実用の文�
 | fallback hover と構文認識を統合し、値の失敗で root の成功を消さない | #1050 の `failure::document` |
 | import 先の失敗を全 `E-MODULE` JSON で比較する | #1049 の `moduleParses` 34件と、#894 の module / package 30形 × LF / CRLF |
 | 正常入力で退行しない | 下の計測 |
+| 第一段の限定一致を完全一致にする | baseline 175件の構文エラーと module error も、診断の全 JSON を比べる。`syntax-accept-reject-only` のラベルを廃止した |
 | packaged VSIX | 診断3件（#1048）に、base だけの構文失敗と、値だけの失敗（診断なし・`Valid UBNF`）を加え、両 backend で検査する |
 
 正常な文書を開くときの時間を、入力ごとに新しい server で測り直した。シンボルごとに JSON の範囲を組み立てて
