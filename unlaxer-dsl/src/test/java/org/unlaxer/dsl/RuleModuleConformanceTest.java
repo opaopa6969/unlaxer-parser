@@ -6,11 +6,15 @@ import static org.junit.Assume.assumeTrue;
 import com.google.gson.*;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.io.StringWriter;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import javax.tools.ToolProvider;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -107,6 +111,93 @@ public class RuleModuleConformanceTest {
             assertEquals(name, javaInspect.out(), nativeInspect.out());
             assertTrue(name, PortabilityCheck.checkFile(root).portable());
         }
+    }
+
+    @Test public void importedRulesParseAndMapIdentically() throws Exception {
+        Path generator = generator();
+        Path library = temporary.getRoot().toPath().resolve("libunlaxer_runtime.rlib");
+        var runtime = run(Path.of("rustc"), "--edition=2021", "--crate-type=rlib", "--crate-name=unlaxer_runtime",
+            repository.resolve("rust/unlaxer-runtime/src/lib.rs").toString(), "-o", library.toString());
+        assertEquals(runtime.err(), 0, runtime.code());
+        for (var fixture : corpus("valid")) {
+            String name = fixture.get("name").getAsString(), prefix = fixture.get("parsers").getAsString();
+            Path directory = write(fixture), root = directory.resolve(root(fixture));
+            var generated = run(generator, "generate", "--grammar", root.toString(), "--output", directory.resolve("generated").toString());
+            assertEquals(generated.err(), 0, generated.code());
+            Files.writeString(directory.resolve("main.rs"), """
+                mod generated;
+                fn main() {
+                    for input in std::env::args().skip(1) {
+                        match generated::parser::parse_tree_detailed(&input) {
+                            Ok(tree) => println!("{}", generated::mapper::map(&tree).unwrap().canonical_json()),
+                            Err(_) => println!("null"),
+                        }
+                    }
+                }
+                """);
+            var compiled = run(Path.of("rustc"), "--edition=2021", "--extern", "unlaxer_runtime=" + library,
+                directory.resolve("main.rs").toString(), "-o", directory.resolve("probe").toString());
+            assertEquals(compiled.err(), 0, compiled.code());
+            var cases = fixture.getAsJsonArray("cases").asList().stream().map(JsonElement::getAsJsonObject).toList();
+            var rust = run(directory.resolve("probe"), cases.stream().map(row -> row.get("input").getAsString()).toArray(String[]::new));
+            assertEquals(rust.err(), 0, rust.code());
+            var rows = rust.out().lines().map(JsonParser::parseString).toList();
+            var flags = java("--grammar", root.toString(), "--output", directory.resolve("java").toString(), "--generators", "AST,Parser,Mapper");
+            assertEquals(flags.err(), 0, flags.code());
+            try (var loader = compile(directory.resolve("java"))) {
+                Class<?> mapper = loader.loadClass(prefix + "Mapper");
+                var table = new ArrayList<List<?>>();
+                for (Object row : (List<?>) loader.loadClass(prefix + "Parsers").getField("UBNF_IMPORTED_RULES").get(null)) {
+                    var values = new ArrayList<Object>();
+                    for (var component : row.getClass().getRecordComponents()) values.add(component.getAccessor().invoke(row));
+                    table.add(values);
+                }
+                assertEquals(name, fixture.getAsJsonArray("imported").asList().stream().map(JsonElement::getAsJsonObject).map(row ->
+                    List.of(row.get("rule").getAsString(), row.get("source").getAsString(),
+                        row.getAsJsonArray("span").get(0).getAsInt(), row.getAsJsonArray("span").get(1).getAsInt())).toList(), table);
+                for (int i = 0; i < cases.size(); i++) {
+                    String input = cases.get(i).get("input").getAsString();
+                    JsonElement expected = cases.get(i).get("ast"), actual = JsonNull.INSTANCE;
+                    if (((Optional<?>) mapper.getMethod("diagnose", String.class).invoke(null, input)).isEmpty()) {
+                        Object mapped = mapper.getMethod("parseWithSourceMap", String.class).invoke(null, input);
+                        actual = canonical(mapped.getClass().getMethod("ast").invoke(mapped), mapped);
+                    }
+                    assertEquals(name + ": " + input, expected, actual);
+                    assertEquals(name + ": " + input, expected, rows.get(i));
+                }
+            }
+        }
+    }
+
+    private URLClassLoader compile(Path directory) throws Exception {
+        Path output = temporary.newFolder().toPath();
+        var compiler = ToolProvider.getSystemJavaCompiler();
+        var diagnostics = new StringWriter();
+        try (var files = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8); var sources = Files.walk(directory)) {
+            assertTrue(diagnostics.toString(), compiler.getTask(diagnostics, files, null,
+                List.of("--release", "17", "-classpath", System.getProperty("java.class.path"), "-d", output.toString()), null,
+                files.getJavaFileObjectsFromPaths(sources.filter(path -> path.toString().endsWith(".java")).toList())).call());
+        }
+        return new URLClassLoader(new URL[] {output.toUri().toURL()}, getClass().getClassLoader());
+    }
+    private static JsonElement canonical(Object value, Object mapped) throws Exception {
+        if (value == null) return JsonNull.INSTANCE;
+        if (value instanceof String text) return new JsonPrimitive(text);
+        if (value instanceof Optional<?> optional) return canonical(optional.orElse(null), mapped);
+        if (value instanceof List<?> values) {
+            var result = new JsonArray();
+            for (Object item : values) result.add(canonical(item, mapped));
+            return result;
+        }
+        var result = new JsonObject();
+        result.addProperty("type", value.getClass().getSimpleName());
+        int[] span = (int[]) ((Optional<?>) mapped.getClass().getMethod("sourceSpanOf", Object.class).invoke(mapped, value)).orElseThrow();
+        result.add("span", pair(span[0], span[1]));
+        var fields = new JsonObject();
+        for (var component : value.getClass().getRecordComponents())
+            fields.add(component.getName(), canonical(component.getAccessor().invoke(value), mapped));
+        result.add("fields", fields);
+        return result;
     }
 
     @Test public void rejectionsMatchAcrossClisAndKeepPreviousOutput() throws Exception {

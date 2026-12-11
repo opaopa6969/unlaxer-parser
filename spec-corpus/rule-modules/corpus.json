@@ -161,31 +161,220 @@
    "cases": [
     {
      "input": "print 1;",
-     "accept": true
+     "ast": {
+      "type": "Program",
+      "span": [
+       0,
+       8
+      ],
+      "fields": {
+       "value": {
+        "type": "Binary",
+        "span": [
+         6,
+         7
+        ],
+        "fields": {
+         "left": {
+          "type": "Num",
+          "span": [
+           6,
+           7
+          ],
+          "fields": {
+           "value": "1"
+          }
+         },
+         "op": [],
+         "right": []
+        }
+       },
+       "extra": null
+      }
+     }
     },
     {
      "input": "print 12 + (3 - 4) - 5;",
-     "accept": true
+     "ast": {
+      "type": "Program",
+      "span": [
+       0,
+       23
+      ],
+      "fields": {
+       "value": {
+        "type": "Binary",
+        "span": [
+         6,
+         22
+        ],
+        "fields": {
+         "left": {
+          "type": "Num",
+          "span": [
+           6,
+           8
+          ],
+          "fields": {
+           "value": "12"
+          }
+         },
+         "op": [
+          "+",
+          "-"
+         ],
+         "right": [
+          {
+           "type": "Group",
+           "span": [
+            11,
+            19
+           ],
+           "fields": {
+            "inner": {
+             "type": "Binary",
+             "span": [
+              12,
+              17
+             ],
+             "fields": {
+              "left": {
+               "type": "Num",
+               "span": [
+                12,
+                13
+               ],
+               "fields": {
+                "value": "3"
+               }
+              },
+              "op": [
+               "-"
+              ],
+              "right": [
+               {
+                "type": "Num",
+                "span": [
+                 16,
+                 17
+                ],
+                "fields": {
+                 "value": "4"
+                }
+               }
+              ]
+             }
+            }
+           }
+          },
+          {
+           "type": "Num",
+           "span": [
+            21,
+            22
+           ],
+           "fields": {
+            "value": "5"
+           }
+          }
+         ]
+        }
+       },
+       "extra": null
+      }
+     }
     },
     {
      "input": "print /* 😀 */ 1 + 2, (3) ;",
-     "accept": true
+     "ast": {
+      "type": "Program",
+      "span": [
+       0,
+       26
+      ],
+      "fields": {
+       "value": {
+        "type": "Binary",
+        "span": [
+         14,
+         19
+        ],
+        "fields": {
+         "left": {
+          "type": "Num",
+          "span": [
+           14,
+           15
+          ],
+          "fields": {
+           "value": "1"
+          }
+         },
+         "op": [
+          "+"
+         ],
+         "right": [
+          {
+           "type": "Num",
+           "span": [
+            18,
+            19
+           ],
+           "fields": {
+            "value": "2"
+           }
+          }
+         ]
+        }
+       },
+       "extra": {
+        "type": "Group",
+        "span": [
+         21,
+         25
+        ],
+        "fields": {
+         "inner": {
+          "type": "Binary",
+          "span": [
+           22,
+           23
+          ],
+          "fields": {
+           "left": {
+            "type": "Num",
+            "span": [
+             22,
+             23
+            ],
+            "fields": {
+             "value": "3"
+            }
+           },
+           "op": [],
+           "right": []
+          }
+         }
+        }
+       }
+      }
+     }
     },
     {
      "input": "print 1 /* module trivia is ' ' only */ + 2;",
-     "accept": false
+     "ast": null
     },
     {
      "input": "print 1\n+ 2;",
-     "accept": false
+     "ast": null
     },
     {
      "input": "print d;",
-     "accept": false
+     "ast": null
     },
     {
      "input": "print (1;",
-     "accept": false
+     "ast": null
     }
    ]
   },
@@ -222,15 +411,43 @@
    "cases": [
     {
      "input": "ab:c",
-     "accept": true
+     "ast": {
+      "type": "Pair",
+      "span": [
+       0,
+       4
+      ],
+      "fields": {
+       "left": {
+        "type": "Word",
+        "span": [
+         0,
+         2
+        ],
+        "fields": {
+         "text": "ab"
+        }
+       },
+       "right": {
+        "type": "Word",
+        "span": [
+         3,
+         4
+        ],
+        "fields": {
+         "text": "c"
+        }
+       }
+      }
+     }
     },
     {
      "input": "ab:",
-     "accept": false
+     "ast": null
     },
     {
      "input": "a b:c",
-     "accept": false
+     "ast": null
     }
    ]
   },
@@ -303,15 +520,33 @@
    "cases": [
     {
      "input": "aab",
-     "accept": true
+     "ast": {
+      "type": "Text",
+      "span": [
+       0,
+       3
+      ],
+      "fields": {
+       "text": "aab"
+      }
+     }
     },
     {
      "input": "baa",
-     "accept": true
+     "ast": {
+      "type": "Text",
+      "span": [
+       0,
+       3
+      ],
+      "fields": {
+       "text": "baa"
+      }
+     }
     },
     {
      "input": "ab",
-     "accept": false
+     "ast": null
     }
    ]
   }
