@@ -732,7 +732,8 @@ fn body_shape_in(
     // alternative would change that classification and its preferred depth. This also keeps mixed
     // detection of choices outside a capture (lowering `mixed_nested`) unchanged: such choices were
     // never mixed before helpers had a nested shape.
-    if matches!(result, Kind::Value) {
+    // The leaf counts, as in Java: `((A | B) % H)` around a mixed choice is checked as a whole.
+    if matches!(parts(result.clone()), (Kind::Value, _)) {
         for sequence in &body.alternatives {
             if let Some(name) = sequence
                 .elements

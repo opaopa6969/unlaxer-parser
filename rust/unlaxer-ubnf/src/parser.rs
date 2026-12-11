@@ -231,6 +231,14 @@ impl Parser<'_> {
                     && matches!(&t.kind, Kind::Identifier(s) if s == name)
             })
     }
+    /// `@typeof(capture)`. After an element, any other `@typeof` is a capture of that name.
+    fn typeof_ahead(&self) -> bool {
+        let kind = |offset: usize| self.tokens.get(self.pos + offset).map(|t| &t.kind);
+        self.annotation_is("typeof")
+            && kind(2) == Some(&Kind::Symbol('('))
+            && matches!(kind(3), Some(Kind::Identifier(_)))
+            && kind(4) == Some(&Kind::Symbol(')'))
+    }
     fn setting_ahead(&self) -> bool {
         self.is('@')
             && self
@@ -1097,13 +1105,7 @@ impl Parser<'_> {
     ) -> Result<AnnotatedElement> {
         // @typeof belongs to the next element, not to a capture named "typeof".
         let mut capture_span = None;
-        let capture = if self.is('@')
-            && !(self.annotation_is("typeof")
-                && self
-                    .tokens
-                    .get(self.pos + 2)
-                    .is_some_and(|t| t.kind == Kind::Symbol('(')))
-        {
+        let capture = if self.is('@') && !self.typeof_ahead() {
             let capture_start = self.current().span;
             self.pos += 1;
             let name = self.identifier()?;
