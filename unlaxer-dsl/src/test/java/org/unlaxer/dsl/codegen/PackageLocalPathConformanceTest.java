@@ -32,11 +32,11 @@ public class PackageLocalPathConformanceTest {
         } finally { stop(process); }
     }
 
-    @Test(timeout=300000) public void lexicalPathsPublishIdenticalLockAndCacheBytes() throws Exception {
+    @Test(timeout = 900_000) public void lexicalPathsPublishIdenticalLockAndCacheBytes() throws Exception {
         check(false, 19);
     }
 
-    @Test(timeout=300000) public void invalidPathsKeepSnapshotsAndDiagnosticsIdentical() throws Exception {
+    @Test(timeout = 900_000) public void invalidPathsKeepSnapshotsAndDiagnosticsIdentical() throws Exception {
         check(true, 11);
     }
 

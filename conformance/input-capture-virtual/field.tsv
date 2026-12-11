@@ -8,9 +8,7 @@
 # LazyChain that collected nothing (zero width) is generated "", a detached source at raw 0-0 whatever the
 # prefix; provenance shows it (Rust capture_spans has no provenance and is checked by span and text only).
 # consumed/matched is the cursor after the parse; a rejection leaves it at the prefix with no field.
-# rust is "=" when Rust agrees, else the Rust field: a known difference that existed before #1023 C. A custom
-# child that publishes no Classic source (`leaf`, Expr::Custom) makes Rust's @f fall back to the cursor range,
-# so in virtualTokenConsumed it is the cursor, while Java's site is generated "" at raw 0-0.
+# rust is "=" when Rust agrees, else the Rust field (#1023 removed the last difference).
 # kind	prefixCP	shape	accepted	provenance	start	end	text	consumed	matched	rust
 consumed	0	c	true	INPUT	0	1	c	1	1	=
 consumed	0	leaf	true	INPUT	0	0	~	0	0	=
@@ -349,7 +347,7 @@ virtualTokenConsumed	0	Rule[Choice[Empty,z]]	false	-	-	-	-	0	0	=
 virtualTokenConsumed	0	Rule[Choice[Chain[leaf],z]]	false	-	-	-	-	0	0	=
 virtualTokenConsumed	0	Rule[Rule[leaf]]	false	-	-	-	-	0	0	=
 virtualTokenConsumed	1	c	true	INPUT	1	2	c	2	2	=
-virtualTokenConsumed	1	leaf	true	GENERATED	0	0	~	1	1	1-1'~'
+virtualTokenConsumed	1	leaf	true	GENERATED	0	0	~	1	1	=
 virtualTokenConsumed	1	MO	true	GENERATED	0	0	~	1	2	=
 virtualTokenConsumed	1	!z	true	GENERATED	0	0	~	1	1	=
 virtualTokenConsumed	1	Choice[leaf]	true	GENERATED	0	0	~	1	1	=
@@ -397,7 +395,7 @@ virtualTokenConsumed	1	Rule[Choice[Empty,z]]	false	-	-	-	-	1	1	=
 virtualTokenConsumed	1	Rule[Choice[Chain[leaf],z]]	false	-	-	-	-	1	1	=
 virtualTokenConsumed	1	Rule[Rule[leaf]]	false	-	-	-	-	1	1	=
 virtualTokenConsumed	3	c	true	INPUT	3	4	c	4	4	=
-virtualTokenConsumed	3	leaf	true	GENERATED	0	0	~	3	3	3-3'~'
+virtualTokenConsumed	3	leaf	true	GENERATED	0	0	~	3	3	=
 virtualTokenConsumed	3	MO	true	GENERATED	0	0	~	3	4	=
 virtualTokenConsumed	3	!z	true	GENERATED	0	0	~	3	3	=
 virtualTokenConsumed	3	Choice[leaf]	true	GENERATED	0	0	~	3	3	=

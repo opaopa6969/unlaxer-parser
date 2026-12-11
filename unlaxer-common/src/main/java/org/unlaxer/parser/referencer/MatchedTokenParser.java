@@ -158,6 +158,7 @@ public class MatchedTokenParser extends AbstractParser{//extends ConstructedSing
 		List<Token> matchedTokens = parseContext.getMatchedTokens(tokenPredicator.get());
 		parseContext.put(this, ScopeVariable.matchedToken.get() , matchedTokens);
 
+		boolean tried = false;
 		for (Token token : matchedTokens) {
 			
 			Source source = token.getSource();
@@ -180,11 +181,27 @@ public class MatchedTokenParser extends AbstractParser{//extends ConstructedSing
 			Parsed parsed = wordParser.word.isEmpty() ?
 				parseEmptyProjection(parseContext, wordParser, tokenKind, invertMatch):
 				wordParser.parse(parseContext,tokenKind,invertMatch);
+			tried = true;
 			if(parsed.isSucceeded()) {
 				return parsed;
 			}
 		}
-		return Parsed.FAILED;
+		return tried ? Parsed.FAILED : failWithoutToken(parseContext, tokenKind, invertMatch);
+	}
+
+	/** Reports at the cursor a failure that no word parser reported: there is no token to match (#852). */
+	private Parsed failWithoutToken(ParseContext parseContext, TokenKind tokenKind, boolean invertMatch) {
+		parseContext.enterParserCall();
+		try {
+			parseContext.startParse(this, parseContext, tokenKind, invertMatch);
+			parseContext.endParse(this, Parsed.FAILED, parseContext, tokenKind, invertMatch);
+			return Parsed.FAILED;
+		} catch (RuntimeException | Error failure) {
+			parseContext.failParserCall(failure);
+			throw failure;
+		} finally {
+			parseContext.leaveParserCall();
+		}
 	}
 
 	/**
@@ -268,15 +285,21 @@ public class MatchedTokenParser extends AbstractParser{//extends ConstructedSing
 			RangeSpecifier rangeSpecifier,
 			boolean reverse){
 		
-		return new MatchedTokenParser(targetParser , rangeSpecifier ,reverse);
+		return targetParser == null ?
+			new MatchedTokenParser(tokenPredicator.get() , rangeSpecifier ,reverse):
+			new MatchedTokenParser(targetParser , rangeSpecifier ,reverse);
 	}
 	
 	public MatchedTokenParser effect(WordEffector wordEffector){
-		return new MatchedTokenParser(targetParser,wordEffector);
+		return targetParser == null ?
+			new MatchedTokenParser(tokenPredicator.get(),wordEffector):
+			new MatchedTokenParser(targetParser,wordEffector);
 	}
 	
 	public MatchedTokenParser slice(Consumer<Slicer> slicerEffector){
-		return new MatchedTokenParser(targetParser,slicerEffector);
+		return targetParser == null ?
+			new MatchedTokenParser(tokenPredicator.get(),slicerEffector):
+			new MatchedTokenParser(targetParser,slicerEffector);
 	}
 
 	@Override

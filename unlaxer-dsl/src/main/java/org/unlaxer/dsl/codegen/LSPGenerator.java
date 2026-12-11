@@ -59,7 +59,7 @@ public class LSPGenerator implements CodeGenerator {
         w.line("protected boolean parseCacheEnabled() { return " + snapshotCacheable(grammar) + "; }");
 
         // ----- Hook methods -----
-        LSPServerEmitter.emitHookMethods(w);
+        LSPServerEmitter.emitHookMethods(w, parsersClass, hasScopeStore);
 
         // ----- Catalog methods -----
         if (hasCatalog) {
