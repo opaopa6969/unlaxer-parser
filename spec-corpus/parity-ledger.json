@@ -1096,6 +1096,22 @@
       ]
     },
     {
+      "id": "deferred-diagnostics-safety",
+      "category": "contract",
+      "title": "失敗時に DETAILED で再実行してよいかの判定（#856）",
+      "hosts": "Java / Rust",
+      "issues": [
+        856
+      ],
+      "observation": "Java DiagnosticsSafety.isDeferredDiagnosticsSafe は org.unlaxer.parser 配下を信頼し、他は DiagnosticsAgnostic の宣言を要求する。Rust grammar_allows_deferred_diagnostics は custom に Expr::CustomWith { reads_diagnostics: false, replayable: true } の宣言を要求する。共通の conformance/diagnostic-format/safety.tsv の7形のうち、Java の文字集合クラスはライブラリとして true、Rust の Expr::character は任意の fn(char) -> bool で再実行可能と証明できないため false になる。差は Diagnostics::Auto が遅延方式と即時方式のどちらを選ぶかだけで、成功・失敗・最遠位置・行桁（failure.tsv）と整形（cases.tsv）は一致する。",
+      "evidence": [
+        "conformance/diagnostic-format/safety.tsv",
+        "conformance/diagnostic-format/README.md",
+        "unlaxer-common/src/test/java/org/unlaxer/context/DiagnosticFormatterParityTest.java",
+        "rust/unlaxer-runtime/tests/diagnostic_format.rs"
+      ]
+    },
+    {
       "id": "generator-diagnostics",
       "category": "contract",
       "title": "生成前拒否の層・順序と診断表現",
@@ -3679,6 +3695,16 @@
       },
       "entries": [
         "parser-construction-boundary"
+      ]
+    },
+    {
+      "path": "conformance/diagnostic-format/safety.tsv",
+      "fields": {
+        "java": 1,
+        "rust": 1
+      },
+      "entries": [
+        "deferred-diagnostics-safety"
       ]
     }
   ],
