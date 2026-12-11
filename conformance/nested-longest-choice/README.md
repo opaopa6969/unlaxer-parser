@@ -24,3 +24,10 @@ Java の `ParseOptions.withLongestChoiceAttemptLimit(int)` は、最外周の
 Rust の全入力入口は勝者の状態を保持するため、この文法の18/20段を受理する。
 同率のケースは Rust の CST でも第1候補の capture だけが残ることを検査する。
 Rust の式入口では checkpoint 数を計測し、深さに比例する上限と両カーソルを検査する。
+
+Rust の Classic 入口（`parse_with_token_mode` の4つの TokenKind と、Classic を選ぶ
+`parse_shared_grammar`）は Java と同じく勝者を再実行し、`java` 列の期待値に従う（#1030）。
+上限は `ParseOptions::with_longest_choice_attempt_limit`（既定 1,048,576（2^20）、choice と開始位置ごと）で、
+超過は `resource_limit`、期待名 `longest-choice attempts within N`、位置は開始のコードポイント位置。
+`parse_shared_grammar` は rule と StopInvert の分も式の入れ子 1024 に数えるため、1022 段以上は深さの
+資源失敗になる（fallback 形は 1021 段まで受理）。検証は `rust/unlaxer-runtime/tests/classic_longest_work.rs`。
