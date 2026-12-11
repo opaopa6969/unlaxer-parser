@@ -285,7 +285,7 @@ impl Lowering<'_> {
             return Ok(Trivia::None);
         }
         match self.lexical.get(style) {
-            Some(program) => Ok(Trivia::Named(self.program(style, program)?)),
+            Some(syntax) => Ok(Trivia::Named(program(style, syntax)?)),
             None => unsupported(format!("whitespace {style}")),
         }
     }
@@ -455,9 +455,7 @@ impl Lowering<'_> {
             return self.reject(&format!("reference {name}"), owner);
         };
         let matcher = match &token.kind {
-            TokenKind::Declarative { .. } => {
-                Matcher::Lexical(self.program(name, &self.lexical[name])?)
-            }
+            TokenKind::Declarative { .. } => Matcher::Lexical(program(name, &self.lexical[name])?),
             TokenKind::Any => Matcher::Any,
             TokenKind::Eof => Matcher::Eof,
             TokenKind::Empty => Matcher::Empty,
@@ -467,45 +465,45 @@ impl Lowering<'_> {
         };
         Ok(Symbol::Token(name.into(), matcher))
     }
+}
 
-    /// The runtime matcher borrows `'static` text from generated code. Here the grammar is read at
-    /// run time, so its few lexical literals are leaked; the amount is bounded by the grammar.
-    fn program(&self, name: &str, syntax: &Syntax) -> Lowered<Program> {
-        let op = match syntax.op {
-            Op::LITERAL => ProgramOp::LITERAL,
-            Op::ANY => ProgramOp::ANY,
-            Op::XID_IDENTIFIER => ProgramOp::XID_IDENTIFIER,
-            Op::EOF => ProgramOp::EOF,
-            Op::BOF => ProgramOp::BOF,
-            Op::BOL => ProgramOp::BOL,
-            Op::EOL => ProgramOp::EOL,
-            Op::RANGE => ProgramOp::RANGE,
-            Op::EXCEPT => ProgramOp::EXCEPT,
-            Op::SEQUENCE => ProgramOp::SEQUENCE,
-            Op::CHOICE => ProgramOp::CHOICE,
-            Op::REPEAT => ProgramOp::REPEAT,
-            Op::LOOK => ProgramOp::LOOK,
-            Op::NOT => ProgramOp::NOT,
-            Op::CAPTURE => ProgramOp::CAPTURE,
-            Op::BACKREF => ProgramOp::BACKREF,
-            Op::SCOPE => ProgramOp::SCOPE,
-            Op::REF => return Err(Outcome::InvalidGrammar),
-        };
-        let Some(text) = syntax.text.as_str() else {
-            return unsupported(format!("token {name}"));
-        };
-        let mut children = vec![];
-        for child in &syntax.children {
-            children.push(self.program(name, child)?);
-        }
-        Ok(Program {
-            op,
-            text: Box::leak(text.to_owned().into_boxed_str()),
-            min: syntax.min,
-            max: syntax.max,
-            children,
-        })
+/// The runtime matcher borrows `'static` text from generated code. Here the grammar is read at
+/// run time, so its few lexical literals are leaked; the amount is bounded by the grammar.
+fn program(name: &str, syntax: &Syntax) -> Lowered<Program> {
+    let op = match syntax.op {
+        Op::LITERAL => ProgramOp::LITERAL,
+        Op::ANY => ProgramOp::ANY,
+        Op::XID_IDENTIFIER => ProgramOp::XID_IDENTIFIER,
+        Op::EOF => ProgramOp::EOF,
+        Op::BOF => ProgramOp::BOF,
+        Op::BOL => ProgramOp::BOL,
+        Op::EOL => ProgramOp::EOL,
+        Op::RANGE => ProgramOp::RANGE,
+        Op::EXCEPT => ProgramOp::EXCEPT,
+        Op::SEQUENCE => ProgramOp::SEQUENCE,
+        Op::CHOICE => ProgramOp::CHOICE,
+        Op::REPEAT => ProgramOp::REPEAT,
+        Op::LOOK => ProgramOp::LOOK,
+        Op::NOT => ProgramOp::NOT,
+        Op::CAPTURE => ProgramOp::CAPTURE,
+        Op::BACKREF => ProgramOp::BACKREF,
+        Op::SCOPE => ProgramOp::SCOPE,
+        Op::REF => return Err(Outcome::InvalidGrammar),
+    };
+    let Some(text) = syntax.text.as_str() else {
+        return unsupported(format!("token {name}"));
+    };
+    let mut children = vec![];
+    for child in &syntax.children {
+        children.push(program(name, child)?);
     }
+    Ok(Program {
+        op,
+        text: Box::leak(text.to_owned().into_boxed_str()),
+        min: syntax.min,
+        max: syntax.max,
+        children,
+    })
 }
 
 // ---- Recognition: every (rule, start) keeps its set of ends and the positions waiting on it ----
