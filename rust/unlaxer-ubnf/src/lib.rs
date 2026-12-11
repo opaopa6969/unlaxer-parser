@@ -136,6 +136,20 @@ pub fn parse_source_with_breaks(
     Ok(LosslessSourceSnapshot { source, ast })
 }
 
+/// The two ASTs of one editor buffer, with the breaks of [`parse_source_with_breaks`].
+/// Lint reads `written`, the source before the `@autoCommit` rewrite.
+pub struct AuthoringParse {
+    pub written: UbnfFile,
+    pub file: UbnfFile,
+}
+
+pub fn parse_authoring(source: &str, breaks: &[usize]) -> Result<AuthoringParse, Diagnostic> {
+    let tokens = lexer::break_identifiers(lexer::lex(source)?, breaks);
+    let written = parser::parse(source::SourceRef::Scalar(source), tokens)?;
+    let file = auto_commit::apply_file(written.clone());
+    Ok(AuthoringParse { written, file })
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LosslessSourceSnapshot {
     source: source::SourceText,

@@ -1,4 +1,4 @@
-"""#894/#1024/#1048/#1049: root/header/body/module JSON and explicit hover-only gaps.
+"""#894/#1024/#1048/#1049/#1050: root/header/body/module/recognition JSON and explicit hover-only gaps.
 
 The oracle is authored from the fixed Java source, never from observed replies.
 Only URI/path substitution and LF/CRLF coordinate conversion are mechanical.
@@ -7,6 +7,8 @@ import hashlib
 import json
 import time
 from pathlib import Path
+
+from ubnf_authoring_navigation import rename_rejected
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PREFIX = 'import を解決できません。保存場所・alias・token 名を確認してください: '
@@ -46,6 +48,7 @@ def run_syntax_status(clients, directory):
     assert len(fixture['rootFailures']) == 14 and len(fixture['hoverOnly']) == 9
     assert len(fixture['modules']) == 30
     assert len(fixture['moduleParses']) == 34
+    assert len(fixture['recognition']) == 16
     assert len(fixture['headerFailures']) == 29
     assert len(fixture['bodyFailures']) == 39
     config = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/configuration.json').read_text())
@@ -118,6 +121,11 @@ def run_syntax_status(clients, directory):
                 client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
             assert before == {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}
             evidence.append({'case': folder.name, 'contract': 'module-full-json-read-only'})
+    started = time.monotonic()
+    for case in fixture['recognition']:
+        evidence.append(recognized(clients, directory, case))
+    evidence.append(dropped(clients, directory))
+    print(f'#1050 構文認識17ケース: {time.monotonic() - started:.3f} 秒', flush=True)
     evidence.extend(buffers(clients, directory, fixture['rootFailures'][2]))
     for client in clients:
         assert client.result('shutdown') is None
@@ -130,6 +138,70 @@ def run_syntax_status(clients, directory):
         assert all(isinstance(item, EOFError) for item in list(client.messages.queue))
     evidence.append({'case': 'shutdown-rejection-and-exit', 'contract': 'full-response'})
     return evidence
+
+
+def recognized(clients, directory, case):
+    """The base parse decides the syntax reply; only the mapper parse authorizes an edit."""
+    folder = directory / case['id']
+    folder.mkdir()
+    for name, text in case.get('files', {}).items():
+        (folder / name).write_bytes(text.encode())
+    uri = (folder / 'main.ubnf').as_uri()
+    for client in clients:
+        client.fixture = 'recognition/' + case['id']
+        opened(client, uri, case['source'], case['diagnostics'])
+        hover(client, uri, case['source'], case['hover'])
+        if 'rename' in case:
+            line, character = case['rename']['at']
+            params = {'textDocument': {'uri': uri}, 'newName': 'Renamed_2',
+                      'position': {'line': line, 'character': character}}
+            if 'edits' in case['rename']:
+                actual = client.result('textDocument/rename', params)
+                assert actual == {'changes': {uri: [{'range': r, 'newText': 'Renamed_2'}
+                                                    for r in case['rename']['edits']]}}, (client.fixture, actual)
+            else:
+                rename_rejected(client, params, client.fixture)
+        client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
+    return {'case': case['id'], 'contract': 'recognition-full-json'}
+
+
+def dropped(clients, directory):
+    """Java raises at its parser-frame limit before it stores or publishes anything."""
+    folder = directory / 'dropped'
+    folder.mkdir()
+    module = (folder / 'tokens.ubnf').as_uri()
+    peer = (folder / 'peer.ubnf').as_uri()
+    # One group takes six parser frames: 16 more than the 1,024 available.
+    deep = "grammar Deep { @root A ::= " + '(' * 170 + "'a'" + ')' * 170 + '; }'
+    good = "grammar T { @ubnf: v2 token A ::= 'a'; }"
+    source = "grammar Main { @import a from 'tokens.ubnf' @ubnf: v2 @root Start ::= a.A; }"
+    valid = {'contents': {'kind': 'markdown', 'value': 'Valid UBNF'}}
+    for client in clients:
+        client.fixture = 'recognition/frame-limit'
+
+        def change(text):
+            client.send('textDocument/didChange', {'textDocument': {'uri': module, 'version': 2},
+                                                  'contentChanges': [{'text': text}]})
+
+        client.send('textDocument/didOpen', {'textDocument': {
+            'uri': module, 'languageId': 'ubnf', 'version': 1, 'text': deep}})
+        hover(client, module, 'grammar', None)
+        assert not client.pending, client.pending
+        opened(client, module, good, [])
+        opened(client, peer, source, [])
+        # The former buffer stays; neither it nor its importer is diagnosed again.
+        change(deep)
+        hover(client, module, good, valid)
+        assert not client.pending, client.pending
+        change(good.replace('token A', 'token B'))
+        published(client, module, [])
+        published(client, peer, [diagnostic(source, 0, 1, MODULE_PREFIX
+                                            + 'E-MODULE: undefined imported token: a.A')])
+        client.send('textDocument/didClose', {'textDocument': {'uri': peer}})
+        client.send('textDocument/didClose', {'textDocument': {'uri': module}})
+        hover(client, module, 'grammar', None)
+        assert not client.pending, client.pending
+    return {'case': 'frame-limit', 'contract': 'recognition-full-json'}
 
 
 def buffers(clients, directory, broken):

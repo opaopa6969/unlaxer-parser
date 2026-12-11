@@ -5,9 +5,47 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Word,
+    Character,
+    Chain,
+    Choice,
+    Repeat,
+    Zero,
+    Not,
+    Invert,
+    Wrapper,
+    Look,
+    Adjacent,
+    Parameterized,
+    Lexical,
+}
+
+impl Kind {
+    fn new(name: &str) -> Self {
+        match name {
+            "word" => Self::Word,
+            "character" => Self::Character,
+            "chain" => Self::Chain,
+            "choice" => Self::Choice,
+            "repeat" => Self::Repeat,
+            "zero" => Self::Zero,
+            "not" => Self::Not,
+            "invert" => Self::Invert,
+            "wrapper" => Self::Wrapper,
+            "look" => Self::Look,
+            "adjacent" => Self::Adjacent,
+            "parameterized" => Self::Parameterized,
+            "lexical" => Self::Lexical,
+            _ => panic!("unknown parser kind in the bootstrap graph: {name}"),
+        }
+    }
+}
+
 struct Node {
     name: String,
-    kind: String,
+    kind: Kind,
     children: Vec<usize>,
     terminal: bool,
     hints: Vec<String>,
@@ -28,7 +66,7 @@ fn nodes() -> &'static [Node] {
             .iter()
             .map(|n| Node {
                 name: n["name"].as_str().unwrap().into(),
-                kind: n["kind"].as_str().unwrap().into(),
+                kind: Kind::new(n["kind"].as_str().unwrap()),
                 children: n["children"]
                     .as_array()
                     .unwrap()
@@ -59,12 +97,47 @@ fn nodes() -> &'static [Node] {
     })
 }
 
-#[derive(Clone, Default)]
+/// Set of graph nodes. A failure is recorded for nearly every step, so the
+/// expected names are collected only once the parse is over.
+#[derive(Clone, Copy, Default)]
+struct Ids([u64; 8]);
+
+impl Ids {
+    fn insert(&mut self, id: usize) {
+        self.0[id / 64] |= 1 << (id % 64);
+    }
+
+    fn iter(self) -> impl Iterator<Item = usize> {
+        (0..nodes().len()).filter(move |id| self.0[id / 64] >> (id % 64) & 1 == 1)
+    }
+}
+
+#[derive(Clone, Copy, Default)]
 struct Failure {
     at: usize,
     depth: usize,
     deepest: usize,
-    expected: BTreeSet<String>,
+    failed: Ids,
+    /// Innermost active terminals of those failures.
+    terminals: Ids,
+}
+
+impl Failure {
+    fn expected(&self) -> BTreeSet<String> {
+        let mut expected = BTreeSet::new();
+        for id in self.failed.iter() {
+            let mut hints = BTreeSet::new();
+            Replay::hints(id, 0, &mut hints);
+            if hints.is_empty() {
+                hints.insert(nodes()[id].name.clone());
+            }
+            expected.extend(hints);
+        }
+        for id in self.terminals.iter() {
+            expected.extend(nodes()[id].hints.iter().cloned());
+        }
+        expected
+    }
 }
 
 /// The parts of a successful derivation that the native frontend cannot supply.
@@ -115,21 +188,14 @@ impl Replay<'_> {
             self.failure.depth = self.stack.len();
             self.failure.deepest = id;
         }
-        let mut hints = BTreeSet::new();
-        Self::hints(id, 0, &mut hints);
-        if hints.is_empty() {
-            hints.insert(nodes()[id].name.clone());
-        }
-        self.failure.expected.extend(hints);
+        self.failure.failed.insert(id);
         if let Some(&terminal) = self.stack.iter().rev().find(|&&i| nodes()[i].terminal) {
-            self.failure
-                .expected
-                .extend(nodes()[terminal].hints.iter().cloned());
+            self.failure.terminals.insert(terminal);
         }
     }
 
-    /// None means the replay cannot establish a complete provenance contract.
-    /// Never promote a partially replayed attempt to an exact diagnostic.
+    /// None means that the active frames reached the Java limit. Never promote a
+    /// partially replayed attempt to an exact diagnostic.
     fn run(&mut self, id: usize, invert: bool) -> Option<bool> {
         if self.stack.len() >= MAX_FRAMES {
             self.limit = Some(self.at);
@@ -139,14 +205,14 @@ impl Replay<'_> {
         let start = self.at;
         let marks = self.marks.len();
         let node = &nodes()[id];
-        let success = match node.kind.as_str() {
-            "word" => {
+        let success = match node.kind {
+            Kind::Word => {
                 let matches = self.source[self.at..].starts_with(&node.word);
-                let end = self.source[self.at..]
-                    .char_indices()
-                    .nth(node.word.chars().count())
-                    .map_or(self.source.len(), |(i, _)| self.at + i);
                 if matches ^ invert {
+                    let end = self.source[self.at..]
+                        .char_indices()
+                        .nth(node.word.chars().count())
+                        .map_or(self.source.len(), |(i, _)| self.at + i);
                     self.at = end;
                     let next = self.source[end..].chars().next();
                     if matches && node.word.ends_with(text::word) && next.is_some_and(text::word) {
@@ -157,7 +223,7 @@ impl Replay<'_> {
                     false
                 }
             }
-            "character" => {
+            Kind::Character => {
                 if let Some(c) = self.source[self.at..].chars().next().filter(|c| {
                     node.ranges
                         .iter()
@@ -170,7 +236,7 @@ impl Replay<'_> {
                     false
                 }
             }
-            "chain" => {
+            Kind::Chain => {
                 let mut success = true;
                 for &child in &node.children {
                     if !self.run(child, invert)? {
@@ -181,7 +247,7 @@ impl Replay<'_> {
                 }
                 success
             }
-            "choice" => {
+            Kind::Choice => {
                 let mut success = false;
                 for &child in &node.children {
                     if self.run(child, invert)? {
@@ -191,7 +257,7 @@ impl Replay<'_> {
                 }
                 success
             }
-            "repeat" => {
+            Kind::Repeat => {
                 let mut count = 0;
                 while count < node.max {
                     if let Some(terminator) = node.terminator {
@@ -220,13 +286,13 @@ impl Replay<'_> {
                     true
                 }
             }
-            "zero" => {
+            Kind::Zero => {
                 let matched = self.run(node.children[0], invert)?;
                 self.at = start;
                 !matched
             }
-            "not" => {
-                let before = self.failure.clone();
+            Kind::Not => {
+                let before = self.failure;
                 let matches = self.run(node.children[0], invert)?;
                 self.at = start;
                 if !matches {
@@ -234,14 +300,14 @@ impl Replay<'_> {
                 }
                 !matches
             }
-            "invert" => self.run(node.children[0], !invert)?,
-            "wrapper" => self.run(node.children[0], false)?,
-            "look" => {
+            Kind::Invert => self.run(node.children[0], !invert)?,
+            Kind::Wrapper => self.run(node.children[0], false)?,
+            Kind::Look => {
                 let matches = self.run(node.children[0], invert)?;
                 self.at = start;
                 matches
             }
-            "adjacent" => {
+            Kind::Adjacent => {
                 if self.source[..start]
                     .chars()
                     .next_back()
@@ -257,12 +323,12 @@ impl Replay<'_> {
             // Base LSP doParse creates a fresh ParseContext without the mapper's
             // PARAMETERIZED_SYNTAX state. Calls therefore remain a reference plus
             // a group, even when the file declares a parameterized rule.
-            "parameterized" => {
+            Kind::Parameterized => {
                 let end = super::mapper::call_name(self.source, start, self.parameterized);
                 self.at = end.unwrap_or(start);
                 end.is_some()
             }
-            "lexical" => {
+            Kind::Lexical => {
                 if let Some(end) = super::lexical::end(self.source, self.at).filter(|_| !invert) {
                     self.at = end;
                     true
@@ -270,7 +336,6 @@ impl Replay<'_> {
                     false
                 }
             }
-            _ => return None,
         };
         if !success {
             self.failed(id);
@@ -278,7 +343,7 @@ impl Replay<'_> {
             self.marks.push(Mark::Grammar);
         }
         // A rolled back or look-ahead attempt is not part of the derivation.
-        if !success || matches!(node.kind.as_str(), "zero" | "not" | "look") {
+        if !success || matches!(node.kind, Kind::Zero | Kind::Not | Kind::Look) {
             self.marks.truncate(marks);
         }
         self.stack.pop();
@@ -298,6 +363,10 @@ impl<'a> Replay<'a> {
             limit: None,
         }
     }
+
+    fn abandoned(&self) -> usize {
+        self.limit.expect("the graph has only known parser kinds")
+    }
 }
 
 /// The root parse of UBNFMapper, which must consume the whole input.
@@ -316,9 +385,7 @@ pub(super) fn recognize(
     parameterized: &[super::mapper::Region],
 ) -> Result<Recognition, usize> {
     let mut r = Replay::new(source, parameterized);
-    let Some(success) = r.run(0, false) else {
-        return Err(r.limit.expect("the graph has only known parser kinds"));
-    };
+    let success = r.run(0, false).ok_or_else(|| r.abandoned())?;
     let mut result = Recognition {
         success,
         consumed: if success { r.at } else { 0 },
@@ -334,22 +401,14 @@ pub(super) fn recognize(
     Ok(result)
 }
 
-/// Keywords that Java accepts without an identifier boundary.
-pub(super) fn keywords() -> impl Iterator<Item = &'static str> {
-    nodes()
-        .iter()
-        .map(|node| node.word.as_str())
-        .filter(|word| word.ends_with(text::word))
-}
-
-pub(super) fn replay(source: &str) -> Option<super::Replay> {
+/// The base LSP parse. The error is the frame limit of [`recognize`].
+pub(super) fn replay(source: &str) -> Result<super::Replay, usize> {
     let mut r = Replay::new(source, &[]);
-    let success = r.run(0, false)?;
+    let success = r.run(0, false).ok_or_else(|| r.abandoned())?;
     let consumed = if success { r.at } else { 0 };
     let complete = success && consumed == source.len();
-    let expected = r
-        .failure
-        .expected
+    let expected = r.failure.expected();
+    let expected = expected
         .iter()
         .filter(|s| !s.trim().is_empty())
         .take(20)
@@ -363,7 +422,7 @@ pub(super) fn replay(source: &str) -> Option<super::Replay> {
             &nodes()[r.failure.deepest].name,
         )
     });
-    Some(super::Replay {
+    Ok(super::Replay {
         consumed: source[..consumed].encode_utf16().count(),
         complete,
         root_diagnostic,
@@ -380,7 +439,7 @@ mod tests {
             .stack_size(2 * 1024 * 1024)
             .spawn(|| {
                 let source = format!("grammar Deep {{ @root Start ::= {}", "(".repeat(200));
-                assert!(replay(&source).is_none());
+                assert!(replay(&source).is_err());
             })
             .unwrap()
             .join()
@@ -397,7 +456,7 @@ mod tests {
             for case in fixture[section].as_array().unwrap() {
                 let source = case["source"].as_str().unwrap();
                 {
-                    let actual = replay(source).expect("complete replay");
+                    let actual = replay(source).unwrap_or_else(|at| panic!("frame limit at {at}"));
                     assert_eq!(
                         actual.root_diagnostic.as_ref(),
                         case["diagnostics"].as_array().unwrap().first(),

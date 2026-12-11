@@ -6583,5 +6583,719 @@
         "import p: UBNF パース失敗: line 2, column 1 に未消費の入力があります: 😀 ?"
       ]
     }
+  ],
+  "recognition": [
+    {
+      "id": "keyword-prefix",
+      "source": "grammarA{}",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      }
+    },
+    {
+      "id": "keyword-prefix-crlf-non-bmp",
+      "source": "// 😀\r\ngrammarA{\r\n @ubnf:v2\r\n tokenX ::= 'a';\r\n @root R ::= X Missing;\r\n}",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 7
+            },
+            "end": {
+              "line": 4,
+              "character": 8
+            }
+          },
+          "severity": 1,
+          "code": "E-RULE-UNDEFINED",
+          "source": "ubnf-validator",
+          "message": "rule R references undefined rule or token 'Missing' — Define a rule or token named 'Missing'."
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          4,
+          7
+        ]
+      }
+    },
+    {
+      "id": "keyword-prefix-mapped",
+      "source": "grammarA{@ubnf:v2 tokenX ::= 'a'; @root R ::= X;}",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          40
+        ]
+      }
+    },
+    {
+      "id": "keyword-prefix-tail",
+      "source": "grammarA{} grammarB{} x",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 22
+            },
+            "end": {
+              "line": 0,
+              "character": 23
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '//' or 'grammar' or '{' or '}' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 22,
+            "line": 0,
+            "character": 22,
+            "consumedLength": 22,
+            "totalLength": 23,
+            "expectedTokens": [
+              "' '",
+              "'//'",
+              "'grammar'",
+              "'{'",
+              "'}'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'//'",
+              "'grammar'",
+              "'{'",
+              "'}'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'//'",
+              "'grammar'",
+              "'{'",
+              "'}'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Parse error at offset 22"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "keyword-cut",
+      "source": "grammar T { token A = ANYoot R ::= 'x'; }",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 29
+            },
+            "end": {
+              "line": 0,
+              "character": 30
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or ')' or '//' or '::=' or AdjacentLeftParenthesisParser (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 29,
+            "line": 0,
+            "character": 29,
+            "consumedLength": 0,
+            "totalLength": 41,
+            "expectedTokens": [
+              "' '",
+              "')'",
+              "'//'",
+              "'::='",
+              "AdjacentLeftParenthesisParser"
+            ],
+            "expectedHints": [
+              "' '",
+              "')'",
+              "'//'",
+              "'::='",
+              "AdjacentLeftParenthesisParser"
+            ],
+            "expectedParsers": [
+              "' '",
+              "')'",
+              "'//'",
+              "'::='",
+              "AdjacentLeftParenthesisParser"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Parse error at offset 0"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          29
+        ]
+      }
+    },
+    {
+      "id": "annotation-is-not-cut",
+      "source": "grammarA{@rootR ::= 'x';}",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 17
+            },
+            "end": {
+              "line": 0,
+              "character": 18
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '//' or '2' or '{' or '}' or AlphabetUnderScoreParser or DottedIdentifierParser or IdentifierParser (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 17,
+            "line": 0,
+            "character": 17,
+            "consumedLength": 0,
+            "totalLength": 25,
+            "expectedTokens": [
+              "' '",
+              "'//'",
+              "'2'",
+              "'{'",
+              "'}'",
+              "AlphabetUnderScoreParser",
+              "DottedIdentifierParser",
+              "IdentifierParser"
+            ],
+            "expectedHints": [
+              "' '",
+              "'//'",
+              "'2'",
+              "'{'",
+              "'}'",
+              "AlphabetUnderScoreParser",
+              "DottedIdentifierParser",
+              "IdentifierParser"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'//'",
+              "'2'",
+              "'{'",
+              "'}'",
+              "AlphabetUnderScoreParser",
+              "DottedIdentifierParser",
+              "IdentifierParser"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Parse error at offset 0"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          14
+        ]
+      }
+    },
+    {
+      "id": "parameterized-one-argument",
+      "source": "grammar T { P(X) ::= X; @root R ::= P('x'); }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          30
+        ]
+      }
+    },
+    {
+      "id": "parameterized-two-arguments",
+      "source": "grammar T { P(X,Y) ::= X Y; @root R ::= P('x','y'); }",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 45
+            },
+            "end": {
+              "line": 0,
+              "character": 46
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 45,
+            "line": 0,
+            "character": 45,
+            "consumedLength": 0,
+            "totalLength": 53,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Parse error at offset 0"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          34
+        ]
+      }
+    },
+    {
+      "id": "parameterized-two-arguments-and-validation",
+      "source": "grammar T { P(X,Y) ::= X Y; @root R ::= P('x','y') Missing; }",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 45
+            },
+            "end": {
+              "line": 0,
+              "character": 46
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '%' or ''' or '(' or ')' or '*' or '+' or ',' or '.' or '//' or '?' or '@' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 45,
+            "line": 0,
+            "character": 45,
+            "consumedLength": 0,
+            "totalLength": 61,
+            "expectedTokens": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'%'",
+              "'''",
+              "'('",
+              "')'",
+              "'*'",
+              "'+'",
+              "','",
+              "'.'",
+              "'//'",
+              "'?'",
+              "'@'",
+              "'@typeof'",
+              "'CAPTURE'",
+              "'CAPTURE_SCOPE'",
+              "'CATCH'",
+              "'COMMIT'",
+              "'ERROR'",
+              "'LABEL'",
+              "'SAME_AS'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        },
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 34
+            },
+            "end": {
+              "line": 0,
+              "character": 35
+            }
+          },
+          "severity": 1,
+          "code": "E-RULE-UNDEFINED",
+          "source": "ubnf-validator",
+          "message": "rule R references undefined rule or token 'Missing' — Define a rule or token named 'Missing'."
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Parse error at offset 0"
+        }
+      }
+    },
+    {
+      "id": "parameterized-declaration-only",
+      "source": "grammar T { P(X,Y) ::= X Y; @root R ::= 'x'; }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          34
+        ],
+        "edits": [
+          {
+            "start": {
+              "line": 0,
+              "character": 34
+            },
+            "end": {
+              "line": 0,
+              "character": 35
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "value-parameter-arity",
+      "source": "grammar T { P(X,Y) ::= X Y; @root R ::= P('x'); }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          34
+        ]
+      }
+    },
+    {
+      "id": "value-regex-retired",
+      "source": "grammar T { token A = REGEX('x') @root R ::= A; }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          39
+        ]
+      }
+    },
+    {
+      "id": "value-char-range",
+      "source": "grammar T { token A = CHAR_RANGE('z','a') @root R ::= A; }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          48
+        ]
+      }
+    },
+    {
+      "id": "value-eval-duplicate",
+      "source": "grammar T { @root @eval(kind='a', kind='b') R ::= 'x'; }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          44
+        ]
+      }
+    },
+    {
+      "id": "value-and-tail",
+      "source": "grammar T { token A = CHAR_RANGE('z','a') @root R ::= A; } x",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 59
+            },
+            "end": {
+              "line": 0,
+              "character": 60
+            }
+          },
+          "severity": 1,
+          "code": "ULX-PARSE-001",
+          "source": "unlaxer",
+          "message": "Expected ' ' or '//' or 'grammar' or '{' or '}' (in WordParser)",
+          "data": {
+            "schemaVersion": 1,
+            "code": "ULX-PARSE-001",
+            "kind": "syntax",
+            "offset": 59,
+            "line": 0,
+            "character": 59,
+            "consumedLength": 59,
+            "totalLength": 60,
+            "expectedTokens": [
+              "' '",
+              "'//'",
+              "'grammar'",
+              "'{'",
+              "'}'"
+            ],
+            "expectedHints": [
+              "' '",
+              "'//'",
+              "'grammar'",
+              "'{'",
+              "'}'"
+            ],
+            "expectedParsers": [
+              "' '",
+              "'//'",
+              "'grammar'",
+              "'{'",
+              "'}'"
+            ],
+            "deepestMatchedRule": "WordParser"
+          }
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Parse error at offset 59"
+        }
+      }
+    },
+    {
+      "id": "value-and-broken-import",
+      "source": "grammar T { @import m from 'b.ubnf' token A = REGEX('x') @root R ::= A; }",
+      "files": {
+        "b.ubnf": "x"
+      },
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 0
+            },
+            "end": {
+              "line": 0,
+              "character": 1
+            }
+          },
+          "severity": 1,
+          "code": "E-MODULE",
+          "source": "ubnf-module",
+          "message": "import m: UBNF パース失敗: x"
+        }
+      ],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          63
+        ]
+      }
+    }
   ]
 }

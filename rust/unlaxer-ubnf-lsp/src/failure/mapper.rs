@@ -5,8 +5,8 @@ use super::text;
 use std::collections::BTreeSet;
 use std::path::Path;
 use unlaxer_ubnf::{
-    parse_source_with_breaks, source::SourcePoint, Diagnostic, DiagnosticKind,
-    LosslessSourceSnapshot, SourceText,
+    parse_authoring, parse_source_with_breaks, source::SourcePoint, AuthoringParse, Diagnostic,
+    DiagnosticKind, LosslessSourceSnapshot, SourceText, Span,
 };
 
 /// A `grammar Name { ... }` block and its `Name(params) ::=` rules, in bytes.
@@ -29,23 +29,80 @@ pub fn parse_module(source: SourceText, path: &Path) -> Result<LosslessSourceSna
             )
         })
     };
-    let mut found = None;
-    let mut breaks = vec![];
-    if needs_recognition(&scalar) {
-        let result = recognize()?;
-        // The frontend may read the run as one name where Java cannot continue.
-        if let Some(message) = syntax_message(&source, &scalar, &result) {
-            return Err(message);
+    let point = |at: &usize| scalar[..*at].chars().count();
+    let breaks = |found: &Recognition| found.breaks.iter().map(point).collect::<Vec<_>>();
+    if !needs_recognition(&scalar) {
+        if let Ok(parsed) = parse_source_with_breaks(source.clone(), &[]) {
+            return Ok(parsed);
         }
-        let point = |at: &usize| scalar[..*at].chars().count();
-        breaks = result.breaks.iter().map(point).collect();
-        found = Some(result);
     }
-    parse_source_with_breaks(source.clone(), &breaks).map_err(|error| {
-        match found.map_or_else(recognize, Ok) {
-            Ok(found) => message(&source, &scalar, &found, &error, path),
-            Err(limit) => limit,
+    let found = recognize()?;
+    // The frontend may read the run as one name where Java cannot continue.
+    if let Some(message) = syntax_message(&source, &scalar, &found) {
+        return Err(message);
+    }
+    parse_source_with_breaks(source.clone(), &breaks(&found))
+        .map_err(|error| message(&source, &scalar, &found, &error, path))
+}
+
+/// One editor buffer as Java sees it: the base LSP parse and the editor's mapper
+/// parse are separate, and only the mapper parse authorizes an AST.
+pub struct Document {
+    /// The base parse, or `None` when it certainly consumes the whole source.
+    pub base: Option<super::Replay>,
+    pub parsed: Result<AuthoringParse, Diagnostic>,
+}
+
+/// Call only when [`exceeds_frames`] is false: Java drops any other buffer.
+pub fn document(source: &str) -> Document {
+    let regions = prescan(source);
+    let parameterized = regions.iter().any(|region| !region.names.is_empty());
+    let suspicious = needs_recognition(source);
+    let mut parsed = parse_authoring(source, &[]);
+    if suspicious || parsed.is_err() {
+        // `None` when Java's mapper does not accept the syntax.
+        let accepted = graph::recognize(source, &regions)
+            .ok()
+            .filter(|found| found.success && found.consumed == source.len());
+        parsed = match accepted {
+            Some(found) if found.breaks.is_empty() => parsed,
+            Some(found) => {
+                let point = |at: &usize| source[..*at].chars().count();
+                parse_authoring(source, &found.breaks.iter().map(point).collect::<Vec<_>>())
+            }
+            // The frontend may accept a spelling that Java's keywords cut short.
+            None => parsed.and(Err(Diagnostic {
+                kind: DiagnosticKind::Syntax,
+                message: String::new(),
+                span: Span::default(),
+                line: 1,
+                column: 1,
+            })),
+        };
+    }
+    // The base parse has no PARAMETERIZED_SYNTAX, so a call can fail there alone.
+    let base = (suspicious || parameterized || parsed.is_err())
+        .then(|| graph::replay(source).ok())
+        .flatten();
+    Document { base, parsed }
+}
+
+/// Java raises for this buffer before it stores the document or publishes anything.
+pub fn exceeds_frames(source: &str) -> bool {
+    deep(&text::scan(source)) && graph::replay(source).is_err()
+}
+
+/// Nesting that could reach Java's parser-frame limit. Even a whole rule body
+/// directly inside a bracket takes far fewer frames per level.
+fn deep(lexemes: &[text::Lexeme]) -> bool {
+    let mut depth = 0usize;
+    lexemes.iter().any(|lexeme| {
+        match lexeme.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            _ => {}
         }
+        depth > graph::MAX_FRAMES / 32
     })
 }
 
@@ -60,31 +117,27 @@ fn scalar(source: &SourceText) -> String {
         .collect()
 }
 
-/// Spellings whose acceptance can differ from the frontend pay for the recognizer:
-/// a keyword running into a name (Java reads `tokenA` as `token A`), and nesting
-/// that could reach Java's parser-frame limit.
+/// Successes of the frontend that Java may still reject or read differently: nesting
+/// that could reach Java's parser-frame limit, and a keyword running into a name.
+/// Java requires no boundary, so `tokenA = B` is `token A = B` and `= ANYthing` ends
+/// at `ANY`. Every other keyword is followed by punctuation, has its own boundary
+/// check, or is one that the frontend rejects unless it is cut.
 fn needs_recognition(source: &str) -> bool {
     let lexemes = text::scan(source);
-    let mut depth = 0usize;
-    lexemes.iter().enumerate().any(|(i, lexeme)| {
-        match lexeme.text.as_str() {
-            "(" | "[" | "{" => depth += 1,
-            ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-        let at = i > 0 && lexemes[i - 1].text == "@" && lexemes[i - 1].end == lexeme.start;
-        let keyword_run = text::identifier(&lexeme.text)
-            && graph::keywords().any(|word| {
-                let word = match word.strip_prefix('@') {
-                    Some(word) if at => word,
-                    None if !at => word,
-                    _ => return false,
-                };
-                lexeme.text.len() > word.len() && lexeme.text.starts_with(word)
-            });
-        // Even a whole body nested directly takes far fewer frames per bracket.
-        keyword_run || depth > graph::MAX_FRAMES / 32
-    })
+    let runs = |text: &str, words: &[&str]| {
+        words
+            .iter()
+            .any(|word| text.len() > word.len() && text.starts_with(word))
+    };
+    deep(&lexemes)
+        || lexemes.windows(2).any(|pair| {
+            let (text, next) = (pair[0].text.as_str(), pair[1].text.as_str());
+            match text {
+                "=" => runs(next, &["ANY", "EOF", "EMPTY"]),
+                "@" => runs(next, &["predicate", "namePredicate"]),
+                _ => runs(text, &["token"]) && matches!(next, "=" | "::="),
+            }
+        })
 }
 
 /// `parseInternal`: the root must succeed and consume every unit.
@@ -390,7 +443,17 @@ mod tests {
         assert!(!needs_recognition(
             "grammar T { @root R ::= ( 'tokenA' ) ; // grammarX\n}"
         ));
+        assert!(!needs_recognition(
+            "grammar T { @predicate('a') R ::= 'a'; }"
+        ));
+        assert!(!needs_recognition(
+            "grammar tokens { @root R ::= tokens @kindB; }"
+        ));
         assert!(needs_recognition("grammar T { tokenA ::= 'a'; }"));
-        assert!(needs_recognition("grammar T { @rootR ::= 'a'; }"));
+        assert!(needs_recognition("grammar T { tokenA = B }"));
+        assert!(needs_recognition(
+            "grammar T { token A = ANYoot R ::= 'a'; }"
+        ));
+        assert!(needs_recognition("grammar T { @predicateR ::= 'a'; }"));
     }
 }
