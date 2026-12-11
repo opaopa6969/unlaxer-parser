@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "revision": "5a4e51620dc245186f683cded7c6a191398a9550",
-  "audited_on": "2026-10-27",
+  "revision": "ce26e97915faa65c706c0f90aad7e9769be71bba",
+  "audited_on": "2026-12-11",
   "scope_notes": [
     "- `unlaxer-common/src/main/java/org/unlaxer/parser/**/*.java` の全階層（combinator / elementary / posix / referencer に加え ascii / clang / incremental と root package）。public class だけでなく interface / enum / record / 公開nested型も含む。",
     "- 関連境界は `org/unlaxer/Parser*.java`、`*Tag*.java`、Name / Parsed / Token / TokenKind / TokenList / TokenPredicators / TransactionElement / CapturedValue / Committed / TypedToken / TokenEffecterWithMatcher と、`context` / `capture` / `reducer` / `listener` package の全階層（ParseContext が実装する interface、ParseOptions、失敗診断、name snapshot、portable metadata、capture snapshot、memo 設定、reducer、listener）。package 単位で走査するため、これらへ新しい公開型を足すと検査が失敗する。source座標一般・editor・DSL生成API全体は機能群表の範囲で、このparser宣言一覧には含めない。",
@@ -11,7 +11,9 @@
     "- [機能群表](../rust/FULL-SPEC.md)・[既知差台帳](parity-ledger.md)の既存契約と未解決差も併読する。言語固有は検証不要という意味ではない。",
     "- #848: 行境界4型の共通検証に続き、#846 の任意 terminator 付き反復で EmptyLine / WildCardLine の2型を検証。詳細は conformance/line-boundary/README.md。",
     "- #853 first-predictors: `c8495067` を基準に公開 FIRST 照会を共通 corpus（conformance/first-sets）で検証。同 issue の legacy-not / core-combinators / empty-eof / graph-utilities は共通 corpus（conformance/core-combinators）で検証し、Java Not の写しとして `Expr::JavaNot` を追加。宣言の棚卸し基準revisionは据え置く。",
-    "- #851: tag・meta node・解析後の条件（meta-function / tag-wrapper / not-ast-node / parsed-predicate）を共通 corpus（conformance/cst-tags）で検証し、Rust に `unlaxer_runtime::cst` を追加。詳細は docs/cst-tags.md。"
+    "- #851: tag・meta node・解析後の条件（meta-function / tag-wrapper / not-ast-node / parsed-predicate）を共通 corpus（conformance/cst-tags）で検証し、Rust に `unlaxer_runtime::cst` を追加。詳細は docs/cst-tags.md。",
+    "#716 再監査（2026-12-11）: origin/master `ce26e979` に #1023・#852・#851・#716 のブランチを積んだ状態で、455宣言（型337・static118）を再走査した。対応済み393・言語固有62・未対応0・共通検証なし0。#716 本文が名指しした12項目はすべて対応済み。",
+    "この表の範囲外の公開型: `org.unlaxer` の `ast` / `base` / `editor` / `expressiontree` / `mapper` / `pipeline` / `source` / `util` 系 package と、root package の残り（座標・source・listener 以外の補助）。parser の公開 API ではないので #716 の対象にせず、機能群表（rust/FULL-SPEC.md）と既知差台帳で扱う。"
   ],
   "assessments": {
     "construction": {
@@ -122,7 +124,7 @@
     },
     "terminated-repeat": {
       "status": "verified",
-      "reason": "ChildOccursWithTerminator / Occurs と Lazy* / Optional / ZeroOrOne / Repeat の terminator は body より前に、親の kind・invert に関係なく parse(context)（consumed・非反転）で独自 transaction 内に試す。成功は consumed 系の親でだけ commit され CollectingParser（Chain/Choice/Occurs 系と Commit・Label・stopper・NotPropagatableSource・Not・PegLookahead など ConstructedSingleChildParser 全部）は二重に収集され、matchOnly 系の親では rollback して停止する。min/max・max 到達後の未試行・nullable body/terminator の停止・Transaction.begin の matched reset・raised failure を含め、Rust `Expr::repeat_java_until`（`Expr::JavaTerminatedRepeat`）で実装した。独立した terminated-repeat corpus 732 行で4 token kind・invert・prior matched・reset 方針・両 cursor・原 token と kind 別 CST・失敗 CP・token stack を、所有状態 24 行で capture / user state / 終端呼出し回数 / 外側失敗後の再試行と同一 parser 再利用を、memo 2×診断3モードで比較する。Java 側は各型の全公開 constructor・newWithTerminator・Lazy 形を同じ行で実行する。wrappers 2342 行（23 scenario）で Commit/Label・3つの伝播 wrapper・cut/label 後の失敗と Choice/MatchOnly 越しの raise・生成形 rule（LazyChain/LazyChoice）・Not/MatchOnly/PegLookahead・NameResolutionScope の terminator を raised failure と token trace の葉まで、raised-state 112 行で cut/label/CatchLabels 下の capture・user state の rollback を、resource-abort の terminator/body 4 行で資源失敗の復元を比較する。手書きの非 collecting rule class が1段深いのは既存の #845 境界、ParserWrapper/ParserHolder/MappedSingleCharacterParserHolder は holders 900 行（9 scenario）で、Java の全 constructor と Rust の既存公開 API recipe（既定形は `p.stop_consume().stop_invert()`）を terminator・body・Chain 要素の位置で比較する。consumed+invert 固定・virtual kind 固定・createMetaToken=false・custom parser 経路は graph-utilities / meta-function / #853 の境界として未検証。Java DETAILED_ON_FAILURE の1行は #861 の既知差として Java テストに明示し、#862 の merge 後に外す。新 variant は memo 不安全・snapshot cache 非承認で、FIRST は Java と同じく body と terminator の和。",
+      "reason": "ChildOccursWithTerminator / Occurs と Lazy* / Optional / ZeroOrOne / Repeat の terminator は body より前に、親の kind・invert に関係なく parse(context)（consumed・非反転）で独自 transaction 内に試す。成功は consumed 系の親でだけ commit され CollectingParser（Chain/Choice/Occurs 系と Commit・Label・stopper・NotPropagatableSource・Not・PegLookahead など ConstructedSingleChildParser 全部）は二重に収集され、matchOnly 系の親では rollback して停止する。min/max・max 到達後の未試行・nullable body/terminator の停止・Transaction.begin の matched reset・raised failure を含め、Rust `Expr::repeat_java_until`（`Expr::JavaTerminatedRepeat`）で実装した。独立した terminated-repeat corpus 732 行で4 token kind・invert・prior matched・reset 方針・両 cursor・原 token と kind 別 CST・失敗 CP・token stack を、所有状態 24 行で capture / user state / 終端呼出し回数 / 外側失敗後の再試行と同一 parser 再利用を、memo 2×診断3モードで比較する。Java 側は各型の全公開 constructor・newWithTerminator・Lazy 形を同じ行で実行する。wrappers 2342 行（23 scenario）で Commit/Label・3つの伝播 wrapper・cut/label 後の失敗と Choice/MatchOnly 越しの raise・生成形 rule（LazyChain/LazyChoice）・Not/MatchOnly/PegLookahead・NameResolutionScope の terminator を raised failure と token trace の葉まで、raised-state 112 行で cut/label/CatchLabels 下の capture・user state の rollback を、resource-abort の terminator/body 4 行で資源失敗の復元を比較する。手書きの非 collecting rule class が1段深いのは既存の #845 境界、ParserWrapper/ParserHolder/MappedSingleCharacterParserHolder は holders 1592 行（16 scenario）で、Java の全 constructor と Rust の既存公開 API recipe（既定形は `p.stop_consume().stop_invert()`）を terminator・body・Chain 要素の位置で比較する。consumed+invert 固定・virtual kind 固定の ParserWrapper は、`Expr::Custom` から `parse_with_token_mode(&p, kind, invert)` を呼ぶ形で同じ表に比較する（#716）。Rust の custom parser の失敗は transaction ごと戻るので、失敗時に matched を戻す Java との差が出る 8 組（reset 方針なし・prior matched）は表に入れず README に記す。createMetaToken=false は meta-function 行で扱う。新 variant は memo 不安全・snapshot cache 非承認で、FIRST は Java と同じく body と terminator の和。",
       "route": "`Expr::literal(\"a\").repeat_java_until(Expr::literal(\";\"), 0, None)`（ZeroOrMore(inner, terminator)）。min/max は OneOrMore=(1, None)、Optional/ZeroOrOne=(0, Some(1))、Repeat#newWithTerminator=(min, Some(max))。Java の Class/Supplier/Lazy 指定・Name・ASTNodeKind は Rust の Expr 値と Rule 名へ移し（#845 の構築境界）、反射 identity は持ち込まない。UBNF 構文は追加しない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChildOccursWithTerminator.java#L12", "anchor": "public abstract class ChildOccursWithTerminator extends ConstructedOccurs"},
@@ -162,7 +164,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17", "anchor": "public class WildCardStringTerminatorParser extends ZeroOrMore implements StaticParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L63", "anchor": "public Parsed parse(ParseContext parseContext)"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L456", "anchor": "pub fn repeat_java_until(self, terminator: Self, min: usize, max: Option<usize>) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/token.rs#L1181", "anchor": "fn classic_until(&mut self, terminator: &'static str, depth: usize) -> Option<Fragment>"}
+        {"location": "rust/unlaxer-runtime/src/token.rs#L1183", "anchor": "fn classic_until(&mut self, terminator: &'static str, depth: usize) -> Option<Fragment>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java",
@@ -726,7 +728,7 @@
     },
     "graph-utilities": {
       "status": "verified",
-      "reason": "Flatten は子の子を Chain にし、Reverse は List と (Name, Parsers) の constructor だけ子を逆順にする（varargs の constructor は逆順にしない）。ParserHolder・MappedSingleCharacterParserHolder は受け取った引数を捨てて child.parse(context) を呼び、ParserWrapper は保存した kind・反転で子を呼ぶ。共通 corpus conformance/core-combinators/cases.tsv の flatten_chain・flatten_choice・reverse_list・reverse_named_parsers・reverse_varargs・reverse_named_varargs・wrapper_consumed_inverted・wrapper_virtual_consumed・wrapper_virtual_match_only_inverted・chain_wrapper_match_only を、12入力 × token kind 4種 × 反転で両言語の受理と両 cursor を照合する。kind を virtual に固定する ParserWrapper は、custom parser から `parse_with_token_mode(&p, kind, invert)` を呼べば、受け継いだ引数を無視して同じ値になる。holder の既定形・matchOnly 固定・matchOnly+反転固定・ParserHolder(MatchOnly) は、#846 の holders.tsv で比較済み。ParserWrapper(p, consumed, true) の Rust の写しでは、invert_match が自分の node を持つため、CST が Java より1段深い。受理と cursor は同じ。createMetaToken=false は Java の token 木の組み立て方を決める設定で、受理と cursor を変えない。",
+      "reason": "Flatten は子の子を Chain にし、Reverse は List と (Name, Parsers) の constructor だけ子を逆順にする（varargs の constructor は逆順にしない）。ParserHolder・MappedSingleCharacterParserHolder は受け取った引数を捨てて child.parse(context) を呼び、ParserWrapper は保存した kind・反転で子を呼ぶ。共通 corpus conformance/core-combinators/cases.tsv の flatten_chain・flatten_choice・reverse_list・reverse_named_parsers・reverse_varargs・reverse_named_varargs・wrapper_consumed_inverted・wrapper_virtual_consumed・wrapper_virtual_match_only_inverted・chain_wrapper_match_only を、12入力 × token kind 4種 × 反転で両言語の受理と両 cursor を照合する。kind を virtual に固定する ParserWrapper は、custom parser から `parse_with_token_mode(&p, kind, invert)` を呼べば、受け継いだ引数を無視して同じ値になる。holder の既定形・matchOnly 固定・matchOnly+反転固定・ParserHolder(MatchOnly) は、#846 の holders.tsv で比較済み。consumed+反転固定・virtual kind 固定は、その custom parser を `.stop_consume().stop_invert()` で包む（virtual は包まず、terminator では本体を Sequence にする）と CST・葉も一致し、holders.tsv で照合する（#716）。`p.invert_match()` は自分の node を持つので CST が1段深く、この写しには使わない。createMetaToken=false は Java の token 木の組み立て方を決める設定で、受理と cursor を変えず、meta-function 行で照合する。",
       "route": "`ParserWrapper(p)` / `ParserHolder(p)` / `MappedSingleCharacterParserHolder(c)` ⇔ `p.stop_consume().stop_invert()`（Chain なら素の `p` も可）、`ParserWrapper(p, matchOnly, false)` / `ParserWrapper(MatchOnly(p))` ⇔ `p.match_only()`、`ParserWrapper(p, matchOnly, true)` ⇔ `p.invert_match().match_only()`、`ParserHolder(MatchOnly(p))` ⇔ `p.match_only().stop_consume().stop_invert()`。素の `p` と `Expr::sequence([p])` は CST の段数がずれるので写しにならない。Flatten は `Expr::sequence(children)`、Reverse は明示 `Vec::reverse`。Reverse の varargs は Java でも反転しないので、名前から全constructorを逆順扱いしない。 kind・反転を固定する一般形は、custom parser から `context.parse_with_token_mode(&p, kind, invert)` を呼ぶ。`ParserWrapper(p, consumed, true)` は `p.invert_match().stop_invert().stop_consume()`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Reverse.java#L10", "anchor": "public class Reverse extends Chain"},
@@ -980,7 +982,7 @@
     },
     "first-predictors": {
       "status": "verified",
-      "reason": "Java FirstSet（EMPTY/EPSILON/UNKNOWN・ofCodePoints・asNullable・withNonAscii・union・unionStarts・isUnknown・isNullable・mayStartWith・equals/hashCode・toString）と FirstSets.of(Parser) を、Rust 公開 `FirstSet`（同名の定数・`of_code_points`・`as_nullable`・`with_non_ascii`・`union`・`union_starts`・`is_unknown`・`is_nullable`・`may_start_with`/`may_start`・Eq/Hash・Java と同じ書式の Display）と `FirstSets::of(&grammar)` の `rule(id)`/`expression(&expr)` へ対応させた。Rust の公開照会は parser の内部表（first::table と cache）と同じ不動点を、資源上限付きで呼出し時だけ実行し（深さ 1,024・式 node 100,000・1,000 round を超えると全 rule が UNKNOWN、rule 数と None の境界は不変）、呼出し側所有の snapshot を返す。parser はそれを読まず、通常 parse の field・分岐・確保は増えない。共通 first-sets corpus（38 id・48行）で Literal/Choice/Sequence/Optional/Repeat/EOF assertion/残りを消費する反復/非BMP/nullable/独自parser/左再帰・相互再帰と集合演算を、Java 実測の toString・flag・全ASCII/入力末尾/非ASCII3点の may_start に両言語で照合し、照会が独自 parser の parse と Rust の Custom/Character callback を実行しないことを検査する。各行の Java parser と Rust 式は生成器の対応か同じ意味の公開 API の組で、accepts.tsv の21 id で受理・消費 code point 数を両版が8入力で実測照合する。同じ primitive の精度だけの差10組（Java EOF assertion の body 集合・空の語 WordParser(\"\")・SingleCharacterParser の非ASCII・Character predicate・Classic Not・PegLookahead・UnicodeIgnoreCaseWordParser・空 Chain/Choice）は host 別行と parity-ledger `first-set-query` に記す。Rust の Eq/Hash は trivia も比べる（表示は Java と同じ）。幅0成功の空 literal の Java 対 Lexing.LiteralParser(\"\") は unlaxer-dsl にあり共通行はない。Rust だけの trivia は `skips_trivia` で別に報告し、範囲外 rule は `None`、範囲外 `Expr::Rule` は UNKNOWN。言語固有: Serializable は持たず Copy 値、Java の parser instance cache は Rust にない、資源上限は値を Java に揃えたが数え方が違い（Java は共有 instance・幅優先 round・深さ上限なし、Rust は式の木の node・rule id 順の round・深さ 1,024）境界の位置は一致しない、ofCodePoints の負数・surrogate は char で表せない。表にない Java parser 型（反転・MatchOnly・recovery など）の1型ずつの共通行は未整備。",
+      "reason": "Java FirstSet（EMPTY/EPSILON/UNKNOWN・ofCodePoints・asNullable・withNonAscii・union・unionStarts・isUnknown・isNullable・mayStartWith・equals/hashCode・toString）と FirstSets.of(Parser) を、Rust 公開 `FirstSet`（同名の定数・`of_code_points`・`as_nullable`・`with_non_ascii`・`union`・`union_starts`・`is_unknown`・`is_nullable`・`may_start_with`/`may_start`・Eq/Hash・Java と同じ書式の Display）と `FirstSets::of(&grammar)` の `rule(id)`/`expression(&expr)` へ対応させた。Rust の公開照会は parser の内部表（first::table と cache）と同じ不動点を、資源上限付きで呼出し時だけ実行し（深さ 1,024・式 node 100,000・1,000 round を超えると全 rule が UNKNOWN、rule 数と None の境界は不変）、呼出し側所有の snapshot を返す。parser はそれを読まず、通常 parse の field・分岐・確保は増えない。共通 first-sets corpus（38 id・48行）で Literal/Choice/Sequence/Optional/Repeat/EOF assertion/残りを消費する反復/非BMP/nullable/独自parser/左再帰・相互再帰と集合演算を、Java 実測の toString・flag・全ASCII/入力末尾/非ASCII3点の may_start に両言語で照合し、照会が独自 parser の parse と Rust の Custom/Character callback を実行しないことを検査する。各行の Java parser と Rust 式は生成器の対応か同じ意味の公開 API の組で、accepts.tsv の21 id で受理・消費 code point 数を両版が8入力で実測照合する。同じ primitive の精度だけの差10組（Java EOF assertion の body 集合・空の語 WordParser(\"\")・SingleCharacterParser の非ASCII・Character predicate・Classic Not・PegLookahead・UnicodeIgnoreCaseWordParser・空 Chain/Choice）は host 別行と parity-ledger `first-set-query` に記す。Rust の Eq/Hash は trivia も比べる（表示は Java と同じ）。幅0成功の空 literal の Java 対 Lexing.LiteralParser(\"\") は unlaxer-dsl にあり共通行はない。Rust だけの trivia は `skips_trivia` で別に報告し、範囲外 rule は `None`、範囲外 `Expr::Rule` は UNKNOWN。言語固有: Serializable は持たず Copy 値、Java の parser instance cache は Rust にない、資源上限は値を Java に揃えたが数え方が違い（Java は共有 instance・幅優先 round・深さ上限なし、Rust は式の木の node・rule id 順の round・深さ 1,024）境界の位置は一致しない、ofCodePoints の負数・surrogate は char で表せない。表にない Java parser 型（反転・MatchOnly・recovery など）の1型ずつの共通行は作らず、Java の規則（不明な型は UNKNOWN として除外しない）と、除外しても結果が変わらないこと（FirstSetExclusionTest・candidate_exclusion）で押さえる。",
       "route": "`FirstSets::of(&grammar).rule(id)`（Java `FirstSets.of(parser)` の rule 単位）、inline 式は `FirstSets::expression(&expr)`、集合は `FirstSet::of_code_points([..])` と `union`/`union_starts`。`may_start_with(Option<char>, whitespace)` の `whitespace` は parse の trivia 方針で、Java と同じ観測は `false`。新たな memo 安全宣言・性能施策は含めない（#184/#197）。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L19", "anchor": "public final class FirstSet implements Serializable {"},
@@ -1059,7 +1061,7 @@
     },
     "token-memo": {
       "status": "language-specific",
-      "reason": "Token.MemoSnapshot と prepareMemoSnapshot は Java object graphのcopy/予算境界。Rustのowned memo payloadは別表現。parser identityと任意host objectの安全宣言は既存#184で扱い重複issueを作らない。 公開 API 行の利用経路と既存 memo corpus への接続は #854 で追跡する。",
+      "reason": "Token.MemoSnapshot と prepareMemoSnapshot は Java object graphのcopy/予算境界。Rustのowned memo payloadは別表現。parser identityと任意host objectの安全宣言は既存#184で扱い重複issueを作らない。 公開 API 行の利用経路と、既存 memo corpus（memo-reset-policy・classic-memo・pure-success-memo）への接続は #854 で確認済み。",
       "route": "既存 memo options と pure-success-memo 契約。利用者が任意stateful parserを成功cacheへ無条件登録する機能ではない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/Token.java#L23", "anchor": "public class Token implements Serializable"},
@@ -1113,7 +1115,7 @@
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/PortableTokenMetadata.java#L15", "anchor": "public final class PortableTokenMetadata implements MutationAwareTransactionalState"},
         {"location": "rust/unlaxer-runtime/src/token.rs#L51", "anchor": "pub struct NodeId"},
-        {"location": "rust/unlaxer-runtime/src/token.rs#L322", "anchor": "pub fn put_token_extra("}
+        {"location": "rust/unlaxer-runtime/src/token.rs#L323", "anchor": "pub fn put_token_extra("}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java",
@@ -1154,7 +1156,7 @@
     },
     "parse-options-diagnostics": {
       "status": "verified",
-      "reason": "ParseOptions の Diagnostics 設定、DETAILED の最遠失敗・期待名・rule stack、COMMIT/LABEL の RaisedFailure、深さ上限と LongestChoice の試行上限の ParseLimitException は、Rust の ParseOptions/Diagnostics・ParseDiagnostic・RaisedFailure・RuleStack・resource_limit と既存共通 corpus（rule-stack、prior-matched-diagnostics、resource-abort、nested-longest-choice）で比較する。#856 で、DiagnosticFormatter の offset 版・行桁版の出力（Java 実測 192 行、CRLF/CR/非BMP/tab/空/範囲外）、最遠失敗の行・桁（failure.tsv）、DiagnosticsSafety/DiagnosticsAgnostic と Rust grammar_allows_deferred_diagnostics/CustomWith 宣言の再実行可否（safety.tsv）を conformance/diagnostic-format で両言語照合した。Java の文字集合クラスは信頼され Rust の Expr::character は不透明な関数のため false になる差は、Auto の方式選択だけで診断結果は変わらないことを README に記す。Java の parser クラス名を返す試行履歴・スタック要素・期待ヒントは failure-introspection 行。 Java の LongestChoice の候補試行上限は ParseOptions で指定できる（#1029）。Rust の全入力入口は勝者を保持するため、同じ文法でも Java の上限に達する形を受理する。Rust の Classic 入口は Java と同じく勝者を再実行し、同じ上限を ParseOptions::with_longest_choice_attempt_limit で共有する（#1030）。",
+      "reason": "ParseOptions の Diagnostics 設定、DETAILED の最遠失敗・期待名・rule stack、COMMIT/LABEL の RaisedFailure、深さ上限と LongestChoice の試行上限の ParseLimitException は、Rust の ParseOptions/Diagnostics・ParseDiagnostic・RaisedFailure・RuleStack・resource_limit と既存共通 corpus（rule-stack、prior-matched-diagnostics、resource-abort、nested-longest-choice）で比較する。#856 で、DiagnosticFormatter の offset 版・行桁版の出力（Java 実測 192 行、CRLF/CR/非BMP/tab/空/範囲外）、最遠失敗の行・桁（failure.tsv）、DiagnosticsSafety/DiagnosticsAgnostic と Rust grammar_allows_deferred_diagnostics/CustomWith 宣言の再実行可否（safety.tsv）を conformance/diagnostic-format で両言語照合した。Java の文字集合クラスは信頼され Rust の Expr::character は不透明な関数のため false になる差は、Auto の方式選択だけで診断結果は変わらないことを README に記す。Java の parser クラス名を返す試行履歴・スタック要素・期待ヒントは failure-introspection 行。 Java の LongestChoice の候補試行上限は ParseOptions で指定できる（#1029）。Rust の全入力入口は勝者を保持するため、同じ文法でも Java の上限に達する形を受理する。Rust の Classic 入口は Java と同じく勝者を再実行し、同じ上限を ParseOptions::with_longest_choice_attempt_limit で共有する（#1030）。 種別を直接指定する入口（`parse_with_token_mode` / `parse_token`）も、最も外側の成功で rule stack を空にする（#716、conformance/rule-stack/direct-entry.tsv 20 行）。",
       "route": "`ParseOptions::default().with_diagnostics(Diagnostics::Detailed)`、失敗時の `ParseDiagnostic`（`farthest`・`expected`）、`RaisedFailure`、`RuleStack`、整形は `diagnostic_format::{format, format_line_column, line_column}`、再実行可否は `grammar_allows_deferred_diagnostics` と `Expr::CustomWith { reads_diagnostics, replayable }`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6", "anchor": "public final class ParseOptions"},
@@ -1189,7 +1191,8 @@
         "conformance/nested-longest-choice/cases.tsv",
         "conformance/prior-matched-diagnostics/cases.tsv",
         "conformance/resource-abort/cases.tsv",
-        "conformance/rule-stack/cases.tsv"
+        "conformance/rule-stack/cases.tsv",
+        "conformance/rule-stack/direct-entry.tsv"
       ],
       "issues": [
         856
@@ -1221,7 +1224,7 @@
     },
     "debug-observers": {
       "status": "language-specific",
-      "reason": "ParserListener/TransactionListener と listener container、breakpoint holder、debug specifier、ParserContextPrinter は JVM の parser instance とログ出力に結び付くホストの観測機構。Rust は上限付きの実 token trace と DAP の breakpoint/変数 hook を別契約で持つ。observer 例外の伝播と状態復元は observer-failures corpus で両 host を比較するが、listener の呼出し順・出力文字列・breakpoint の全API同値は検証しない。",
+      "reason": "ParserListener/TransactionListener と listener container、breakpoint holder、debug specifier、ParserContextPrinter は JVM の parser instance とログ出力に結び付くホストの観測機構。Rust は上限付きの実 token trace と DAP の breakpoint/変数 hook を別契約で持つ。observer 例外の伝播と状態復元は observer-failures corpus で両 host を比較するが、listener の呼出し順・出力文字列・breakpoint の全API同値は検証しない。 2026-12-11 の #716 再監査でも言語固有のまま残した。Rust に listener API を足せない理由は言語の制約ではなく、parser instance を渡す API を作らない設計判断である。呼出し順まで Rust で要るときは、受け入れ条件を付けた issue を別に作る。",
       "route": "`token_trace` による trace 取得、生成 host の `--dap`。任意 listener は ParseContext の外の明示 callback/adapter へ移す。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/listener/ParserListener.java#L8", "anchor": "public interface ParserListener extends BreakPointHolder"},
@@ -1273,7 +1276,7 @@
     },
     "semantic-predicates": {
       "status": "verified",
-      "reason": "#1006 の UBNF `@predicate` 用 runtime。Java の install（registry 所有コピー・64件・名前形式）/ Scope（全 requirement の entry 前検証・memo/FIRST 停止）/ Parser（CST 透過・false の rollback・sticky な predicate_missing/error/source/scope_missing）/ Candidate（原文 text と code point span）/ failure は、生成 Java・Java frontend の Rust・native Rust を別々に実行する共通 corpus で候補集合・prefix cursor・AST・診断を各診断 mode と memo OFF/ON で比較する。begin/end/test は生成 wrapper と Scope が呼ぶ内部手順で、直接呼出しの均衡契約は Java 単体だけ。Rust の低水準 context に registry を install しない場合は sticky 失敗を残さない（Java は predicate_missing）差を文書化した。任意 CST predicate（#851）は対象外。",
+      "reason": "#1006 の UBNF `@predicate` 用 runtime。Java の install（registry 所有コピー・64件・名前形式）/ Scope（全 requirement の entry 前検証・memo/FIRST 停止）/ Parser（CST 透過・false の rollback・sticky な predicate_missing/error/source/scope_missing）/ Candidate（原文 text と code point span）/ failure は、生成 Java・Java frontend の Rust・native Rust を別々に実行する共通 corpus で候補集合・prefix cursor・AST・診断を各診断 mode と memo OFF/ON で比較する。begin/end/test は生成 wrapper と Scope が呼ぶ内部手順で、直接呼出しの均衡契約は Java 単体だけ。Rust の低水準 context に registry を install しない場合は sticky 失敗を残さない（Java は predicate_missing）差を文書化した。任意の CST を見る条件は parsed-predicate 行（`ParseContext::parse_where`）で扱う。",
       "route": "UBNF `@predicate('name')` と生成 `parse_tree_detailed_with_semantic_predicates`、runtime の `semantic_predicates::Bindings` / `ParseContext::with_semantic_predicates` / `Expr::SemanticPredicate` / `Expr::SemanticPredicateScope` / `parse_detailed_shared_with_semantic_predicates`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L14", "anchor": "public final class SemanticPredicateBindings {"},
