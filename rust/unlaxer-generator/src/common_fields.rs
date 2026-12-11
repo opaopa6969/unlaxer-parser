@@ -134,10 +134,6 @@ fn collect(
     Ok(())
 }
 pub(crate) fn families(grammar: &GrammarDecl) -> Result<Vec<Family>, String> {
-    families_for(grammar, false)
-}
-/// The Java target compares Java types alone; Rust also compares nested representations (#832).
-pub(crate) fn families_for(grammar: &GrammarDecl, java: bool) -> Result<Vec<Family>, String> {
     let mut result = Vec::new();
     // Shared by every source type check of this grammar: the recursive analysis
     // is solved lazily once, and contributors keep declaration order.
@@ -274,7 +270,7 @@ pub(crate) fn families_for(grammar: &GrammarDecl, java: bool) -> Result<Vec<Fami
                 // Source types are compared before eval/enum/ordinary lowering.
                 // Waiting for emit(ir) loses this error when lowering also fails.
                 let actual =
-                    source_contract(grammar, leaf, rules, field, &recursive, has_enum, java)?;
+                    source_contract(grammar, leaf, rules, field, &recursive, has_enum, false)?;
                 if contract
                     .as_ref()
                     .is_some_and(|previous| previous != &actual)

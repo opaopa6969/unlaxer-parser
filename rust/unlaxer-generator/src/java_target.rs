@@ -12,144 +12,24 @@ const FINAL_PARSERS: &str = include_str!("validation/java-final-classes.json");
 
 /// Validator errors as (code, rule). A rule of `None` means the whole grammar. An `Err` is an
 /// analysis the Java validator itself aborts on.
+///
+/// `validation::collect` carries every rejection of the Java validator (#893), so nothing is
+/// repeated from the lowering analyses here: their messages and check order are Rust's own.
 pub(crate) fn validator(grammar: &GrammarDecl) -> Result<Vec<(String, Option<String>)>, String> {
-    let mut errors: Vec<_> = crate::validation::collect(grammar)
-        .into_iter()
-        // `final_classes` narrows Java bindings to the parsers that ship with Unlaxer.
-        .filter(|issue| !issue.code.starts_with("W-") && issue.code != "E-JAVA-TOKEN-FINAL")
-        .map(|issue| (issue.code, issue.rule))
-        .collect();
-    for rule in crate::nested_captures::problem_rules(grammar) {
-        errors.push(("E-NESTED-SHAPE".into(), Some(rule)));
-    }
-    if let Err(message) = crate::common_fields::families_for(grammar, true) {
-        match rule_of(&message, "E-COMMONFIELD-MISMATCH: ") {
-            Some(rule) => errors.push(("E-COMMONFIELD-MISMATCH".into(), Some(rule))),
-            None => return Err(message),
+    let mut errors = Vec::new();
+    for issue in crate::validation::collect(grammar) {
+        // Only the editor reports a family check whose type analysis refused the grammar;
+        // the command line aborts there (GrammarValidator.validateCommonFields).
+        if issue.code == "E-COMMONFIELD-MISMATCH" && issue.rule.is_none() {
+            return Err(issue.message);
         }
-    }
-    if enums(grammar)?.is_err() {
-        errors.push(("E-ENUM".into(), None));
-    }
-    if let Err(message) = crate::lowering::validate_name_predicates(grammar) {
-        let code = message.split(':').next().unwrap();
-        errors.push((
-            if code.starts_with("E-NAME-PREDICATE-") {
-                code.to_owned()
-            } else {
-                "E-NAME-PREDICATE-CAPTURE".into()
-            },
-            None,
-        ));
-    } else if grammar
-        .rules
-        .iter()
-        .any(|rule| annotated(rule, |a| matches!(a, AnnotationKind::NamePredicate { .. })))
-        && crate::validation::require_no_left_recursion(grammar).is_err()
-    {
-        errors.push(("E-NAME-PREDICATE-LEFT-RECURSION".into(), None));
+        // `final_classes` narrows Java bindings to the parsers that ship with Unlaxer.
+        if !issue.code.starts_with("W-") && issue.code != "E-JAVA-TOKEN-FINAL" {
+            errors.push((issue.code, issue.rule));
+        }
     }
     final_classes(grammar, &mut errors);
     Ok(errors)
-}
-
-/// Java's `EnumSchema.validate`. The outer error is an analysis that aborts instead of reporting.
-fn enums(grammar: &GrammarDecl) -> Result<Result<(), String>, String> {
-    let is_enum = |rule: &RuleDecl| annotated(rule, |a| matches!(a, AnnotationKind::Enum));
-    if !grammar.rules.iter().any(is_enum) {
-        return Ok(Ok(()));
-    }
-    if let Err(message) = crate::lowering::validate_enum_rules(grammar) {
-        return Ok(Err(message));
-    }
-    let mut types = HashSet::from([format!("{}AST", grammar.name)]);
-    let mut parameters = HashMap::new();
-    let mut methods = HashMap::new();
-    for rule in grammar.rules.iter().filter(|rule| !is_enum(rule)) {
-        let Some((class, params)) = mapping(rule) else {
-            continue;
-        };
-        types.insert(class.to_owned());
-        if let Some((family, _)) = class.split_once('.') {
-            types.insert(family.to_owned());
-        }
-        if *parameters.entry(class).or_insert(params) != params {
-            return Ok(Err("incompatible shared mapping field schema".into()));
-        }
-        methods.insert(portable_method(class), class.to_owned());
-    }
-    for rule in grammar.rules.iter().filter(|rule| is_enum(rule)) {
-        if !types.insert(rule.name.clone()) {
-            return Ok(Err("enum type name collision".into()));
-        }
-    }
-    if types.contains("EnumValue") {
-        return Ok(Err(
-            "mapping collides with EnumValue occurrence wrapper".into()
-        ));
-    }
-    // Enum nodes projected before the first explicit mapped AST boundary.
-    let root = grammar
-        .rules
-        .iter()
-        .find(|rule| annotated(rule, |a| matches!(a, AnnotationKind::Root)));
-    let mut pending: Vec<&RuleDecl> = root.into_iter().collect();
-    let mut visited = HashSet::new();
-    let mut roots = Vec::new();
-    while let Some(rule) = pending.pop() {
-        if !visited.insert(&rule.name) || annotated(rule, |a| matches!(a, AnnotationKind::Skip)) {
-            continue;
-        }
-        if is_enum(rule) {
-            roots.push(format!("{}Node", rule.name));
-        } else if mapping(rule).is_none() {
-            let mut names = Vec::new();
-            references(&rule.body, &mut names);
-            pending.extend(
-                names
-                    .iter()
-                    .filter_map(|name| grammar.rules.iter().rev().find(|r| r.name == **name)),
-            );
-        }
-    }
-    if let (Some(root), false) = (root, roots.is_empty()) {
-        let reference = AtomicElement {
-            kind: ElementKind::RuleRef {
-                name: root.name.clone(),
-                namespace: None,
-            },
-            span: root.span,
-        };
-        if !crate::preferred_plan::one_node(grammar, &reference, &RecursiveShapes::new(grammar))? {
-            return Ok(Err("root must project exactly one enum value".into()));
-        }
-    }
-    for wrapper in roots {
-        let previous = methods
-            .entry(portable_method(&wrapper))
-            .or_insert_with(|| wrapper.clone());
-        if *previous != wrapper || !types.insert(wrapper) {
-            return Ok(Err("enum root wrapper collision".into()));
-        }
-    }
-    Ok(Ok(()))
-}
-
-fn portable_method(name: &str) -> String {
-    let mut result = String::new();
-    let mut previous = '_';
-    for c in name.chars() {
-        if c.is_ascii_uppercase() && (previous.is_ascii_lowercase() || previous.is_ascii_digit()) {
-            result.push('_');
-        }
-        result.push(c.to_ascii_lowercase());
-        previous = c;
-    }
-    result
-}
-
-fn rule_of(message: &str, prefix: &str) -> Option<String> {
-    Some(message.strip_prefix(prefix)?.split(": ").next()?.to_owned())
 }
 
 /// A generated alias cannot extend a final class. External classes are not inspected by either host.

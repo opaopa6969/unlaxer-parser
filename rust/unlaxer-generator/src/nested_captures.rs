@@ -89,13 +89,6 @@ pub fn validate(grammar: &GrammarDecl) -> Result<(), String> {
         None => Ok(()),
     }
 }
-/// Rules that own a rejected nested shape, in declaration order.
-pub(crate) fn problem_rules(grammar: &GrammarDecl) -> Vec<String> {
-    problems(grammar)
-        .into_iter()
-        .map(|(rule, _)| rule)
-        .collect()
-}
 fn problems(grammar: &GrammarDecl) -> Vec<(String, String)> {
     let mut result = Vec::new();
     for rule in grammar.rules.iter().filter(|rule| enabled(rule)) {
