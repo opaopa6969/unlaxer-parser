@@ -4783,12 +4783,10 @@ impl<'a> ParseContext<'a> {
                     // The callback succeeded, so it caught any raised failure it observed.
                     self.raised = None;
                 }
-                if tracing {
-                    if !self.trace_custom_contracts.pop().unwrap() && result.is_ok() {
-                        self.unsupported_trace(
-                            "custom parser without explicit terminal trace contract",
-                        );
-                    }
+                if tracing && !self.trace_custom_contracts.pop().unwrap() && result.is_ok() {
+                    self.unsupported_trace(
+                        "custom parser without explicit terminal trace contract",
+                    );
                 }
                 result.ok().map(|matched| {
                     let info = matched
@@ -5622,13 +5620,15 @@ impl<'a> ParseContext<'a> {
                 |source| source.span,
             );
         if !owned {
-            // Keep the existing AST field contract and its input-only metadata.
+            // Keep the existing AST field contract and its input-only metadata. The site
+            // collected no Classic node of another kind, so its field stays, with no node, when
+            // the rule boundary drops that node (#1023).
+            let mut nodes = fragment.nodes.clone();
+            if source.is_some_and(|source| source.classic) {
+                nodes.retain(|index| self.token_kind_at(*index) == token::TokenKind::Consumed);
+            }
             self.captures.push(name, span);
-            fragment.captures.push(Capture {
-                name,
-                span,
-                nodes: fragment.nodes.clone(),
-            });
+            fragment.captures.push(Capture { name, span, nodes });
             // @f は収集境界（Java の __CaptureSite は LazyChain）。外側の owned capture へ Parsed 原文を
             // 渡さず、収集した値を返す（#1023）。
             fragment.clear_parsed_source();

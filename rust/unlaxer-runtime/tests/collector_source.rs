@@ -1118,3 +1118,32 @@ fn value_boundary_over_a_classic_child_is_the_consumed_collection() {
         }
     }
 }
+
+/// An @f site over a child of another kind keeps its field "" at the consumed cursor in the CST,
+/// as the Java site's empty token does, although the rule boundary drops the child (#1023).
+#[test]
+fn field_over_a_child_of_another_kind_stays_in_the_tree() {
+    for name in ["MO", "Opt[MO]", "Choice[MO]", "Rule[MO]", "vci"] {
+        for options in options() {
+            let (shaped, bodies) = shape(name);
+            let expression = Expr::sequence([
+                Expr::literal("p"),
+                shaped.capture("f"),
+                Expr::literal("c").optional(),
+            ]);
+            let tree = unlaxer_runtime::parse_detailed_shared_with_options(
+                &grammar(expression, bodies),
+                0,
+                false,
+                "pc",
+                options,
+            )
+            .unwrap();
+            let captures = &tree.nodes[tree.root].captures;
+            let at = if name == "vci" { 2 } else { 1 };
+            assert_eq!(captures.len(), 1, "{name} {options:?}");
+            assert_eq!(captures[0].name, "f");
+            assert_eq!(captures[0].span, Span { start: at, end: at }, "{name}");
+        }
+    }
+}
