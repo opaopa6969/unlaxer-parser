@@ -71,6 +71,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `unlaxer serve` は、文法の検査（`check`）と構文木の列挙（`forest`）を MCP で使えるようにする（#1070）。stdio と loopback の HTTP（`/mcp`・`/healthz`）で動き、Java / Rust の CLI は同じ応答を返す。ファイルを読み書きせず、プロセスを起動しない。[使い方と、AOT を含む範囲](docs/aot-and-services.md)。
 - `unlaxer forest` は、UBNF の文法を文脈自由文法として読み、入力のすべての構文木を JSON で出す（#1066）。左再帰と曖昧な文法を扱える。Java / Rust の CLI は同じ JSON を出す。生成する parser は変わらない。[使い方](docs/parse-forest.md)、[言語を扱う機能の段階](docs/language-stages.md)。
 - sum を持つ規則自身に `@nestedCaptures` を付けられるようにした (#697)。`@mapping(Family) Value ::= @typeof(value) ( A | B ) @value;` は、`A | B` と書いた sum と同じ型・値になり、`@commonField` も付けられる。この形は、これまで `@commonField` がないと子を失った field のない node になっていた。再生成すると具体 node を返す。[意味](docs/nested-shared-fields.md#grouped-sum-owner697)。
 - `@nestedCaptures` を `@tokenStream: enabled` の文法でも使えるようにした (#696)。4 つの字句 mode と型・値・位置は変わらない。[意味](docs/token-stream.md#nested-capture-との併用696)。
