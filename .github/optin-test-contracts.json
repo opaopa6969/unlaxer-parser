@@ -196,6 +196,8 @@
         "org.unlaxer.dsl.codegen.NestedSeparatedMappedCaptureConformanceTest",
         "org.unlaxer.dsl.codegen.NestedAutoEvalConformanceTest",
         "org.unlaxer.dsl.codegen.NestedAssociativeConformanceTest",
+        "org.unlaxer.dsl.codegen.NestedTokenStreamConformanceTest",
+        "org.unlaxer.dsl.codegen.NestedTriviaConformanceTest",
         "org.unlaxer.dsl.codegen.propertybased.PropertyBasedParityTest",
         "org.unlaxer.dsl.codegen.EmptyLiteralConformanceTest",
         "org.unlaxer.dsl.codegen.GlobalCommentConformanceTest"
@@ -355,6 +357,8 @@
       "org.unlaxer.dsl.codegen.OwnedNestedCaptureConformanceTest": ["nestedCapturesKeepCompletionOrderAndSemanticCardinality", "apiImpactReportsActualRecursiveTypesOnBothHosts", "mappingFailuresAndParseRollbackKeepLaterConsumersUsable", "ownedWrappersPreserveNestedRejectionsAndTraversalLimits", "unsupportedShapesFailBeforeEmissionWithSourceOrigins"],
       "org.unlaxer.dsl.codegen.NestedTypeofConformanceTest": ["javaCompileMapAndEvaluateAgainstIndependentValuesAndFailureSpans", "bothRustHostsEmitIdenticalCompilableMappingTimeChecks", "bothHostsRejectUnknownOrUnboundConstraintsBeforeGeneration", "nestedSchemaIncludesPublicShapesAndHidesComparisonLocals"],
       "org.unlaxer.dsl.codegen.NestedAssociativeConformanceTest": ["javaDapWalksTheFold", "rustDapWalksTheFold", "schemasDescribeTheFold", "javaSnapshots", "bothHostsSnapshots"],
+      "org.unlaxer.dsl.codegen.NestedTokenStreamConformanceTest": ["corpusSeparatesDirectAndTokenBoundaries", "javaModesKeepNestedValues", "rustModesKeepNestedValues", "javaSnapshots", "bothHostsSnapshots"],
+      "org.unlaxer.dsl.codegen.NestedTriviaConformanceTest": ["javaSnapshots", "bothHostsSnapshots"],
       "org.unlaxer.dsl.codegen.NestedAutoEvalConformanceTest": ["javaEvaluationAndRetainedPreferredSnapshotsMatchIndependentOracle", "bothRustHostsEvaluateTheSameNestedAndRetainedSnapshots"],
       "org.unlaxer.dsl.codegen.NestedAliasCaptureConformanceTest": ["nestedCapturesKeepCompletionOrderAndSemanticCardinality", "aliasExpansionSharesTheSchemaDepthLimit", "apiImpactReportsActualRecursiveTypesOnBothHosts", "choicesOutsideCapturesKeepTheirExistingLowering", "mappingFailuresAndParseRollbackKeepLaterConsumersUsable", "sharedMultiElementHelpersValidateInLinearTime", "unsupportedShapesFailBeforeEmissionWithSourceOrigins"],
       "org.unlaxer.context.FailureMemoConfigurationTest": ["sharedConfigurationFixtureUsesFreshProcesses"],

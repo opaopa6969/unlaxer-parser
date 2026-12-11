@@ -59,6 +59,9 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `@nestedCaptures` を `@tokenStream: enabled` の文法でも使えるようにした (#696)。4 つの字句 mode と型・値・位置は変わらない。[意味](docs/token-stream.md#nested-capture-との併用696)。
+- 空白・コメントを読み飛ばす文法の `@nestedCaptures` を Java と Rust で揃えた (#696)。`{ '!' } @value` のような反復で、Java は 2 回目の前に空白があると失敗し、Rust は値に後ろの空白を混ぜていた。どちらも空白を値の外に置く。空白を読まない文法の生成物は変わらない。
+
 - `@nestedCaptures` の規則に `@leftAssoc` / `@rightAssoc` を付けられるようにした (#695)。反復の各回の `op` / `right` が外側の List の 1 要素になり、その中の Optional / List は形を保つ。[型と値](docs/associative-projection.md#nested-capture-を所有する結合規則695)。
 
 - `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
