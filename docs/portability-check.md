@@ -48,10 +48,11 @@ java -cp "unlaxer-dsl/target/classes:$(tr -d '\n' < unlaxer-dsl/target/rust-clas
 - module 解決エラーは `P-MODULE`（終了 3）。解決後も、診断対象の node が root ソース由来なら
   元の Unicode CP 範囲を保持する（#776）。import を持つ grammar の作り直された node と、
   import と無関係な grammar の node の両方が対象。import 由来の合成 token や出典不明の
-  node は `span: null` とし、import 先の offset や呼び出し側の参照位置を借用しない。
+  node は、出典不明なら `span: null` とし、呼び出し側の参照位置を借用しない。import 先で宣言された node は
+  `"source"` に [source ID](ubnf-rule-modules.md#source-id) を加え、`span` をその source の CP 範囲にする（#1065）。
   `P-STRUCTURE` は診断対象が root の grammar 宣言なので、その宣言の範囲を返す。
-  schemaVersion 1 と既存フィールドを維持し、source 識別子は追加しない。root と位置不明の
-  出典区分は内部で管理する。import 先のファイル名・位置の出力は引き続き未対応。
+  schemaVersion 1 と既存フィールドを維持する。`source` があるのは import 先の診断だけで、
+  root の診断と位置不明の診断の形は変わらない。
 
 `@whitespace` の値・規則注釈（引数なしは `javaStyle`）は、Java と同じく字句コンパイルに成功してから解決する（#923）。字句エラーがあると組込み `javaStyle` / `none` も `P-WHITESPACE` となり、値／注釈の元 span・subject を保持して `structure: blocked`・終了3を返す。`@comment` の宣言 whitespace 判定も字句エラー時には解決失敗とし、追加の `E-COMMENT-WHITESPACE` は出さない。generate は従来の先頭 `E-LEXICAL:` を維持する。独立期待値は [whitespace.json](../spec-corpus/feature-diagnostics/whitespace.json)。
 
@@ -86,7 +87,7 @@ LF/CRLF は元入力のまま数え、escape 復号後の長さから逆算し�
 名前や引数の String が独立した source node を持たない場合は、その annotation / token 全体の
 範囲を使う。元位置は [source snapshot](ubnf-source-snapshot.md) から取得する。
 
-順序は `(start, end, code, subject)`、位置不明は末尾。同じ code・範囲・subject の重複だけを
+順序は root の `(start, end, code, subject)`、次に source ID ごとの import 先の診断、位置不明は末尾。同じ code・範囲・subject の重複だけを
 取り除く。同じ内容が別位置・別 grammar に出現した場合は両方残す。位置付きの root 診断と
 `span: null` の診断も別件とする。import 由来・出典不明でともに null の同じ code/subject は
 従来どおり一件にまとめる。出典保持の変更（#776）は import のない単一ファイルに影響しない。

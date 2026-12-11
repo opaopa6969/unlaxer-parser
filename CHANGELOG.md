@@ -10,6 +10,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- `@feature: ruleModulesV1` を書いた module から規則を import できる（#1065）。参照は `alias.Rule`。Java と native Rust の loader・check・生成・authoring LSP が、import した宣言の source ID と元位置を保持する。[契約](docs/ubnf-rule-modules.md)。`check --format json` の import 先の診断に `source` が加わる。Rust の `portability::Diagnostic` に `source` を追加し、`modules::resolve_ast` が `LinkedFile` を返すようにした。Java の `PortabilityCheck.Diagnostic` に `source` component を追加した（従来の constructor は残す）。
 - Rust UBNF authoring LSP の構文・module 診断の共通ケース205件を、すべて全JSONで Java と照合する（#894）。hover だけを見ていた9件を全JSONへ移し、ディスク上の module の変更・削除、package cache の破損と復旧を、次の文書通知で再診断することを固定した。
 - Rust UBNF authoring LSP の構文認識を Java に揃える。構文診断と fallback hover は base LSP の parse、AST・検証・編集は `UBNFMapper` の parse に分ける。境界のない keyword、複数引数の parameterized 呼出し、mapper の値の失敗（Java と同じく `Valid UBNF`・診断なし・rename 拒否）、1024 frame を超える文書（Java と同じく保存も publish もしない）を共通17件の実 stdio で照合する（#1050）。通常 frontend と Java 製品は変更しない。
 - Rust UBNF authoring LSP の import 先の失敗本文を Java `UBNFMapper` に揃える。root 失敗と残入力の `UBNF パース失敗: …`（80 UTF-16 単位）、CHAR_RANGE・REGEX 廃止・`@eval` 重複・parameterized 規則の値失敗、1024 frame の資源上限、境界のない keyword（`grammarT{…}`・`tokenA`）の受理と拒否を、共通34件の実 stdio 全JSONで照合する（#1049）。通常 frontend の診断と Java 製品は変更しない。

@@ -89,7 +89,20 @@ conformance oracle 内で明示的に対応付ける。範囲や元テキスト�
 この API は単一の入力だけを parse し、import のファイルを開かない。
 import 先も必要ならファイルごとに snapshot を作り、呼び出し側でファイル ID と組み合わせる。
 既存 `parseWithImports` が名前空間を付けて統合した AST の位置は、この snapshot の対象外。
-複数ファイルを統合した provenance は未実装として扱う。
+
+ファイルの loader が import を合成した結果は、複数の source を区別して保持する（#1065）。
+
+- Java: `UBNFModuleLoader.resolveWithSource(snapshot, path, reader)` が、root の位置はそのままに
+  import を合成した snapshot を返す。元の snapshot は変更しない。`spanOf` / `originOf` は root の node だけに答え、
+  `linkedOriginOf(node)` は全 node の、`importedOriginOf(node)` は import した node だけの
+  source と code point 範囲・UTF-16 範囲を返す。`sources()` は読んだ順の source（先頭が root）、
+  `importedRules()` は import した rule とその元位置・root の参照位置。
+- Rust: `modules::load_linked(path)` / `resolve_linked(...)` が返す `LinkedFile` の
+  `origin(span)` が同じ情報を返す（`Origin::source.utf16(span)` で UTF-16 範囲）。
+  import した node の `span` の codepoint は元 source のもの、byte は合成後の全 source を通した番号なので、
+  元 source の byte 範囲は `origin` で得る。
+
+source の名前（source ID）と合成の規則は [rule module](ubnf-rule-modules.md) を参照。
 
 失敗時は従来どおり Java の例外 / Rust の `Diagnostic` を返し、
 部分的な成功 snapshot は返さない。Rust の既存 nesting limit（両 frontend の上限の差は
