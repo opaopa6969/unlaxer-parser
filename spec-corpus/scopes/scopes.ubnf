@@ -1,0 +1,63 @@
+grammar Scopes {
+  @package: org.example.scopes
+  @whitespace: javaStyle
+  token ID = org.unlaxer.parser.clang.IdentifierParser
+  token DIGITS = org.unlaxer.parser.elementary.NumberParser
+
+  @root
+  @mapping(Program, params=[statements])
+  Program ::= { Statement @statements } ;
+
+  // LetIn declares, then backtracks into Let when no `in` follows.
+  Statement ::= LetIn | Let | Assign | Print | Block ;
+
+  @mapping(LetIn, params=[let, body])
+  LetIn ::= Decl @let 'in' Block @body ;
+
+  @mapping(Let, params=[let])
+  Let ::= Decl @let ';' ;
+
+  @declares(symbol=name)
+  @mapping(Decl, params=[name, value])
+  Decl ::= 'let' ID @name '=' Expr @value ;
+
+  @backref(name=name)
+  @mapping(Assign, params=[name, value])
+  Assign ::= ID @name ':=' Expr @value ';' ;
+
+  @mapping(Print, params=[value])
+  Print ::= 'print' Expr @value ';' ;
+
+  @scopeTree(mode=lexical)
+  @mapping(Block, params=[statements])
+  Block ::= '{' { Statement @statements } '}' ;
+
+  Expr ::= Fn | Dyn | Add ;
+
+  @scopeTree(mode=lexical)
+  @mapping(Fn, params=[param, body])
+  Fn ::= 'fn' '(' Param @param ')' '=>' Expr @body ;
+
+  @scopeTree(mode=dynamic)
+  @mapping(Dyn, params=[param, body])
+  Dyn ::= 'dyn' '(' Param @param ')' '=>' Expr @body ;
+
+  @declares(symbol=name)
+  @mapping(Param, params=[name])
+  Param ::= ID @name ;
+
+  @mapping(Add, params=[left, right])
+  Add ::= Term @left [ '+' Term @right ] ;
+
+  Term ::= Call | Name | Num ;
+
+  @mapping(Call, params=[callee, argument])
+  Call ::= Name @callee '(' Expr @argument ')' ;
+
+  @backref(name=name)
+  @mapping(Name, params=[name])
+  Name ::= ID @name ;
+
+  @mapping(Num, params=[text])
+  Num ::= DIGITS @text ;
+}

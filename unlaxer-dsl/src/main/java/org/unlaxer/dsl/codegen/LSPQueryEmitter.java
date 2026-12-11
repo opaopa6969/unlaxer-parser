@@ -107,7 +107,7 @@ final class LSPQueryEmitter {
         w.blankLine();
     }
     static void emitDefinition(IndentedWriter w, boolean bindings) {
-        String scoped = bindings ? "if (custom == null && server.scopeDefinition(state, params.getPosition()) instanceof Location binding) return CompletableFuture.completedFuture(Either.forLeft(List.of(binding)));" : "";
+        String scoped = bindings ? "Location binding = custom == null ? server.scopeDefinition(state, params.getPosition()) : null;\n                if (binding != null) return CompletableFuture.completedFuture(Either.forLeft(List.of(binding)));" : "";
         """
             @Override
             public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> definition(DefinitionParams params) {

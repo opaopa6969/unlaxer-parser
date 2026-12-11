@@ -352,7 +352,8 @@ fn effects(expression: &Expr) -> Option<&RuleEffects> {
             | Expr::TriviaScope { child, .. }
             | Expr::LexicalTriviaScope { child, .. }
             | Expr::LexicalContextScope { child, .. }
-            | Expr::CaptureScope(child) => child,
+            | Expr::CaptureScope(child)
+            | Expr::MetadataCapture(_, child) => child,
             _ => return None,
         };
     }
