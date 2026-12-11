@@ -12,7 +12,8 @@ final class LSPQueryEmitter {
             private void configureLanguageQueryCapabilities(ServerCapabilities capabilities) {
                 if (languageQueryCapabilities().contains(org.unlaxer.source.LanguageRegions.Operation.DEFINITION)) capabilities.setDefinitionProvider(true);
                 var operations = new java.util.TreeMap<String, Object>();
-                var transport = java.util.Set.of("VALIDATE", "COMPLETION", "HOVER", "DEFINITION");
+                configureLanguageEditCapabilities(capabilities);
+                var transport = languageQueryTransports();
                 for (var operation : org.unlaxer.source.LanguageRegions.Operation.values()) {
                     if (operation == org.unlaxer.source.LanguageRegions.Operation.PARSE) continue;
                     boolean supported = transport.contains(operation.name());
@@ -29,6 +30,10 @@ final class LSPQueryEmitter {
                 capabilities.setExperimental(extensions);
             }
             private org.unlaxer.source.LanguageQueryView languageQuery(TextDocumentPositionParams params, org.unlaxer.source.LanguageRegions.Operation operation) {
+                return languageQuery(params, operation, Map.of());
+            }
+            /** Transport parameters such as a new name override the host's identifier parameters. */
+            private org.unlaxer.source.LanguageQueryView languageQuery(TextDocumentPositionParams params, org.unlaxer.source.LanguageRegions.Operation operation, Map<String, String> transportParameters) {
                 if (params == null || params.getTextDocument() == null) return null;
                 String uri = params.getTextDocument().getUri();
                 DocumentState state = documents.get(uri);
@@ -44,7 +49,9 @@ final class LSPQueryEmitter {
                     Position position = params.getPosition();
                     if (position == null) throw new IllegalArgumentException("missing cursor");
                     int cursor = host.fromLsp(new org.unlaxer.source.DocumentSnapshot.Position(position.getLine(), position.getCharacter()));
-                    var view = queries.view(host, queries.project(), cursor, operation, languageQueryParameters(host, cursor, operation));
+                    var parameters = languageQueryParameters(host, cursor, operation);
+                    if (!transportParameters.isEmpty()) { parameters = new HashMap<>(parameters); parameters.putAll(transportParameters); }
+                    var view = queries.view(host, queries.project(), cursor, operation, parameters);
                     if (documentVersions.getOrDefault(uri, 0L) != version || documents.get(uri) == null || !documents.get(uri).content().equals(host.text()))
                         throw new IllegalArgumentException("stale query response");
                     return view;
@@ -103,6 +110,7 @@ final class LSPQueryEmitter {
             }
             """.lines().forEach(w::line);
         w.blankLine();
+        LSPEditEmitter.emit(w);
     }
     static void emitDefinition(IndentedWriter w) {
         """

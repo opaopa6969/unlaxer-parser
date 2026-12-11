@@ -1,0 +1,156 @@
+# view	tags	input	tree
+original	-	1	1 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)
+original	-	1,a	3 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional)
+original	-	12,😀a,(1;);	11 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('😀') Choice('a'))))) Chain(Comma(',') Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional(End(';')))) ')')))) Optional(End(';')))
+original	-	(a,(1))	7 Root(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)) ')')))) Optional)) ')')) ZeroOrMore Optional)
+original	-	()	2 Root(Item(Group('(' Optional ')')) ZeroOrMore Optional)
+original	-	a\r\n,1	5 Root(Item(Text(OneOrMore(Choice('a') Choice('\r\n')))) ZeroOrMore(Chain(Comma(',') Item(Num(OneOrMore(Choice('1')))))) Optional)
+original	-		fail
+original	-	1,	1 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)
+original	-	(1	fail
+meta-off	-	1	1 Root(Item(Num('1')))
+meta-off	-	1,a	3 Root(Item(Num('1')) Comma(',') Item(Text('a')))
+meta-off	-	12,😀a,(1;);	11 Root(Item(Num('1' '2')) Comma(',') Item(Text('😀' 'a')) Comma(',') Item(Group('(' Root(Item(Num('1')) End(';')) ')')) End(';'))
+meta-off	-	(a,(1))	7 Root(Item(Group('(' Root(Item(Text('a')) Comma(',') Item(Group('(' Root(Item(Num('1'))) ')'))) ')')))
+meta-off	-	()	2 Root(Item(Group('(' ')')))
+meta-off	-	a\r\n,1	5 Root(Item(Text('a' '\r\n')) Comma(',') Item(Num('1')))
+meta-off	-		fail
+meta-off	-	1,	1 Root(Item(Num('1')))
+meta-off	-	(1	fail
+ast	-	1	1 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)
+ast	-	1,a	3 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional)
+ast	-	12,😀a,(1;);	11 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('😀') Choice('a'))))) Chain(Comma(',') Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional(End(';')))) ')')))) Optional(End(';')))
+ast	-	(a,(1))	7 Root(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	-	()	2 Root(Item(Group('(' Optional ')')) ZeroOrMore Optional)
+ast	-	a\r\n,1	5 Root(Item(Text(OneOrMore(Choice('a') Choice('\r\n')))) ZeroOrMore(Chain(Comma(',') Item(Num(OneOrMore(Choice('1')))))) Optional)
+ast	-		fail
+ast	-	1,	1 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)
+ast	-	(1	fail
+tag	-	1	1 Root(Item(Num(OneOrMore(Choice('1')))))
+tag	-	1,a	3 Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))))
+tag	-	12,😀a,(1;);	11 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('😀') Choice('a'))))) Chain(Comma(',') Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional(End(';')))) ')')))) Optional(End(';')))
+tag	-	(a,(1))	7 Root(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore Optional)) ')')))) Optional)) ')')))
+tag	-	()	2 Root(Item(Group('(' Optional ')')))
+tag	-	a\r\n,1	5 Root(Item(Text(OneOrMore(Choice('a') Choice('\r\n')))) ZeroOrMore(Chain(Comma(',') Item(Num(OneOrMore(Choice('1')))))))
+tag	-		fail
+tag	-	1,	1 Root(Item(Num(OneOrMore(Choice('1')))))
+tag	-	(1	fail
+meta	-	1	1 Root(Item(Num('1')))
+meta	-	1,a	3 Root(Item(Num('1')) Comma(',') Item(Text('a')))
+meta	-	12,😀a,(1;);	11 Root(Item(Num('1' '2')) Comma(',') Item(Text('😀' 'a')) Comma(',') Item(Group('(' Root(Item(Num('1')) End(';')) ')')) End(';'))
+meta	-	(a,(1))	7 Root(Item(Group('(' Root(Item(Text('a')) Comma(',') Item(Group('(' Root(Item(Num('1'))) ')'))) ')')))
+meta	-	()	2 Root(Item(Group('(' ')')))
+meta	-	a\r\n,1	5 Root(Item(Text('a' '\r\n')) Comma(',') Item(Num('1')))
+meta	-		fail
+meta	-	1,	1 Root(Item(Num('1')))
+meta	-	(1	fail
+ast	Comma	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	Comma	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	Num	12,a;	5 Root(Item ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	Item	12,a;	5 Root(ZeroOrMore(Chain(Comma(','))) Optional(End(';')))
+ast	Item	(1,(a;))	8 Root(ZeroOrMore Optional)
+ast	Group	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	Group	(1,(a;))	8 Root(Item ZeroOrMore Optional)
+ast	Root	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	Root	(1,(a;))	8 Root(Item(Group('(' Optional ')')) ZeroOrMore Optional)
+ast	End Comma	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Item(Text(OneOrMore(Choice('a')))))) Optional)
+ast	End Comma	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional)) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	node:Num	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	node:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	node-in-not:Num	12,a;	5 Root(Item ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	node-in-not:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	Num node:Num	12,a;	5 Root(Item ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	Num node:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	Num show:Num	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	Num show:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	below:Group	12,a;	5 Root
+ast	below:Group	(1,(a;))	8 Root
+ast	all:Group	12,a;	5 Root
+ast	all:Group	(1,(a;))	8 Root
+ast	below:Root	12,a;	5 Root
+ast	below:Root	(1,(a;))	8 Root
+ast	below:Group show-below:Num	12,a;	5 Root
+ast	below:Group show-below:Num	(1,(a;))	8 Root
+ast	below:Group show:Num	12,a;	5 Root
+ast	below:Group show:Num	(1,(a;))	8 Root
+ast	below:Group show-below:Group	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+ast	below:Group show-below:Group	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+ast	all:Group show:Group	12,a;	5 Root
+ast	all:Group show:Group	(1,(a;))	8 Root
+tag	Comma	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	Comma	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	Num	12,a;	5 Root(Item ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	Item	12,a;	5 Root(ZeroOrMore(Chain(Comma(','))) Optional(End(';')))
+tag	Item	(1,(a;))	8 Root
+tag	Group	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	Group	(1,(a;))	8 Root(Item)
+tag	Root	12,a;	5 *
+tag	Root	(1,(a;))	8 *
+tag	End Comma	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Item(Text(OneOrMore(Choice('a')))))) Optional)
+tag	End Comma	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional)) ')')))) Optional)) ')')))
+tag	node:Num	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	node:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	node-in-not:Num	12,a;	5 Root(Item ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	node-in-not:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	Num node:Num	12,a;	5 Root(Item ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	Num node:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	Num show:Num	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	Num show:Num	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	below:Group	12,a;	5 *
+tag	below:Group	(1,(a;))	8 *
+tag	all:Group	12,a;	5 *
+tag	all:Group	(1,(a;))	8 *
+tag	below:Root	12,a;	5 Root
+tag	below:Root	(1,(a;))	8 Root
+tag	below:Group show-below:Num	12,a;	5 *
+tag	below:Group show-below:Num	(1,(a;))	8 *
+tag	below:Group show:Num	12,a;	5 *
+tag	below:Group show:Num	(1,(a;))	8 *
+tag	below:Group show-below:Group	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+tag	below:Group show-below:Group	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')))
+tag	all:Group show:Group	12,a;	5 *
+tag	all:Group show:Group	(1,(a;))	8 *
+meta	Comma	12,a;	5 Root(Item(Num('1' '2')) Item(Text('a')) End(';'))
+meta	Comma	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	Num	12,a;	5 Root(Item Comma(',') Item(Text('a')) End(';'))
+meta	Num	(1,(a;))	8 Root(Item(Group('(' Root(Item Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	Item	12,a;	5 Root(Comma(',') End(';'))
+meta	Item	(1,(a;))	8 Root
+meta	Group	12,a;	5 Root(Item(Num('1' '2')) Comma(',') Item(Text('a')) End(';'))
+meta	Group	(1,(a;))	8 Root(Item)
+meta	Root	12,a;	5 *
+meta	Root	(1,(a;))	8 *
+meta	End Comma	12,a;	5 Root(Item(Num('1' '2')) Item(Text('a')))
+meta	End Comma	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Item(Group('(' Root(Item(Text('a'))) ')'))) ')')))
+meta	node:Num	12,a;	5 Root(Item(Num('1' '2')) Comma(',') Item(Text('a')) End(';'))
+meta	node:Num	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	node-in-not:Num	12,a;	5 Root(Item Comma(',') Item(Text('a')) End(';'))
+meta	node-in-not:Num	(1,(a;))	8 Root(Item(Group('(' Root(Item Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	Num node:Num	12,a;	5 Root(Item Comma(',') Item(Text('a')) End(';'))
+meta	Num node:Num	(1,(a;))	8 Root(Item(Group('(' Root(Item Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	Num show:Num	12,a;	5 Root(Item(Num('1' '2')) Comma(',') Item(Text('a')) End(';'))
+meta	Num show:Num	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	below:Group	12,a;	5 *
+meta	below:Group	(1,(a;))	8 *
+meta	all:Group	12,a;	5 *
+meta	all:Group	(1,(a;))	8 *
+meta	below:Root	12,a;	5 Root
+meta	below:Root	(1,(a;))	8 Root
+meta	below:Group show-below:Num	12,a;	5 *
+meta	below:Group show-below:Num	(1,(a;))	8 *
+meta	below:Group show:Num	12,a;	5 *
+meta	below:Group show:Num	(1,(a;))	8 *
+meta	below:Group show-below:Group	12,a;	5 Root(Item(Num('1' '2')) Comma(',') Item(Text('a')) End(';'))
+meta	below:Group show-below:Group	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+meta	all:Group show:Group	12,a;	5 *
+meta	all:Group show:Group	(1,(a;))	8 *
+original	Comma	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+meta-off	Comma	12,a;	5 Root(Item(Num('1' '2')) Comma(',') Item(Text('a')) End(';'))
+original	Comma	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+meta-off	Comma	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))
+original	Item	12,a;	5 Root(Item(Num(OneOrMore(Choice('1') Choice('2')))) ZeroOrMore(Chain(Comma(',') Item(Text(OneOrMore(Choice('a')))))) Optional(End(';')))
+meta-off	Item	12,a;	5 Root(Item(Num('1' '2')) Comma(',') Item(Text('a')) End(';'))
+original	Item	(1,(a;))	8 Root(Item(Group('(' Optional(Root(Item(Num(OneOrMore(Choice('1')))) ZeroOrMore(Chain(Comma(',') Item(Group('(' Optional(Root(Item(Text(OneOrMore(Choice('a')))) ZeroOrMore Optional(End(';')))) ')')))) Optional)) ')')) ZeroOrMore Optional)
+meta-off	Item	(1,(a;))	8 Root(Item(Group('(' Root(Item(Num('1')) Comma(',') Item(Group('(' Root(Item(Text('a')) End(';')) ')'))) ')')))

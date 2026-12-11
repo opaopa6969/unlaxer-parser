@@ -101,8 +101,8 @@ mobile表示を検証する。`target/language-profile-*.tsv` を成果物とし
 3言語の表に列挙した構文は部分対応であり、名前・型・scope・実行をこのgrammarから推測しない。
 CLIとPlaygroundの固定package/profile選択、Java/Rust生成LSPのprofile選択と実provider能力表示、
 明示登録したquery/diagnostic consumerは実装済み。実際に選択したprofileと登録operationの交差だけを利用する。
-共通LSP query transportはVALIDATE/COMPLETION/HOVER/DEFINITIONを扱い、
-RENAME/FORMAT/CODE_ACTIONはruntime/Playground側の対応であって共通LSP transportは未対応である。
+共通LSP query transportはVALIDATE/COMPLETION/HOVER/DEFINITIONと、登録済みproviderの
+RENAME/FORMAT/CODE_ACTIONを扱う（[編集要求の契約](classic-rust-lsp.md#増分同期と編集要求)）。
 
 TinyExpression本番FormulaInfo→Tiny→Java接続は [版別のproduction bridge対応表](tinyexpression-production-bridge.md) を参照する。
 固定f86版の両native hostと現在版の既存Java LSPへのopt-in導入は別の検証単位であり、

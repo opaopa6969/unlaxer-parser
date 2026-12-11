@@ -115,12 +115,39 @@ pub fn parse_with_source(source: impl Into<String>) -> Result<SourceSnapshot, Di
 /// On a non-scalar source, spans have CP coordinates and unavailable byte bounds
 /// (`usize::MAX`); use the snapshot's CP slice to retrieve original units.
 pub fn parse_source(source: source::SourceText) -> Result<LosslessSourceSnapshot, Diagnostic> {
-    let tokens = match &source {
+    parse_source_with_breaks(source, &[])
+}
+
+/// Like [`parse_source`], but an identifier also ends at each code point in `breaks`.
+/// The Java bootstrap keywords need no boundary (`tokenA` is `token A`); the editor
+/// passes the boundaries its recognizer established. Positions stay those of the input.
+pub fn parse_source_with_breaks(
+    source: source::SourceText,
+    breaks: &[usize],
+) -> Result<LosslessSourceSnapshot, Diagnostic> {
+    let mut tokens = match &source {
         source::SourceText::Scalar(text) => lexer::lex(text)?,
         source::SourceText::Units(units) => lexer::lex_units(units)?,
     };
+    if !breaks.is_empty() {
+        tokens = lexer::break_identifiers(tokens, breaks);
+    }
     let ast = parser::parse(source.as_ref(), tokens).map(auto_commit::apply_file)?;
     Ok(LosslessSourceSnapshot { source, ast })
+}
+
+/// The two ASTs of one editor buffer, with the breaks of [`parse_source_with_breaks`].
+/// Lint reads `written`, the source before the `@autoCommit` rewrite.
+pub struct AuthoringParse {
+    pub written: UbnfFile,
+    pub file: UbnfFile,
+}
+
+pub fn parse_authoring(source: &str, breaks: &[usize]) -> Result<AuthoringParse, Diagnostic> {
+    let tokens = lexer::break_identifiers(lexer::lex(source)?, breaks);
+    let written = parser::parse(source::SourceRef::Scalar(source), tokens)?;
+    let file = auto_commit::apply_file(written.clone());
+    Ok(AuthoringParse { written, file })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

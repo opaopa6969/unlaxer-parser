@@ -154,10 +154,15 @@ impl Server {
                     let uri = rpc::gson_string(&doc["uri"])
                         .ok_or_else(|| invalid("document URI required"))?;
                     match method {
+                        // Java's parse of an excessively nested text raises before the
+                        // document, its diagnostics or any importer changes (#1050).
                         "textDocument/didOpen" => {
                             let source = rpc::gson_string(&doc["text"])
                                 .ok_or_else(|| invalid("document text required"))?;
                             rpc::notified_version(doc, stream)?;
+                            if failure::exceeds_frames(&source) {
+                                return Ok(Value::Null);
+                            }
                             self.documents.insert(uri.clone(), Document { source });
                             self.publish(&uri, &mut out);
                         }
@@ -171,6 +176,9 @@ impl Server {
                             let source = rpc::gson_string(&change["text"])
                                 .ok_or_else(|| invalid("change text required"))?;
                             rpc::notified_version(doc, stream)?;
+                            if failure::exceeds_frames(&source) {
+                                return Ok(Value::Null);
+                            }
                             // Java Ext parseDocument also opens a URI that was never opened.
                             self.documents.insert(uri.clone(), Document { source });
                             self.publish(&uri, &mut out);

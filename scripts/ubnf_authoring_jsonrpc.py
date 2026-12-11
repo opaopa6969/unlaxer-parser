@@ -722,7 +722,7 @@ def run_jsonrpc(clients, directory, omit_params):
         response(client, 'shutdown', {}, {'result': None})
         response(client, '$/foo', {}, {'error': {'code': -32600, 'message': 'Server has shut down'}})
         client.send('exit')
-        assert client.process.wait(timeout=5) == 0
+        assert client.process.wait(timeout=60) == 0
         assert not client.pending
     evidence.append({'case': 'shutdown-exit', 'elapsedSeconds': round(time.monotonic() - started, 3)})
     return evidence

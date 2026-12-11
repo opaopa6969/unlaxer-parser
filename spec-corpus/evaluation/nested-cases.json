@@ -1,0 +1,501 @@
+[
+  {
+    "input": "s(raw)",
+    "value": "raw",
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "s(👨‍👩‍👧‍👦)",
+    "value": "👨‍👩‍👧‍👦",
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "s(fail)",
+    "value": [
+      "error",
+      "requested failure"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "i(42)",
+    "value": 42,
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "f(off)",
+    "value": [
+      "enum",
+      "Mode",
+      "off"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "t(n(😀))",
+    "value": [
+      "node",
+      "😀"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "o()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "o(😀)",
+    "value": [
+      "some",
+      "😀"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      4
+    ]
+  },
+  {
+    "input": "k()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "k(1,-2,30)",
+    "value": [
+      "some",
+      [
+        "list",
+        [
+          1,
+          -2,
+          30
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "g(x,x;x)",
+    "value": [
+      "list",
+      [
+        [
+          "list",
+          [
+            "x",
+            "x"
+          ]
+        ],
+        [
+          "list",
+          [
+            "x"
+          ]
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      8
+    ]
+  },
+  {
+    "input": "m()",
+    "value": [
+      "some",
+      [
+        "list",
+        []
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "m(onoffon)",
+    "value": [
+      "some",
+      [
+        "list",
+        [
+          [
+            "enum",
+            "Mode",
+            "on"
+          ],
+          [
+            "enum",
+            "Mode",
+            "off"
+          ],
+          [
+            "enum",
+            "Mode",
+            "on"
+          ]
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "r()",
+    "value": [
+      "list",
+      []
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "r(n(é)n())",
+    "value": [
+      "list",
+      [
+        [
+          "node",
+          "é"
+        ],
+        [
+          "node",
+          ""
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "p(n(a😀))",
+    "value": "evaluated:a😀",
+    "events": [
+      "node:a😀"
+    ],
+    "span": [
+      0,
+      8
+    ]
+  },
+  {
+    "input": "p(n(fail))",
+    "value": [
+      "error",
+      "requested failure"
+    ],
+    "events": [
+      "node:fail"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "q(raw)",
+    "value": "raw",
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      6
+    ]
+  },
+  {
+    "input": "q(fail)",
+    "value": [
+      "error",
+      "requested failure"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "u()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "u(n(a))",
+    "value": [
+      "some",
+      [
+        "node",
+        "a"
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      7
+    ]
+  },
+  {
+    "input": "v()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "v(n(a),n(b))",
+    "value": [
+      "some",
+      [
+        "list",
+        [
+          [
+            "node",
+            "a"
+          ],
+          [
+            "node",
+            "b"
+          ]
+        ]
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      12
+    ]
+  },
+  {
+    "input": "w()",
+    "value": [
+      "manual",
+      [
+        "none"
+      ]
+    ],
+    "events": [
+      "manual"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  },
+  {
+    "input": "w(n(a),n(😀))",
+    "value": [
+      "manual",
+      [
+        "some",
+        [
+          "list",
+          [
+            [
+              "node",
+              "a"
+            ],
+            [
+              "node",
+              "😀"
+            ]
+          ]
+        ]
+      ]
+    ],
+    "events": [
+      "manual"
+    ],
+    "span": [
+      0,
+      12
+    ]
+  },
+  {
+    "input": "x(:)",
+    "value": [
+      "unknown",
+      [
+        "list",
+        []
+      ],
+      [
+        "none"
+      ]
+    ],
+    "events": [
+      "unknown"
+    ],
+    "span": [
+      0,
+      4
+    ]
+  },
+  {
+    "input": "x(onoff:7)",
+    "value": [
+      "unknown",
+      [
+        "list",
+        [
+          [
+            "enum",
+            "Mode",
+            "on"
+          ],
+          [
+            "enum",
+            "Mode",
+            "off"
+          ]
+        ]
+      ],
+      [
+        "some",
+        7
+      ]
+    ],
+    "events": [
+      "unknown"
+    ],
+    "span": [
+      0,
+      10
+    ]
+  },
+  {
+    "input": "y(on)",
+    "value": [
+      "some",
+      [
+        "enum",
+        "Mode",
+        "on"
+      ]
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      5
+    ]
+  },
+  {
+    "input": "z()",
+    "value": [
+      "none"
+    ],
+    "events": [
+      "convert"
+    ],
+    "span": [
+      0,
+      3
+    ]
+  }
+]

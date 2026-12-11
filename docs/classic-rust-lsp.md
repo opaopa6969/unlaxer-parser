@@ -30,7 +30,7 @@ Content-Length は UTF-8 **bytes**。ASCII/CRLF headers を検証し、header 8 
 接続を終了する。長さが正しい壊れた JSON には ParseError (-32700) を返し、次の frame を処理する。
 request ID は整数または文字列。未知の request は MethodNotFound (-32601)、notification に response は返さない。
 
-initialize/initialized/shutdown/exit と full document didOpen/didChange/didClose を扱う。
+initialize/initialized/shutdown/exit と didOpen/didClose、全文または範囲つきの didChange を扱う。
 shutdown 後はすべての request を InvalidRequest (-32600) で拒否し、exit 以外の
 notification を無視する。Java の生成 launcher は subclass の独自 request もこの境界で保護する。
 exit は client が stdin を閉じる前に transport と所有 worker を終了する。
@@ -43,9 +43,8 @@ Java server の `exit()` / `exitStatus()` や `launch(InputStream, OutputStream)
 後者は完了 future を返し、exit 時に入力を閉じて worker を解放するが、出力の所有権は caller に残す。
 既存の `launch()` は非同期の入口を維持する。UBNF VSIX の main は `launchStdio()` の status を適用する。
 
-変更は開いている文書の増加 version と非空 contentChanges が必要で、全 entry が full replacement の場合に
-最後の text を適用する。ranged edit、空 changes、古い/負の version、未 open 文書を黙って全置換しない。
-Java 生成 LSP も同じ判定を行う。close は保持文書と version を捨て、空 diagnostics を publish する。
+変更は開いている文書の増加 version と非空 contentChanges が必要で、記述順に適用する（[増分同期](#増分同期と編集要求)）。
+空 changes、古い/負の version、未 open 文書の変更は無視する。Java 生成 LSP も同じ判定を行う。close は保持文書と version を捨て、空 diagnostics を publish する。
 Java の既存 ParseResult.errorOffset/consumedLength/totalLength は UTF-16 のまま維持する。
 Rust runtime の CP spans は transport の外で UTF-16/LSP Position に変換し、non-BMP と CR/LF/CRLF、
 EOF を保持する。サロゲート途中・line 外の completion position は空応答であり、キーワードに戻らない。
@@ -74,6 +73,40 @@ LanguageQueries::view が ownership、host/project/provider の source/version�
 completion は host UTF-16 TextEdit と additionalTextEdits、region/state/version を返す。
 hover と definition も実 provider を呼び、別文書の definition はその文書の Snapshot で range を変換する。
 未登録時は keyword/typed hook と grammar hover を使う。登録した binding が missing/stale/failed の場合は空応答。
+
+## 増分同期と編集要求
+
+生成 Classic LSP は Java/Rust とも `textDocumentSync=2`（Incremental）を広告し、登録済み provider の編集を
+rename / formatting / codeAction の標準応答へ接続する（#1061、3.3.0 公開後）。
+UBNF authoring server は別の文書 service であり、この契約の対象外（従来どおり Full sync）。
+
+**didChange** — 各 change の `range` は、その前までの change を適用した本文の UTF-16 位置を指す。`range` のない
+change は全文置換で、以後の change の基準になる。行末を越えた `character` は LSP 3.17 のとおり行末へ丸める
+（CRLF の中間には入らない）。存在しない行、開始が終了より後ろの範囲、サロゲート対の中間、負の値、`text` のない
+change が1つでもあれば通知全体を拒否し、本文・版・診断を変えない。このとき client の本文は先へ進んでいるため、
+全文置換か再 open までは後続の範囲つき change も拒否する（古い本文へ誤って適用しない）。古い版の通知は無視するだけで
+この状態にはならない。受理後は全文を再解析する。部分 CST の再利用は行わない。`rangeLength` は使わない。
+
+**編集要求** — `languageQueryCapabilities` / `query_capabilities` に登録し、profile が許可した操作だけを広告する。
+application の `languageQueries` / `language_queries` が返す provider を呼び、結果は既存の source map と host 本文の
+検査を通す。付加する operation parameter は次のとおり。
+
+| 要求 | capability | 追加 parameter | 応答 |
+|---|---|---|---|
+| `textDocument/rename` | `renameProvider` | `newName` | 唯一の候補の編集を `WorkspaceEdit` で返す。それ以外は `null` |
+| `textDocument/formatting` | `documentFormattingProvider` | `tabSize`、`insertSpaces`（指定時） | FORMAT provider を持つ全 region の編集を `TextEdit[]` で返す。cursor は 0 |
+| `textDocument/codeAction` | `codeActionProvider` | `rangeStart`、`rangeEnd`（host の CP） | 編集を持つ候補を `quickfix` の `CodeAction` で返す。region は範囲の先頭で選ぶ |
+
+client が `workspace.workspaceEdit.documentChanges` を宣言すれば版付き `documentChanges`、なければ `changes` を返す。
+未登録・許可外・未 open・不正な位置や範囲、region なし、FAILED / TIMEOUT / UNAVAILABLE / UNSUPPORTED、古い応答、
+衝突や body 外の編集は、部分的に適用せず空応答（rename は `null`、他は `[]`）にする。formatting は FAILED の region だけを
+除き、provider の失敗・複数候補・衝突では全体を空にする。PARTIAL の編集は返す。`newName` の欠落は InvalidParams（-32602）。
+codeAction の `context.only` は `quickfix` か空文字を含むときだけ応答する。rename の候補検証、複数文書の編集、
+prepareRename、range/on-type formatting、codeAction/resolve は提供しない。
+
+Java の独自 document service が生成側の handler を置き換える場合は `languageQueryTransports()` で接続済み操作を狭める。
+[edits.json](fixtures/classic-lsp/edits.json) の同期25件・編集要求40件と乱択120件を `ClassicLspEditConformanceTest` が
+生成 Java/Rust の実 stdio に流し、各版の診断を同じ本文の新規 open（全文再解析）と照合する。
 
 ## Semantic tokens full
 
@@ -164,7 +197,7 @@ Rust はさらに typed partial/source/version/range 不一致を検証する。
 ```sh
 CARGO_INCREMENTAL=0 cargo test --locked --manifest-path rust/Cargo.toml -p unlaxer-lsp
 mvn -pl unlaxer-common,unlaxer-dsl -am test \
-  -Dtest=ClassicLspProtocolConformanceTest,ClassicSemanticTokensConformanceTest,LSPQueryConsumerTest,LSPNonBmpOffsetTest,LSPProfileInitializationTest,RustUbnfFrontendConformanceTest \
+  -Dtest=ClassicLspProtocolConformanceTest,ClassicLspEditConformanceTest,ClassicSemanticTokensConformanceTest,LSPQueryConsumerTest,LSPNonBmpOffsetTest,LSPProfileInitializationTest,RustUbnfFrontendConformanceTest \
   -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
@@ -183,7 +216,7 @@ Java の拡張 API が返す非同期 provider future は、次の要求の disp
 [共通キャンセル fixture](fixtures/classic-lsp/cancellation.json) と `ClassicLspCancellationConformanceTest` が、
 両生成ホストの生成物一致、実 Java/Rust stdio、実行中・開始前・完了競合・未知 ID・EOF/exit、
 後続要求・文書版・絵文字を含む UTF-16 診断位置を有限期限で検証する。
-開発版では[同一snapshotの構文cache](incremental-cache.md)をJava/Rustで提供し、編集後は全文解析する。[部分CSTの編集再接合](incremental-cache.md#編集後の増分解析)のLSPへの接続、incremental sync、rename/format/code-action の transport は未対応で、能力を広告しない。DAP は [AST / token inspection](classic-rust-dap.md) に対応する。
+開発版では[同一snapshotの構文cache](incremental-cache.md)をJava/Rustで提供し、編集後は全文解析する。[部分CSTの編集再接合](incremental-cache.md#編集後の増分解析)のLSPへの接続は未対応である。DAP は [AST / token inspection](classic-rust-dap.md) に対応する。
 provider runtime の対応と protocol method の実装は別であり、親 issue は残す。
 TinyExpression/ubnfc の LSP や Java サーバー起動で Classic Rust LSP の完了を代用しない。
 root retry と性能 freeze の方針は変更しない。

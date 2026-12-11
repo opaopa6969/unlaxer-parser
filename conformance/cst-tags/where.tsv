@@ -1,0 +1,121 @@
+# shape	input	consumed	matchOnly
+plain	ab	ok 2/2 1	fail 0/0 0 @1
+plain	aa	fail 0/0 0 @2	fail 0/0 0 @1
+plain		fail 0/0 0 @0	fail 0/0 0 @0
+plain	b	ok 1/1 1	ok 0/1 1
+plain	😀\r\nb	ok 4/4 1	fail 0/0 0 @1
+plain	aab,ab	ok 3/3 1	fail 0/0 0 @1
+plain	aa,	fail 0/0 0 @2	fail 0/0 0 @1
+plain	ab,aa	ok 2/2 1	fail 0/0 0 @1
+plain	ab,ab	ok 2/2 1	fail 0/0 0 @1
+plain	bba	ok 3/3 1	ok 0/1 1
+chain	ab	fail 0/0 0 @2	fail 0/0 0 @2
+chain	aa	fail 0/0 0 @2	fail 0/0 0 @2
+chain		fail 0/0 0 @0	fail 0/0 0 @0
+chain	b	fail 0/0 0 @1	fail 0/0 0 @1
+chain	😀\r\nb	fail 0/0 0 @4	fail 0/0 0 @4
+chain	aab,ab	ok 4/4 1	ok 0/4 1
+chain	aa,	fail 0/0 0 @2	fail 0/0 0 @2
+chain	ab,aa	ok 3/3 1	ok 0/3 1
+chain	ab,ab	ok 3/3 1	ok 0/3 1
+chain	bba	fail 0/0 0 @3	fail 0/0 0 @3
+choice	ab	ok 2/2 1	ok 0/1 1
+choice	aa	ok 2/2 1	ok 0/1 1
+choice		fail 0/0 0 @0	fail 0/0 0 @0
+choice	b	ok 1/1 1	ok 0/1 1
+choice	😀\r\nb	ok 4/4 1	ok 0/1 1
+choice	aab,ab	ok 3/3 1	ok 0/1 1
+choice	aa,	ok 2/2 1	ok 0/1 1
+choice	ab,aa	ok 2/2 1	ok 0/1 1
+choice	ab,ab	ok 2/2 1	ok 0/1 1
+choice	bba	ok 3/3 1	ok 0/1 1
+optional	ab	fail 0/0 0 @2	fail 0/0 0 @2
+optional	aa	ok 2/2 1	ok 0/2 1
+optional		fail 0/0 0 @0	fail 0/0 0 @0
+optional	b	fail 0/0 0 @1	fail 0/0 0 @1
+optional	😀\r\nb	fail 0/0 0 @4	fail 0/0 0 @4
+optional	aab,ab	fail 0/0 0 @3	fail 0/0 0 @3
+optional	aa,	ok 2/2 1	ok 0/2 1
+optional	ab,aa	fail 0/0 0 @2	fail 0/0 0 @2
+optional	ab,ab	fail 0/0 0 @2	fail 0/0 0 @2
+optional	bba	fail 0/0 0 @3	fail 0/0 0 @3
+many	ab	ok 2/2 1	ok 0/2 1
+many	aa	ok 2/2 1	ok 0/2 1
+many		fail 0/0 0 @0	fail 0/0 0 @0
+many	b	fail 0/0 0 @1	fail 0/0 0 @1
+many	😀\r\nb	ok 4/4 1	ok 0/4 1
+many	aab,ab	ok 3/3 1	ok 0/3 1
+many	aa,	ok 2/2 1	ok 0/2 1
+many	ab,aa	ok 2/2 1	ok 0/2 1
+many	ab,ab	ok 2/2 1	ok 0/2 1
+many	bba	ok 3/3 1	ok 0/3 1
+not	ab	fail 0/0 0 @2	fail 0/0 0 @2
+not	aa	ok 2/2 1	ok 0/2 1
+not		fail 0/0 0 @0	fail 0/0 0 @0
+not	b	fail 0/0 0 @1	fail 0/0 0 @1
+not	😀\r\nb	fail 0/0 0 @4	fail 0/0 0 @4
+not	aab,ab	fail 0/0 0 @3	fail 0/0 0 @3
+not	aa,	ok 2/2 1	ok 0/2 1
+not	ab,aa	fail 0/0 0 @2	fail 0/0 0 @2
+not	ab,ab	fail 0/0 0 @2	fail 0/0 0 @2
+not	bba	fail 0/0 0 @3	fail 0/0 0 @3
+ahead	ab	ok 2/2 1	ok 0/2 1
+ahead	aa	fail 0/0 0 @2	fail 0/0 0 @2
+ahead		fail 0/0 0 @0	fail 0/0 0 @0
+ahead	b	ok 1/1 1	ok 0/1 1
+ahead	😀\r\nb	ok 4/4 1	ok 0/4 1
+ahead	aab,ab	ok 3/3 1	ok 0/3 1
+ahead	aa,	fail 0/0 0 @2	fail 0/0 0 @2
+ahead	ab,aa	ok 2/2 1	ok 0/2 1
+ahead	ab,ab	ok 2/2 1	ok 0/2 1
+ahead	bba	ok 3/3 1	ok 0/3 1
+inverted	ab	ok 1/1 1	ok 0/1 1
+inverted	aa	ok 1/1 1	ok 0/1 1
+inverted		fail 0/0 0 @0	fail 0/0 0 @0
+inverted	b	fail 0/0 0 @1	fail 0/0 0 @1
+inverted	😀\r\nb	fail 0/0 0 @1	fail 0/0 0 @1
+inverted	aab,ab	ok 1/1 1	ok 0/1 1
+inverted	aa,	ok 1/1 1	ok 0/1 1
+inverted	ab,aa	ok 1/1 1	ok 0/1 1
+inverted	ab,ab	ok 1/1 1	ok 0/1 1
+inverted	bba	fail 0/0 0 @1	fail 0/0 0 @1
+retry	ab	fail 2/2 1 @2	ok 0/1 1
+retry	aa	ok 2/2 1	ok 0/1 1
+retry		fail 0/0 0 @0	fail 0/0 0 @0
+retry	b	fail 1/1 1 @1	ok 0/1 2
+retry	😀\r\nb	fail 4/4 1 @4	ok 0/1 1
+retry	aab,ab	fail 3/3 1 @3	ok 0/1 1
+retry	aa,	ok 2/2 1	ok 0/1 1
+retry	ab,aa	fail 2/2 1 @2	ok 0/1 1
+retry	ab,ab	fail 2/2 1 @2	ok 0/1 1
+retry	bba	fail 3/3 1 @3	ok 0/1 2
+capture	ab	ok 2/2 1	fail 0/0 0 @2
+capture	aa	fail 0/0 0 @2	fail 0/0 0 @2
+capture		fail 0/0 0 @0	fail 0/0 0 @0
+capture	b	ok 1/1 1	ok 0/1 1
+capture	😀\r\nb	ok 4/4 1	fail 0/0 0 @4
+capture	aab,ab	ok 3/3 1	fail 0/0 0 @3
+capture	aa,	fail 0/0 0 @2	fail 0/0 0 @2
+capture	ab,aa	ok 2/2 1	fail 0/0 0 @2
+capture	ab,ab	ok 2/2 1	fail 0/0 0 @2
+capture	bba	ok 3/3 1	ok 0/1 1
+nested	ab	fail 0/0 0 @2	fail 0/0 0 @2
+nested	aa	fail 0/0 0 @2	fail 0/0 0 @2
+nested		fail 0/0 0 @0	fail 0/0 0 @0
+nested	b	fail 0/0 0 @1	fail 0/0 0 @1
+nested	😀\r\nb	fail 0/0 0 @4	fail 0/0 0 @4
+nested	aab,ab	ok 6/6 1	ok 0/6 1
+nested	aa,	fail 0/0 0 @2	fail 0/0 0 @2
+nested	ab,aa	fail 0/0 0 @5	fail 0/0 0 @5
+nested	ab,ab	ok 5/5 1	ok 0/5 1
+nested	bba	fail 0/0 0 @3	fail 0/0 0 @3
+kept	ab	fail 0/0 0 @2	fail 0/0 0 @2
+kept	aa	fail 0/0 0 @2	fail 0/0 0 @2
+kept		fail 0/0 0 @0	fail 0/0 0 @0
+kept	b	fail 0/0 0 @1	fail 0/0 0 @1
+kept	😀\r\nb	fail 0/0 0 @4	fail 0/0 0 @4
+kept	aab,ab	fail 0/0 0 @4	fail 0/0 0 @4
+kept	aa,	fail 0/0 0 @2	fail 0/0 0 @2
+kept	ab,aa	fail 0/0 0 @3	fail 0/0 0 @3
+kept	ab,ab	ok 5/5 1	ok 0/5 1
+kept	bba	fail 0/0 0 @3	fail 0/0 0 @3

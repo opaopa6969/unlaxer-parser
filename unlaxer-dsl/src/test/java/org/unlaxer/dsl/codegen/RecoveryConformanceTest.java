@@ -35,6 +35,7 @@ import org.unlaxer.dsl.bootstrap.UBNFMapper;
 import org.unlaxer.dsl.codegen.CodeGenerator.GeneratedSource;
 import org.unlaxer.dsl.codegen.rust.RustBackend;
 import org.unlaxer.dsl.runtime.ScopeStore;
+import org.unlaxer.mapper.RecoveredAst;
 import org.unlaxer.parser.Parser;
 import org.unlaxer.parser.combinator.RecoveryDiagnostic;
 
@@ -60,7 +61,9 @@ public class RecoveryConformanceTest {
         Path nativeGenerator = nativeTarget.resolve("debug/unlaxer").toAbsolutePath();
         JsonArray corpus = JsonParser.parseString(Files.readString(
             repo.resolve("spec-corpus/recovery/corpus.json"))).getAsJsonArray();
-        List<String> report = new ArrayList<>(List.of("fixture\tcase\tmemo\tdiagnostics\tinput_json\texpected\tjava_actual\trust_actual\tfailure_expected\tjava_failure\trust_failure"));
+        corpus.addAll(JsonParser.parseString(Files.readString(
+            repo.resolve("spec-corpus/recovery/partial.json"))).getAsJsonArray());
+        List<String> report = new ArrayList<>(List.of("fixture\tcase\tmemo\tdiagnostics\tinput_json\texpected\tjava_actual\trust_actual\tfailure_expected\tjava_failure\trust_failure\tpartial"));
         int index = 0;
         for (JsonElement fixtureElement : corpus) {
             JsonObject fixture = fixtureElement.getAsJsonObject();
@@ -120,11 +123,16 @@ public class RecoveryConformanceTest {
                                 assertEquals(policy + " Java original failure", row.get("failureDetail"), javaFailure);
                                 assertEquals(policy + " Rust original failure", row.get("failureDetail"), rustFailure);
                             }
+                            JsonElement javaPartial = java.remove("partial");
+                            JsonElement rustPartial = rust.remove("partial");
+                            JsonElement partial = row.has("partialError") ? new JsonPrimitive("error") : row.get("partial");
+                            if (partial != null) assertEquals(policy + " Java partial", partial, javaPartial);
+                            assertEquals(policy + " Rust partial", partial != null ? partial : javaPartial, rustPartial);
                             assertEquals(policy + " Java", oracle, java);
                             assertEquals(policy + " Rust", oracle, rust);
                             report.add(name + "\t" + row.get("id").getAsString() + "\t" + memo + "\t"
                                 + diagnostics + "\t" + row.get("input") + "\t" + oracle + "\t" + java + "\t" + rust
-                                + "\t" + row.get("failureDetail") + "\t" + javaFailure + "\t" + rustFailure);
+                                + "\t" + row.get("failureDetail") + "\t" + javaFailure + "\t" + rustFailure + "\t" + javaPartial);
                         }
                     }
                 }
@@ -197,11 +205,13 @@ public class RecoveryConformanceTest {
             boolean complete = parsed.isSucceeded() && context.getConsumedPosition().value()
                 == input.codePointCount(0, input.length());
             result.add("ownedRecoveries", JsonNull.INSTANCE);
+            result.add("partial", JsonNull.INSTANCE);
             if (parsed.isSucceeded()) {
                 // Keep the committed root, including a generated recovery wrapper.
                 // Parsed.getRootToken may strip a rule needed by typed mapping.
                 assertEquals("one committed root", 1, context.getCurrent().getTokens().size());
                 Token token = context.getCurrent().getTokens().get(0);
+                result.add("partial", partialJson(mapper, token));
                 if (!recoveries.isEmpty()) {
                     expectRecoveryRejection(mapper, "mapParsedToken", new Class<?>[]{Token.class}, token);
                     expectRecoveryRejection(mapper, "mapParsedTree", new Class<?>[]{Token.class}, token);
@@ -232,6 +242,58 @@ public class RecoveryConformanceTest {
             result.add("failureDetail", failure);
         }
         return result;
+    }
+
+    private JsonElement partialJson(Class<?> mapper, Token token) throws Exception {
+        RecoveredAst<?> view;
+        try { view = (RecoveredAst<?>) mapper.getMethod("mapRecoveredToken", Token.class).invoke(null, token); }
+        catch (InvocationTargetException exception) {
+            assertTrue(String.valueOf(exception.getCause()), exception.getCause() instanceof IllegalArgumentException);
+            return new JsonPrimitive("error");
+        }
+        assertEquals(view.diagnostics().isEmpty() && view.roots().size() == 1, view.complete().isPresent());
+        JsonObject json = new JsonObject();
+        JsonArray roots = new JsonArray();
+        for (var value : view.roots()) roots.add(partialValue(value, view));
+        json.add("roots", roots);
+        json.add("diagnostics", recoveryJson(view.diagnostics()));
+        return json;
+    }
+
+    private JsonObject partialValue(RecoveredAst.Value<?> value, RecoveredAst<?> view) throws Exception {
+        JsonObject json = new JsonObject();
+        JsonArray span = new JsonArray();
+        span.add(value.span().start()); span.add(value.span().end());
+        json.add("span", span);
+        if (value instanceof RecoveredAst.Text<?> text) {
+            json.addProperty("kind", "text");
+            json.addProperty("text", text.text());
+        } else if (value instanceof RecoveredAst.ErrorNode<?> error) {
+            json.addProperty("kind", "error");
+            json.addProperty("rule", error.rule());
+            json.addProperty("type", error.typeName().orElse(null));
+            json.addProperty("diagnostic", error.diagnostic());
+        } else if (value instanceof RecoveredAst.Complete<?> complete) {
+            json.addProperty("kind", "complete");
+            json.addProperty("rule", complete.rule());
+            json.addProperty("type", complete.typeName());
+            json.add("ast", canonical(complete.ast(), view));
+        } else if (value instanceof RecoveredAst.Partial<?> partial) {
+            json.addProperty("kind", "partial");
+            json.addProperty("rule", partial.rule());
+            json.addProperty("type", partial.typeName());
+            JsonObject fields = new JsonObject();
+            for (var field : partial.fields()) {
+                JsonArray values = new JsonArray();
+                for (var item : field.values()) values.add(partialValue(item, view));
+                fields.add(field.name(), values);
+            }
+            json.add("fields", fields);
+            JsonArray errors = new JsonArray();
+            for (var error : partial.errors()) errors.add(partialValue(error, view));
+            json.add("errors", errors);
+        }
+        return json;
     }
 
     private void expectRecoveryRejection(Class<?> mapper, String method, Class<?>[] types, Object... args) throws Exception {
@@ -281,6 +343,7 @@ public class RecoveryConformanceTest {
     private JsonElement canonical(Object value, Object mapped) throws Exception {
         if (value == null) return JsonNull.INSTANCE;
         if (value instanceof String text) return new JsonPrimitive(text);
+        if (value instanceof Number number) return new JsonPrimitive(number);
         if (value instanceof Optional<?> optional) return canonical(optional.orElse(null), mapped);
         if (value instanceof List<?> values) {
             JsonArray array = new JsonArray();
@@ -303,11 +366,36 @@ public class RecoveryConformanceTest {
         return """
             mod generated;
             use std::io::{self, BufRead};
+            use unlaxer_runtime::mapping::recovered::{ErrorNode, Value};
             use unlaxer_runtime::{json_string, Diagnostics, Memoization, ParseOptions, RecoveryDiagnostic};
             fn recoveries(values: &[RecoveryDiagnostic]) -> String {
                 let items = values.iter().map(|v| format!(r#"{{"span":[{},{}],"message":{}}}"#,
                     v.span.start, v.span.end, json_string(&v.message))).collect::<Vec<_>>().join(",");
                 format!("[{}]", items)
+            }
+            fn error(value: &ErrorNode) -> String {
+                format!(r#"{{"kind":"error","diagnostic":{},"rule":{},"type":{},"span":[{},{}]}}"#, value.diagnostic,
+                    json_string(value.rule), value.type_name.map_or("null".to_owned(), json_string), value.span.start, value.span.end)
+            }
+            fn partial(value: &Value<generated::ast::Ast>) -> String {
+                match value {
+                    Value::Text { text, span } => format!(r#"{{"kind":"text","text":{},"span":[{},{}]}}"#, json_string(text), span.start, span.end),
+                    Value::Error(value) => error(value),
+                    Value::Complete { rule, type_name, span, ast } => format!(r#"{{"kind":"complete","rule":{},"type":{},"span":[{},{}],"ast":{}}}"#,
+                        json_string(rule), json_string(type_name), span.start, span.end, ast.canonical_json()),
+                    Value::Partial(node) => format!(r#"{{"kind":"partial","rule":{},"type":{},"span":[{},{}],"fields":{{{}}},"errors":[{}]}}"#,
+                        json_string(node.rule), json_string(node.type_name), node.span.start, node.span.end,
+                        node.fields.iter().map(|field| format!("{}:[{}]", json_string(field.name),
+                            field.values.iter().map(partial).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(","),
+                        node.errors.iter().map(error).collect::<Vec<_>>().join(",")),
+                }
+            }
+            fn view(tree: &unlaxer_runtime::Tree) -> String {
+                let Ok(value) = generated::mapper::map_recovered(tree) else { return json_string("error"); };
+                assert_eq!(value.diagnostics.is_empty() && value.roots.len() == 1, value.complete().is_some());
+                format!(r#"{{"roots":[{}],"diagnostics":[{}]}}"#, value.roots.iter().map(partial).collect::<Vec<_>>().join(","),
+                    value.diagnostics.iter().map(|v| format!(r#"{{"span":[{},{}],"message":{}}}"#, v.span.start, v.span.end,
+                        json_string(v.message))).collect::<Vec<_>>().join(","))
             }
             fn main() {
                 for line in io::stdin().lock().lines() {
@@ -323,9 +411,11 @@ public class RecoveryConformanceTest {
                             let parsed = generated::parser::parse_context(&mut context);
                             let recovered = recoveries(context.recoveries());
                             let mut ast = "null".to_owned();
+                            let mut typed = "null".to_owned();
                             let mapping = match &parsed {
                                 Ok(value) => {
                                     let tree = context.tree(value.root_node().unwrap()).unwrap();
+                                    typed = view(&tree);
                                     match generated::mapper::map(&tree) {
                                         Ok(value) => { assert!(tree.recoveries().is_empty());
                                             ast = value.canonical_json(); "mapped" },
@@ -349,9 +439,9 @@ public class RecoveryConformanceTest {
                                 Err(error) => (json_string(error.kind), "null".to_owned(), format!(r#"{{"offset":{},"expected":[{}]}}"#,
                                     error.offset, error.expected.iter().map(|v| json_string(v)).collect::<Vec<_>>().join(",")))
                             };
-                            policies.push(format!(concat!(r#"{{"prefix":[{},{},{}],"recoveries":{},"declarations":[{}],"references":[{}],"semanticDiagnostics":[{}],"mapping":{},"ast":{},"fullKind":{},"ownedRecoveries":{},"failureDetail":{}}}"#),
+                            policies.push(format!(concat!(r#"{{"prefix":[{},{},{}],"recoveries":{},"declarations":[{}],"references":[{}],"semanticDiagnostics":[{}],"mapping":{},"ast":{},"fullKind":{},"ownedRecoveries":{},"failureDetail":{},"partial":{}}}"#),
                                 parsed.is_ok(), context.position(), context.matched_position(), recovered,
-                                declarations, references, semantic, json_string(mapping), ast, full_kind, owned, failure));
+                                declarations, references, semantic, json_string(mapping), ast, full_kind, owned, failure, typed));
                         }
                     }
                     println!("[{}]", policies.join(","));

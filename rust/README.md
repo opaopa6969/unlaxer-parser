@@ -107,7 +107,7 @@ rust/target/release/unlaxer check --target rust \
 Java側も`CodegenMain check`で同じJSON・終了コード契約を提供する。未対応機能を
 ソース位置付きで全出現収集し、対応範囲内なら構造検証も行う。これは生成物のdriftを調べる
 `generate --check`とは別で、外部parser classの探索やコード実行・生成ファイルへの書込みはしない。
-targetは現在`rust`のみ。fail-firstの構造検証との区別、位置・安全性・CIの範囲は
+Java向け生成の可否は`check --target java`で調べる。fail-firstの構造検証との区別、位置・安全性・CIの範囲は
 [移植可能性チェックの契約](../docs/portability-check.md)を参照。
 
 ## 構成と保証範囲
