@@ -186,6 +186,29 @@ public class CollectorSourceTest {
         };
     }
 
+    /**
+     * hvx / hmx / hvc: a host that consumes nothing and returns a token of a fixed kind over the empty input at 0
+     * (length 0), or over the 'c' at the consumed cursor (length 1).
+     */
+    private static Parser hostOfAnotherKind(TokenKind fixed, int length) {
+        return new EmptyParser() {
+            private static final long serialVersionUID = 1L;
+            @Override public Parsed parse(ParseContext context, TokenKind kind, boolean invert) {
+                CodePointIndex at = length == 0 ? new CodePointIndex(0) : context.getConsumedPosition();
+                if (at.value() + length > context.source.codePointLength().value()) {
+                    return Parsed.FAILED;
+                }
+                Source peeked = context.peek(at, new CodePointLength(length));
+                if (length > 0 && false == peeked.sourceAsString().equals("c")) {
+                    return Parsed.FAILED;
+                }
+                Token token = new Token(fixed, peeked, this);
+                context.getCurrent().addToken(token, fixed);
+                return new Parsed(token);
+            }
+        };
+    }
+
     private Parser observe() {
         return new EmptyParser() {
             private static final long serialVersionUID = 1L;
@@ -220,6 +243,12 @@ public class CollectorSourceTest {
                     return projected(null, 1);
                 case "projm":
                     return projected(TokenKind.matchOnly, 0);
+                case "hvx":
+                    return hostOfAnotherKind(TokenKind.virtualTokenConsumed, 0);
+                case "hmx":
+                    return hostOfAnotherKind(TokenKind.matchOnly, 0);
+                case "hvc":
+                    return hostOfAnotherKind(TokenKind.virtualTokenConsumed, 1);
                 case "vc":
                     return virtualC();
                 case "vci":
@@ -274,6 +303,8 @@ public class CollectorSourceTest {
                 return CaptureBoundaryParser.value(children.get(0));
             case "IB":
                 return CaptureBoundaryParser.input(CaptureBoundaryParser.Kind.VALUE, children.get(0));
+            case "MOW":
+                return new MatchOnly(children.get(0));
             case "Cmt":
                 return new Commit(children.get(0));
             case "Lbl":
@@ -421,6 +452,19 @@ public class CollectorSourceTest {
     /** The capture-less origins of the shapes of host-token.tsv (#1023). */
     @Test public void hostsReturnTheCaptureLessOriginsOfTheirToken() throws java.io.IOException {
         checkBoundaryTable("host-token-boundary.tsv", 1062, true);
+    }
+
+    /**
+     * A value boundary collects in its caller's kind whatever its child's kind, and collects a host projection; a host
+     * of another kind returns its token wherever its input is (#1023).
+     */
+    @Test public void boundariesAndHostsOfAnotherKindReturnTheirSource() throws java.io.IOException {
+        checkTable("boundary-token.tsv", 615, true);
+    }
+
+    /** The capture-less origins of the shapes of boundary-token.tsv; a sixth column is Rust's only (#1023). */
+    @Test public void boundariesAndHostsOfAnotherKindReturnTheCaptureLessOrigins() throws java.io.IOException {
+        checkBoundaryTable("boundary-token-boundary.tsv", 615, true);
     }
 
     /** Under a root SemanticPredicateScope(["t"]) when {@code scoped}, whose predicate t always holds. */

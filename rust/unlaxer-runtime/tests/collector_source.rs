@@ -50,7 +50,8 @@ fn observe_field(context: &mut ParseContext<'_>) -> ParseResult {
     here(context)
 }
 
-/// A host projection "Z" / "" whose logical start is 0, away from the cursor; it consumes nothing.
+/// A host projection "Z" / "" of the caller's kind whose logical start is 0, away from the cursor; it
+/// consumes nothing.
 fn projected<const EMPTY: bool>(context: &mut ParseContext<'_>) -> ParseResult {
     let span = Span {
         start: 0,
@@ -230,6 +231,46 @@ fn host_at_zero_consuming(context: &mut ParseContext<'_>) -> ParseResult {
     })
 }
 
+/// hvx / hmx: a host that returns an empty token of the virtual consumed / match-only kind over the
+/// input at 0, away from the cursor, and consumes nothing.
+fn host_empty_at_zero<const MATCH_ONLY: bool>(context: &mut ParseContext<'_>) -> ParseResult {
+    let at = context.position();
+    let kind = if MATCH_ONLY {
+        TokenKind::MatchOnly
+    } else {
+        TokenKind::VirtualConsumed
+    };
+    let id = context
+        .add_token_node(0, kind, TokenSource::Input(Span { start: 0, end: 0 }))
+        .ok_or_else(|| context.error("token"))?;
+    Ok(ParseMatch {
+        span: Span { start: at, end: at },
+        nodes: vec![id.index()],
+        captures: vec![],
+    })
+}
+
+/// hvc: a host that returns a token of the virtual consumed kind over 'c' at the cursor without
+/// consuming it.
+fn host_c_virtual(context: &mut ParseContext<'_>) -> ParseResult {
+    let start = context.position();
+    let span = Span {
+        start,
+        end: start + 1,
+    };
+    if context.text(span) != Some("c") {
+        return Err(context.error("c"));
+    }
+    let id = context
+        .add_token_node(0, TokenKind::VirtualConsumed, TokenSource::Input(span))
+        .ok_or_else(|| context.error("token"))?;
+    Ok(ParseMatch {
+        span: Span { start, end: start },
+        nodes: vec![id.index()],
+        captures: vec![],
+    })
+}
+
 /// LX: Java LexicalTokenParser("LX", z?), which matches nothing here.
 fn lexical_optional_z() -> Expr {
     use unlaxer_runtime::lexical::{LexicalExpression, Op};
@@ -286,6 +327,9 @@ fn shape_into(name: &str, rules: &mut Vec<Expr>) -> Expr {
             "h1" => Expr::Custom(host_c::<true>),
             "hc" => Expr::Custom(host_c::<false>),
             "hxc" => Expr::Custom(host_at_zero_consuming),
+            "hvx" => Expr::Custom(host_empty_at_zero::<false>),
+            "hmx" => Expr::Custom(host_empty_at_zero::<true>),
+            "hvc" => Expr::Custom(host_c_virtual),
             "EL" => Expr::JavaEmptyLiteral,
             "LX" => lexical_optional_z(),
             _ => Expr::literal(Box::leak(name.to_owned().into_boxed_str())),
@@ -327,6 +371,7 @@ fn shape_into(name: &str, rules: &mut Vec<Expr>) -> Expr {
             unlaxer_runtime::capture_tree::Kind::Value,
             Box::new(children.remove(0)),
         ),
+        "MOW" => children.remove(0).match_only(),
         "Cmt" => children.remove(0).commit(),
         "Lbl" => children.remove(0).label("l"),
         "SI" => children.remove(0).stop_invert(),
@@ -663,6 +708,27 @@ fn empty_tokens_start_the_capture_less_spans() {
     );
 }
 
+/// A value boundary collects in its caller's kind whatever its child's kind, and collects a host
+/// projection; a host of another kind returns its token wherever its input is (#1023).
+#[test]
+fn boundaries_and_hosts_of_another_kind_return_their_source_on_every_entry() {
+    check_table(
+        include_str!("../../../conformance/collector-source/boundary-token.tsv"),
+        615,
+        true,
+    );
+}
+
+/// The capture-less spans of the shapes of boundary-token.tsv (#1023).
+#[test]
+fn boundaries_and_hosts_of_another_kind_return_the_capture_less_spans() {
+    check_boundary_table(
+        include_str!("../../../conformance/collector-source/boundary-token-boundary.tsv"),
+        615,
+        true,
+    );
+}
+
 /// Checks every row of a capture-less span table with memo 2 x diagnostics 3, under a root scope
 /// of t when `scope` (see [`run`]).
 fn check_boundary_table(table: &str, expected_rows: usize, scope: bool) {
@@ -782,7 +848,9 @@ fn check_boundary_table(table: &str, expected_rows: usize, scope: bool) {
             let parsed = context
                 .parse(&Expr::Custom(enter_rules))
                 .map_or("fail".into(), |matched| span(matched.span));
-            assert_eq!(parsed, row[4], "{label} whole context");
+            // A sixth column is Rust's consumed range where Java's origin is a projection's.
+            let expected = row.get(5).unwrap_or(&row[4]);
+            assert_eq!(parsed, *expected, "{label} whole context");
         }
     }
 }
