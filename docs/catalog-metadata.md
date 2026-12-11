@@ -40,10 +40,28 @@ pub const CATALOGS: &[CatalogSpec] = &[
 
 ## Java と Rust の現在の境界
 
-Java の既存 LSP generator は、文法内に `@catalog` が一つでもあるかを boolean として使い、resolver、completion、hover の拡張用 API を条件生成する。現時点では annotation の `context`、rule、capture 対応を生成物へ渡さず、生成した基底 completion/hover から自動的に catalog を呼び出しもしない。tinyexpression は拡張 LSP からこの API を独自に呼ぶが、entry の context は表示に使うだけで絞り込みには使っていない。
+開発版（3.3.0 公開後）の生成 Classic LSP は、Java と両生成ホストの Rust で
+`@catalog` の rule/context/capture を completion・hover に接続する（#1058）。
+元文書を EditorCst として解析し、カーソルを含む非 synthetic capture のうち最短、
+同じ長さなら開始位置、最後に文法宣言順で対象を決める。completion は capture の末尾も含み、
+hover は末尾を含まない。位置は元文書の UTF-16 range に変換する。
 
-この annotation が保証するのは Rust parser module に tooling metadata を保持するところまでである。`CATALOGS` の `(context, name)` を使って resolver を自動選択し、外部ファイルを読んで補完・hover・診断へ接続する経路は未実装である。catalog metadata は `ParseContext`、CST、scope store に runtime event を追加しない。
+resolver は対象 context と完全一致する entry を選び、名前の前方一致で補完し、
+完全一致で hover を返す。同じ context/name の衝突は登録順の先勝ち。
+completion の既存候補と同名の entry は追加しない。明示 language-query provider は
+空結果・失敗も含め自動 catalog より優先する。未登録名・対象外 capture・空 catalog は
+通常の keyword completion／syntax hover に戻る。
 
-一般の Rust 側の補完・hover・診断が未実装という意味ではない。[Classic Rust LSP](classic-rust-lsp.md) は、明示登録した typed/provider query を実 protocol で扱う。[resolver tutorial](../examples/resolver-tutorial/README.md) の外部データ取得も別の明示 API である。これらが存在することと、`@catalog` からの自動接続の完成を区別する。
+`initializationOptions.catalogPath`、次いで `<GRAMMAR>_CATALOG_PATH` から既存
+`.tecatalog` ファイルを読む。Java は既存の `<grammar>.catalog.path` system property も
+環境変数より先に参照する。区切りは host の path separator、directory 内はファイル名順。
+読み取れないファイルは既存 Java 契約どおり空として扱う。明示 resolver は file 設定より優先する。
+Java の `setCatalogResolver`／Rust の `set_catalog_resolver` から独自実装を登録できる。
+resolver の失敗は InternalError (-32603) とし、保持文書・version・後続要求を維持する。
+Rust の独自 backend は生成 `with_catalog(Server::new(backend))` で同じ metadata を利用できる。
 
-最新 tinyexpression P4 文法の `VariableRef` は `rule=VariableRef`、`context=variable`、`captures=[name,type]` として生成できる。これは tinyexpression-rs の catalog-aware LSP が完成したという意味ではない。
+共通 fixture は `docs/fixtures/classic-lsp/catalog.{ubnf,tecatalog,tsv}`。
+`ClassicLspCatalogConformanceTest` は実 stdio で Java と両 Rust 生成経路の候補順序、
+hover、UTF-16 range、衝突・未登録・空・provider 優先順位・失敗後の状態を検証する。
+静的 metadata 自体は ParseContext、CST、scope store に runtime event を追加しない。
+外部データ取得の別 API は [resolver tutorial](../examples/resolver-tutorial/README.md) を参照。

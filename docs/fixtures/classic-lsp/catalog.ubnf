@@ -1,0 +1,10 @@
+grammar CatalogWire {
+  @package: wire.catalog
+  token ID = org.unlaxer.parser.clang.IdentifierParser
+  @root @mapping(Document)
+  Document ::= '😀' Variable ':' Field '/' ID;
+  @catalog(context='variable')
+  Variable ::= ID @name;
+  @catalog(context='field')
+  Field ::= ID @name;
+}

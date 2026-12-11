@@ -783,6 +783,10 @@
       "state": "OPEN",
       "title": "native UBNF LSP: fallback hoverをJavaの構文認識へ統合する"
     },
+    "1058": {
+      "state": "OPEN",
+      "title": "Classic LSP: catalog から resolver を自動選択する"
+    },
     "930": {
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
@@ -1860,17 +1864,20 @@
     },
     {
       "id": "catalog-resolver",
-      "category": "unsupported",
+      "category": "contract",
       "title": "catalogからresolverへの自動接続",
       "hosts": "Java LSP / Rust LSP・両生成host",
       "issues": [
         111,
-        180
+        180,
+        1058
       ],
-      "observation": "#180 CLOSED はRustの静的CATALOGSとJavaの拡張API境界まで。Javaの基底completion/hoverもcatalogを自動呼出しせず、Rustのcontext/nameからのresolver自動選択も未実装。明示providerや下流の独自実装と、自動接続の完成を区別しOPEN #111で追跡する。",
+      "observation": "開発版の生成 Classic LSP は Java と両 Rust 生成経路で対象 capture/context から catalog completion/hover を選ぶ。明示 provider 優先、同じ context/name は先勝ち、元 UTF-16 range、空・未登録・失敗後の文書維持を共通実 stdio で検証する。",
       "evidence": [
         "docs/catalog-metadata.md",
-        "rust/FULL-SPEC.md"
+        "rust/FULL-SPEC.md",
+        "docs/fixtures/classic-lsp/catalog.tsv",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicLspCatalogConformanceTest.java"
       ]
     },
     {
@@ -2302,7 +2309,7 @@
       "issues": [
         180
       ],
-      "observation": "Javaはcatalogの有無でLSP拡張APIを条件生成する。Rustはrule/context/ローカルcaptureを静的CATALOGSへ保持し、captureなしや重複catalogを両Rust loweringで拒否する。この追加検査はJava一般validatorとは別であることを契約に明記済み。自動resolver接続は両版未対応の別行。",
+      "observation": "Javaはcatalogの有無でLSP拡張APIを条件生成する。Rustはrule/context/ローカルcaptureを静的CATALOGSへ保持し、captureなしや重複catalogを両Rust loweringで拒否する。この追加検査はJava一般validatorとは別であることを契約に明記済み。自動 resolver 接続は #1058 の別行で共通実 stdio を検証する。",
       "evidence": [
         "docs/catalog-metadata.md",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustCatalogConformanceTest.java",
