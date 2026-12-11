@@ -1,0 +1,9 @@
+# 文法: Chain(WordParser("ab"), Choice(WordParser("\r\n"), WordParser("\n")), WordParser("cd"))、DETAILED。
+# input	farthest	line	column	(0 始まり。Rust は ParseDiagnostic.farthest.offset と diagnostic_format::line_column)
+ab\r\ncx	4	1	0
+ab\nzz	3	1	0
+abx	2	0	2
+	0	0	0
+😀	0	0	0
+ab\r\n😀	4	1	0
+x\r\n	0	0	0

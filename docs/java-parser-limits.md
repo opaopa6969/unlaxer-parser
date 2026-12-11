@@ -39,6 +39,24 @@ choice/interleave の選択状態を復元する。通常の成功・rollback �
 回帰テスト: `ParseDepthLimitTest`、`JavaParseDepthLimitTest`、
 `RustUbnfFrontendConformanceTest`、`RustPortabilityConformanceTest`。
 
+## LongestChoice の候補試行回数（#1029）
+
+`LongestChoice` と `UniqueLongestChoice` は、外側の parser 呼び出し 1 回の中で、
+同じ choice を同じ開始位置で評価するときの候補の試行と勝者の再実行を合わせて既定で 1,048,576 回（2^20）まで許す。
+入れ子の勝者の再実行は内側の choice を同じ位置で指数回評価するので、この予算で止まる。
+文書の多くの位置で choice を使う線形な文法は、位置ごとに数えるため入力長で失敗しない。各候補を呼び出す
+直前に数え、試行の rollback でも回数は戻らない。呼び出す文法に応じて
+`ParseOptions.withLongestChoiceAttemptLimit(int)` に正の上限を指定できる。
+次の試行が上限を超える場合は `ParseLimitException` を返し、`code()` は
+`ULX-PARSE-LONGEST-CHOICE-ATTEMPT-LIMIT`、`offset()` は試行前のコードポイント位置となる。
+深さ上限と同じく、登録状態・両カーソル・公開トークンを直前の外側の呼び出し開始時に戻す。
+候補内の処理時間や外部 callback の所要時間はこの回数上限の対象外。
+既定値は、#1029 より前に受理していた入れ子を受理したまま残すように選んだ。勝者が最内段にある形の
+18 段では最内の choice を同じ位置で 393,216 回、`unlaxer-dsl` の ambiguity-boundaries の
+`nested-12-levels-unique-max`（12 段の UniqueLongestChoice、入力 a×25）では 126,720 回評価する。
+20 段（1,572,864 回）以上は資源失敗で止まる。65,536 では後者の既存 fixture が拒否された。
+共通入力での選択順と資源境界は [回帰用 corpus](../conformance/nested-longest-choice/README.md) を参照。
+
 ## UBNF の入れ子の上限（#740 / #741 / #754）
 
 UBNF 文法そのものの入れ子は、frontend の構文解析と、生成時の解析で制限される。

@@ -136,6 +136,20 @@ public class SemanticPredicateParserTest {
         }
     }
 
+    /**
+     * The generated host of {@link #generated(String)} that also adds its token to the current transaction, as Rust's
+     * {@code add_token_node} always does (#1023 D).
+     */
+    private static Parser registeredGenerated(String text) {
+        return new org.unlaxer.parser.elementary.EmptyParser() {
+            private static final long serialVersionUID = 1L;
+            @Override public org.unlaxer.Parsed parse(ParseContext parseContext, TokenKind kind, boolean invert) {
+                Token token = new Token(TokenKind.virtualTokenConsumed, StringSource.createDetachedSource(text), this);
+                parseContext.getCurrent().addToken(token, TokenKind.virtualTokenConsumed);
+                return new org.unlaxer.Parsed(token);
+            }
+        };
+    }
     private static Parser generated(String text) {
         return new org.unlaxer.parser.elementary.EmptyParser() {
             private static final long serialVersionUID = 1L;
@@ -284,6 +298,7 @@ public class SemanticPredicateParserTest {
                 case "!z": return new PegLookahead(new WordParser("z"), false);
                 case "Empty": return new org.unlaxer.parser.elementary.EmptyParser();
                 case "gen:g": case "gen0:g": case "genc:g": return generated("g");
+                case "genr:g": return registeredGenerated("g");
                 // Java の生成 source は anchor を持たない。Rust の anchor 0 / cursor を同じ値で照合する。
                 case "gen:": case "gen0:": case "genc:": return generated("");
                 case "leaf": return virtualInput();
@@ -654,6 +669,41 @@ public class SemanticPredicateParserTest {
             }
           }
         }
+    }
+
+    /**
+     * #1023 D: the known differences of conformance/owned-capture-virtual/rule-reference.tsv (its rust column) come
+     * from the Java host of {@code genc:g} / {@code gen0:g}, which returns a token without adding it to the
+     * transaction, so a collector keeps nothing. A Rust host cannot return a node it did not add. The same shapes
+     * with a Java host that adds its token ({@code genr:g}) give Rust's value; the only remaining difference is the
+     * gen0 anchor, which a detached Java source cannot carry (NamedCapture places generated values at the cursor).
+     */
+    @Test public void registeredGeneratedHostCollectsWhatRustCollects() throws java.io.IOException {
+        int checked = 0;
+        Map<String, String> prefixes = Map.of("0", "", "1", "p", "3", PREFIX);
+        for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("../conformance/owned-capture-virtual/rule-reference.tsv"))) {
+            String[] row = line.split("\t");
+            if (line.startsWith("#") || row[13].equals("=")) continue;
+            String prefix = prefixes.get(row[1]);
+            String rust = row[13];
+            String expected = row[2].contains("gen0:")
+                ? rust.replace("@0-0", "@" + row[4] + "-" + row[5]) : rust;
+            String shape = row[2].replace("genc:g", "genr:g").replace("gen0:g", "genr:g");
+            for (var memo : org.unlaxer.context.Memoization.values()) for (var diagnostics : ParseOptions.Diagnostics.values()) {
+                String label = line + " " + memo + "/" + diagnostics;
+                try (var context = ParseContext.withOptions(StringSource.createRootSource(prefix + "c"),
+                        ParseOptions.withMemoization(memo).withDiagnostics(diagnostics))) {
+                    if (false == prefix.isEmpty()) assertTrue(new WordParser(prefix).parse(context).isSucceeded());
+                    assertTrue(label, new NamedCapture("v", shape(shape)).parse(context, TokenKind.valueOf(row[0]), false).isSucceeded());
+                    var value = context.captured("v").orElseThrow();
+                    assertEquals(label, expected, value.provenance() + "@" + value.start() + "-" + value.end() + "'" + value.text() + "'");
+                    assertEquals(label, row[7] + "/" + row[8],
+                        context.getConsumedPosition().value() + "/" + context.getMatchedPosition().value());
+                }
+            }
+            checked++;
+        }
+        assertEquals(15, checked);
     }
 
     /**

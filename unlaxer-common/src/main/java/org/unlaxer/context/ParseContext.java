@@ -47,6 +47,8 @@ public class ParseContext implements
   private Throwable observerFailure;
   private Throwable parserCallFailure;
   private int parserCallDepth;
+  /** Longest-choice trials and replays per choice instance and start offset in this outer call. */
+  private final IdentityHashMap<Parser, HashMap<Integer, int[]>> longestChoiceAttempts = new IdentityHashMap<>();
   private TransactionElement parserCallEntry;
   private boolean parserCallResetMatched;
 
@@ -60,6 +62,7 @@ public class ParseContext implements
     ParseCancellation.check();
     requireParseHealthy();
     if (parserCallDepth == 0) {
+      longestChoiceAttempts.clear();
       parserCallEntry = getCurrent();
       parserCallResetMatched = parserCallEntry.isResetMatchedWithConsumed();
       // A new outermost parse starts; a failure raised by an earlier one is history.
@@ -1964,6 +1967,31 @@ public class ParseContext implements
     return deferredDiagnostics ? deferredFrameDepth : parseFrames.size();
   }
 
+  /**
+   * Charges a trial or replay of {@code choice} started at {@code start} before its transaction
+   * starts. Rollback does not refund work. The budget is per choice instance and start offset, so
+   * a document that applies a choice at many offsets stays linear, while re-evaluating one nested
+   * choice at the same offset (exponential winner replays) ends with a typed resource failure.
+   */
+  public void countLongestChoiceAttempt(Parser choice, int start, TokenKind tokenKind) {
+    requireParseHealthy();
+    int limit = options.longestChoiceAttemptLimit();
+    int[] attempts = longestChoiceAttempts
+        .computeIfAbsent(choice, ignored -> new HashMap<>())
+        .computeIfAbsent(start, ignored -> new int[1]);
+    if (attempts[0] == limit) {
+      abortForParseLimit(ParseLimitException.longestChoiceAttempts(limit, getPosition(tokenKind).value()));
+    }
+    attempts[0]++;
+  }
+
+  private void abortForParseLimit(ParseLimitException failure) {
+    parseLimitFailure = failure;
+    disableMemoizationPermanently();
+    abortPublication();
+    throw failure;
+  }
+
   @Override
   public void startParse(Parser parser, ParseContext parseContext, TokenKind tokenKind, boolean invertMatch) {
     ParseCancellation.check();
@@ -1974,10 +2002,7 @@ public class ParseContext implements
     int activeDepth = activeParseDepth();
     if (activeDepth == 0 && (!observerBoundaryActive || observerExplicitTransaction)) beginObserverBoundary(false);
     if (activeDepth >= MAX_PARSE_DEPTH) {
-      parseLimitFailure = new ParseLimitException(MAX_PARSE_DEPTH, getPosition(tokenKind).value());
-      disableMemoizationPermanently();
-      abortPublication();
-      throw parseLimitFailure;
+      abortForParseLimit(new ParseLimitException(MAX_PARSE_DEPTH, getPosition(tokenKind).value()));
     }
     int consumed = Transaction.super.getConsumedPosition().value();
     int matched = Transaction.super.getMatchedPosition().value();
