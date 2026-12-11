@@ -146,7 +146,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareValidatorFixtures() throws Exception {
-        runProtocol("validator", 94);
+        runProtocol("validator", 95);
     }
 
     private void runProtocol(String suite, int count) throws Exception {

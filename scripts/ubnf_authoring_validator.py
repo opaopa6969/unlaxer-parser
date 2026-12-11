@@ -89,7 +89,7 @@ def run_validator(clients, directory, start_native):
         evidence.append({'case': case['id'], 'codes': [item['code'] for item in case['expected']],
                          'diagnosticContract': 'exact-full-json-lf-crlf-non-bmp'})
     assert not failures, json.dumps(failures, ensure_ascii=False, indent=2)
-    evidence += import_refresh(clients, directory)
+    evidence += import_refresh(clients, directory) + unpaired_surrogate(clients, directory)
     return evidence + provider(*clients, start_native, directory)
 
 
@@ -127,6 +127,25 @@ def import_refresh(clients, directory):
             client.send('textDocument/didClose', {'textDocument': {'uri': closed}})
         assert client.diagnostics(uri) == enum  # Closing the buffer returns to the disk file.
     return [{'case': 'import-refresh', 'diagnosticContract': 'importer-follows-module-buffer'}]
+
+
+def unpaired_surrogate(clients, directory):
+    """Both servers refuse text that is not Unicode, and keep the document they had."""
+    uri = (directory / 'unpaired.ubnf').as_uri()
+    frame = json.dumps({'jsonrpc': '2.0', 'method': 'textDocument/didChange', 'params': {
+        'textDocument': {'uri': uri, 'version': 2},
+        'contentChanges': [{'text': FIXED.replace('Fixed', 'Broken').replace('x', '\ud800')}]}})
+    for client in clients:
+        client.fixture = 'unpaired-surrogate'
+        assert open_once(client, uri, FIXED) == []
+        client.send_raw(frame)
+        symbols = client.result('textDocument/documentSymbol', {'textDocument': {'uri': uri}})
+        assert [symbol['name'] for symbol in symbols] == ['Fixed'], symbols
+        # The native transport also reports the frame; neither publishes diagnostics.
+        assert all(message.get('error', {}).get('code') == -32700 for message in client.pending), client.pending
+        client.pending.clear()
+        client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
+    return [{'case': 'unpaired-surrogate', 'diagnosticContract': 'keeps-previous-document'}]
 
 
 def provider(java, rust, start_native, directory):
