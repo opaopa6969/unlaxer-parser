@@ -48,7 +48,7 @@ def run_syntax_status(clients, directory):
     assert len(fixture['rootFailures']) == 14 and len(fixture['hoverOnly']) == 9
     assert len(fixture['modules']) == 30
     assert len(fixture['moduleParses']) == 34
-    assert len(fixture['recognition']) == 15
+    assert len(fixture['recognition']) == 16
     assert len(fixture['headerFailures']) == 29
     assert len(fixture['bodyFailures']) == 39
     config = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/configuration.json').read_text())
@@ -125,7 +125,7 @@ def run_syntax_status(clients, directory):
     for case in fixture['recognition']:
         evidence.append(recognized(clients, directory, case))
     evidence.append(dropped(clients, directory))
-    print(f'#1050 構文認識16ケース: {time.monotonic() - started:.3f} 秒', flush=True)
+    print(f'#1050 構文認識17ケース: {time.monotonic() - started:.3f} 秒', flush=True)
     evidence.extend(buffers(clients, directory, fixture['rootFailures'][2]))
     for client in clients:
         assert client.result('shutdown') is None
@@ -155,7 +155,12 @@ def recognized(clients, directory, case):
             line, character = case['rename']['at']
             params = {'textDocument': {'uri': uri}, 'newName': 'Renamed_2',
                       'position': {'line': line, 'character': character}}
-            rename_rejected(client, params, client.fixture)
+            if 'edits' in case['rename']:
+                actual = client.result('textDocument/rename', params)
+                assert actual == {'changes': {uri: [{'range': r, 'newText': 'Renamed_2'}
+                                                    for r in case['rename']['edits']]}}, (client.fixture, actual)
+            else:
+                rename_rejected(client, params, client.fixture)
         client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
     return {'case': case['id'], 'contract': 'recognition-full-json'}
 

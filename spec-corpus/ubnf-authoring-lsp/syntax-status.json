@@ -7104,6 +7104,35 @@
       }
     },
     {
+      "id": "parameterized-declaration-only",
+      "source": "grammar T { P(X,Y) ::= X Y; @root R ::= 'x'; }",
+      "diagnostics": [],
+      "hover": {
+        "contents": {
+          "kind": "markdown",
+          "value": "Valid UBNF"
+        }
+      },
+      "rename": {
+        "at": [
+          0,
+          34
+        ],
+        "edits": [
+          {
+            "start": {
+              "line": 0,
+              "character": 34
+            },
+            "end": {
+              "line": 0,
+              "character": 35
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "value-parameter-arity",
       "source": "grammar T { P(X,Y) ::= X Y; @root R ::= P('x'); }",
       "diagnostics": [],

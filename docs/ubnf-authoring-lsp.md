@@ -872,7 +872,7 @@ Java の editor は1つの文書を独立に2回 parse する。native も `fail
 - **import の回復**: mapper が失敗した文書の import は、Java の正規表現 `@import\s+…\s+from\s+'…'` と同じ範囲だけを読む。
   NUL を含むパスは `Nul character not allowed: …`。
 
-追加16件（`syntax-status.json` の `recognition` 15件と資源上限の手順）は、診断の全JSON・文末の hover・rename の拒否を
+追加17件（`syntax-status.json` の `recognition` 16件と資源上限の手順）は、診断の全JSON・文末の hover・rename の拒否を
 実 stdio で照合する。期待値は Java のソースから書き、応答から生成しない。探索としては keyword の連結・分断
 5,678件と乱数の壊した文法2,400件を両 server に送った（独立 oracle の代わりにはしない）。
 

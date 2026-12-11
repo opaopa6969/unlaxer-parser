@@ -134,7 +134,7 @@ fn needs_recognition(source: &str) -> bool {
             let (text, next) = (pair[0].text.as_str(), pair[1].text.as_str());
             match text {
                 "=" => runs(next, &["ANY", "EOF", "EMPTY"]),
-                "@" => next.starts_with("predicate") || next.starts_with("namePredicate"),
+                "@" => runs(next, &["predicate", "namePredicate"]),
                 _ => runs(text, &["token"]) && matches!(next, "=" | "::="),
             }
         })
@@ -443,10 +443,17 @@ mod tests {
         assert!(!needs_recognition(
             "grammar T { @root R ::= ( 'tokenA' ) ; // grammarX\n}"
         ));
-        assert!(!needs_recognition("grammar tokens { @root R ::= tokens @kindB; }"));
+        assert!(!needs_recognition(
+            "grammar T { @predicate('a') R ::= 'a'; }"
+        ));
+        assert!(!needs_recognition(
+            "grammar tokens { @root R ::= tokens @kindB; }"
+        ));
         assert!(needs_recognition("grammar T { tokenA ::= 'a'; }"));
         assert!(needs_recognition("grammar T { tokenA = B }"));
-        assert!(needs_recognition("grammar T { token A = ANYoot R ::= 'a'; }"));
+        assert!(needs_recognition(
+            "grammar T { token A = ANYoot R ::= 'a'; }"
+        ));
         assert!(needs_recognition("grammar T { @predicateR ::= 'a'; }"));
     }
 }

@@ -92,7 +92,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=120000) public void nativeAndJavaServersShareSyntaxStatusAndModuleFixtures() throws Exception {
-        runProtocol("syntax-status", 203);
+        runProtocol("syntax-status", 204);
     }
 
     private void runProtocol(String suite, int count) throws Exception {
