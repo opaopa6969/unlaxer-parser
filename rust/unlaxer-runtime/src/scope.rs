@@ -1,6 +1,9 @@
 //! Owned lexical symbols and semantic diagnostics. A store belongs to one ParseContext.
 //! Unlike speculative syntax failure hints, these values roll back with the parse.
 
+pub mod environment;
+pub mod tree;
+
 use std::collections::BTreeMap;
 
 /// Both modes currently use the same parse-time stack; the distinction is retained metadata.

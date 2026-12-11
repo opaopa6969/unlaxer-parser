@@ -13,7 +13,6 @@ pub mod editor;
 pub mod editor_cst;
 pub mod editor_queries;
 pub mod embedded;
-pub mod environment;
 mod first;
 pub mod grapheme;
 pub mod incremental;
@@ -33,7 +32,6 @@ pub mod recipes;
 pub mod rule_names;
 mod rule_stack;
 mod scope;
-pub mod scope_tree;
 pub mod selection;
 pub mod semantic;
 pub mod semantic_predicates;
@@ -58,8 +56,8 @@ pub use first::{FirstSet, FirstSets};
 pub use rule_names::{RuleNameError, RuleNames};
 pub use rule_stack::{RuleFrame, RuleStack, RuleStackDiagnostic, RULE_STACK_LIMIT};
 pub use scope::{
-    Declaration, ReferenceInfo, RuleEffects, ScopeMode, ScopeStore, Severity, SymbolDiagnostic,
-    SymbolInfo,
+    environment, tree as scope_tree, Declaration, ReferenceInfo, RuleEffects, ScopeMode,
+    ScopeStore, Severity, SymbolDiagnostic, SymbolInfo,
 };
 
 /// Half-open Unicode scalar (code-point) offsets, not UTF-8 bytes or UTF-16 units.

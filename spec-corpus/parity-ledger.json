@@ -794,6 +794,10 @@
     "1060": {
       "state": "OPEN",
       "title": "生成 mapper: 回復 CST から型付き partial/error AST を得る"
+    },
+    "1067": {
+      "state": "OPEN",
+      "title": "typed AST から評価時の scope・closure と IDE の環境を利用する"
     }
   },
   "entries": [
@@ -2219,17 +2223,21 @@
     },
     {
       "id": "scope-evaluation-environment",
-      "category": "unsupported",
-      "title": "scope storeのAST埋込み・評価時dynamic環境",
+      "category": "contract",
+      "title": "scope snapshot・評価時の環境とIDEのbinding",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
-        111,
-        176
+        176,
+        1067
       ],
-      "observation": "#176 CLOSED は解析時scope/declares/backref。typed ASTへのscope store埋込み、評価時dynamic環境/closure、scope annotation自体からLSP/DAPへ自動搬送する経路は未対応。一般のsemantic query/IDE連携の有無とは別。",
+      "observation": "#1067で、@declaresのある文法に限り、確定した木から不変なScopeTreeを作り、typed ASTと一緒に返す。評価時のEnvironment/Closureはlexical・dynamicを区別し、解析のrollbackから独立する。AST nodeとは規則名とspanで対応し、AST型には足さない。生成LSPの補完・定義、生成DAPのBindingsは、文書全体が解析できるときだけ出す。未束縛の診断は自動では送らず、DAPはbindingの値を評価しない（値はlive evaluatorの変数hookで出す）。",
       "evidence": [
         "docs/generated-scope-effects.md",
-        "rust/FULL-SPEC.md"
+        "spec-corpus/scopes/README.md",
+        "spec-corpus/scopes/corpus.json",
+        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/runtime/ScopeTree.java",
+        "rust/unlaxer-runtime/src/scope/tree.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ScopeEvaluationConformanceTest.java"
       ]
     },
     {

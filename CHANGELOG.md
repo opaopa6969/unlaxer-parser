@@ -10,6 +10,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- `@declares` のある文法から生成した LSP は、その位置で見える宣言を補完の候補に加え、名前から宣言への移動（`definitionProvider`）に対応する。DAP は変数の scope に `Bindings` を足す。評価器は `ScopeTree` と `Environment` で、解析時の scope と評価時の closure を使える（#1067）。[契約](docs/generated-scope-effects.md)。
 - Rust UBNF authoring LSP の本文失敗を Java bootstrap parser graph で再現する。annotation/FQN/group・EOFコメント・parameterized call・複数grammarの最遠位置、期待候補、deepest parser、全dataを独立39ケースで照合する（#1048）。通常frontendとJava製品は変更せず、import先本文とmapper値失敗・資源上限のhoverは #1049/#1050 で継続する。
 
 公開済み 3.3.0 以降の開発版では互換性に注意し、生成物と利用側を更新する順序は [移行・再生成の手順](docs/migration-after-3.3.0.md) を参照してください (#769)。
