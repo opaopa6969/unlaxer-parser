@@ -13,11 +13,24 @@ fn main() {
             Err(error) => eprintln!("UBNF LSP: {JAVA_CLASS_INDEX}: {error}"),
         }
     }
-    let status = unlaxer_ubnf_lsp::Server::default()
+    // A deeply nested grammar must be diagnosed, also where the main stack is 1 MiB.
+    let server = std::thread::Builder::new().stack_size(16 * 1024 * 1024);
+    let status = server.spawn(serve).map(|thread| thread.join());
+    std::process::exit(match status {
+        Ok(Ok(status)) => status,
+        Ok(Err(_)) => 101, // The panic message is already on stderr.
+        Err(error) => {
+            eprintln!("UBNF LSP: {error}");
+            1
+        }
+    });
+}
+
+fn serve() -> i32 {
+    unlaxer_ubnf_lsp::Server::default()
         .serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock())
         .unwrap_or_else(|error| {
             eprintln!("UBNF LSP: {error}");
             1
-        });
-    std::process::exit(status);
+        })
 }
