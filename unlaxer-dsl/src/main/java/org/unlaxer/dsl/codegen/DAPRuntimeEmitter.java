@@ -9,7 +9,7 @@ class DAPRuntimeEmitter {
     private DAPRuntimeEmitter() {}
 
     /** parseAndCollectSteps() を出力する。 */
-    static void emitParseAndCollectSteps(IndentedWriter w, String parsersClass) {
+    static void emitParseAndCollectSteps(IndentedWriter w, String parsersClass, boolean bindings) {
         w.line("private boolean parseAndCollectSteps() {");
         w.indent();
         w.line("if (pendingProgram == null || pendingProgram.isEmpty()) {");
@@ -55,6 +55,7 @@ class DAPRuntimeEmitter {
         w.line("return false;");
         w.dedent();
         w.line("}");
+        if (bindings) w.line("scopeTree = " + parsersClass + ".scopeTree(result.getConsumed());");
         w.line("stepPoints = new ArrayList<>();");
         w.line("collectStepPoints(result.getConsumed(), stepPoints);");
         w.line("if (stepPoints.isEmpty()) {");

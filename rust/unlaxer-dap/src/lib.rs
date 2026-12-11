@@ -2,7 +2,7 @@
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead, Write};
-use unlaxer_runtime::{source::Snapshot, Span};
+use unlaxer_runtime::{scope_tree::ScopeTree, source::Snapshot, Span};
 
 mod arguments;
 pub mod live;
@@ -84,6 +84,11 @@ pub trait Backend {
     ) -> Result<BTreeMap<String, String>, String> {
         Ok(BTreeMap::new())
     }
+    /// Bindings the grammar itself declares, shown as a second variable scope.
+    /// Called once per successful launch, after steps().
+    fn scopes(&mut self, _snapshot: &Snapshot) -> Option<ScopeTree> {
+        None
+    }
     fn before_step(&mut self, _index: usize, _label: &str) {}
     fn after_step(&mut self, _index: usize, _label: &str) {}
 }
@@ -111,6 +116,22 @@ impl Backend for ParserBackend {
         } else {
             (self.tokens)(&snapshot.text)
         }
+    }
+}
+/// [`ParserBackend`] of a grammar which declares symbols.
+pub struct ScopedBackend {
+    pub parser: ParserBackend,
+    pub scopes: fn(&str) -> Result<ScopeTree, String>,
+}
+impl Backend for ScopedBackend {
+    fn supports_token_trace(&self) -> bool {
+        self.parser.supports_token_trace()
+    }
+    fn steps(&mut self, snapshot: &Snapshot, arguments: &Value) -> Result<Vec<Step>, String> {
+        self.parser.steps(snapshot, arguments)
+    }
+    fn scopes(&mut self, snapshot: &Snapshot) -> Option<ScopeTree> {
+        (self.scopes)(&snapshot.text).ok()
     }
 }
 pub fn stepping_mode(arguments: &Value) -> &str {
@@ -189,6 +210,7 @@ pub struct Server<B> {
     snapshot: Option<Snapshot>,
     line_offset: usize,
     steps: Vec<Step>,
+    scopes: Option<ScopeTree>,
     index: usize,
     // Signed like Java's Set<Integer>: an unmatched line still makes the set non-empty.
     breakpoints: BTreeSet<i64>,
@@ -214,6 +236,7 @@ impl<B: Backend> Server<B> {
             snapshot: None,
             line_offset: 0,
             steps: vec![],
+            scopes: None,
             index: 0,
             breakpoints: BTreeSet::new(),
             variables: vec![],
@@ -409,9 +432,37 @@ impl<B: Backend> Server<B> {
                     {
                         return Err(RequestError::unavailable());
                     }
-                    Ok(
-                        json!({"scopes":if self.current().is_some(){vec![json!({"name":if self.ast_mode {"Current AST Node"}else{"Current Token"},"variablesReference":1,"expensive":false})]}else{vec![]}}),
-                    )
+                    let mut scopes = vec![];
+                    if self.current().is_some() {
+                        scopes.push(json!({"name":if self.ast_mode {"Current AST Node"}else{"Current Token"},"variablesReference":1,"expensive":false}));
+                        if self.scopes.is_some() {
+                            scopes.push(
+                                json!({"name":"Bindings","variablesReference":2,"expensive":false}),
+                            );
+                        }
+                    }
+                    Ok(json!({"scopes":scopes}))
+                }
+                "variables" if arguments["variablesReference"] == 2 => {
+                    let (Some(step), Some(scopes), Some(snapshot)) =
+                        (self.current(), &self.scopes, &self.snapshot)
+                    else {
+                        return Err(RequestError::unavailable());
+                    };
+                    let mut variables = vec![];
+                    for binding in scopes.visible_at(step.span.start) {
+                        let position = snapshot
+                            .lsp(binding.span.start)
+                            .map_err(RequestError::position)?;
+                        let line = position.line + self.line_offset + self.line_base;
+                        let column = position.character + self.column_base;
+                        variables.push(variable(
+                            &binding.name,
+                            &format!("{line}:{column}"),
+                            "Binding",
+                        ));
+                    }
+                    Ok(json!({"variables":variables}))
                 }
                 "variables" => {
                     if arguments["variablesReference"] != 1 {
@@ -746,6 +797,7 @@ impl<B: Backend> Server<B> {
                 variables.push((name, value));
             }
         }
+        self.scopes = self.backend.scopes(&snapshot);
         self.snapshot = Some(snapshot);
         self.steps = steps;
         self.variables = variables;

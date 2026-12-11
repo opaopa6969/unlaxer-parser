@@ -9,6 +9,7 @@ pub mod ir;
 mod nested;
 pub mod preferred;
 mod recovered;
+mod scopes;
 pub use enums::{enum_constant_name, validate_enum_type};
 pub mod lexical;
 pub mod lsp;
@@ -435,6 +436,7 @@ fn parser(ir: &GrammarIr) -> String {
 "#,
         );
     }
+    out.push_str(scopes::parser(ir));
     out.push_str("\n/// Bounded editor-only EOF repair; synthetic syntax never becomes a normal AST value.\npub fn parse_editor_cst(source: &str, completions: &[&str], options: unlaxer_runtime::editor_cst::Options) -> Result<unlaxer_runtime::editor_cst::EditorCst, &'static str> {\n    unlaxer_runtime::editor_cst::parse(grammar(), ");
     writeln!(
         out,
@@ -1029,6 +1031,7 @@ fn mapper(ir: &GrammarIr) -> String {
         }
     }
     out.push_str(&recovered::mapper(ir));
+    out.push_str(scopes::mapper(ir));
     out
 }
 

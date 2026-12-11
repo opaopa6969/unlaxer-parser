@@ -292,6 +292,7 @@ public class ParserGenerator implements CodeGenerator {
             """);
 
         sb.append(ParserScopeEmitter.helpers(grammar));
+        sb.append(ParserScopeEmitter.scopeTree(ctx));
         sb.append(TokenStreamGrammar.javaApi(grammar));
         sb.append(EmbeddedGrammarEmitter.javaApi(grammar));
 

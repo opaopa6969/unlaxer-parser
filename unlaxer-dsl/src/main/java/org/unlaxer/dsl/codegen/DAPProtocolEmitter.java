@@ -315,7 +315,7 @@ class DAPProtocolEmitter {
     }
 
     /** scopes() を出力する。 */
-    static void emitScopes(IndentedWriter w) {
+    static void emitScopes(IndentedWriter w, boolean bindings) {
         w.line("@Override");
         w.line("public CompletableFuture<ScopesResponse> scopes(ScopesArguments args) {");
         w.indent();
@@ -327,7 +327,15 @@ class DAPProtocolEmitter {
         w.line("scope.setName(isAstRuntimeMode() ? \"Current AST Node\" : \"Current Token\");");
         w.line("scope.setVariablesReference(1);");
         w.line("scope.setExpensive(false);");
-        w.line("response.setScopes(new Scope[]{scope});");
+        if (bindings) {
+            w.line("Scope bindings = new Scope();");
+            w.line("bindings.setName(\"Bindings\");");
+            w.line("bindings.setVariablesReference(2);");
+            w.line("bindings.setExpensive(false);");
+            w.line("response.setScopes(new Scope[]{scope, bindings});");
+        } else {
+            w.line("response.setScopes(new Scope[]{scope});");
+        }
         w.dedent();
         w.line("} else {");
         w.indent();
@@ -341,10 +349,19 @@ class DAPProtocolEmitter {
     }
 
     /** variables() を出力する。 */
-    static void emitVariables(IndentedWriter w) {
+    static void emitVariables(IndentedWriter w, boolean bindings) {
         w.line("@Override");
         w.line("public CompletableFuture<VariablesResponse> variables(VariablesArguments args) {");
         w.indent();
+        if (bindings) {
+            w.line("if (args != null && args.getVariablesReference() == 2 && hasCurrentStep()) {");
+            w.indent();
+            w.line("VariablesResponse response = new VariablesResponse();");
+            w.line("response.setVariables(scopeBindings());");
+            w.line("return CompletableFuture.completedFuture(response);");
+            w.dedent();
+            w.line("}");
+        }
         w.line("if (args == null || args.getVariablesReference() != 1) return CompletableFuture.failedFuture(new IllegalArgumentException(\"invalid or unavailable debug request\"));");
         w.line("VariablesResponse response = new VariablesResponse();");
         w.line("if (hasCurrentStep()) {");
@@ -433,6 +450,34 @@ class DAPProtocolEmitter {
         w.dedent();
         w.line("}");
         w.blankLine();
+    }
+
+    /** The grammar's bindings in force where the current step starts. */
+    static void emitBindings(IndentedWriter w) {
+        for (String line : """
+                private org.unlaxer.dsl.runtime.ScopeTree scopeTree;
+
+                private Variable[] scopeBindings() {
+                    Token current = currentStepToken();
+                    int[] span = isAstRuntimeMode() ? currentAstSpan() : null;
+                    if (span == null && current != null) span = tokenSourceSpan(current);
+                    if (scopeTree == null || span == null) return new Variable[0];
+                    var snapshot = new org.unlaxer.source.DocumentSnapshot("dap:source", 0, sourceContent);
+                    List<Variable> variables = new ArrayList<>();
+                    for (var binding : scopeTree.visibleAt(span[0])) {
+                        var position = snapshot.lsp(binding.span().start());
+                        Variable variable = new Variable();
+                        variable.setName(binding.name());
+                        variable.setValue((position.line() + sourceLineOffset + lineBase) + ":" + (position.character() + columnBase));
+                        variable.setType("Binding");
+                        variable.setVariablesReference(0);
+                        variables.add(variable);
+                    }
+                    return variables.toArray(new Variable[0]);
+                }
+                """.split("\n", -1)) {
+            w.line(line);
+        }
     }
 
     /** disconnect() を出力する。 */

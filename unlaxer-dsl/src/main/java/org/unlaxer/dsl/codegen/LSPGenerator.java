@@ -31,6 +31,8 @@ public class LSPGenerator implements CodeGenerator {
                   || a instanceof BackrefAnnotation
                   || a instanceof ScopeTreeAnnotation));
 
+        boolean bindings = ParserScopeEmitter.declares(grammar);
+
         IndentedWriter w = new IndentedWriter(0);
         w.line("package " + packageName + ";");
         w.blankLine();
@@ -51,7 +53,7 @@ public class LSPGenerator implements CodeGenerator {
         // ----- Lifecycle methods -----
         LSPServerEmitter.emitLifecycleMethods(w, serverClass, hasCatalog);
         LSPServerEmitter.emitProfileMethods(w, grammar);
-        LSPQueryEmitter.emit(w);
+        LSPQueryEmitter.emit(w, bindings);
         LSPDiagnosticEmitter.emit(w);
 
         // ----- parseDocument & utilities -----
@@ -67,11 +69,13 @@ public class LSPGenerator implements CodeGenerator {
             LSPCatalogEmitter.emit(w, grammar, parsersClass);
         }
 
+        if (bindings) LSPScopeEmitter.emit(w, parsersClass);
+
         // ----- Records -----
         LSPServerEmitter.emitRecords(w, RaisingOperators.used(grammar));
 
         // ----- TextDocumentService inner class -----
-        LSPServerEmitter.emitTextDocumentService(w, serverClass, grammarName, hasCatalog);
+        LSPServerEmitter.emitTextDocumentService(w, serverClass, grammarName, hasCatalog, bindings);
 
         // ----- WorkspaceService inner class -----
         LSPServerEmitter.emitWorkspaceService(w, serverClass);
