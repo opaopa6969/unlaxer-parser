@@ -16,7 +16,7 @@ import org.unlaxer.dsl.bootstrap.TokenContractRegistry;
 import org.unlaxer.dsl.codegen.GrammarValidator;
 import org.unlaxer.dsl.codegen.rust.RustGrammarLowering;
 
-/** Read-only Rust portability analysis of one UBNF source. */
+/** Read-only analysis of one UBNF source for one generation target. */
 public final class PortabilityCheck {
     private PortabilityCheck() {}
 
@@ -24,8 +24,12 @@ public final class PortabilityCheck {
         public String severity() { return "error"; }
     }
     public record Result(boolean portable, String structure, List<Diagnostic> diagnostics) {}
+    /** Generation target; the one-argument entry points keep analyzing Rust. */
+    public enum Target { RUST, JAVA }
 
-    public static Result check(String source) {
+    public static Result check(String source) { return check(source, Target.RUST); }
+
+    public static Result check(String source, Target target) {
         UBNFSourceSnapshot snapshot;
         try {
             snapshot = UBNFMapper.parseWithSource(source);
@@ -39,11 +43,15 @@ public final class PortabilityCheck {
         } catch (IllegalArgumentException error) {
             return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", null, "UBNF syntax")));
         }
-        return check(snapshot, snapshot.ast());
+        return check(snapshot, snapshot.ast(), target);
     }
 
     /** File API opts into local module loading; the String API remains I/O-free. */
     public static Result checkFile(java.nio.file.Path path) throws java.io.IOException {
+        return checkFile(path, Target.RUST);
+    }
+
+    public static Result checkFile(java.nio.file.Path path, Target target) throws java.io.IOException {
         path = path.toAbsolutePath().normalize();
         UBNFSourceSnapshot snapshot;
         try {
@@ -61,15 +69,19 @@ public final class PortabilityCheck {
         if (snapshot.ast().grammars().stream().noneMatch(g -> !g.imports().isEmpty()
                 && g.settings().stream().anyMatch(s -> s.key().equals("ubnf")
                     && s.value() instanceof StringSettingValue v && v.value().equals("v2"))))
-            return check(snapshot, snapshot.ast());
+            return check(snapshot, snapshot.ast(), target);
         try {
             var linked = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.resolveWithSource(
                 snapshot, path, org.unlaxer.dsl.bootstrap.UBNFPackageResolver.diskReader());
             // Only root identities (including rebuilt nodes) have positions in this snapshot.
-            return check(linked, linked.ast());
+            return check(linked, linked.ast(), target);
         } catch (IllegalArgumentException | java.io.IOException error) {
             return new Result(false, "blocked", List.of(new Diagnostic("P-MODULE", null, "UBNF module resolution")));
         }
+    }
+
+    private static Result check(UBNFSourceSnapshot snapshot, org.unlaxer.dsl.bootstrap.UBNFAST.UBNFFile file, Target target) {
+        return target == Target.JAVA ? JavaTargetCheck.check(snapshot, file) : check(snapshot, file);
     }
 
     public static Result check(UBNFSourceSnapshot snapshot, org.unlaxer.dsl.bootstrap.UBNFAST.UBNFFile file) {
@@ -112,7 +124,7 @@ public final class PortabilityCheck {
         return diagnostics.isEmpty() ? result(true, "passed", diagnostics) : result(false, "failed", diagnostics);
     }
 
-    private static Result result(boolean portable, String structure, List<Diagnostic> diagnostics) {
+    static Result result(boolean portable, String structure, List<Diagnostic> diagnostics) {
         Set<Diagnostic> unique = new LinkedHashSet<>(diagnostics);
         List<Diagnostic> ordered = new ArrayList<>(unique);
         ordered.sort(Comparator.comparingInt((Diagnostic d) -> d.span() == null ? Integer.MAX_VALUE : d.span().start())
@@ -121,7 +133,7 @@ public final class PortabilityCheck {
         return new Result(portable, structure, List.copyOf(ordered));
     }
 
-    private static void add(List<Diagnostic> out, String code, UBNFSourceSnapshot snapshot, Object node, String subject) {
+    static void add(List<Diagnostic> out, String code, UBNFSourceSnapshot snapshot, Object node, String subject) {
         out.add(new Diagnostic(code, snapshot.spanOf(node).orElse(null), subject));
     }
 

@@ -794,6 +794,10 @@
     "931": {
       "state": "OPEN",
       "title": "parity(generator): 複数 grammar のファイルで native generate が前の grammar の lowering エラーを後の grammar の validator エラーより先に返す（#918 レビュー由来）"
+    },
+    "1068": {
+      "state": "OPEN",
+      "title": "両 CLI の check に --target java を追加する"
     }
   },
   "entries": [
@@ -2232,16 +2236,20 @@
     },
     {
       "id": "java-target-check",
-      "category": "unsupported",
+      "category": "contract",
       "title": "check --target java",
       "hosts": "Java CLI / Rust native CLI",
       "issues": [
         111,
-        157
+        157,
+        1068
       ],
-      "observation": "両CLIのportability checkはRust target用。Java targetの可否検査は引数エラーで、Javaコード生成が存在しないという意味ではない。",
+      "observation": "#1068で両hostの`check --target java`を実装した。Javaの生成CLI（AST/Parser/Mapper/Evaluator）がその文法を受理するかを、生成物を書かずに同じJSON・終了コードで答える。契約として残る差はなく、Unlaxerに含まれないtoken classのfinal判定はclasspathに依存するため両hostとも報告しない。",
       "evidence": [
-        "docs/portability-check.md"
+        "docs/portability-check.md",
+        "spec-corpus/java-target-check/cases.json",
+        "rust/unlaxer-generator/tests/java_target.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/JavaTargetCheckConformanceTest.java"
       ]
     },
     {
