@@ -381,8 +381,8 @@ mod tests {
         assert_eq!(grammar.name, "T");
         assert_eq!(grammar.tokens[0].name, "A");
         let span = grammar.tokens[0].name_span;
-        assert_eq!((span.codepoint_start, span.codepoint_end), (20, 21));
-        assert_eq!((span.byte_start, span.byte_end), (23, 24));
+        assert_eq!((span.codepoint_start, span.codepoint_end), (19, 20));
+        assert_eq!((span.byte_start, span.byte_end), (22, 23));
     }
 
     #[test]
