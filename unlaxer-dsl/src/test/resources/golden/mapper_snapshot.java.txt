@@ -927,7 +927,7 @@ public class SnapshotMapper {
 
     /** UTF-16 length up to the consumed cursor; a collector can drop a consumed token from the root token. */
     static int consumedLengthCompat(ParseContext context, String source) {
-        return source.offsetByCodePoints(0, Math.min(context.getConsumedPosition().value(), source.codePointCount(0, source.length())));
+        return source.offsetByCodePoints(0, context.getConsumedPosition().value());
     }
 
     static int sourceSpanLengthCompat(Token token) {
