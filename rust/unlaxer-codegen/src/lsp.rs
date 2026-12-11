@@ -17,7 +17,7 @@ pub fn generate(ir: &GrammarIr, name: &str) -> GeneratedFile {
                     .iter()
                     .map(|name| quote(name))
                     .collect::<Vec<_>>();
-                catalog.push_str(&format!("        unlaxer_lsp::CatalogTarget {{ rule: {}, context: {}, captures: &[{}] }},\n", quote(&rule.name), quote(&spec.context), captures.join(", ")));
+                catalog.push_str(&format!("        unlaxer_lsp::CatalogTarget {{ rule: {}, context: {}, captures: &[{}] }},\n", quote(&rule.name), crate::quote_text(&spec.context), captures.join(", ")));
             }
         }
         catalog.push_str("    ];\n    server.with_catalog(TARGETS, |source| {\n        super::parser::parse_editor_cst(source, &[], unlaxer_runtime::editor_cst::Options { max_fragments: 0, max_attempts: 0 })\n    })\n}\n");
