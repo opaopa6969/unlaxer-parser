@@ -43,6 +43,7 @@ pub mod semantic_rules;
 pub mod shared_calls;
 pub mod source;
 pub mod source_edits;
+pub mod suggest;
 pub mod token;
 pub mod token_trace;
 pub mod type_system;
