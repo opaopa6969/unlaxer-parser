@@ -3,8 +3,10 @@
 mod cancellation;
 mod catalog;
 mod edits;
+mod grammar_tokens;
 mod semantic_tokens;
 pub use catalog::{CatalogEntry, CatalogParser, CatalogResolver, CatalogTarget};
+pub use grammar_tokens::grammar_semantic_tokens;
 pub use semantic_tokens::SemanticTokensLegend;
 
 use serde_json::{json, Value};
@@ -181,6 +183,21 @@ impl Backend for GrammarBackend {
             }
         }
     }
+    fn semantic_tokens_legend(&self) -> SemanticTokensLegend {
+        SemanticTokensLegend {
+            token_types: grammar_tokens::TYPES.map(str::to_owned).to_vec(),
+            token_modifiers: vec![],
+        }
+    }
+    fn semantic_tokens(&mut self, snapshot: &Snapshot) -> Result<Vec<u32>, String> {
+        Ok(grammar_semantic_tokens(
+            &self.grammar,
+            self.root,
+            self.whitespace,
+            snapshot,
+            &self.semantic_tokens_legend(),
+        ))
+    }
 }
 
 struct StagedLanguageDiagnostics {
@@ -204,6 +221,7 @@ pub struct Server<B> {
     profile: Option<Selection>,
     initialized: bool,
     semantic_tokens_legend: SemanticTokensLegend,
+    semantic_token_results: semantic_tokens::Results,
     semantic_multiline: bool,
     semantic_overlapping: bool,
     versioned_workspace_edits: bool,
@@ -223,6 +241,7 @@ impl<B: Backend> Server<B> {
             profile: None,
             initialized: false,
             semantic_tokens_legend: SemanticTokensLegend::default(),
+            semantic_token_results: semantic_tokens::Results::default(),
             semantic_multiline: false,
             semantic_overlapping: false,
             versioned_workspace_edits: false,
@@ -325,6 +344,8 @@ impl<B: Backend> Server<B> {
                         | "shutdown"
                         | "unlaxer/configure"
                         | "textDocument/semanticTokens/full"
+                        | "textDocument/semanticTokens/full/delta"
+                        | "textDocument/semanticTokens/range"
                         | "textDocument/completion"
                         | "textDocument/hover"
                         | "textDocument/definition"
@@ -435,6 +456,7 @@ impl<B: Backend> Server<B> {
                     let uri = string(&params["textDocument"], "uri")?;
                     self.documents.remove(uri);
                     self.unsynchronized.remove(uri);
+                    self.semantic_token_results.latest.remove(uri);
                     self.validation_cache.invalidate(uri);
                     let mut affected = std::collections::BTreeSet::from([uri.to_owned()]);
                     if let Some(previous) = self.diagnostic_contributions.remove(uri) {
@@ -450,8 +472,23 @@ impl<B: Backend> Server<B> {
                     }
                     Ok(Value::Null)
                 }
-                "textDocument/semanticTokens/full" => {
+                "textDocument/semanticTokens/full"
+                | "textDocument/semanticTokens/full/delta"
+                | "textDocument/semanticTokens/range" => {
                     let uri = string(&params["textDocument"], "uri")?;
+                    let previous = match method {
+                        "textDocument/semanticTokens/full/delta" => {
+                            Some(string(&params, "previousResultId")?)
+                        }
+                        _ => None,
+                    };
+                    let range = match method {
+                        "textDocument/semanticTokens/range" => {
+                            let range = &params["range"];
+                            Some((position(&range["start"])?, position(&range["end"])?))
+                        }
+                        _ => None,
+                    };
                     let Some(snapshot) = self.documents.get(uri).cloned() else {
                         return Ok(json!({"data":[]}));
                     };
@@ -467,23 +504,25 @@ impl<B: Backend> Server<B> {
                         self.semantic_overlapping,
                     )
                     .map_err(|error| (-32603, error.into()))?;
-                    Ok(json!({"data":data}))
+                    if let Some((start, end)) = range {
+                        let data = semantic_tokens::range(&snapshot.text, &data, start, end);
+                        return Ok(json!({"data":data}));
+                    }
+                    let results = &mut self.semantic_token_results;
+                    Ok(match previous {
+                        Some(previous) => results.delta(uri, previous, data),
+                        None => results.full(uri, data),
+                    })
                 }
                 "textDocument/completion" => {
                     if !self.allows("COMPLETION") {
                         return Ok(json!([]));
                     }
                     let uri = string(&params["textDocument"], "uri")?;
-                    let line = number(&params["position"], "line")?;
-                    let character = number(&params["position"], "character")?;
+                    let position = position(&params["position"])?;
                     let mut items = vec![];
                     let snapshot = self.documents.get(uri).cloned();
-                    let cursor = snapshot.as_ref().map(|s| {
-                        s.from_lsp(Position {
-                            line: usize::try_from(line).unwrap_or(usize::MAX),
-                            character: usize::try_from(character).unwrap_or(usize::MAX),
-                        })
-                    });
+                    let cursor = snapshot.as_ref().map(|s| s.from_lsp(position));
                     if matches!(cursor, Some(Err(_))) {
                         return Ok(json!([]));
                     }
@@ -562,12 +601,7 @@ impl<B: Backend> Server<B> {
                     let Some(snapshot) = self.documents.get(uri).cloned() else {
                         return Ok(empty);
                     };
-                    let line = number(&params["position"], "line")?;
-                    let character = number(&params["position"], "character")?;
-                    let Ok(cursor) = snapshot.from_lsp(Position {
-                        line: usize::try_from(line).unwrap_or(usize::MAX),
-                        character: usize::try_from(character).unwrap_or(usize::MAX),
-                    }) else {
+                    let Ok(cursor) = snapshot.from_lsp(position(&params["position"])?) else {
                         return Ok(empty);
                     };
                     if let Some(view) = self.query(&snapshot, cursor, op, BTreeMap::new()) {
@@ -652,6 +686,7 @@ impl<B: Backend> Server<B> {
         }
         self.profile = selection;
         self.semantic_tokens_legend = self.backend.semantic_tokens_legend();
+        self.semantic_token_results.latest.clear();
         let semantic = &params["capabilities"]["textDocument"]["semanticTokens"];
         self.semantic_multiline = semantic["multilineTokenSupport"] == true;
         self.semantic_overlapping = semantic["overlappingTokenSupport"] == true;
@@ -660,7 +695,7 @@ impl<B: Backend> Server<B> {
         let mut caps = json!({"positionEncoding":"utf-16","textDocumentSync":2,
         "semanticTokensProvider":{"legend":{
             "tokenTypes":self.semantic_tokens_legend.token_types,
-            "tokenModifiers":self.semantic_tokens_legend.token_modifiers},"full":true}});
+            "tokenModifiers":self.semantic_tokens_legend.token_modifiers},"full":{"delta":true},"range":true}});
         if self.allows("COMPLETION") {
             caps["completionProvider"] = json!({"resolveProvider":false});
         }
@@ -934,6 +969,12 @@ fn number(value: &Value, key: &str) -> Result<u64, (i64, String)> {
     value[key]
         .as_u64()
         .ok_or_else(|| invalid(format!("invalid {key}")))
+}
+fn position(value: &Value) -> Result<Position, (i64, String)> {
+    Ok(Position {
+        line: usize::try_from(number(value, "line")?).unwrap_or(usize::MAX),
+        character: usize::try_from(number(value, "character")?).unwrap_or(usize::MAX),
+    })
 }
 fn notification(method: &str, params: Value) -> Value {
     json!({"jsonrpc":"2.0","method":method,"params":params})

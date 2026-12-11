@@ -13,7 +13,7 @@ import org.junit.*;
 import org.unlaxer.dsl.bootstrap.UBNFMapper;
 import org.unlaxer.dsl.codegen.rust.RustBackend;
 
-/** Real nonempty application hooks and an independent oracle through generated stdio servers. */
+/** Real nonempty application hooks, the default grammar coloring, and an independent oracle through generated stdio servers. */
 public class ClassicSemanticTokensConformanceTest {
     @Rule public org.junit.rules.TemporaryFolder temporary = new org.junit.rules.TemporaryFolder();
     private static final Gson JSON = new Gson();
@@ -107,7 +107,7 @@ public class ClassicSemanticTokensConformanceTest {
                 fn keywords(&self) -> &[String] { self.grammar.keywords() }
                 fn validate(&mut self, snapshot: &Snapshot) -> Vec<Diagnostic> { self.grammar.validate(snapshot) }
                 fn semantic_tokens_legend(&self) -> SemanticTokensLegend {
-                    if !self.custom { return SemanticTokensLegend::default(); }
+                    if !self.custom { return self.grammar.semantic_tokens_legend(); }
                     let legend = &self.fixture["legend"];
                     SemanticTokensLegend {
                         token_types: if self.large { (0..65537).map(|i| format!("type{i}")).collect() } else { legend["tokenTypes"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().into()).collect() },
@@ -115,7 +115,7 @@ public class ClassicSemanticTokensConformanceTest {
                     }
                 }
                 fn semantic_tokens(&mut self, snapshot: &Snapshot) -> Result<Vec<u32>, String> {
-                    if !self.custom { return Ok(vec![]); }
+                    if !self.custom { return self.grammar.semantic_tokens(snapshot); }
                     for row in self.fixture["cases"].as_array().unwrap() {
                         if format!("file:///{}", row["id"].as_str().unwrap()) != snapshot.uri { continue; }
                         if row["text"].as_str().unwrap() != snapshot.text { return Ok(vec![]); }
@@ -150,12 +150,12 @@ public class ClassicSemanticTokensConformanceTest {
             try (var wire = new Wire(org.unlaxer.dsl.TestProcesses.builder(command).redirectError(temporary.newFile()).start())) {
                 var initialized = wire.request("initialize", Map.of("capabilities", capabilities));
                 var provider = initialized.getAsJsonObject("capabilities").getAsJsonObject("semanticTokensProvider");
-                assertTrue(provider.get("full").getAsBoolean());
-                assertFalse(provider.has("range"));
+                assertEquals(JsonParser.parseString("{\"delta\":true}"), provider.get("full"));
+                assertTrue(provider.get("range").getAsBoolean());
                 var fixture = JsonParser.parseString(Files.readString(FIXTURE)).getAsJsonObject();
                 assertEquals(30, fixture.getAsJsonArray("cases").size());
                 if (large) assertEquals(65537, provider.getAsJsonObject("legend").getAsJsonArray("tokenTypes").size());
-                else assertEquals(mode, custom ? fixture.get("legend") : JSON.toJsonTree(Map.of("tokenTypes", List.of("valid", "invalid"), "tokenModifiers", List.of())), provider.get("legend"));
+                else assertEquals(mode, custom ? fixture.get("legend") : fixture.get("grammarLegend"), provider.get("legend"));
                 wire.notify("initialized", Map.of());
                 assertEquals(JSON.toJsonTree(List.of()), tokens(wire, "file:///missing"));
                 for (var element : fixture.getAsJsonArray("cases")) {
@@ -169,13 +169,13 @@ public class ClassicSemanticTokensConformanceTest {
                     if (custom && invalid) assertEquals(row.toString(), -32603, response.getAsJsonObject("error").get("code").getAsInt());
                     else {
                         assertFalse(response.toString(), response.has("error"));
-                        assertEquals(row.toString(), custom ? row.get("expected") : JSON.toJsonTree(List.of()), response.getAsJsonObject("result").get("data"));
+                        assertEquals(row.toString(), custom ? row.get("expected") : colored(fixture, row.get("text").getAsString()), response.getAsJsonObject("result").get("data"));
                     }
                     close(wire, uri);
                     assertEquals(JSON.toJsonTree(List.of()), tokens(wire, uri));
                 }
                 String uri = "file:///ascii";
-                JsonElement expected = custom ? fixture.getAsJsonArray("cases").get(1).getAsJsonObject().get("expected") : JSON.toJsonTree(List.of());
+                JsonElement expected = custom ? fixture.getAsJsonArray("cases").get(1).getAsJsonObject().get("expected") : colored(fixture, "<foo>!");
                 open(wire, uri, 2, "<foo>!");
                 for (Object changes : List.of(List.of(Map.of("text", "<>!")), List.of(), List.of(Map.of("text", "<>!", "range", Map.of("start", Map.of("line", 9, "character", 0), "end", Map.of("line", 9, "character", 1)))))) {
                     int version = changes instanceof List<?> list && list.size() == 1 && !((Map<?, ?>) list.get(0)).containsKey("range") ? 1 : 3;
@@ -183,7 +183,7 @@ public class ClassicSemanticTokensConformanceTest {
                     assertEquals("rejected version/ranged edit", expected, tokens(wire, uri));
                     assertTrue("rejected update emits no diagnostics", wire.pending.isEmpty());
                 }
-                change(wire, uri, 3, "<>!"); assertEquals(JSON.toJsonTree(List.of()), tokens(wire, uri));
+                change(wire, uri, 3, "<>!"); assertEquals(custom ? JSON.toJsonTree(List.of()) : colored(fixture, "<>!"), tokens(wire, uri));
                 change(wire, uri, 4, "<foo>!"); assertEquals(expected, tokens(wire, uri));
                 String profile = Files.readString(ROOT.resolve("language-profiles/java/profile.tsv")).replace("Java21", "Emoji").replace("CompilationUnit", "Root");
                 var selected = wire.request("unlaxer/configure", Map.of("initializationOptions", Map.of("languageProfile", Map.of("tsv", profile, "entry", "Root"))));
@@ -204,6 +204,11 @@ public class ClassicSemanticTokensConformanceTest {
             }
             System.out.println("Semantic tokens full oracle: " + backend + "/" + mode + " (30-case corpus, versions/profile/lifecycle)");
         }
+    }
+    /** Independent coloring of the default mode; every other text is a syntax error, which has no tokens. */
+    private static JsonElement colored(JsonObject fixture, String text) {
+        var rows = fixture.getAsJsonObject("grammarTokens");
+        return rows.has(text) ? rows.get(text) : JSON.toJsonTree(List.of());
     }
     private static Map<String, Object> document(String uri) { return Map.of("textDocument", Map.of("uri", uri)); }
     private static JsonElement tokens(Wire wire, String uri) throws Exception { return wire.request(FULL, document(uri)).get("data"); }
