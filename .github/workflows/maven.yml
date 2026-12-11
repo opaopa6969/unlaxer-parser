@@ -698,6 +698,35 @@ jobs:
         path: rust/target/unlaxer-evolution-linux-x86_64.tar.gz
         if-no-files-found: error
 
+  # #1144: open parity issues must be referenced by the ledger (or excluded with a reason).
+  # Only this job reads the issues API; its token has issues:read (contents:read for checkout).
+  # Fork PRs are skipped so their code never runs with the repository token.
+  parity-issues:
+    name: Parity ledger covers open parity issues
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [unlaxer-parser-ci, Linux, X64]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+    - name: Select job temporary directory (#1045)
+      shell: bash
+      env:
+        TMPDIR: ${{ runner.temp }}
+        TMP: ${{ runner.temp }}
+        TEMP: ${{ runner.temp }}
+        MAVEN_OPTS: -Djava.io.tmpdir=${{ runner.temp }} -Dunlaxer.test.tmpdir=${{ runner.temp }} -DadditionalJOption=-J-Djava.io.tmpdir=${{ runner.temp }}
+      run: |
+        printf '%s\n' "TMPDIR=$TMPDIR" "TMP=$TMP" "TEMP=$TEMP" "MAVEN_OPTS=$MAVEN_OPTS" >> "$GITHUB_ENV"
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Check open parity issues against the ledger (#1144)
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python3 scripts/check-parity-ledger.py --check-open-issues
+
   build:
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
