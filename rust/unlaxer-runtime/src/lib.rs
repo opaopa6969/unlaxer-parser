@@ -8,6 +8,7 @@ use std::sync::Arc;
 pub mod call_inference;
 pub mod cancellation;
 pub mod capture_tree;
+pub mod cst;
 pub mod diagnostic_format;
 pub mod editor;
 pub mod editor_cst;
@@ -6762,11 +6763,31 @@ fn grammar_needs_owned_source(rules: &[Rule]) -> bool {
 // ParseContext::parse calls this once per parse, so the scan keeps its stack inline
 // like requires_classic_mode instead of allocating (unlaxer-alloc-audit).
 fn expression_needs_owned_source(expression: &Expr) -> bool {
+    any_expression(expression, |expression| {
+        matches!(
+            expression,
+            Expr::OwnedCapture(_, _) | Expr::Replay(_) | Expr::CaptureScope(_)
+        )
+    })
+}
+
+/// Whether `found` holds for this expression or one below it, without following rules.
+fn any_expression<'a>(expression: &'a Expr, mut found: impl FnMut(&'a Expr) -> bool) -> bool {
     let mut scan = ClassicModeScan::new();
     let mut current = Some(expression);
     while let Some(expression) = current.take().or_else(|| scan.next()) {
-        current = match expression {
-            Expr::OwnedCapture(_, _) | Expr::Replay(_) | Expr::CaptureScope(_) => return true,
+        if found(expression) {
+            return true;
+        }
+        current = scan.below(expression);
+    }
+    false
+}
+
+impl<'a> ClassicModeScan<'a> {
+    /// The first expression directly below this one; the others wait for [`Self::next`].
+    fn below(&mut self, expression: &'a Expr) -> Option<&'a Expr> {
+        match expression {
             Expr::Custom(_) | Expr::Character { .. } | Expr::CustomWith { .. } => None,
             Expr::Sequence(children)
             | Expr::NonOrdered(children)
@@ -6776,12 +6797,14 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
             | Expr::PredictiveChoice {
                 alternatives: children,
                 ..
-            } => scan.children(children),
+            } => self.children(children),
             Expr::MatchOnly(child)
             | Expr::InvertMatch(child)
             | Expr::StopInvert(child)
             | Expr::StopConsume(child)
             | Expr::Capture(_, child)
+            | Expr::OwnedCapture(_, child)
+            | Expr::CaptureScope(child)
             | Expr::MetadataCapture(_, child)
             | Expr::TextValue(child)
             | Expr::CaptureBoundary(_, child)
@@ -6816,7 +6839,7 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
                 terminator: other,
                 ..
             } => {
-                scan.defer(std::slice::from_ref(other.as_ref()));
+                self.defer(std::slice::from_ref(other.as_ref()));
                 Some(child.as_ref())
             }
             Expr::Lexical(_, _)
@@ -6843,10 +6866,10 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
             | Expr::JavaEmptyLiteral
             | Expr::JavaUntil(_)
             | Expr::Error(_)
-            | Expr::Backreference(_) => None,
-        };
+            | Expr::Backreference(_)
+            | Expr::Replay(_) => None,
+        }
     }
-    false
 }
 
 fn memo_safe_rules(rules: &[Rule]) -> Vec<bool> {
