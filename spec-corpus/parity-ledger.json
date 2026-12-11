@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "audited_on": "2026-10-26",
-  "audited_revision": "fed097744f078bc76b885bfe556bc33a290f344e",
+  "audited_on": "2026-12-12",
+  "audited_revision": "13a536fe6fc95114d37852c69e8cb5187cdfb49e",
   "scope_notes": [
     "Java runtime/生成物、Rust runtimeとJava-host/nativeの両生成経路を区別する。hostの省略は互換性の証明にはしない。",
     "docs、README、rust/FULL-SPEC、spec-corpus/conformance、Java test resources、docs/fixtures、全Java/Rust/Pythonのdisable/assume/skip、CIの条件を横断した。過去のstory/dge/設計案と実装済みの規範文書は区別する。",
@@ -28,7 +28,8 @@
     "2026-10-31 #866: Rust の Classic collector が後で除く leaf（consumed 親の match-only・virtual 親の stop_consume 終端など）を trace 予算に数えず、最終 trace に残る leaf だけで Limit を判定する。Java には予算 API が無いので、conformance/token-trace/budget.tsv の Java 実 leaf・cursor を保持 trace の基準にし、Rust は n-1/n/n+1 を検証する。AST value node 直下の custom callback の leaf は value node の kind が決まった時点で判定し、除かれる区間の leaf だけで生じた Limit を戻す。callback が認識したが返さない terminal の leaf は collector が除くまで数える Rust 側の保守的な境界（docs/token-trace.md）。2026-12-07 この境界を契約として確定した。予算を超えた時点ではその leaf が残るか決まらず、精密にするには予算超過の一時 buffer か再認識が要るため。",
     "2026-10-27 #845: parser構築・名前参照・identity の移植境界を conformance/parser-construction に固定した。Java 6経路（ReferenceByName・ReferenceParser名前/predicate・Class/Supplier factory・newInstance）と Rust 5経路（Rule index・RuleNames・構築時predicate・OnceLock・都度構築）が同じ cases.tsv を全memo/diagnosticsで実行する。台帳全体の再監査ではない。",
     "2026-10-31 #1007: 凍結した共有 parser graph を別 context で並行解析する契約を conformance/parser-construction/shared-graph.tsv と cases.tsv の N thread × M round 実行で固定した。台帳全体の再監査ではない。",
-    "2026-10-31 #1014: supplier で作る lazy 子の list が supplier の失敗後に途中までの子を公開する欠陥を直し、失敗後の再構築・Error・空・null・再入・同一性・並行 first-use を conformance/parser-construction で Java/Rust 共通に固定した。台帳全体の再監査ではない。"
+    "2026-10-31 #1014: supplier で作る lazy 子の list が supplier の失敗後に途中までの子を公開する欠陥を直し、失敗後の再構築・Error・空・null・再入・同一性・並行 first-use を conformance/parser-construction で Java/Rust 共通に固定した。台帳全体の再監査ではない。",
+    "2026-12-12 の更新（基準 commit は上）: Java/Rust の差の解消（#111 の 6 列と #1111・#1118・#1133・#1135）で変わった項目、issue の状態、Java API 対応表の件数を更新した。最初の監査（2026-10-26、`fed09774`）の横断検索をやり直したものではない。"
   ],
   "issues": {
     "111": {
@@ -1917,7 +1918,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27 の第1段（公開441宣言、対応済み41・共通検証なし233・未対応58・言語固有109）を子issueで埋め、2026-12-11 に origin/master ce26e979 へ #1023・#852・#851・#716 を積んだ状態で再監査した。455宣言（型337・static118）のうち対応済み393、言語固有62、未対応0、共通検証なし0。名指し12項目はすべて対応済み。再監査で見つけた差は、種別を直接指定する入口の成功後に rule stack が残る Rust の不具合（conformance/rule-stack/direct-entry.tsv で固定）と、ParserWrapper の反転・virtual 固定の CST 未照合（conformance/terminated-repeat/holders.tsv に追加）で、どちらも解消した。残る差は、JVM の parser instance に結び付く listener/breakpoint（debug-observers）などの言語固有62宣言、Rust の custom parser の失敗が transaction ごと戻ること（Java は matched を戻す）。部分 CST の再配置は #1062 で両言語に実装した。全宣言の内訳はdocs/java-api-rust-parity.mdを参照。",
+      "observation": "2026-10-27 の第1段（公開441宣言、対応済み41・共通検証なし233・未対応58・言語固有109）を子issueで埋め、2026-12-11 に origin/master ce26e979 へ #1023・#852・#851・#716 を積んだ状態で再監査した。455宣言（型337・static118）のうち対応済み393、言語固有62、未対応0、共通検証なし0。その後 #1062 が増分解析の 8 宣言を足し、2026-12-12 の master では 463 宣言のうち対応済み396、言語固有67、未対応0（一度 merge で表が古い版に戻ったのを同日に直した）。名指し12項目はすべて対応済み。再監査で見つけた差は、種別を直接指定する入口の成功後に rule stack が残る Rust の不具合（conformance/rule-stack/direct-entry.tsv で固定）と、ParserWrapper の反転・virtual 固定の CST 未照合（conformance/terminated-repeat/holders.tsv に追加）で、どちらも解消した。残る差は、JVM の parser instance に結び付く listener/breakpoint（debug-observers）などの言語固有62宣言、Rust の custom parser の失敗が transaction ごと戻ること（Java は matched を戻す）。部分 CST の再配置は #1062 で両言語に実装した。全宣言の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",
