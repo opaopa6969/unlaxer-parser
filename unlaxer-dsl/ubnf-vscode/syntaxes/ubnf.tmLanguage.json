@@ -21,8 +21,17 @@
   ],
   "repository": {
     "comment": {
-      "name": "comment.line.double-slash.ubnf",
-      "match": "//.*$"
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.ubnf",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.ubnf",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
     },
     "string": {
       "name": "string.quoted.single.ubnf",

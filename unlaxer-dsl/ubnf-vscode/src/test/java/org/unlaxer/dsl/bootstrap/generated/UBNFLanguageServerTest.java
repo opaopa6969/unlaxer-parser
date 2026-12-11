@@ -76,7 +76,7 @@ public class UBNFLanguageServerTest {
     public void initializeReportsExpectedCapabilities() throws Exception {
         ServerCapabilities caps = initializeResult.getCapabilities();
 
-        assertEquals(TextDocumentSyncKind.Full, caps.getTextDocumentSync().getLeft());
+        assertEquals(TextDocumentSyncKind.Incremental, caps.getTextDocumentSync().getLeft());
         assertNotNull("completion provider must be advertised", caps.getCompletionProvider());
         assertEquals(Boolean.TRUE, caps.getHoverProvider().getLeft());
         assertNotNull("semantic tokens provider must be advertised",

@@ -8,6 +8,7 @@ mod enums;
 pub mod ir;
 mod nested;
 pub mod preferred;
+mod recovered;
 pub use enums::{enum_constant_name, validate_enum_type};
 pub mod lexical;
 pub mod lsp;
@@ -1039,6 +1040,7 @@ fn mapper(ir: &GrammarIr) -> String {
             out.push_str("    }])\n}\n");
         }
     }
+    out.push_str(&recovered::mapper(ir));
     out
 }
 
@@ -1287,7 +1289,8 @@ impl GeneratedFile {
     }
 }
 
-fn quote(value: &str) -> String {
+/// A Rust string literal.
+pub fn quote(value: &str) -> String {
     let mut out = String::from("\"");
     for c in value.chars() {
         match c {

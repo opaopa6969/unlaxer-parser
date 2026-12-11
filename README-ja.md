@@ -15,7 +15,7 @@
 
 **3.3.0を公開しました**。[Maven Central](https://repo1.maven.org/maven2/org/unlaxer/unlaxer-parser/3.3.0/unlaxer-parser-3.3.0.pom) と [GitHub Releases](https://github.com/opaopa6969/unlaxer-parser/releases/tag/v3.3.0) から取得できます。[公開元・署名・利用者側検証の記録](release/3.3.0-verification.json)も参照してください。
 開発版の UBNF VSIX には、画面内で学べる [はじめの一歩・catalog/help](unlaxer-dsl/ubnf-vscode/README.md) を追加しています。
-開発版では JVM 不要の [Rust UBNF authoring server](docs/ubnf-authoring-lsp.md) を VSIX から選択できます。Java を既定に保ち、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済み package source 表示に加え、FQN の修正候補、注釈の署名ヘルプ、セマンティックトークンを提供します。編集支援は共通実 stdio 10ケースと両バックエンドの VSIX で検証しています（#901）。実 stdio 135件＋navigation/package 39件、initialize/configure と profile metadata の62件（#895）、JSON-RPC の4231件（#994/#1001/#1005/#1033/#1031/#1052、Gson scalar/DTO 型変換・didOpen text/通知 uri の原表記・int overflow・全ClientCapabilities enum・request enum・通常 Integer DTO の stream/遅延変換・raw reader と有限deadlineの無応答を含む）を照合しています。診断通知は `version: 0` を含む params 全体を検証します。 #894 の限定修正は根の syntax failure と module URI/link 診断の全 JSON、成功 prefix の fallback hover を共通85ケースで検証します（76ケースは全JSON、9ケースはhoverのみ）。syntax 全体の一致とは扱いません。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件中105件は全JSON、9件はhoverのみを検査します。本文診断は #1048、import先本文は #1049、一般のfallback hover構文認識は #1050 に残します。validator意味解析/classpath は #893、syntax/module は #894、入力域・platform は #902 で継続します（親 #885/#886/#864）。
+開発版では JVM 不要の [Rust UBNF authoring server](docs/ubnf-authoring-lsp.md) を VSIX から選択できます。Java を既定に保ち、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済み package source 表示に加え、FQN の修正候補、注釈の署名ヘルプ、セマンティックトークンを提供します。編集支援は共通実 stdio 10ケースと両バックエンドの VSIX で検証しています（#901）。実 stdio 135件＋navigation/package 39件、initialize/configure と profile metadata の62件（#895）、JSON-RPC の4231件（#994/#1001/#1005/#1033/#1031/#1052、Gson scalar/DTO 型変換・didOpen text/通知 uri の原表記・int overflow・全ClientCapabilities enum・request enum・通常 Integer DTO の stream/遅延変換・raw reader と有限deadlineの無応答を含む）を照合しています。診断通知は `version: 0` を含む params 全体を検証します。 #894 の限定修正は根の syntax failure と module URI/link 診断の全 JSON、成功 prefix の fallback hover を共通85ケースで検証します。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048、import先本文は #1049 で UBNFMapper の失敗文面（root 失敗・残入力・mapper 値・資源上限）に揃え、共通34件の全JSONを追加しました（syntax-status全187件）。fallback hover と編集権限は #1050 で Java の2つの parse（base と mapper）に分けて揃え、共通17件を追加しました（全204件）。#894 でhoverのみだった9件も全JSONに移し、module・package の再読込を加えて全205件をすべて全JSONで照合します。validator意味解析/classpath は #893、入力域・platform は #902 で継続します（親 #885/#886/#864）。
 
 書いた文法から [言語の playground を生成](docs/ubnf-playground-ja.md) できます。UBNF 自体の文法も入力にできます。
 
@@ -161,7 +161,18 @@ MulOp ::= '*' | '/' ;
 
 同じく未公開の追加として、規則注釈 [`@predicate('name')`](docs/semantic-predicates.md) で、呼出し側が名前で登録した純粋な条件を規則の候補（原文と code point 範囲）に適用できます。`false` は候補を巻き戻して次の候補へ進み、未登録や callback の失敗は `predicate_missing` / `predicate_error` の明示診断になります。Java 生成 parser（`parseWithPredicates`）、Java host の Rust 生成物、native Rust 生成物（`parse_tree_detailed_with_semantic_predicates`）を同じ手書き期待値で検証しています。性能は未測定です。
 
-残る境界は [full-spec 対応表](rust/FULL-SPEC.md) と [IDE 棚卸し](docs/lsp-dap-ide-gap-inventory.md) を参照してください。Rust の増分解析、LSP cancellation / semantic tokens / rename・format transport、一部の token・annotation は未対応です。DAP の AST/token ステップは実装済みですが、live evaluator の停止・再開ではありません。数値 capture の型・変換や一部の診断にも Java/Rust 差があり、全 Java 文法の互換性は保証しません。
+IDE と解析の再利用では、次の機能を開発ブランチで Java/Rust 両方に実装しています。いずれも3.3.0公開後の追加で、公開済み3.3.0には含まれません。
+
+- [上限付きの snapshot / chunk cache](docs/incremental-cache.md)。内容の変わらない文書の解析結果を使い回し、編集・設定変更・外部状態の更新で無効にします。
+- 生成 LSP の[範囲つきの変更通知と、登録済み provider の rename / formatting / code action](docs/classic-rust-lsp.md#増分同期と編集要求)、[文法からの色付けと semantic tokens の full / delta / range](docs/classic-rust-lsp.md#semantic-tokens)、[要求単位の協調キャンセル](docs/classic-rust-lsp.md#検証と残る差)。
+- AST / token のステップに加えて、利用者が明示した evaluator を停止・再開する [live DAP](rust/FULL-SPEC.md#classic-live-evaluator1064)。
+
+次は Java/Rust とも未対応です。
+
+- 編集後の[増分解析](docs/incremental-cache.md#編集後の増分解析)の生成サーバーへの接続。編集した文書は、両版の生成サーバーとも全文を解析し直します。
+- [nested capture の一部の組合せ](docs/typed-nested-captures.md#nested-の対応範囲と拡張先)。両版とも生成時に拒否します。
+
+診断の文言とホスト言語ごとの拡張 API には、文書に記した差があります。全 Java 文法との互換性は保証しません。残る境界の一覧は [full-spec 対応表](rust/FULL-SPEC.md) と [IDE 棚卸し](docs/lsp-dap-ide-gap-inventory.md) を参照してください。
 
 下流の `tinyexpression-rs` と `rustcodeblock` AOT は実在しますが、別 engine の **ubnfc** による実装です。その成果を Classic Rust の全面互換性や本番実績の証拠とは扱いません。[engine の選び方](docs/engine-selection-guide-ja.md)と[固定 revision の監査](rust/FULL-SPEC.md#下流tinyexpressionの現状監査2026-09-30)を参照してください。
 

@@ -52,7 +52,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareNavigationFixtures() throws Exception {
-        runProtocol("navigation", 39);
+        runProtocol("navigation", 41);
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareEditingFixtures() throws Exception {
@@ -92,7 +92,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=120000) public void nativeAndJavaServersShareSyntaxStatusAndModuleFixtures() throws Exception {
-        runProtocol("syntax-status", 153);
+        runProtocol("syntax-status", 205);
     }
 
     private void runProtocol(String suite, int count) throws Exception {

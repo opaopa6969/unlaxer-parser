@@ -88,6 +88,7 @@ def run_navigation(clients, directory):
         evidence.append({'case': case['id'], 'navigationContract': 'full-json-independent-oracle'})
     evidence.extend(import_navigation(clients, directory))
     evidence.extend(package_navigation(clients, directory))
+    evidence.extend(rule_module_navigation(clients, directory))
     return evidence
 
 
@@ -279,3 +280,91 @@ def package_navigation(clients, directory):
             assert before == {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob('*') if p.is_file()}, 'server mutated manifest/lock/cache'
         evidence.append({'case': 'package-navigation-' + mode, 'navigationContract': 'verified-snapshot-only-full-json'})
     return evidence
+
+
+# These surface only while linking the root grammar, where no single import declaration is at fault.
+LINK_FAILURES = {'undefined-rule', 'rule-name-conflict', 'rule-token-conflict', 'rule-as-token',
+                 'rule-as-whitespace', 'module-name-conflict', 'mapping-conflict'}
+IMPORTED_DIAGNOSTICS = {
+    'imported-positions': [
+        ('E-ANNOTATION-INTERLEAVE-PROFILE', 'Own ::=', 'rule Own uses unsupported @interleave profile: own'
+            ' — Use @interleave(profile=javaStyle) or @interleave(profile=commentsAndSpaces).'),
+        ('E-ANNOTATION-INTERLEAVE-PROFILE', 'part.Item', 'rule Item uses unsupported @interleave profile: other (imported from '
+            'lib/part.ubnf [55,95)) — Use @interleave(profile=javaStyle) or @interleave(profile=commentsAndSpaces).')],
+    'imported-validation': [
+        ('E-MAPPING-MISSING-CAPTURE', 'part.Item', "rule Item @mapping(Bad) param 'missing' has no matching capture (imported from "
+            'lib/part.ubnf [55,107)) — Add @missing capture in the rule body or remove it from params.'),
+        ('E-MAPPING-UNLISTED-CAPTURE', 'part.Item', 'rule Item has capture @value not listed in @mapping(Bad) params (imported from '
+            "lib/part.ubnf [55,107)) — Add 'value' to @mapping params.")],
+}
+
+
+def rule_module_navigation(clients, directory):
+    """#1065: rules of `ruleModulesV1` modules bind like imported tokens; failures name their source."""
+    folder = directory / 'navigation-rule-modules'
+    folder.mkdir()
+    module_file = folder / 'rules space 😀.ubnf'
+    module = "// 😀\r\ngrammar R { @ubnf: v2 @feature: ruleModulesV1 token EMOJI ::= '😀'; @root Item ::= EMOJI Inner; Inner ::= 'i'; }"
+    module_file.write_text(module)
+    source = "grammar A {\r\n @import a from 'rules space 😀.ubnf'\r\n @import b from 'rules space 😀.ubnf'\r\n @ubnf: v2\r\n @root Start ::= '😀' a.Item b. Item a.Inner a.EMOJI;\r\n}"
+    uri = (folder / 'main.ubnf').as_uri()
+    for host, client in zip(('java', 'rust'), clients):
+        label = ('rule-module', host)
+        client.fixture = label[0]
+        diagnostics = open_document(client, uri, source)
+        assert diagnostics == [], (label, diagnostics)
+        refs = [at(source, v) for v in ('a.Item', 'b. Item')]
+        for marker, name, uses in [('a.Item', 'Item', refs), ('b. Item', 'Item', refs),
+                                   ('a.Inner', 'Inner', [at(source, 'a.Inner')]), ('a.EMOJI', 'EMOJI', [at(source, 'a.EMOJI')])]:
+            imported_binding(client, uri, source, java_file_uri(module_file), module, marker, name, uses, label)
+        params = {'textDocument': {'uri': uri}, 'position': point(at(source, 'a.Inner')[:2])}
+        hover = "**rule Inner**\n\n```ubnf\nInner ::= 'i';\n```\n\n" + java_file_uri(module_file) + '\n\n1 reference(s) in this document'
+        result(client, 'hover', params, {'contents': {'kind': 'markdown', 'value': hover}}, label)
+        items = client.result('textDocument/completion', params)
+        items = [i['label'] for i in items if i['label'].startswith(('a.', 'b.'))]
+        assert items == ['a.EMOJI', 'a.Item', 'a.Inner', 'b.EMOJI', 'b.Item', 'b.Inner'], (label, items)
+        # Exported rules may have importers outside this document, so the module's own names stay.
+        module_uri = module_file.as_uri()
+        opened = open_document(client, module_uri, module)
+        assert opened == [], (label, opened)
+        client.diagnostics(uri)
+        params = {'textDocument': {'uri': module_uri}, 'position': point(at(module, 'Inner')[:2]), 'newName': 'Renamed'}
+        result(client, 'definition', params, [location(module_uri, at(module, 'Inner ::=', 5))], label)
+        rename_rejected(client, params, label)
+        result(client, 'linkedEditingRange', params, None, label)
+        # Moving the opened module moves the importer's target.
+        moved = module.replace('Item ::=', '\n Item ::=')
+        change(client, module_uri, moved)
+        client.diagnostics(uri)
+        imported_binding(client, uri, source, java_file_uri(module_file), moved, 'a.Item', 'Item', refs, label)
+        client.send('textDocument/didClose', {'textDocument': {'uri': module_uri}})
+        client.diagnostics(uri)
+        imported_binding(client, uri, source, java_file_uri(module_file), module, 'a.Item', 'Item', refs, label)
+        client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
+    corpus = json.loads((ROOT / 'spec-corpus/rule-modules/corpus.json').read_text())
+    assert len(corpus['invalid']) == 21 and len(corpus['rejected']) == 2
+    for fixture in corpus['invalid'] + corpus['rejected']:
+        name = fixture['name']
+        folder = directory / ('rule-module-' + name)
+        for file, text in fixture['files'].items():
+            (folder / file).parent.mkdir(parents=True, exist_ok=True)
+            (folder / file).write_text(text)
+        root = fixture['files']['root.ubnf']
+        uri = (folder / 'root.ubnf').as_uri()
+        if name in IMPORTED_DIAGNOSTICS:
+            expected = [{'range': span(at(root, marker, len(marker.split()[0]))), 'severity': 1, 'code': code, 'source': 'ubnf-validator', 'message': message}
+                        for code, marker, message in IMPORTED_DIAGNOSTICS[name]]
+        else:
+            # The CLIs name the failing root grammar; the editor underlines its import instead.
+            message = 'E-MODULE: ' + fixture['stderr'].replace('${DIR}', str(folder)).split('E-MODULE: ', 1)[1]
+            linking = name in LINK_FAILURES
+            expected = [{'range': span([0, 0, 0, 1] if linking else at(root, "@import part from 'lib/part.ubnf'")),
+                         'severity': 1, 'code': 'E-MODULE', 'source': 'ubnf-module',
+                         'message': ('import を解決できません。保存場所・alias・token 名を確認してください: ' if linking else 'import part: ') + message}]
+        for host, client in zip(('java', 'rust'), clients):
+            client.fixture = 'rule-module-' + name
+            actual = open_document(client, uri, root)
+            assert actual == expected, (name, host, 'expected', expected, 'actual', actual)
+            client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
+    return [{'case': 'rule-modules', 'navigationContract': 'full-json-independent-oracle'},
+            {'case': 'rule-module-diagnostics', 'navigationContract': 'full-json-shared-fixture'}]

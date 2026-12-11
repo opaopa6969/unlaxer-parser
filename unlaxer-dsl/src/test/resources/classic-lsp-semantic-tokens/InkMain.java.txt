@@ -1,0 +1,15 @@
+package wire.ink;
+
+/** The generated coloring, with the provider failures of semantic-token-delta.json. */
+public final class Main extends InkLspLauncher {
+    @Override protected InkLanguageServer createServer() {
+        return new InkLanguageServer() {
+            @Override protected int[] additionalSemanticTokenData(String uri, String content) {
+                if (content.equals("!fail")) throw new IllegalStateException("provider failure");
+                if (content.equals("!invalid")) return new int[] {0, 0, 99, 99, 0};
+                return super.additionalSemanticTokenData(uri, content);
+            }
+        };
+    }
+    public static void main(String[] args) throws Exception { System.exit(new Main().launchStdio()); }
+}

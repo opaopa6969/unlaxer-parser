@@ -16,12 +16,14 @@ impl Parser<'_> {
             {
                 self.at += c.len_utf8();
             }
-            if !self.source[self.at..].starts_with("//") {
+            let rest = &self.source[self.at..];
+            self.at += if rest.starts_with("//") {
+                rest.find(['\r', '\n']).unwrap_or(rest.len())
+            } else if let Some(length) = super::graph::block_comment(rest) {
+                length
+            } else {
                 break;
-            }
-            self.at += self.source[self.at..]
-                .find(['\r', '\n'])
-                .unwrap_or(self.source.len() - self.at);
+            };
         }
         self.source[self.at..].chars().next().unwrap_or('\0')
     }

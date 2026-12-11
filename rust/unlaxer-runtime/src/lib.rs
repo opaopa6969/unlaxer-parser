@@ -8,6 +8,7 @@ use std::sync::Arc;
 pub mod call_inference;
 pub mod cancellation;
 pub mod capture_tree;
+pub mod cst;
 pub mod diagnostic_format;
 pub mod editor;
 pub mod editor_cst;
@@ -22,6 +23,7 @@ pub mod lexical;
 pub mod lexing;
 mod long_code_fence;
 pub mod mapping;
+pub mod matched_tokens;
 #[cfg(test)]
 mod memo_retention_tests;
 pub mod names;
@@ -666,6 +668,10 @@ pub struct ParseOptions {
     /// `None` uses [`DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT`]. Full-input entries keep the
     /// winner's state instead of re-running it and are not charged (#1030).
     pub longest_choice_attempt_limit: Option<std::num::NonZeroU32>,
+    /// Records `token_trace` for editor coloring instead of Java trace parity: terminals
+    /// without a trace contract are left out rather than failing the trace, and a lexical
+    /// literal has its own label, `LiteralParser` (#1063).
+    pub editor_token_trace: bool,
 }
 
 impl ParseOptions {
@@ -675,6 +681,7 @@ impl ParseOptions {
             diagnostics: Diagnostics::Auto,
             token_trace: None,
             longest_choice_attempt_limit: None,
+            editor_token_trace: false,
         }
     }
 
@@ -695,6 +702,13 @@ impl ParseOptions {
     /// Opts into bounded committed terminal metadata without changing the CST.
     pub const fn with_token_trace(mut self, limits: token_trace::Limits) -> Self {
         self.token_trace = Some(limits);
+        self
+    }
+
+    /// Opts into the terminal trace used for editor coloring; see [`Self::editor_token_trace`].
+    pub const fn with_editor_token_trace(mut self, limits: token_trace::Limits) -> Self {
+        self.token_trace = Some(limits);
+        self.editor_token_trace = true;
         self
     }
 
@@ -1904,6 +1918,8 @@ pub struct ParseContext<'a> {
     raised: Option<RaisedFailure>,
     // Rule stacks of the final error (#703); untouched unless diagnostics are detailed.
     rule_stacks: rule_stack::RuleStacks,
+    // Subtrees of the previous edit of this document (#1062); only an incremental parse sets it.
+    reuse: Option<Box<incremental::Reuse>>,
 }
 
 /// Ordered choice with rollback and full-input acceptance. Rule nesting is bounded
@@ -2367,10 +2383,13 @@ impl<'a> ParseContext<'a> {
             next_token_generation: 1,
             unique_choice_failure_seen: false,
             names_state: names::State::default(),
-            token_trace: options.token_trace.map(token_trace::Trace::new),
+            token_trace: options
+                .token_trace
+                .map(|limits| token_trace::Trace::new(limits, options.editor_token_trace)),
             trace_custom_contracts: Vec::new(),
             raised: None,
             rule_stacks: rule_stack::RuleStacks::default(),
+            reuse: None,
         }
         .with_candidate_exclusion()
     }
@@ -2538,6 +2557,14 @@ impl<'a> ParseContext<'a> {
             token::TokenSource::Input(span) => self.text(*span),
             token::TokenSource::Projected { text, .. } => Some(text),
             token::TokenSource::Generated { text, .. } => Some(text),
+        }
+    }
+    /// What a failed replay of `name` expected: a matched token is a word, not a binding.
+    fn replay_expected(&self, name: &str) -> String {
+        if name == matched_tokens::MATCHED_WORD {
+            self.captured_text(name).unwrap_or_default().to_owned()
+        } else {
+            format!("SAME_AS({name})")
         }
     }
     /// General binding history, including owned projected/generated sources.
@@ -2982,6 +3009,9 @@ impl<'a> ParseContext<'a> {
                 metrics.rolled_back += 1;
             }
         }
+        if let Some(reuse) = &mut self.reuse {
+            reuse.observe(self.position.max(self.matched_position));
+        }
         self.match_cursor_policy = checkpoint.match_cursor_policy;
         self.position = checkpoint.position;
         self.matched_position = checkpoint.matched_position;
@@ -3234,7 +3264,9 @@ impl<'a> ParseContext<'a> {
         if tracked {
             self.enter_rule_frame(id);
         }
-        let result = if self.options.memoization == Memoization::SafeFailures
+        let result = if self.reuse.is_some() {
+            self.reusable_rule(id, depth)
+        } else if self.options.memoization == Memoization::SafeFailures
             && self.names_state.frames.is_empty()
             && self.lexical_trivia.is_none()
             && self.lexical_context.is_none()
@@ -4022,7 +4054,10 @@ impl<'a> ParseContext<'a> {
                 text: value
                     .source
                     .owned_shared()
-                    .filter(|text| !text.is_empty())
+                    .filter(|text| {
+                        !text.is_empty()
+                            || matches!(value.source, token::TokenSource::Projected { .. })
+                    })
                     .map(Box::new),
             })
         });
@@ -4201,16 +4236,13 @@ impl<'a> ParseContext<'a> {
                             | Expr::InvertMatch(_)
                             | Expr::Rule(_)
                             | Expr::JavaUntil(_)
+                            | Expr::Capture(_, _)
                             | Expr::TextValue(_)
                             | Expr::ValueBoundary(_)
                     ))
             {
                 if let Some(fragment) = &result {
-                    self.collect_classic_trace(
-                        &checkpoint.token_trace,
-                        expression,
-                        &fragment.nodes,
-                    );
+                    self.collect_classic_trace(&checkpoint.token_trace, &fragment.nodes);
                 }
             }
             if self.token_mode.is_none() {
@@ -4423,7 +4455,8 @@ impl<'a> ParseContext<'a> {
                     Some(Fragment::default())
                 } else {
                     if matches!(expression, Expr::Replay(_)) {
-                        self.fail(&format!("SAME_AS({name})"));
+                        let expected = self.replay_expected(name);
+                        self.fail(&expected);
                     } else {
                         self.fail(name);
                     }
@@ -4770,12 +4803,9 @@ impl<'a> ParseContext<'a> {
                     return None;
                 }
                 let tracing = self.token_trace.is_some();
-                let scope = if tracing {
+                if tracing {
                     self.trace_custom_contracts.push(false);
-                    self.open_trace_scope()
-                } else {
-                    None
-                };
+                }
                 // A callback can re-enter a grammar through any public parser entry.
                 // Carry the active rule depth across that API boundary.
                 let previous_depth = self.call_depth;
@@ -4786,13 +4816,10 @@ impl<'a> ParseContext<'a> {
                     // The callback succeeded, so it caught any raised failure it observed.
                     self.raised = None;
                 }
-                if tracing {
-                    self.close_trace_scope(scope);
-                    if !self.trace_custom_contracts.pop().unwrap() && result.is_ok() {
-                        self.unsupported_trace(
-                            "custom parser without explicit terminal trace contract",
-                        );
-                    }
+                if tracing && !self.trace_custom_contracts.pop().unwrap() && result.is_ok() {
+                    self.unsupported_trace(
+                        "custom parser without explicit terminal trace contract",
+                    );
                 }
                 result.ok().map(|matched| {
                     let info = matched
@@ -4813,7 +4840,6 @@ impl<'a> ParseContext<'a> {
                         (
                             [_],
                             Some(token::TokenInfo {
-                                kind: token::TokenKind::Consumed,
                                 source: token::TokenSource::Input(span),
                                 ..
                             }),
@@ -5583,14 +5609,19 @@ impl<'a> ParseContext<'a> {
             return None;
         }
         if !owned && self.token_mode.is_some() {
-            // Java の @f は LazyChain なので、現在の kind の子だけを収集する。
-            // 直接の LOOKAHEAD（match-only）は consumed の @f では幅0になる（#742）。
+            // Java の @f（__CaptureSite）は LazyChain なので、現在の kind の子だけを収集した token を
+            // 返す。直接の LOOKAHEAD（match-only）は consumed の @f では幅0になる（#742、#1023）。
+            fragment.clear_parsed_source();
             let kind = self.token_mode().kind;
-            if fragment.source.as_deref().is_some_and(|source| {
-                source.classic && source.kind != kind && source.text.is_none() && !source.generated
-            }) {
-                fragment = self.collect_classic_fragment(fragment, kind);
-            }
+            let mut site = self.classic_meta_node(fragment, kind, "__CaptureSite");
+            let span = site.source.as_deref().expect("Classic collection").span;
+            self.captures.push(name, span);
+            site.captures.push(Capture {
+                name,
+                span,
+                nodes: self.nodes[site.nodes[0]].children.clone(),
+            });
+            return Some(site);
         }
         // As Java NamedCapture, a Classic success that returned no token (a PEG assertion, or a
         // Choice that selected one) records the empty input at the cursor, whatever its kind.
@@ -5622,22 +5653,19 @@ impl<'a> ParseContext<'a> {
                 |source| source.span,
             );
         if !owned {
-            // Keep the existing AST field contract and its input-only metadata.
-            self.captures.push(name, span);
-            fragment.captures.push(Capture {
-                name,
-                span,
-                nodes: fragment.nodes.clone(),
-            });
-            // @f は consumed の収集境界。外側の owned capture へ Parsed 原文を渡さない。
-            fragment.clear_parsed_source();
-            if fragment
-                .source
-                .as_deref()
-                .is_some_and(|source| !source.classic)
-            {
-                fragment.source = None;
+            // Keep the existing AST field contract and its input-only metadata. The site
+            // collected no Classic node of another kind, so its field stays, with no node, when
+            // the rule boundary drops that node (#1023).
+            let mut nodes = fragment.nodes.clone();
+            if source.is_some_and(|source| source.classic) {
+                nodes.retain(|index| self.token_kind_at(*index) == token::TokenKind::Consumed);
             }
+            self.captures.push(name, span);
+            fragment.captures.push(Capture { name, span, nodes });
+            // @f は収集境界（Java の __CaptureSite は LazyChain）。外側の owned capture へ Parsed 原文を
+            // 渡さず、収集した値を返す（#1023）。
+            fragment.clear_parsed_source();
+            self.collect_native_child(&mut fragment, start);
             return Some(fragment);
         }
         let source = match source {
@@ -5789,38 +5817,27 @@ impl<'a> ParseContext<'a> {
                 }
                 // Java の CaptureBoundaryParser は Chain なので、consumed の収集値を境界にする。
                 self.collect_native_child(&mut fragment, start);
-                // AST 境界の node/span は従来の consumed 契約を保つ。
-                if fragment
-                    .source
-                    .as_deref()
-                    .is_some_and(|source| !source.classic)
-                {
-                    fragment.source = None;
-                }
-                if let Expr::CaptureBoundary(kind, _) | Expr::InputCaptureBoundary(kind, _) =
-                    expression
-                {
-                    if self.token_mode.is_some() {
-                        let fragment = self.classic_meta_node(
-                            fragment,
-                            self.token_mode().kind,
-                            "CaptureBoundaryParser",
-                        );
-                        self.nodes[fragment.nodes[0]].rule = kind.rule();
-                        return Some(fragment);
+                let rule = match expression {
+                    Expr::CaptureBoundary(kind, _) | Expr::InputCaptureBoundary(kind, _) => {
+                        kind.rule()
                     }
+                    Expr::TextValue(_) => TEXT_VALUE_RULE,
+                    _ => VALUE_BOUNDARY_RULE,
+                };
+                if self.token_mode.is_some() {
+                    // Every boundary is Java's CaptureBoundaryParser: a Classic collector of the
+                    // caller's kind, whatever its child's kind (#1023).
+                    let fragment = self.classic_meta_node(
+                        fragment,
+                        self.token_mode().kind,
+                        "CaptureBoundaryParser",
+                    );
+                    self.nodes[fragment.nodes[0]].rule = rule;
+                    return Some(fragment);
                 }
                 let node_id = self.nodes.len();
                 self.nodes.push(Node {
-                    rule: if let Expr::CaptureBoundary(kind, _)
-                    | Expr::InputCaptureBoundary(kind, _) = expression
-                    {
-                        kind.rule()
-                    } else if matches!(expression, Expr::TextValue(_)) {
-                        TEXT_VALUE_RULE
-                    } else {
-                        VALUE_BOUNDARY_RULE
-                    },
+                    rule,
                     span: fragment
                         .source
                         .as_deref()
@@ -6323,6 +6340,8 @@ impl<'a> ParseContext<'a> {
             } else if let Some(comment) = rest.strip_prefix("/*") {
                 if let Some(end) = comment.find("*/") {
                     self.position += end + 4;
+                } else if let Some(reuse) = &mut self.reuse {
+                    reuse.observe(self.input.len());
                 }
                 // An unterminated comment is not trivia and will be rejected by full consumption.
             }
@@ -6768,11 +6787,31 @@ fn grammar_needs_owned_source(rules: &[Rule]) -> bool {
 // ParseContext::parse calls this once per parse, so the scan keeps its stack inline
 // like requires_classic_mode instead of allocating (unlaxer-alloc-audit).
 fn expression_needs_owned_source(expression: &Expr) -> bool {
+    any_expression(expression, |expression| {
+        matches!(
+            expression,
+            Expr::OwnedCapture(_, _) | Expr::Replay(_) | Expr::CaptureScope(_)
+        )
+    })
+}
+
+/// Whether `found` holds for this expression or one below it, without following rules.
+fn any_expression<'a>(expression: &'a Expr, mut found: impl FnMut(&'a Expr) -> bool) -> bool {
     let mut scan = ClassicModeScan::new();
     let mut current = Some(expression);
     while let Some(expression) = current.take().or_else(|| scan.next()) {
-        current = match expression {
-            Expr::OwnedCapture(_, _) | Expr::Replay(_) | Expr::CaptureScope(_) => return true,
+        if found(expression) {
+            return true;
+        }
+        current = scan.below(expression);
+    }
+    false
+}
+
+impl<'a> ClassicModeScan<'a> {
+    /// The first expression directly below this one; the others wait for [`Self::next`].
+    fn below(&mut self, expression: &'a Expr) -> Option<&'a Expr> {
+        match expression {
             Expr::Custom(_) | Expr::Character { .. } | Expr::CustomWith { .. } => None,
             Expr::Sequence(children)
             | Expr::NonOrdered(children)
@@ -6782,12 +6821,14 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
             | Expr::PredictiveChoice {
                 alternatives: children,
                 ..
-            } => scan.children(children),
+            } => self.children(children),
             Expr::MatchOnly(child)
             | Expr::InvertMatch(child)
             | Expr::StopInvert(child)
             | Expr::StopConsume(child)
             | Expr::Capture(_, child)
+            | Expr::OwnedCapture(_, child)
+            | Expr::CaptureScope(child)
             | Expr::MetadataCapture(_, child)
             | Expr::TextValue(child)
             | Expr::CaptureBoundary(_, child)
@@ -6822,7 +6863,7 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
                 terminator: other,
                 ..
             } => {
-                scan.defer(std::slice::from_ref(other.as_ref()));
+                self.defer(std::slice::from_ref(other.as_ref()));
                 Some(child.as_ref())
             }
             Expr::Lexical(_, _)
@@ -6849,10 +6890,10 @@ fn expression_needs_owned_source(expression: &Expr) -> bool {
             | Expr::JavaEmptyLiteral
             | Expr::JavaUntil(_)
             | Expr::Error(_)
-            | Expr::Backreference(_) => None,
-        };
+            | Expr::Backreference(_)
+            | Expr::Replay(_) => None,
+        }
     }
-    false
 }
 
 fn memo_safe_rules(rules: &[Rule]) -> Vec<bool> {
@@ -8768,8 +8809,10 @@ mod pure_success_memo_tests {
                     context.token_mode = Some(token::ParseMode::default());
                 }
                 if traced {
-                    context.token_trace =
-                        Some(token_trace::Trace::new(token_trace::Limits::default()));
+                    context.token_trace = Some(token_trace::Trace::new(
+                        token_trace::Limits::default(),
+                        false,
+                    ));
                 }
                 warm(&mut context);
                 let root = context.rule(0, 0).unwrap();

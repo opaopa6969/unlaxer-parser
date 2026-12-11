@@ -28,8 +28,8 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
     private volatile boolean shutdownRequested;
     private volatile boolean initialized;
     private boolean initializedNotificationReceived;
-    private boolean semanticMultiline, semanticOverlapping;
-    private volatile SemanticTokensLegend semanticTokenLegend = new SemanticTokensLegend(List.of("valid", "invalid"), List.of());
+    private boolean semanticMultiline, semanticOverlapping, versionedWorkspaceEdits;
+    private volatile SemanticTokensLegend semanticTokenLegend = new SemanticTokensLegend(org.unlaxer.dsl.runtime.GrammarSemanticTokens.TYPES, List.of());
     private final CompletableFuture<Integer> exitStatus = new CompletableFuture<>();
 
     private volatile org.unlaxer.source.LanguageProfile.Selection selectedLanguageProfile;
@@ -52,17 +52,17 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
     private CompletableFuture<InitializeResult> configureServer(InitializeParams params) {
         var previousProfile = selectedLanguageProfile;
         var previousLegend = semanticTokenLegend;
-        boolean previousMultiline = semanticMultiline, previousOverlapping = semanticOverlapping;
+        boolean previousMultiline = semanticMultiline, previousOverlapping = semanticOverlapping, previousVersionedEdits = versionedWorkspaceEdits;
         try {
             return buildConfiguration(params).whenComplete((result, failure) -> {
                 if (failure != null) {
                     selectedLanguageProfile = previousProfile; semanticTokenLegend = previousLegend;
-                    semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping;
-                } else { invalidateParseCache(); }
+                    semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping; versionedWorkspaceEdits = previousVersionedEdits;
+                } else { invalidateParseCache(); semanticTokenResults.clear(); }
             });
         } catch (RuntimeException failure) {
             selectedLanguageProfile = previousProfile; semanticTokenLegend = previousLegend;
-            semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping;
+            semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping; versionedWorkspaceEdits = previousVersionedEdits;
             return CompletableFuture.failedFuture(failure);
         }
     }
@@ -75,16 +75,17 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
                 new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InvalidParams, error.getMessage(), null)));
         }
         ServerCapabilities capabilities = new ServerCapabilities();
-        capabilities.setTextDocumentSync(TextDocumentSyncKind.Full);
+        capabilities.setTextDocumentSync(TextDocumentSyncKind.Incremental);
         CompletionOptions completionOptions = new CompletionOptions();
         completionOptions.setResolveProvider(false);
         capabilities.setCompletionProvider(completionOptions);
         capabilities.setHoverProvider(true);
         SemanticTokensWithRegistrationOptions semanticTokensOptions =
             new SemanticTokensWithRegistrationOptions();
-        semanticTokensOptions.setFull(true);
+        semanticTokensOptions.setFull(new SemanticTokensServerFull(true));
+        semanticTokensOptions.setRange(true);
         semanticTokensOptions.setLegend(new SemanticTokensLegend(
-            List.of("valid", "invalid"), List.of()));
+            org.unlaxer.dsl.runtime.GrammarSemanticTokens.TYPES, List.of()));
         capabilities.setSemanticTokensProvider(semanticTokensOptions);
         configureAdditionalCapabilities(capabilities);
         configureLanguageQueryCapabilities(capabilities);
@@ -93,6 +94,8 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
         var semantic = textCapabilities == null ? null : textCapabilities.getSemanticTokens();
         semanticMultiline = semantic != null && Boolean.TRUE.equals(semantic.getMultilineTokenSupport());
         semanticOverlapping = semantic != null && Boolean.TRUE.equals(semantic.getOverlappingTokenSupport());
+        var workspaceCapabilities = params == null || params.getCapabilities() == null ? null : params.getCapabilities().getWorkspace();
+        versionedWorkspaceEdits = workspaceCapabilities != null && workspaceCapabilities.getWorkspaceEdit() != null && Boolean.TRUE.equals(workspaceCapabilities.getWorkspaceEdit().getDocumentChanges());
         var semanticProvider = capabilities.getSemanticTokensProvider();
         var legend = semanticProvider == null ? new SemanticTokensLegend(List.of(), List.of()) : semanticProvider.getLegend();
         semanticTokenLegend = legend == null ? null : new SemanticTokensLegend(List.copyOf(legend.getTokenTypes()), List.copyOf(legend.getTokenModifiers()));
@@ -221,7 +224,8 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
     private void configureLanguageQueryCapabilities(ServerCapabilities capabilities) {
         if (languageQueryCapabilities().contains(org.unlaxer.source.LanguageRegions.Operation.DEFINITION)) capabilities.setDefinitionProvider(true);
         var operations = new java.util.TreeMap<String, Object>();
-        var transport = java.util.Set.of("VALIDATE", "COMPLETION", "HOVER", "DEFINITION");
+        configureLanguageEditCapabilities(capabilities);
+        var transport = languageQueryTransports();
         for (var operation : org.unlaxer.source.LanguageRegions.Operation.values()) {
             if (operation == org.unlaxer.source.LanguageRegions.Operation.PARSE) continue;
             boolean supported = transport.contains(operation.name());
@@ -238,6 +242,10 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
         capabilities.setExperimental(extensions);
     }
     private org.unlaxer.source.LanguageQueryView languageQuery(TextDocumentPositionParams params, org.unlaxer.source.LanguageRegions.Operation operation) {
+        return languageQuery(params, operation, Map.of());
+    }
+    /** Transport parameters such as a new name override the host's identifier parameters. */
+    private org.unlaxer.source.LanguageQueryView languageQuery(TextDocumentPositionParams params, org.unlaxer.source.LanguageRegions.Operation operation, Map<String, String> transportParameters) {
         if (params == null || params.getTextDocument() == null) return null;
         String uri = params.getTextDocument().getUri();
         DocumentState state = documents.get(uri);
@@ -253,7 +261,9 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
             Position position = params.getPosition();
             if (position == null) throw new IllegalArgumentException("missing cursor");
             int cursor = host.fromLsp(new org.unlaxer.source.DocumentSnapshot.Position(position.getLine(), position.getCharacter()));
-            var view = queries.view(host, queries.project(), cursor, operation, languageQueryParameters(host, cursor, operation));
+            var parameters = languageQueryParameters(host, cursor, operation);
+            if (!transportParameters.isEmpty()) { parameters = new HashMap<>(parameters); parameters.putAll(transportParameters); }
+            var view = queries.view(host, queries.project(), cursor, operation, parameters);
             if (documentVersions.getOrDefault(uri, 0L) != version || documents.get(uri) == null || !documents.get(uri).content().equals(host.text()))
                 throw new IllegalArgumentException("stale query response");
             return view;
@@ -309,6 +319,126 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
             catch (IllegalArgumentException error) { /* No guessed UTF-16 positions. */ }
         }
         return locations;
+    }
+
+    /** Provider operations this transport forwards. A subclass replacing the document service must narrow it. */
+    protected java.util.Set<String> languageQueryTransports() {
+        return java.util.Set.of("VALIDATE", "COMPLETION", "HOVER", "DEFINITION", "RENAME", "FORMAT", "CODE_ACTION");
+    }
+    private void configureLanguageEditCapabilities(ServerCapabilities capabilities) {
+        var registered = languageQueryCapabilities();
+        var transports = languageQueryTransports();
+        if (transports.contains("RENAME") && registered.contains(org.unlaxer.source.LanguageRegions.Operation.RENAME)) capabilities.setRenameProvider(true);
+        if (transports.contains("FORMAT") && registered.contains(org.unlaxer.source.LanguageRegions.Operation.FORMAT)) capabilities.setDocumentFormattingProvider(true);
+        if (transports.contains("CODE_ACTION") && registered.contains(org.unlaxer.source.LanguageRegions.Operation.CODE_ACTION)) capabilities.setCodeActionProvider(true);
+    }
+
+    /** Last accepted client text per open document; absent while the base of a ranged edit is unknown. */
+    private final Map<String, String> synchronizedTexts = new HashMap<>();
+    /** Apply ordered changes to the client text, or return null leaving later ranged edits without a base. */
+    private String applyContentChanges(String uri, List<TextDocumentContentChangeEvent> changes) {
+        String text = synchronizedTexts.remove(uri);
+        try {
+            for (var change : changes) {
+                if (change == null || change.getText() == null) return null;
+                if (change.getRange() == null) { text = change.getText(); continue; }
+                if (text == null) return null;
+                int start = changeOffset(text, change.getRange().getStart()), end = changeOffset(text, change.getRange().getEnd());
+                if (start > end) return null;
+                text = text.substring(0, start) + change.getText() + text.substring(end);
+            }
+            new org.unlaxer.source.DocumentSnapshot(uri, 0, text);
+        } catch (IllegalArgumentException invalid) { return null; }
+        synchronizedTexts.put(uri, text);
+        return text;
+    }
+    /** LSP 3.17 clamps a character past its line end; a missing line or a split surrogate pair is invalid. */
+    private static int changeOffset(String text, Position position) {
+        if (position == null || position.getLine() < 0 || position.getCharacter() < 0) throw new IllegalArgumentException("invalid change position");
+        int start = 0;
+        for (int line = position.getLine(); line > 0; line--) {
+            while (start < text.length() && text.charAt(start) != '\r' && text.charAt(start) != '\n') start++;
+            if (start == text.length()) throw new IllegalArgumentException("change line outside document");
+            start += text.startsWith("\r\n", start) ? 2 : 1;
+        }
+        int end = start;
+        while (end < text.length() && text.charAt(end) != '\r' && text.charAt(end) != '\n') end++;
+        int offset = (int) Math.min((long) start + position.getCharacter(), end);
+        if (offset < end && Character.isLowSurrogate(text.charAt(offset))) throw new IllegalArgumentException("change splits a surrogate pair");
+        return offset;
+    }
+
+    private static boolean usableEdits(org.unlaxer.source.LanguageQueries.Result result) {
+        return result.state() == org.unlaxer.source.LanguageRegions.State.COMPLETE || result.state() == org.unlaxer.source.LanguageRegions.State.PARTIAL;
+    }
+    private static List<TextEdit> textEdits(org.unlaxer.source.DocumentSnapshot host, List<org.unlaxer.source.LanguageRegions.Edit> edits) {
+        var result = new ArrayList<TextEdit>();
+        for (var edit : edits) result.add(new TextEdit(queryRange(host, edit.span()), edit.replacement()));
+        return result;
+    }
+    private WorkspaceEdit workspaceEdit(org.unlaxer.source.DocumentSnapshot host, List<TextEdit> edits) {
+        if (!versionedWorkspaceEdits) return new WorkspaceEdit(Map.of(host.uri(), edits));
+        return new WorkspaceEdit(List.of(Either.forLeft(new TextDocumentEdit(
+            new VersionedTextDocumentIdentifier(host.uri(), (int) host.version()), edits))));
+    }
+    /** The provider's single checked plan, or null when nothing can be renamed. */
+    private WorkspaceEdit languageRename(RenameParams params) {
+        var view = languageQuery(params, org.unlaxer.source.LanguageRegions.Operation.RENAME, Map.of("newName", params.getNewName()));
+        if (view == null || !usableEdits(view.result()) || view.result().items().size() != 1) return null;
+        try {
+            var edits = textEdits(view.host(), view.result().items().get(0).edits());
+            return edits.isEmpty() ? null : workspaceEdit(view.host(), edits);
+        } catch (IllegalArgumentException unmappable) { return null; }
+    }
+    /** Every formatting region contributes one plan; any invalid or conflicting plan abandons the whole edit. */
+    private List<TextEdit> languageFormatting(DocumentFormattingParams params) {
+        String uri = params.getTextDocument().getUri();
+        DocumentState state = documents.get(uri);
+        if (state == null || !profileAllows("FORMAT")) return List.of();
+        try {
+            var host = new org.unlaxer.source.DocumentSnapshot(uri, documentVersions.getOrDefault(uri, 0L), state.content());
+            var queries = languageQueries(host);
+            if (queries == null) return List.of();
+            var operation = org.unlaxer.source.LanguageRegions.Operation.FORMAT;
+            var parameters = new HashMap<>(languageQueryParameters(host, 0, operation));
+            var options = params.getOptions();
+            if (options != null && options.get("tabSize") != null && options.get("tabSize").isSecond()) parameters.put("tabSize", Integer.toString(options.getTabSize()));
+            if (options != null && options.get("insertSpaces") != null && options.get("insertSpaces").isThird()) parameters.put("insertSpaces", Boolean.toString(options.isInsertSpaces()));
+            var edits = new ArrayList<org.unlaxer.source.LanguageRegions.Edit>();
+            for (var result : queries.queryAll(host, queries.project(), operation, parameters)) {
+                if (!usableEdits(result)) continue;
+                if (result.items().size() > 1) return List.of();
+                for (var item : result.items()) edits.addAll(item.edits());
+            }
+            org.unlaxer.source.LanguageRegions.validateEdits(edits);
+            return textEdits(host, edits);
+        } catch (IllegalArgumentException failed) { return List.of(); }
+    }
+    private List<Either<Command, CodeAction>> languageCodeActions(CodeActionParams params) {
+        var actions = new ArrayList<Either<Command, CodeAction>>();
+        var only = params.getContext() == null ? null : params.getContext().getOnly();
+        if (only != null && only.stream().noneMatch(kind -> kind.isEmpty() || kind.equals(CodeActionKind.QuickFix))) return actions;
+        DocumentState state = documents.get(params.getTextDocument().getUri());
+        if (state == null || params.getRange() == null || params.getRange().getStart() == null || params.getRange().getEnd() == null) return actions;
+        try {
+            var host = new org.unlaxer.source.DocumentSnapshot(state.uri(), documentVersions.getOrDefault(state.uri(), 0L), state.content());
+            Position from = params.getRange().getStart(), to = params.getRange().getEnd();
+            int start = host.fromLsp(new org.unlaxer.source.DocumentSnapshot.Position(from.getLine(), from.getCharacter()));
+            int end = host.fromLsp(new org.unlaxer.source.DocumentSnapshot.Position(to.getLine(), to.getCharacter()));
+            if (start > end) return actions;
+            var view = languageQuery(new TextDocumentPositionParams(params.getTextDocument(), from), org.unlaxer.source.LanguageRegions.Operation.CODE_ACTION,
+                Map.of("rangeStart", Integer.toString(start), "rangeEnd", Integer.toString(end)));
+            if (view == null || !usableEdits(view.result())) return actions;
+            for (var item : view.result().items()) {
+                if (item.edits().isEmpty()) continue;
+                var action = new CodeAction(item.label());
+                action.setKind(CodeActionKind.QuickFix);
+                action.setEdit(workspaceEdit(view.host(), textEdits(view.host(), item.edits())));
+                action.setData(Map.of("uri", host.uri(), "version", Long.toString(host.version()), "region", view.result().region(), "state", view.result().state().name(), "detail", item.detail()));
+                actions.add(Either.forRight(action));
+            }
+        } catch (IllegalArgumentException unmappable) { return List.of(); }
+        return actions;
     }
 
     private record QueryDiagnosticDocument(org.unlaxer.source.DocumentSnapshot snapshot, List<Diagnostic> diagnostics) {}
@@ -656,10 +786,30 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
         return result;
     }
 
+    /** The current result of each open document, the base of the next delta. */
+    private final Map<String, SemanticTokens> semanticTokenResults = new HashMap<>();
+    private long semanticTokenSerial;
+    private SemanticTokens rememberSemanticTokens(String uri, List<Integer> data) {
+        var result = new SemanticTokens(Long.toString(++semanticTokenSerial), data);
+        semanticTokenResults.put(uri, result);
+        return result;
+    }
+
+    // Grammar coloring: the committed terminals of a complete parse, or no token while the document has a syntax error.
+    protected int[] grammarSemanticTokenData(String content) {
+        Parser parser = SnapshotParsers.getRootParser();
+        try (ParseContext context = new ParseContext(createRootSourceCompat(content))) {
+            Parsed result = parser.parse(context);
+            if (!result.isSucceeded() || result.getConsumed().source.sourceAsString().length() != content.length()) return new int[0];
+            return org.unlaxer.dsl.runtime.GrammarSemanticTokens.encode(content, result.getConsumed(),
+                semanticTokenLegend == null ? List.of() : semanticTokenLegend.getTokenTypes());
+        }
+    }
+
     // Hook: full UTF-16 LSP data indexed by the advertised legend and negotiated client support.
-    // Invalid data fails the request with InternalError; null preserves the legacy empty result.
+    // Invalid data fails the request with InternalError; null means no tokens.
     protected int[] additionalSemanticTokenData(String uri, String documentContent) {
-        return new int[0];
+        return grammarSemanticTokenData(documentContent);
     }
 
     // Hook: configure additional server capabilities
@@ -725,6 +875,7 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
             if (version < 0 || server.documentVersions.containsKey(uri) && version <= server.documentVersions.get(uri)) return;
             try { new org.unlaxer.source.DocumentSnapshot(uri, version, params.getTextDocument().getText()); } catch (IllegalArgumentException invalid) { return; }
             server.parseCache.invalidate(uri);
+            server.synchronizedTexts.put(uri, params.getTextDocument().getText());
             server.parseNotifiedDocument(
                 params.getTextDocument().getUri(),
                 params.getTextDocument().getText(), version, false);
@@ -737,9 +888,8 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
             Integer version = params.getTextDocument().getVersion();
             Long previous = server.documentVersions.get(uri);
             if (previous == null || version == null || version <= previous || params.getContentChanges() == null || params.getContentChanges().isEmpty()) return;
-            for (var change : params.getContentChanges()) if (change.getRange() != null || change.getText() == null) return;
-            String content = params.getContentChanges().get(params.getContentChanges().size() - 1).getText();
-            try { new org.unlaxer.source.DocumentSnapshot(uri, version, content); } catch (IllegalArgumentException invalid) { return; }
+            String content = server.applyContentChanges(uri, params.getContentChanges());
+            if (content == null) return;
             server.parseCache.invalidate(uri);
             server.parseNotifiedDocument(uri, content, version.longValue(), true);
         }
@@ -750,6 +900,8 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
             server.documents.remove(params.getTextDocument().getUri());
             server.parseCache.invalidate(params.getTextDocument().getUri());
             server.documentVersions.remove(params.getTextDocument().getUri());
+            server.synchronizedTexts.remove(params.getTextDocument().getUri());
+            server.semanticTokenResults.remove(params.getTextDocument().getUri());
             server.clearLanguageDiagnostics(params.getTextDocument().getUri());
         }
 
@@ -824,22 +976,75 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
         }
 
         @Override
-        public CompletableFuture<SemanticTokens> semanticTokensFull(SemanticTokensParams params) {
+        public CompletableFuture<WorkspaceEdit> rename(RenameParams params) {
             if (server.hasStopped()) return server.stoppedRequest();
             if (!server.initialized) return lifecycleError(-32002, "Server not initialized");
-            String uri = params.getTextDocument().getUri();
-            DocumentState state = server.documents.get(uri);
-            if (state == null) {
-                return CompletableFuture.completedFuture(new SemanticTokens(Collections.emptyList()));
-            }
+            if (params.getNewName() == null) return lifecycleError(-32602, "invalid newName");
+            return CompletableFuture.completedFuture(server.languageRename(params));
+        }
+
+        @Override
+        public CompletableFuture<List<? extends TextEdit>> formatting(DocumentFormattingParams params) {
+            if (server.hasStopped()) return server.stoppedRequest();
+            if (!server.initialized) return lifecycleError(-32002, "Server not initialized");
+            return CompletableFuture.completedFuture(server.languageFormatting(params));
+        }
+
+        @Override
+        public CompletableFuture<List<Either<Command, CodeAction>>> codeAction(CodeActionParams params) {
+            if (server.hasStopped()) return server.stoppedRequest();
+            if (!server.initialized) return lifecycleError(-32002, "Server not initialized");
+            return CompletableFuture.completedFuture(server.languageCodeActions(params));
+        }
+
+        private List<Integer> semanticTokenData(DocumentState state) {
+            int[] data = server.additionalSemanticTokenData(state.uri(), state.content());
+            return validateSemanticTokenData(state.content(), data, server.semanticTokenLegend, server.semanticMultiline, server.semanticOverlapping);
+        }
+        private <T> CompletableFuture<T> semanticTokenRequest(TextDocumentIdentifier document, T unopened, java.util.function.Function<DocumentState, T> answer) {
+            if (server.hasStopped()) return server.stoppedRequest();
+            if (!server.initialized) return lifecycleError(-32002, "Server not initialized");
+            DocumentState state = server.documents.get(document.getUri());
+            if (state == null) return CompletableFuture.completedFuture(unopened);
             try {
-                int[] tokenData = server.additionalSemanticTokenData(uri, state.content());
-                return CompletableFuture.completedFuture(new SemanticTokens(validateSemanticTokenData(state.content(), tokenData, server.semanticTokenLegend, server.semanticMultiline, server.semanticOverlapping)));
+                return CompletableFuture.completedFuture(answer.apply(state));
+            } catch (java.util.concurrent.CancellationException cancelled) {
+                throw cancelled;
             } catch (RuntimeException invalid) {
-                return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
-                    new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InternalError, "Invalid semantic token provider result", null)));
+                return lifecycleError(-32603, "Invalid semantic token provider result");
             }
         }
+        @Override
+        public CompletableFuture<SemanticTokens> semanticTokensFull(SemanticTokensParams params) {
+            return semanticTokenRequest(params.getTextDocument(), new SemanticTokens(List.of()),
+                state -> server.rememberSemanticTokens(state.uri(), semanticTokenData(state)));
+        }
+        @Override
+        public CompletableFuture<Either<SemanticTokens, SemanticTokensDelta>> semanticTokensFullDelta(SemanticTokensDeltaParams params) {
+            if (params.getPreviousResultId() == null) return lifecycleError(-32602, "missing previousResultId");
+            return semanticTokenRequest(params.getTextDocument(), Either.forLeft(new SemanticTokens(List.of())), state -> {
+                var data = semanticTokenData(state);
+                var previous = server.semanticTokenResults.get(state.uri());
+                var current = server.rememberSemanticTokens(state.uri(), data);
+                // Only the latest result is a base; any other one is expired and answered in full.
+                if (previous == null || !previous.getResultId().equals(params.getPreviousResultId())) return Either.forLeft(current);
+                var edits = new ArrayList<SemanticTokensEdit>();
+                for (var edit : org.unlaxer.dsl.runtime.SemanticTokenData.delta(previous.getData(), data))
+                    edits.add(new SemanticTokensEdit(edit.start(), edit.deleteCount(), edit.data()));
+                return Either.forRight(new SemanticTokensDelta(edits, current.getResultId()));
+            });
+        }
+        @Override
+        public CompletableFuture<SemanticTokens> semanticTokensRange(SemanticTokensRangeParams params) {
+            var range = params.getRange();
+            if (range == null || range.getStart() == null || range.getEnd() == null) return lifecycleError(-32602, "missing range");
+            if (Math.min(Math.min(range.getStart().getLine(), range.getStart().getCharacter()), Math.min(range.getEnd().getLine(), range.getEnd().getCharacter())) < 0)
+                return lifecycleError(-32602, "negative position");
+            return semanticTokenRequest(params.getTextDocument(), new SemanticTokens(List.of()),
+                state -> new SemanticTokens(org.unlaxer.dsl.runtime.SemanticTokenData.range(state.content(), semanticTokenData(state),
+                    range.getStart().getLine(), range.getStart().getCharacter(), range.getEnd().getLine(), range.getEnd().getCharacter())));
+        }
+
     }
 
     static class SnapshotLanguageServerWorkspaceService implements WorkspaceService {

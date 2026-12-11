@@ -27,6 +27,38 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
     )
 }
 
+/// End ASCII identifiers at the given code points. Only an editor asks for this.
+pub(crate) fn break_identifiers(tokens: Vec<Token>, breaks: &[usize]) -> Vec<Token> {
+    let mut out = Vec::with_capacity(tokens.len() + breaks.len());
+    for mut token in tokens {
+        for &at in breaks {
+            let Kind::Identifier(text) = &mut token.kind else {
+                break;
+            };
+            let from = token.span.codepoint_start;
+            if at <= from || at >= token.span.codepoint_end {
+                continue;
+            }
+            // An identifier is ASCII: code points, bytes and units advance alike.
+            let width = at - from;
+            let rest = text.split_off(width);
+            let mut head = token.clone();
+            head.span.codepoint_end = at;
+            head.storage.end = head.storage.start + width;
+            token.span.codepoint_start = at;
+            token.storage.start = head.storage.end;
+            if head.span.byte_start != usize::MAX {
+                head.span.byte_end = head.span.byte_start + width;
+                token.span.byte_start = head.span.byte_end;
+            }
+            token.kind = Kind::Identifier(rest);
+            out.push(head);
+        }
+        out.push(token);
+    }
+    out
+}
+
 pub(crate) fn lex_units(units: &[u16]) -> Result<Vec<Token>, Diagnostic> {
     let source = SourceRef::Units(units);
     let mut offset = 0;
@@ -84,6 +116,29 @@ fn lex_points(
             {
                 chars.next();
                 cp += 1;
+            }
+            continue;
+        }
+        if c == '/' && chars.peek().is_some_and(|(_, c)| *c == Ok('*')) {
+            chars.next();
+            cp += 1;
+            let mut closed = false;
+            let mut star = false;
+            for (_, point) in chars.by_ref() {
+                cp += 1;
+                if star && point == Ok('/') {
+                    closed = true;
+                    break;
+                }
+                star = point == Ok('*');
+            }
+            if !closed {
+                return Err(diagnostic(
+                    source,
+                    span(start, start + 2, cp_start, cp_start + 2),
+                    DiagnosticKind::Syntax,
+                    "unterminated block comment",
+                ));
             }
             continue;
         }
@@ -165,11 +220,7 @@ fn lex_points(
                 source,
                 span(start, start + source.width(c), cp_start, cp),
                 DiagnosticKind::UnsupportedSyntax,
-                if source.starts_with_ascii(start, "/*") {
-                    "UBNF block comments are unsupported; use // comments".to_owned()
-                } else {
-                    format!("unexpected character {c:?}")
-                },
+                format!("unexpected character {c:?}"),
             ));
         };
         let end = chars.peek().map_or(source.len(), |(i, _)| *i);

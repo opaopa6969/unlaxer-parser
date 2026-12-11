@@ -17,7 +17,7 @@ pub fn generate_profile_with_errors(
         .parent()
         .unwrap_or(Path::new("."))
         .join(profile.grammar_file());
-    let ast = crate::modules::load_with_errors(&grammar_path)?;
+    let ast = crate::modules::load_with_errors(&grammar_path)?.into_ast();
     if ast.grammars.len() != 1 {
         return Err(crate::input::FileError::Grammar(
             "profile requires exactly one grammar".into(),
@@ -197,6 +197,7 @@ fn generate_resolved(
     runtime!("pipeline.rs");
     runtime!("lexing.rs");
     runtime!("mapping.rs");
+    runtime!("mapping_recovered.rs");
     runtime!("first.rs");
     runtime!("lexical.rs");
     runtime!("unicode_xid.rs");
@@ -210,6 +211,8 @@ fn generate_resolved(
     runtime!("diagnostic_format.rs");
     runtime!("recipes.rs");
     runtime!("selection.rs");
+    runtime!("matched_tokens.rs");
+    runtime!("cst.rs");
     let wrapper = include_str!("../../../unlaxer-dsl/src/main/resources/playground/lib.rs")
         .replace(
             "@@DOCS@@",
@@ -266,8 +269,12 @@ fn readiness_diagnostics(report: &crate::portability::Report) -> String {
                     )
                 },
             );
+            let source = diagnostic
+                .source
+                .as_ref()
+                .map_or_else(String::new, |source| format!(", source={source}"));
             format!(
-                "Diagnostic[code={}, span={span}, subject={}]",
+                "Diagnostic[code={}{source}, span={span}, subject={}]",
                 diagnostic.code, diagnostic.subject
             )
         })

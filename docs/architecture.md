@@ -120,7 +120,7 @@ There are approximately **30 elementary parsers** in `org.unlaxer.parser.element
 
 The bootstrap parser (`UBNFParsers`, `UBNFMapper`, `UBNFAST` in `org.unlaxer.dsl.bootstrap`) reads a `.ubnf` file and produces a `UBNFAST.UBNFFile` value.
 
-These hand-written bootstrap classes in `org.unlaxer.dsl.bootstrap` are the **live implementation** used by codegen (`CodegenMain` / `CodegenRunner` import them directly). `unlaxer-dsl` can also regenerate a `UBNFParsers` from `grammar/ubnf.ubnf` into `org.unlaxer.dsl.bootstrap.generated`, but that generated class is currently a thin shim that delegates back to the hand-written parser — see [Bootstrap and Self-Hosting](#bootstrap-and-self-hosting) for the exact status.
+These hand-written bootstrap classes in `org.unlaxer.dsl.bootstrap` are the **live implementation** used by codegen (`CodegenMain` / `CodegenRunner` import them directly). `unlaxer-dsl` can also regenerate a `UBNFParsers` from `grammar/ubnf.ubnf` into `org.unlaxer.dsl.bootstrap.generated`, but the checked-in class of that name is a thin shim that delegates back to the hand-written parser — see [Bootstrap and Self-Hosting](#bootstrap-and-self-hosting) for the exact status.
 
 ### UBNFAST
 
@@ -202,7 +202,7 @@ Eight generators run sequentially on the validated `UBNFAST` (registered in `Cod
 
 ## Bootstrap and Self-Hosting
 
-Self-application is **partial today**. The actual sequence is:
+UBNF is **self-hosting**, and the hand-written frontend stays in production:
 
 ```
 Step 1: grammar/ubnf.ubnf  (UBNF grammar describing UBNF syntax)
@@ -212,22 +212,18 @@ Step 2: Hand-written UBNFParsers / UBNFAST / UBNFMapper
         (in org.unlaxer.dsl.bootstrap — the LIVE implementation)
            │
            ▼
-Step 3: CodegenMain / CodegenRunner process .ubnf using the
-        hand-written UBNFMapper + UBNFAST
+Step 3: The generators write parser + AST + mapper  (generation 1)
            │
            ▼
-Step 4: ParserGenerator can regenerate a UBNFParsers from ubnf.ubnf.
-        The checked-in generated class (org.unlaxer.dsl.bootstrap.generated
-        .UBNFParsers) is a thin shim that DELEGATES to the hand-written
-        parser. There is no generated UBNFAST or UBNFMapper.
+Step 4: Generation 1, compiled, reads ubnf.ubnf.  A bridge in the tests
+        turns its AST into the generators' input.
            │
            ▼
-Step 5: SelfHostingTest / SelfHostingRoundTripTest verify that the
-        regenerated parser source compiles and is structurally sound,
-        and that generation is deterministic (stage-1 source == stage-2).
-        Both stages reuse the hand-written UBNFMapper, so — as the tests'
-        own comments state — this is NOT yet a true fixpoint.
+Step 5: The generators write parser + AST + mapper again  (generation 2).
+        Generation 2 == generation 1, byte for byte — a true fixpoint.
 ```
+
+`UbnfSelfHostingTest` does this for the Java target (and compares the Rust target's output), `ubnf_self_hosting.rs` for the native Rust frontend and generator. Both also compare generation 1 with the hand-written frontends on `spec-corpus/ubnf-self-hosting/cases.json`: the same ASTs, the same positions in both languages, the same rejections. See [UBNF Self-Hosting](ubnf-self-hosting.md#fixpoint).
 
 The significance:
 
@@ -235,7 +231,7 @@ The significance:
 - **Regression guard**: Changes to codegen that break the UBNF grammar are caught immediately.
 - **Documentation**: `ubnf.ubnf` serves as the canonical machine-readable specification of UBNF syntax.
 
-What is guaranteed today is **determinism** of the parser generator's self-application, not a fully self-hosted toolchain. The live implementation is the hand-written `org.unlaxer.dsl.bootstrap.*` package; the generated `org.unlaxer.dsl.bootstrap.generated.UBNFParsers` shim delegates to it, and generated `UBNFAST` / `UBNFMapper` do not yet exist. Closing that gap (a generated mapper that lets the pipeline reproduce itself end to end) is remaining work.
+The live implementation is the hand-written `org.unlaxer.dsl.bootstrap.*` package (and `unlaxer-ubnf` in Rust); the checked-in `org.unlaxer.dsl.bootstrap.generated.UBNFParsers` is a thin shim that delegates to it. The generated frontend is not checked in: parameterized rules (#701), the diagnostics of the hand-written parsers and the recovery API (#1069) are outside what `ubnf.ubnf` describes.
 
 ---
 

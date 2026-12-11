@@ -1,9 +1,9 @@
 //! Rule stacks of the final error (#703) against the shared Java/Rust oracle.
 use std::sync::Arc;
 use unlaxer_runtime::{
-    parse_detailed_shared_with_options, parse_detailed_shared_with_rule_stack, Diagnostics, Expr,
-    Memoization, ParseContext, ParseOptions, RaisedKind, Rule, RuleStack, SharedGrammar,
-    RULE_STACK_LIMIT,
+    parse_detailed_shared_with_options, parse_detailed_shared_with_rule_stack, token::TokenKind,
+    Diagnostics, Expr, Memoization, ParseContext, ParseOptions, ParseResult, Parser, RaisedKind,
+    Rule, RuleStack, SharedGrammar, RULE_STACK_LIMIT,
 };
 
 fn w(value: &'static str) -> Expr {
@@ -278,6 +278,57 @@ fn a_raised_stack_does_not_leak_into_a_later_parse() {
     assert_eq!(context.raised_failure(), None);
     let stack = context.rule_stack().unwrap();
     assert_eq!(stack.offset, context.failure().offset);
+}
+
+/// A direct token-kind entry is a parse of its own: its success clears the stack (#856).
+#[test]
+fn direct_token_kind_entries_follow_the_shared_corpus() {
+    struct Entry(SharedGrammar, usize);
+    impl Parser for Entry {
+        fn parse(&self, context: &mut ParseContext<'_>) -> ParseResult {
+            context.parse_shared_grammar(&self.0, self.1, false)
+        }
+    }
+    let grammar: SharedGrammar = Arc::from(vec![
+        rule("List", seq([r(1).repeat_java(0, None)])),
+        rule(
+            "Elem",
+            Expr::choice([seq([w("("), r(0), w(")")]), w("é"), w("😀")]),
+        ),
+        rule("Top", seq([r(0), w("!")])),
+    ]);
+    let rows = include_str!("../../../conformance/rule-stack/direct-entry.tsv");
+    let rows: Vec<_> = rows
+        .lines()
+        .filter(|row| !row.starts_with('#'))
+        .map(|row| row.split('\t').collect::<Vec<_>>())
+        .collect();
+    assert_eq!(rows.len(), 20);
+    for row in rows {
+        for memo in [Memoization::Off, Memoization::SafeFailures] {
+            let entry = Entry(Arc::clone(&grammar), if row[0] == "list" { 0 } else { 2 });
+            let kind = match row[2] {
+                "consumed" => TokenKind::Consumed,
+                _ => TokenKind::MatchOnly,
+            };
+            let options = ParseOptions::with_memoization(memo);
+            let mut context = ParseContext::with_options(row[1], options);
+            let result = context.parse_with_token_mode(&entry, kind, false);
+            let show = |stack: Option<RuleStack>| {
+                let (frames, omitted) = render(&stack);
+                format!("{frames}|{omitted}")
+            };
+            assert_eq!(
+                [
+                    if result.is_ok() { "ok" } else { "fail" },
+                    &show(context.rule_stack()),
+                    &show(context.unconsumed_input_rule_stack()),
+                ],
+                row[3..6],
+                "{row:?} {memo:?}"
+            );
+        }
+    }
 }
 
 #[test]
