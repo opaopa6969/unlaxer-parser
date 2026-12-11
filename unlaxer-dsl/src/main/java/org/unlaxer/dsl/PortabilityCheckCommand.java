@@ -50,7 +50,7 @@ final class PortabilityCheckCommand {
         }
     }
 
-    private static String toJson(String target, PortabilityCheck.Result result) {
+    static String toJson(String target, PortabilityCheck.Result result) {
         StringBuilder json = new StringBuilder("{\"schemaVersion\":1,\"target\":").append(quote(target)).append(",\"portable\":")
             .append(result.portable()).append(",\"structure\":\"").append(result.structure())
             .append("\",\"diagnostics\":[");
