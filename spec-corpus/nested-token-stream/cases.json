@@ -1,0 +1,845 @@
+[
+  {
+    "name": "Containers",
+    "grammar": "grammar Containers { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: javaStyle token ID ::= CHAR_RANGE('a','z')+; @root @nestedCaptures @mapping(Doc,params=[head,items,names]) Doc ::= 'let' @head [ Leaf % ',' ] @items { ID % ':' } @names ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ID @text '>'; }",
+    "java": "protected String evalLeaf(ContainersAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(ContainersAST.Doc n){return n.head()+\"/\"+n.items().map(l->\"[\"+String.join(\",\",l.stream().map(this::eval).toList())+\"]\").orElse(\"none\")+\"/\"+String.join(\"|\",n.names().stream().map(l->String.join(\":\",l)).toList());}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,head:&String,items:&Option<Vec<Box<Ast>>>,names:&Vec<Vec<String>>,_:unlaxer_runtime::Span)->String{let items=items.as_ref().map_or(\"none\".to_owned(),|l|format!(\"[{}]\",l.iter().map(|n|evaluate(n,self)).collect::<Vec<_>>().join(\",\")));format!(\"{head}/{items}/{}\",names.iter().map(|l|l.join(\":\")).collect::<Vec<_>>().join(\"|\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "let;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            4,
+            "let/none/"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": " let /*a*/ < x > // y\r\n, <yy> k : kk z ;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            40,
+            "let/[x,yy]/k:kk|z"
+          ],
+          [
+            "Leaf",
+            7,
+            11,
+            23,
+            "x"
+          ],
+          [
+            "Leaf",
+            9,
+            25,
+            30,
+            "yy"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "let a:b;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            8,
+            "let/none/a:b"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "let let;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            8,
+            "let/none/let"
+          ]
+        ],
+        "select": 0,
+        "lexing": {
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "input": "leta;",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "let/none/a"
+          ]
+        ],
+        "select": 0,
+        "lexing": {
+          "tokens": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "input": "let <a>,;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            8
+          ],
+          "tokens": [
+            0,
+            8
+          ]
+        }
+      },
+      {
+        "input": "let a:;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            6
+          ],
+          "tokens": [
+            0,
+            6
+          ]
+        }
+      },
+      {
+        "input": "let <a",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            6
+          ],
+          "tokens": [
+            0,
+            6
+          ]
+        }
+      },
+      {
+        "input": "let é;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "input": "let a b:c",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            9
+          ],
+          "tokens": [
+            0,
+            9
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "Mixed",
+    "grammar": "grammar Mixed { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: none token ID ::= CHAR_RANGE('a','z')+; token SMILE ::= '😀'+; @root @nestedCaptures @mapping(Doc,params=[first,rest]) Doc ::= '(' [ Leaf | SMILE | Mode | '==' | '=' | 'é' ] @first ')' { ( Leaf | Mode | SMILE | 'é' ) } @rest; @enum Mode ::= 'and' | 'or'; @mapping(Leaf,params=[text]) Leaf ::= '<' ID @text '>'; }",
+    "java": "private String v(MixedAST.NestedValue v){if(v instanceof MixedAST.NestedValue.Text t)return \"t:\"+t.value();if(v instanceof MixedAST.NestedValue.Node m)return \"n:\"+eval(m.value());return \"e:\"+((MixedAST.NestedValue.EnumMode)v).value().text();} protected String evalLeaf(MixedAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(MixedAST.Doc n){return n.first().map(this::v).orElse(\"none\")+\";\"+String.join(\"|\",n.rest().stream().map(this::v).toList());}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,first:&Option<generated::ast::NestedValue>,rest:&Vec<generated::ast::NestedValue>,_:unlaxer_runtime::Span)->String{let v=|v:&generated::ast::NestedValue,e:&mut Eval|match v{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}\",evaluate(n,e)),generated::ast::NestedValue::EnumMode{value,..}=>format!(\"e:{}\",value.text()),other=>panic!(\"{other:?}\")}; let first=first.as_ref().map_or(\"none\".to_owned(),|x|v(x,self));format!(\"{first};{}\",rest.iter().map(|x|v(x,self)).collect::<Vec<_>>().join(\"|\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "()",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            "none;"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "(==)é😀😀or<zz>and",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            16,
+            "t:==;t:é|t:😀😀|e:or|n:zz|e:and"
+          ],
+          [
+            "Leaf",
+            6,
+            9,
+            13,
+            "zz"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "(=)",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            3,
+            "t:=;"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "(and)",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "e:and;"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "(😀)",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            3,
+            "t:😀;"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "(<a>)",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "n:a;"
+          ],
+          [
+            "Leaf",
+            6,
+            1,
+            4,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "(and)orand",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            10,
+            "e:and;e:or|e:and"
+          ]
+        ],
+        "select": 0,
+        "lexing": {
+          "tokens": [
+            5,
+            5
+          ]
+        }
+      },
+      {
+        "input": "(===)",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            3
+          ],
+          "tokens": [
+            0,
+            3
+          ]
+        }
+      },
+      {
+        "input": "(",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            1
+          ],
+          "tokens": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "input": "()x",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            2,
+            2
+          ],
+          "tokens": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "input": "()<a",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            2,
+            2
+          ],
+          "tokens": [
+            2,
+            2
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "NamedTrivia",
+    "grammar": "grammar NamedTrivia { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: GAP token GAP ::= '#'+; token ID ::= CHAR_RANGE('a','z')+; token END = EOF @root @nestedCaptures @mapping(Doc,params=[rows,tail]) Doc ::= { Leaf % '.' } @rows ID* @tail END; @mapping(Leaf,params=[text]) Leaf ::= '<' ID @text '>'; }",
+    "java": "protected String evalLeaf(NamedTriviaAST.Leaf n){return String.valueOf(n.text());} protected String evalDoc(NamedTriviaAST.Doc n){return n.rows().stream().map(r->r.stream().map(this::eval).collect(java.util.stream.Collectors.joining(\".\"))).collect(java.util.stream.Collectors.joining(\"|\"))+\"/\"+String.join(\",\",n.tail());}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,rows:&Vec<Vec<Box<Ast>>>,tail:&Vec<String>,_:unlaxer_runtime::Span)->String{format!(\"{}/{}\",rows.iter().map(|r|r.iter().map(|n|evaluate(n,self)).collect::<Vec<_>>().join(\".\")).collect::<Vec<_>>().join(\"|\"),tail.join(\",\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            0,
+            "/"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "##",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            "/"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "<a>",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            3,
+            "a/"
+          ],
+          [
+            "Leaf",
+            7,
+            0,
+            3,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "#<a>#.<b><c>de#",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            15,
+            "a.b|c/de"
+          ],
+          [
+            "Leaf",
+            7,
+            1,
+            5,
+            "a"
+          ],
+          [
+            "Leaf",
+            9,
+            6,
+            9,
+            "b"
+          ],
+          [
+            "Leaf",
+            7,
+            9,
+            12,
+            "c"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "<a> <b>",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            3
+          ],
+          "tokens": [
+            0,
+            3
+          ]
+        }
+      },
+      {
+        "input": "<a>.",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "input": "<a>b<",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "Fold",
+    "grammar": "grammar Fold { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: javaStyle token ID ::= CHAR_RANGE('a','z')+; @root @nestedCaptures @mapping(Expr,params=[left,op,right]) @leftAssoc @precedence(level=10) Expr ::= [ Leaf % ',' ] @left { ( '+' | '+=' ) @op [ Leaf % ',' ] @right } ';'; @mapping(Leaf,params=[text]) Leaf ::= '<' ID @text '>'; }",
+    "java": "protected String evalLeaf(FoldAST.Leaf n){return String.valueOf(n.text());} private String g(java.util.Optional<java.util.List<FoldAST.Leaf>> v){return v.map(l->\"[\"+String.join(\",\",l.stream().map(this::eval).toList())+\"]\").orElse(\"none\");} protected String evalExpr(FoldAST.Expr n){return g(n.left())+\";\"+String.join(\"|\",n.op())+\";\"+String.join(\"|\",n.right().stream().map(this::g).toList());}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_expr(&mut self,left:&Option<Vec<Box<Ast>>>,op:&Vec<String>,right:&Vec<Option<Vec<Box<Ast>>>>,_:unlaxer_runtime::Span)->String{let g=|v:&Option<Vec<Box<Ast>>>,e:&mut Eval|v.as_ref().map_or(\"none\".to_owned(),|l|format!(\"[{}]\",l.iter().map(|n|evaluate(n,e)).collect::<Vec<_>>().join(\",\")));format!(\"{};{};{}\",g(left,self),op.join(\"|\"),right.iter().map(|x|g(x,self)).collect::<Vec<_>>().join(\"|\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": ";",
+        "candidates": [
+          [
+            "Expr",
+            0,
+            0,
+            1,
+            "none;;"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "<a> , <b> + /**/ + <c>;",
+        "candidates": [
+          [
+            "Expr",
+            0,
+            0,
+            23,
+            "[a,b];+|+;none|[c]"
+          ],
+          [
+            "Leaf",
+            7,
+            0,
+            4,
+            "a"
+          ],
+          [
+            "Leaf",
+            9,
+            6,
+            10,
+            "b"
+          ],
+          [
+            "Leaf",
+            9,
+            19,
+            22,
+            "c"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "<a>+<b>=;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            7
+          ],
+          "tokens": [
+            0,
+            7
+          ]
+        }
+      },
+      {
+        "input": "<a>",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            3
+          ],
+          "tokens": [
+            0,
+            3
+          ]
+        }
+      },
+      {
+        "input": "+",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            1
+          ],
+          "tokens": [
+            0,
+            1
+          ]
+        }
+      },
+      {
+        "input": "<a>,;",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "Alias",
+    "grammar": "grammar Alias { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: none token E = EMPTY token ID ::= CHAR_RANGE('a','z')+; @root @nestedCaptures @mapping(Doc,params=[word,marks,empty]) Doc ::= Word @word { Mark } @marks ( '?' | E ) @empty; Word ::= ID | '😀'; Mark ::= '!' | '!!' | '~'; }",
+    "java": "protected String evalDoc(AliasAST.Doc n){return n.word()+\"/\"+String.join(\",\",n.marks())+\"/\"+n.empty();}",
+    "rust": "fn eval_doc(&mut self,word:&String,marks:&Vec<String>,empty:&String,_:unlaxer_runtime::Span)->String{format!(\"{word}/{}/{empty}\",marks.join(\",\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "a",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            1,
+            "a//"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "😀?",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            "😀//?"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "ab!~?",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "ab/!,~/?"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "a!!",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            3,
+            "a/!,!/"
+          ]
+        ],
+        "select": 0,
+        "lexing": {
+          "tokens": "a/!!/"
+        }
+      },
+      {
+        "input": "a!!~?",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "a/!,!,~/?"
+          ]
+        ],
+        "select": 0,
+        "lexing": {
+          "tokens": "a/!!,~/?"
+        }
+      },
+      {
+        "input": "?",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            0
+          ],
+          "tokens": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "input": "a?!",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            2,
+            2
+          ],
+          "tokens": [
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "input": "a??",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            2,
+            2
+          ],
+          "tokens": [
+            2,
+            2
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "Context",
+    "grammar": "grammar Context { @package: preferredprobe @ubnf: v2 @tokenStream: enabled @whitespace: javaStyle token ID ::= CHAR_RANGE('a','z')+; token SHIFT ::= '>>'; @root @nestedCaptures @mapping(Doc,params=[items,tail]) Doc ::= { ( Type | SHIFT ) } @items '.' [ SHIFT ] @tail; @nestedCaptures @lexicalContext(tokens=['ID'],literals=['<','>',',']) @mapping(Type,params=[name,args]) Type ::= ID @name [ Args ] @args; @nestedCaptures @mapping(Args,params=[types]) Args ::= '<' Type % ',' @types '>'; }",
+    "java": "private String v(ContextAST.NestedValue v){return v instanceof ContextAST.NestedValue.Text t?\"t:\"+t.value():eval(((ContextAST.NestedValue.Node)v).value());} protected String evalDoc(ContextAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\";\"+n.tail().orElse(\"none\");} protected String evalType(ContextAST.Type n){return n.name()+n.args().map(this::eval).orElse(\"\");} protected String evalArgs(ContextAST.Args n){return \"[\"+String.join(\",\",n.types().stream().map(this::eval).toList())+\"]\";}",
+    "rust": "fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,tail:&Option<String>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>evaluate(n,self),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items};{}\",tail.as_deref().unwrap_or(\"none\"))} fn eval_type(&mut self,name:&String,args:&Option<Box<Ast>>,_:unlaxer_runtime::Span)->String{format!(\"{name}{}\",args.as_ref().map_or(String::new(),|n|evaluate(n,self)))} fn eval_args(&mut self,types:&Vec<Box<Ast>>,_:unlaxer_runtime::Span)->String{format!(\"[{}]\",types.iter().map(|n|evaluate(n,self)).collect::<Vec<_>>().join(\",\"))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": ".",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            1,
+            ";none"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "a<b<c>>>> .>>",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            13,
+            "a[b[c]]|t:>>;>>"
+          ],
+          [
+            "Type",
+            6,
+            0,
+            7,
+            "a[b[c]]"
+          ],
+          [
+            "Args",
+            11,
+            1,
+            7,
+            "[b[c]]"
+          ],
+          [
+            "Type",
+            16,
+            2,
+            6,
+            "b[c]"
+          ],
+          [
+            "Args",
+            21,
+            3,
+            6,
+            "[c]"
+          ],
+          [
+            "Type",
+            26,
+            4,
+            5,
+            "c"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": ">> a /**/ >>.",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            13,
+            "t:>>|a|t:>>;none"
+          ],
+          [
+            "Type",
+            6,
+            3,
+            10,
+            "a"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "a<b>>.",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "input": "a<b,>.",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            4
+          ],
+          "tokens": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "input": "a<b",
+        "stage": "parse",
+        "lexing": {
+          "direct": [
+            0,
+            3
+          ],
+          "tokens": [
+            0,
+            3
+          ]
+        }
+      }
+    ]
+  }
+]
