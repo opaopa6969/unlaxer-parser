@@ -49,7 +49,7 @@ rollback 後の元 entry、write-only events、両 cursor、原文、位置、AS
 [Classic memo](classic-memo.md) の ID/metadata コピー隔離・rollback と observer 境界も維持します。
 以前の no-retry 約41% overhead は [測定記録](../conformance/pure-success-memo/benchmark-results.tsv) に残します。
 5word keyでの[再測定](../conformance/stateful-failure-memo/benchmark-results.tsv)もno-retry約62% overheadでした。
-記録付き成功 replay、任意 stateful success、production workload の検証は本対応の完了条件と混同せず、親 #184/#197 は未完です。
+記録付き成功 replay、任意 stateful success、production workload の検証は本対応の完了条件と混同せず、#197 に残ります（#184 の監査は packrat-memoization.md）。
 
 同位置・多数epochの failure entry は [#644 の保持予算](failure-memo-budget.md) で件数・
 単体/合計 charge を制限します。位置windowだけを有界性の根拠にしません。

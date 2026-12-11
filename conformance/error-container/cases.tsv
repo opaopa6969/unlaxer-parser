@@ -1,0 +1,61 @@
+# shape	input	consumed	consumedDetail	matchOnly	matchOnlyDetail
+hint_choice	ab	2:2	-	0:2	-
+hint_choice	ac	x	1+hint	x	1+hint
+hint_choice	a	x	1+hint	x	1+hint
+hint_choice		x	0+hint	x	0+hint
+hint_choice	b	1:1	-	0:1	-
+hint_choice	x	x	0+hint	x	0+hint
+hint_choice	y	x	0+hint	x	0+hint
+hint_choice	😀	x	0+hint	x	0+hint
+hint_choice	😀\r\n	x	0+hint	x	0+hint
+hint_choice	q	x	0+hint	x	0+hint
+hint_only	ab	x	0+hint	x	0+hint
+hint_only	ac	x	0+hint	x	0+hint
+hint_only	a	x	0+hint	x	0+hint
+hint_only		x	0+hint	x	0+hint
+hint_only	b	x	0+hint	x	0+hint
+hint_only	x	x	0+hint	x	0+hint
+hint_only	y	x	0+hint	x	0+hint
+hint_only	😀	x	0+hint	x	0+hint
+hint_only	😀\r\n	x	0+hint	x	0+hint
+hint_only	q	x	0+hint	x	0+hint
+hint_after_optional	ab	x	1+hint	x	1+hint
+hint_after_optional	ac	x	1+hint	x	1+hint
+hint_after_optional	a	x	1+hint	x	1+hint
+hint_after_optional		x	0+hint	x	0+hint
+hint_after_optional	b	x	0+hint	x	0+hint
+hint_after_optional	x	x	0+hint	x	0+hint
+hint_after_optional	y	x	0+hint	x	0+hint
+hint_after_optional	😀	x	0+hint	x	0+hint
+hint_after_optional	😀\r\n	x	0+hint	x	0+hint
+hint_after_optional	q	x	0+hint	x	0+hint
+container	ab	2:2	1:1:missing b	0:2	0:0:missing b
+container	ac	1:1	1:1:missing b	0:1	0:0:missing b
+container	a	1:1	1:1:missing b	0:1	0:0:missing b
+container		x	0	x	0
+container	b	x	0	x	0
+container	x	x	0	x	0
+container	y	x	0	x	0
+container	😀	x	0	x	0
+container	😀\r\n	x	0	x	0
+container	q	x	0	x	0
+container_choice	ab	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	ac	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	a	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice		0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	b	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	x	1:1	-	0:1	-
+container_choice	y	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	😀	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	😀\r\n	0:0	0:0:fallback	0:0	0:0:fallback
+container_choice	q	0:0	0:0:fallback	0:0	0:0:fallback
+container_rolled_back	ab	x	0	x	0
+container_rolled_back	ac	x	0	x	0
+container_rolled_back	a	x	0	x	0
+container_rolled_back		x	0	x	0
+container_rolled_back	b	x	0	x	0
+container_rolled_back	x	x	0	x	0
+container_rolled_back	y	x	0	x	0
+container_rolled_back	😀	1:1	1:1:second	0:1	0:0:second
+container_rolled_back	😀\r\n	1:1	1:1:second	0:1	0:0:second
+container_rolled_back	q	1:1	0:0:first	0:1	0:0:first

@@ -1,0 +1,8 @@
+# shape	java	rust	（Java DiagnosticsSafety.isDeferredDiagnosticsSafe / Rust grammar_allows_deferred_diagnostics）
+library	true	true
+undeclared-custom	false	false
+declared-agnostic	true	true
+declared-reads-diagnostics	-	false
+declared-not-replayable	-	false
+agnostic-with-undeclared-sibling	false	false
+library-character-class	true	false
