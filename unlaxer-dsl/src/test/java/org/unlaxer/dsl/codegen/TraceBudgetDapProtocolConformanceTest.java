@@ -210,7 +210,8 @@ public class TraceBudgetDapProtocolConformanceTest {
         if (error != null) {
             var output = wire.event("output");
             assertEquals(at, "stderr", text(output, "category"));
-            assertTrue(at + ": " + output, text(output, "output").startsWith(error));
+            assertTrue(at + ": " + output, text(output, "output").startsWith(
+                error.startsWith("token trace") ? "Token stepping unavailable: " + error : error));
             wire.event("terminated"); wire.event("exited");
             noStep(wire, at);
             return;
