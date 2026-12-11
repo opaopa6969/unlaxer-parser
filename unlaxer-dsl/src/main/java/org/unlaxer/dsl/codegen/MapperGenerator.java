@@ -157,6 +157,8 @@ public class MapperGenerator implements CodeGenerator {
         }
         sb.append("            default -> null;\n        };\n    }\n\n");
 
+        sb.append(RecoveredMapperEmitter.mapper(grammar, astClass, parsersClass, mapperClass));
+
         // ----- mapToken -----
         sb.append(MapperRuleEmitter.emitMapTokenMethod(astClass, parsersClass, allMappingRules));
 

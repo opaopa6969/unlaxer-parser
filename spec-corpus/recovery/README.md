@@ -11,7 +11,13 @@
 - `failureDetail`: 指定したケースでは、full-input失敗の`offset/expected`も独立期待値と比較する。
   同期点より先で起きたchildの失敗履歴を、回復成功時に消さないことを固定する。
 
-18文法43入力を、`Auto` / `Detailed` / `DetailedOnFailure` × memo `Off` / `SafeFailures`の
+`partial.json`は、同じ形式に部分AST（#1060）の独立期待値`partial`を足したcorpus（5文法24入力）。
+正常、1件・複数の回復、隣り合う回復、24段の入れ子、fieldの外・`@skip`規則・文字列captureの中の回復、
+root全体の回復、`@leftAssoc`、回復できない入力を含む。`partialError`は、回復した木の中の正常な規則で
+通常のmapperの値変換が失敗し、部分ASTも拒否されることを表す。`corpus.json`の入力でも、
+JavaとRustの部分ASTが一致することを確かめる。
+
+`corpus.json`の18文法43入力を、`Auto` / `Detailed` / `DetailedOnFailure` × memo `Off` / `SafeFailures`の
 6設定で検証する。root annotation、UTF-16/code-point境界、同期tokenのprefix競合、CRLF、
 NBSP/EM SPACE、sync/auto/skip、反復、ordered/predictive/longest choice、scope rollbackを含む。
 
@@ -23,8 +29,9 @@ Java `diagnose`の`recovery`分類は、Rustが返すowned Treeの回復記録�
 構文失敗のnative expected候補文言を正規化しない。`failureDetail`の指定例は
 明示的な`ERROR('child tail')`により両backend共通の期待文言を持つ。
 
-結果は`unlaxer-dsl/target/rust-recovery.tsv`に、全258入力・設定組の期待値と両backendの実測値を保存する。
+結果は`unlaxer-dsl/target/rust-recovery.tsv`に、全入力・設定組の期待値と両backendの実測値を保存する。
 追加の`failure_expected/java_failure/rust_failure`列は、独立期待値がある場合だけ比較対象とし、
 それ以外のnative診断は観測値として保存する（Javaの回復分類とRustのTree成功は表現が異なる）。
+`partial`列は部分ASTの実測値である。
 
 詳細は[回復の契約](../../docs/error-recovery.md)を参照。
