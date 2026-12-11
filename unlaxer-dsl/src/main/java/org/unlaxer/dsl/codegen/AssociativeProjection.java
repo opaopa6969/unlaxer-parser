@@ -15,7 +15,7 @@ public final class AssociativeProjection {
         int[] work = {0};
         for (var rule : grammar.rules()) {
             var mapping = MapperElementUtil.getMappingAnnotation(rule).orElse(null);
-            if (mapping == null || MapperElementUtil.isSkipped(rule)) continue;
+            if (mapping == null || MapperElementUtil.isSkipped(rule) || NestedCaptures.enabled(rule)) continue;
             var shape = MapperElementUtil.findAssocShape(rule, "left", "op", "right");
             if (shape.isEmpty()
                     || !rule.annotations().stream()

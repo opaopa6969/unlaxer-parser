@@ -1,5 +1,6 @@
 //! `check --target java` against the shared hand-written expectations (#1068).
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -77,9 +78,11 @@ fn every_case_matches_the_shared_expectations_without_writing_files() {
             let (source, spans) = marked(&case["source"].as_str().unwrap().replace('\n', ending));
             let directory = Directory::new();
             fs::write(directory.0.join("main.ubnf"), &source).unwrap();
+            let mut sources = HashMap::new();
             for (name, module) in case["modules"].as_object().into_iter().flatten() {
-                let module = module.as_str().unwrap().replace('\n', ending);
+                let (module, spans) = marked(&module.as_str().unwrap().replace('\n', ending));
                 fs::write(directory.0.join(name), module).unwrap();
+                sources.insert(name.as_str(), spans);
             }
             let before = directory.contents();
             let passed = case["structure"] == "passed";
@@ -88,12 +91,18 @@ fn every_case_matches_the_shared_expectations_without_writing_files() {
                 .unwrap()
                 .iter()
                 .map(|expected| {
+                    let source = expected[3].as_str();
                     let span = expected[2].as_u64().map(|index| {
+                        let spans = source.map_or(&spans, |source| &sources[source]);
                         let (start, end) = spans[index as usize];
                         json!({"start": start, "end": end})
                     });
-                    json!({"code": expected[0], "severity": "error", "span": span,
-                        "subject": expected[1]})
+                    let mut value = json!({"code": expected[0], "severity": "error", "span": span,
+                        "subject": expected[1]});
+                    if let Some(source) = source {
+                        value["source"] = source.into();
+                    }
+                    value
                 })
                 .collect();
             let output = cli(

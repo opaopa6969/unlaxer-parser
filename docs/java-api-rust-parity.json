@@ -10,8 +10,7 @@
     "- 初期機能群表は `79975781` 時点の `rust/FULL-SPEC.md`。これは機能単位の記録であり、この全宣言表による個別監査へ接続する。",
     "- [機能群表](../rust/FULL-SPEC.md)・[既知差台帳](parity-ledger.md)の既存契約と未解決差も併読する。言語固有は検証不要という意味ではない。",
     "- #848: 行境界4型の共通検証に続き、#846 の任意 terminator 付き反復で EmptyLine / WildCardLine の2型を検証。詳細は conformance/line-boundary/README.md。",
-    "- #853 first-predictors: `c8495067` を基準に公開 FIRST 照会を共通 corpus（conformance/first-sets）で検証。同 issue の legacy-not / core-combinators / empty-eof / graph-utilities は共通 corpus（conformance/core-combinators）で検証し、Java Not の写しとして `Expr::JavaNot` を追加。宣言の棚卸し基準revisionは据え置く。",
-    "- #851: tag・meta node・解析後の条件（meta-function / tag-wrapper / not-ast-node / parsed-predicate）を共通 corpus（conformance/cst-tags）で検証し、Rust に `unlaxer_runtime::cst` を追加。詳細は docs/cst-tags.md。"
+    "- #853 first-predictors: `c8495067` を基準に公開 FIRST 照会を共通 corpus（conformance/first-sets）で検証。同 issue の legacy-not / core-combinators / empty-eof / graph-utilities は共通 corpus（conformance/core-combinators）で検証し、Java Not の写しとして `Expr::JavaNot` を追加。宣言の棚卸し基準revisionは据え置く。"
   ],
   "assessments": {
     "construction": {
@@ -91,29 +90,25 @@
       "followup_group": "graph"
     },
     "meta-function": {
-      "status": "verified",
-      "reason": "MetaFunctionParser は空 marker だが、MetaFunctionTokenReducer（`Parsed.getRootToken(true)`）の子昇格に作用する。createMetaOff（CreateMetaTokenSpecifier、旧綴り CreateMetaTokenSprcifier）は combinator の token を作らないので、同じ縮約を解析中に行うのと等しい。Rust は Classic 入口の combinator node を `CstNode::is_meta_function` で見分け、`Tree::reduced_ast(tags, true)` が原 CST を残したまま昇格した木を作る（#851）。CommittedReducer / AbstractTokenReducer を自作する経路は `Tree::reduced` に閉包を渡す。Committed の originalTokens は `TokenInfo::original_tokens`、TerminalSymbol / NonTerminalSymbol / NodeReduceMarker / CollectingParser は挙動のない marker または共通実装。AbstractTokenReducer が共有 parser の children を書き換え、再帰文法で StackOverflowError になる欠陥を直した。共通 corpus conformance/cst-tags/trees.tsv（原 CST・meta-off・AST view・tag 縮約・meta 縮約、空・EOF・CRLF・非BMP・入れ子・再帰）で両言語の木を照合する。LazyInstance（LazyOccurs 系）は昇格から外れ createMetaOff でも token を残す Java 固有の型で、construction.tsv の lazy-instance-meta-token 行に固定した。Rust で残したい combinator は `Tree::reduced` の閉包で Keep を返す。",
-      "route": "`context.parse_with_token_mode(...)` の node を `context.tree(node)` で木にし、`tree.reduced_ast(&RuleTags::new(), true)`。combinator を残さない通常の `Expr` 解析では、規則の node だけの CST が初めから得られる。docs/cst-tags.md。",
+      "status": "language-specific",
+      "reason": "MetaFunctionParser 自体は空 marker だが、Transaction.commit の doCreateMetaToken/LazyInstance 判定と MetaFunctionTokenReducer の子昇格に作用する。Rust の Fragment 合成は中間 combinator node を省くが、Java の全 marker/収集設定の同値性を証明しない。 CreateMetaTokenSpecifier（旧綴り CreateMetaTokenSprcifier を含む）の meta token 生成設定、CommittedReducer/AbstractTokenReducer と Committed の originalTokens も同じ縮約境界に属する。 LazyInstance（LazyOccurs 系が実装）は MetaFunctionParser であっても createMetaOff のとき token を残し（Transaction.commit）、MetaFunctionTokenReducer の子昇格からも外れる。construction.tsv の lazy-instance-meta-token 行で、Java の原 CST（Chain(ZeroOrMore) の createMetaOn / createMetaOff、Chain(LazyZeroOrMore) の createMetaOff）を固定した。Rust には該当する設定がない。",
+      "route": "通常は `Expr::Sequence/Choice` の Fragment、所有する CST が必要なら `Rule` node と明示 mapper へ移す。原 CST と reduced CST の違い、LazyInstance と createMetaToken の全設定を比較する。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/MetaFunctionParser.java#L3", "anchor": "public interface MetaFunctionParser extends Parser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L125", "anchor": "boolean outputCollected = doCreateMetaToken() ||"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/reducer/MetaFunctionTokenReducer.java#L8", "anchor": "public class MetaFunctionTokenReducer extends AbstractTokenReducer"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4273", "anchor": "fn sequence(&mut self, elements: &[Expr], depth: usize) -> Option<Fragment>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4295", "anchor": "fn sequence(&mut self, elements: &[Expr], depth: usize) -> Option<Fragment>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L3", "anchor": "public enum CreateMetaTokenSpecifier implements ParseContextEffector"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/reducer/CommittedReducer.java#L6", "anchor": "public interface CommittedReducer"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/Committed.java#L15", "anchor": "public class Committed implements Serializable"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L127", "anchor": "parser instanceof LazyInstance;"},
-        {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/LazyInstance.java#L3", "anchor": "public interface LazyInstance extends Parser{"},
-        {"location": "rust/unlaxer-runtime/src/cst.rs#L260", "anchor": "pub fn reduced_ast(&self, tags: &RuleTags, meta_functions: bool)"}
+        {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/LazyInstance.java#L3", "anchor": "public interface LazyInstance extends Parser{"}
       ],
       "tests": [
-        "unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java",
-        "unlaxer-common/src/test/java/org/unlaxer/reducer/CstTagCorpusTest.java",
-        "rust/unlaxer-runtime/tests/cst_tags.rs"
+        "unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java"
       ],
       "fixtures": [
-        "conformance/parser-construction/construction.tsv",
-        "conformance/cst-tags/trees.tsv"
+        "conformance/parser-construction/construction.tsv"
       ],
       "issues": [
         851
@@ -129,10 +124,10 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67", "anchor": "if(terminator.isPresent())"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L246", "anchor": "JavaTerminatedRepeat {"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L456", "anchor": "pub fn repeat_java_until(self, terminator: Self, min: usize, max: Option<usize>) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5263", "anchor": "fn expression_terminated_repeat("},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5322", "anchor": "fn begin_java_terminator(&mut self, state: &mut TerminatedRepeat) -> Box<TerminatorFrame>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5285", "anchor": "fn expression_terminated_repeat("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5344", "anchor": "fn begin_java_terminator(&mut self, state: &mut TerminatedRepeat) -> Box<TerminatorFrame>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L131", "anchor": "if (parser instanceof CollectingParser && outputCollected)"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L8457", "anchor": "fn java_collector_label(expression: &Expr) -> Option<&'static str>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L8481", "anchor": "fn java_collector_label(expression: &Expr) -> Option<&'static str>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java",
@@ -162,7 +157,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17", "anchor": "public class WildCardStringTerminatorParser extends ZeroOrMore implements StaticParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L63", "anchor": "public Parsed parse(ParseContext parseContext)"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L456", "anchor": "pub fn repeat_java_until(self, terminator: Self, min: usize, max: Option<usize>) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/token.rs#L1181", "anchor": "fn classic_until(&mut self, terminator: &'static str, depth: usize) -> Option<Fragment>"}
+        {"location": "rust/unlaxer-runtime/src/token.rs#L1183", "anchor": "fn classic_until(&mut self, terminator: &'static str, depth: usize) -> Option<Fragment>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java",
@@ -229,7 +224,7 @@
       "route": "`Expr::non_ordered([Expr::literal(\"a\"), Expr::literal(\"b\")])`。専用 UBNF 構文はない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22", "anchor": "public class NonOrdered extends ConstructedCombinatorParser"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4302", "anchor": "fn non_ordered(&mut self, children: &[Expr], depth: usize) -> Option<Fragment>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4324", "anchor": "fn non_ordered(&mut self, children: &[Expr], depth: usize) -> Option<Fragment>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java",
@@ -329,65 +324,51 @@
       "followup_group": "suggest"
     },
     "tag-wrapper": {
-      "status": "verified",
-      "reason": "Java の TagWrapper は構築時に共有 parser の instance へ Tag を付け外しする。Rust は grammar から離した `cst::RuleTags`（規則番号→名前の集合）に持ち、解析の後で読むので、同じ grammar を別のタグで見られる（#851）。Tag の識別子は Rust では文字列でよく、Tag.of(Enum/Class) は名前にする。配下への伝播（RecursiveTaggable・PropagatedTag）は `add_below` / `remove_below`。Java の配下探索は childrenOnly が常に空になり、再帰文法では StackOverflowError になっていたため直した。共通 corpus conformance/cst-tags/trees.tsv の below / all / show / show-below と順序の行で照合する。",
-      "route": "`let mut tags = RuleTags::new(); tags.add(rule, \"name\").add_below(&rules, rule, \"name\");` を grammar の隣に置き、`tags.has(node.node().rule, \"name\")` で読む。docs/cst-tags.md。",
+      "status": "missing",
+      "reason": "TagWrapper は構築時に子 parser の Tag を add/remove し、その子を呼ぶ。Rust portable token metadata は parse ごとの node 値であり、共有 parser graph の tag mutation/伝播/探索の代替ではない。",
+      "route": "明示 Rule ID→tag set と構築時 policy、および公開 tree/metadata の利用例が必要。共有 graph と context-local metadata の所有境界を決め、Java raw Object を自動変換すると主張しない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/TagWrapper.java#L10", "anchor": "public abstract class TagWrapper extends SingleChildCollectingParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/ParserTaggable.java#L8", "anchor": "public interface ParserTaggable extends ParserFinder"},
-        {"location": "rust/unlaxer-runtime/src/cst.rs#L24", "anchor": "pub struct RuleTags {"}
+        {"location": "rust/unlaxer-runtime/src/token.rs#L1", "anchor": "//! Explicit Classic token parsing and owned portable metadata."}
       ],
-      "tests": [
-        "unlaxer-common/src/test/java/org/unlaxer/reducer/CstTagCorpusTest.java",
-        "rust/unlaxer-runtime/tests/cst_tags.rs"
-      ],
-      "fixtures": [
-        "conformance/cst-tags/trees.tsv"
-      ],
+      "tests": [],
+      "fixtures": [],
       "issues": [
         851
       ],
       "followup_group": "cst"
     },
     "not-ast-node": {
-      "status": "verified",
-      "reason": "NotASTNode は子へ notNode tag を付け、Token の AST view（getAstNodeChildren）と TagBasedReducer はその node を配下ごと除く（子は昇格しない）。ASTNode は node tag を付けるだけで notNode を外さない。Rust は `RuleTags` の `NOT_NODE` と `Tree::ast_view` / `Tree::reduced_ast`（#851）。原 CST と node 番号は変わらない。root を除くと擬似 root に置き換わり、縮約では root が直接集めた空の node も除く点を含め、共通 corpus conformance/cst-tags/trees.tsv で wrapper の順序・入れ子・再帰・CRLF・非BMP を照合する。UBNF の @skip（生成 mapper の探索を省く）とは別の機能。",
-      "route": "`tags.add(rule, cst::NOT_NODE)` と `tree.ast_view(&tags)?`（TagBasedReducer は `tree.reduced_ast(&tags, false)?`）。docs/cst-tags.md。",
+      "status": "missing",
+      "reason": "NotASTNode は子へ notNode tag を追加し、汎用 TagBasedReducer はその node を縮約して子を昇格する。Rust generated mapper の @skip は subtree 探索を省く契約なので同等ではない。ASTNode の tag remove と複数 wrapper 順序も追跡する。",
+      "route": "原 CST を保存したまま tag に応じた reduced tree を作る Rust projector と共通 fixture が必要。既存 UBNF `@skip` をこの行の対応済み証拠にしない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NotASTNode.java#L8", "anchor": "public class NotASTNode extends TagWrapper"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ASTNode.java#L8", "anchor": "public class ASTNode extends TagWrapper"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/reducer/TagBasedReducer.java#L7", "anchor": "public class TagBasedReducer extends AbstractTokenReducer"},
-        {"location": "rust/unlaxer-runtime/src/cst.rs#L245", "anchor": "pub fn ast_view(&self, tags: &RuleTags)"}
+        {"location": "rust/unlaxer-runtime/src/mapping.rs#L1", "anchor": "//! Bounded validation and per-call work accounting for generated CST mappers."}
       ],
       "tests": [
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/SkipMappingConformanceTest.java",
-        "unlaxer-common/src/test/java/org/unlaxer/reducer/CstTagCorpusTest.java",
-        "rust/unlaxer-runtime/tests/cst_tags.rs"
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/SkipMappingConformanceTest.java"
       ],
-      "fixtures": [
-        "conformance/cst-tags/trees.tsv"
-      ],
+      "fixtures": [],
       "issues": [
         851
       ],
       "followup_group": "cst"
     },
     "parsed-predicate": {
-      "status": "verified",
-      "reason": "PredicateAnyMatchForParsedParser は子の成功後、rootToken.flatten のいずれかが Token predicate に合致しなければ失敗にする。Rust は `ParseContext::parse_where(parser, |roots| ...)` が返却 CST の root を見せ、拒否すれば transaction ごと戻す（#851）。TokenPredicators は `CstNode` の rule・span・parser_label・flatten への普通の条件として書く。Java は拒否しても cursor と token が残り、Optional / ZeroOrMore で包むと Chain が失敗していたため、一つの transaction に直した。afterToken / beforeToken / relation は部分 source の cursorRange（常に 0 始まり）を比べていたため root の位置に直した。共通 corpus conformance/cst-tags/where.tsv（120行、consumed/matchOnly × memo × 診断）で受理・両cursor・公開 token 数・失敗位置と、choice 敗者・反復・先読み・反転・再試行・capture の rollback を照合する。",
-      "route": "custom parser から `context.parse_where(&child, |roots| roots.iter().flat_map(|r| r.flatten()).any(|n| ...))`。pathEndsWith / parentPathEndsWith（parser の名前の経路）は規則番号の条件で書く。docs/cst-tags.md。",
+      "status": "missing",
+      "reason": "PredicateAnyMatchForParsedParser は子の成功後、rootToken.flatten のいずれかが任意 Token predicate に合致しなければ Parsed を negate する。NamePredicate は immutable 名前 snapshot、CaptureEquality は意味診断であり、この CST predicate を代替しない。",
+      "route": "`ParseContext::parse/transaction` と返却 nodes/Tree の走査は部品。predicate 失敗時の consumed/matched・CST・state・failure位置を保つ公開 wrapper または adapter 例が必要。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredicateAnyMatchForParsedParser.java#L13", "anchor": "public class PredicateAnyMatchForParsedParser extends ConstructedSingleChildParser"},
-        {"location": "rust/unlaxer-runtime/src/cst.rs#L299", "anchor": "pub fn parse_where<P: Parser + ?Sized>("},
-        {"location": "unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L7", "anchor": "public class TokenPredicators{"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2491", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2729", "anchor": "pub fn parse<P: Parser + ?Sized>(&mut self, parser: &P) -> ParseResult"}
       ],
-      "tests": [
-        "unlaxer-common/src/test/java/org/unlaxer/reducer/CstTagCorpusTest.java",
-        "rust/unlaxer-runtime/tests/cst_tags.rs"
-      ],
-      "fixtures": [
-        "conformance/cst-tags/where.tsv"
-      ],
+      "tests": [],
+      "fixtures": [],
       "issues": [
         851
       ],
@@ -492,24 +473,19 @@
       "followup_group": "lexical"
     },
     "word-transforms": {
-      "status": "verified",
-      "reason": "WordParser の slice/reverse/effect と Slicer は、構築時に word を変換して別の WordParser を作る。Rust は `matched_tokens::Slicer`（CP 単位の begin/end/step、負は末尾から、`pythonian`、逆順）で変換した word から `Expr::Literal`（空は JavaEmptyWord、無視は CaseInsensitive）を作る。任意 effect は普通の文字列関数でよい（#852）。範囲外は Java の例外に対応する `SliceError`。Java の Slicer は負の添字を UTF-16 長で数え、非BMP を含む word で位置がずれていたため CP 長に直した。共通 corpus conformance/matched-token/slices.tsv（140行、空・非BMP・CRLF・範囲外・数でない文字）で結果と逆順、変換した word の受理・拒否を照合する。Expr::Literal は 'static の word を取るため、grammar を組み立てるホストが word の寿命を持つ。JDK依存の IgnoreCaseWordParser と Unicode17 固定の CaseInsensitive の差は jdk21-legacy-delta.tsv に記録する。",
-      "route": "`let word = Slicer::new(\"abca\").pythonian(\"::-1\")?.get()?` の文字列を `Expr::Literal`／`Expr::CaseInsensitive` の word にする（空なら `Expr::JavaEmptyWord`）。解析中に決まる word は `parse_matched_token`（historical-replay）。",
+      "status": "uncorroborated",
+      "reason": "WordParser は通常word/ignoreCaseだけでなく Source・slice/reverse/effect と派生 factory相当の instance API を持つ。Rust Literal/CaseInsensitive は認識部品だが、任意 effect・範囲・source provenance の全経路は共通検証されていない。",
+      "route": "`Expr::Literal`（空は JavaEmptyWord）、固定Unicode CIは CaseInsensitive。実行前にホストで値変換してから明示 parser を構成する境界を文書化する。JDK依存 IgnoreCaseWordParser と Unicode17 固定版を混同しない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21", "anchor": "public class WordParser extends AbstractTokenParser implements TerminalSymbol"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/IgnoreCaseWordParser.java#L3", "anchor": "public class IgnoreCaseWordParser extends WordParser"},
-        {"location": "unlaxer-common/src/main/java/org/unlaxer/util/Slicer.java#L11", "anchor": "public class Slicer implements Supplier<Source>"},
-        {"location": "rust/unlaxer-runtime/src/matched_tokens.rs#L21", "anchor": "pub struct Slicer {"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L110", "anchor": "pub enum Expr"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParserTest.java",
-        "unlaxer-common/src/test/java/org/unlaxer/parser/referencer/MatchedTokenCorpusTest.java",
-        "unlaxer-common/src/test/java/org/unlaxer/util/SlicerTest.java",
-        "rust/unlaxer-runtime/tests/case_insensitive.rs",
-        "rust/unlaxer-runtime/tests/matched_tokens.rs"
+        "rust/unlaxer-runtime/tests/case_insensitive.rs"
       ],
       "fixtures": [
-        "conformance/matched-token/slices.tsv",
         "spec-corpus/case-insensitive/jdk21-legacy-delta.tsv"
       ],
       "issues": [
@@ -518,26 +494,21 @@
       "followup_group": "replay"
     },
     "historical-replay": {
-      "status": "verified",
-      "reason": "MatchedTokenParser は呼出しごとに現在の token stack から predicate で候補を集め（#1017）、slice/effect/reverse 後の word を順に試す。Rust は token の predicate の代わりに明示名を使い、`capture_owned(name)` の transactional な履歴を `ParseContext::parse_matched_token(name, project)` が同じ順に変換して照合する（#852）。文字のない token は飛ばし、空の投影は幅0で一致して反転時は失敗する。Java の transaction に当たる寿命は、MatchOnly・`capture_scope` の破棄と、内側の列の候補を先に試す `with_token_frame` で書く。候補がない失敗は Java では診断に残らず位置が手前になっていたため、両言語とも cursor で報告するよう直した。predicate で作った parser の slice/effect が NullPointerException になる欠陥と、Old版が rollback 済みの token を使い続ける欠陥も直した。候補の一覧（ScopeVariable.matchedToken）は `matched_tokens(name)`。共通 corpus conformance/matched-token/cases.tsv（86行、非BMP・CRLF・EOF・choice敗者・先読み・再試行・入れ子・反転）を Java は consumed/matchOnly × memo × 診断3種、Rust は ParseContext::parse と明示 Classic × memo × 診断2種で受理・両cursor・一致した word の範囲・失敗位置について照合する。",
-      "route": "記録する parser を `capture_owned(\"word\")` で包み、custom parser から `context.parse_matched_token(\"word\", |word| ...)`。変換なしの最新の値だけなら `Expr::Replay(\"word\")`、UBNF は `CAPTURE/SAME_AS`。Usage003 の Palindrome と Usage002 の XML tag の移植例は conformance/samples。",
+      "status": "uncorroborated",
+      "reason": "MatchedTokenParser は呼出しごとに現在の token stack から predicate で候補を集め、slice/effect/reverse 後に試す（#1017 で context 全体に残り rollback 済み・前回の候補を使い続ける cache を撤去）。空の投影は入力に紐づく幅0 token で一致し、反転時は失敗する。WordParser(\"\") 自体は UBNF '' の契約どおり一致しない。Old版は単一 token。Rust Backreference と owned Replay は記録済み名前を replay できるが、class 単位の token predicate・複数履歴候補・任意変換・反転まで同等の公開APIはない。",
+      "route": "新規コードは `capture_owned(\"name\")` と `Expr::Replay(\"name\")`、UBNF `CAPTURE/SAME_AS`。旧APIを移植する場合は token selector/変換/履歴寿命の明示 adapter を追加し共通 oracle で検証する。Usage003 の Palindrome 5 recipe は、最新 owned binding を選び Java Slicer と同じ CP 投影を照合して入力由来の消費 leaf を公開する `Expr::Custom` adapter と `capture_scope` で共通 fixture を実行する（#1017、移植例であり API 対応の完了ではない）。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L25", "anchor": "public class MatchedTokenParser extends AbstractParser{//extends ConstructedSingleChildParserA"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19", "anchor": "public class OldMatchedTokenParser extends ConstructedSingleChildParser"},
-        {"location": "rust/unlaxer-runtime/src/matched_tokens.rs#L162", "anchor": "pub fn parse_matched_token("},
-        {"location": "rust/unlaxer-runtime/src/matched_tokens.rs#L209", "anchor": "pub fn with_token_frame<T>("},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4424", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4446", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/context/OwnedCaptureTest.java",
         "rust/unlaxer-runtime/tests/owned_capture.rs",
-        "unlaxer-common/src/test/java/org/unlaxer/parser/referencer/MatchedTokenCorpusTest.java",
-        "rust/unlaxer-runtime/tests/matched_tokens.rs",
         "unlaxer-common/src/test/java/sample/PalindromeSampleTest.java",
         "rust/unlaxer-runtime/tests/palindrome_sample.rs"
       ],
       "fixtures": [
-        "conformance/matched-token/cases.tsv",
         "conformance/owned-capture/cases.tsv",
         "conformance/samples/palindrome.tsv"
       ],
@@ -552,7 +523,7 @@
       "route": "`expr.capture_owned(\"x\").capture_scope()`、`Expr::Replay(\"x\")`。UBNF `CAPTURE/CAPTURE_SCOPE/SAME_AS`。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L471", "anchor": "pub fn capture_owned(self, name: &'static str) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4424", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4446", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15", "anchor": "public class NamedCapture extends ConstructedAbstractParser implements MetaFunctionParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15", "anchor": "public class CaptureScope extends ConstructedAbstractParser implements MetaFunctionParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18", "anchor": "public class ReplayParser extends NoneChildParser implements TerminalSymbol"}
@@ -680,7 +651,7 @@
       "reason": "通常失敗のcommit/label昇格、指定labelのcatch、原位置とstate rollbackを共通 corpus で比較する。資源失敗を通常の選択へ吸収しない。",
       "route": "`expr.commit()/label(\"x\")/catch_labels(other, [\"x\"])`。UBNF `COMMIT/LABEL/CATCH`。",
       "code": [
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5001", "anchor": "fn expression_raising(&mut self, expression: &Expr, depth: usize) -> Option<Fragment>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5023", "anchor": "fn expression_raising(&mut self, expression: &Expr, depth: usize) -> Option<Fragment>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22", "anchor": "public class Commit extends ConstructedSingleChildParser implements MetaFunctionParser,"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22", "anchor": "public class Label extends ConstructedSingleChildParser implements MetaFunctionParser,"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28", "anchor": "public class CatchLabels extends ConstructedAbstractParser implements MetaFunctionParser,"}
@@ -701,7 +672,7 @@
       "route": "`Expr::sequence/choice/longest_choice/unique_longest_choice/predictive_choice` と `Predictor`、`zero_match()`。Lazy 版は作り終えた Expr を rule にする。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L386", "anchor": "pub fn sequence(elements: impl IntoIterator<Item = Self>) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L6081", "anchor": "fn ordered_choice<'b>("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L6103", "anchor": "fn ordered_choice<'b>("},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11", "anchor": "public interface ChainInterface extends Parser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14", "anchor": "public interface ChoiceInterface extends Parser"}
       ],
@@ -883,7 +854,7 @@
       "route": "`expr.recover(RecoveryMode::Sync | BeforeSync | Skip, [\";\"], \"message\")`、`ParseContext::recoveries()` / `Tree::recoveries()`、UBNF `@recovery`。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L530", "anchor": "pub fn recover("},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4913", "anchor": "fn recover_after_failure("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4935", "anchor": "fn recover_after_failure("},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11", "anchor": "public record RecoveryDiagnostic(int start, int end, String message)"}
       ],
       "tests": [
@@ -906,9 +877,9 @@
       "reason": "Parsed（succeeded/stopped/failed）・ParserCursor・Token・Token.empty・TokenKind（4種と反転）・TokenList・TransactionElement・ParseContext と withOptions・ParseContextBase・ParserContextScopeTree・Transaction と追加 commit action・TransactionalState・MutationAwareTransactionalState は、Rust の `ParseContext`（parse/parse_classic/parse_with_token_mode/transaction、position/matched_position、state・scope）、`ParseResult`/`ParseMatch`、`Tree` と token metadata として使える。共通 corpus で次を両版から照合する: 4 token kind×反転の両 cursor（character-recipes）、stopped を含む状態と両 cursor（suggest/stops.tsv、Rust は Suggestion::Stopped）、幅0の token と container（error-container）、transaction と commit action による記録の rollback（selected-choice。Java ChoiceCommitAction は AdditionalPreCommitAction）、token の portable metadata と単語の CST（token-metadata）、scope の入れ子（scopes.rs）。Java の object graph の走査 helper・診断の内部 record・thread-local など Rust に同じ形のない入口は別評価 context-java-hooks（言語固有）に分ける。",
       "route": "`ParseContext::parse/parse_classic/transaction`、`position()/matched_position()`、`state/with_scope`、`Tree` と token metadata。任意外部副作用は登録state以外rollback対象にならない。",
       "code": [
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2474", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2577", "anchor": "pub fn set_state<T: Any + Clone>(&mut self, name: impl Into<String>, value: T)"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2712", "anchor": "pub fn parse<P: Parser + ?Sized>(&mut self, parser: &P) -> ParseResult"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2491", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2594", "anchor": "pub fn set_state<T: Any + Clone>(&mut self, name: impl Into<String>, value: T)"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2729", "anchor": "pub fn parse<P: Parser + ?Sized>(&mut self, parser: &P) -> ParseResult"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39", "anchor": "public class ParseContext implements"},
         {"location": "rust/unlaxer-runtime/src/token.rs#L1", "anchor": "//! Explicit Classic token parsing and owned portable metadata."},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31", "anchor": "public interface Transaction extends TransactionListenerContainer , ParseContextBase"}
@@ -944,7 +915,7 @@
       "reason": "withBindings は map/listを固定し、文字列の順序・重複・空を保持する共通契約。Rustは所有権、Javaはcopyで保持する。",
       "route": "`ParseContext::with_bindings(source, map, options)`。",
       "code": [
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2293", "anchor": "pub fn with_bindings("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2307", "anchor": "pub fn with_bindings("},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39", "anchor": "public class ParseContext implements"}
       ],
       "tests": [
@@ -1033,33 +1004,39 @@
     },
     "incremental": {
       "status": "verified",
-      "reason": "SnapshotParseCache（Revisions・Stats）と IncrementalParseCache（CachedChunk・CacheStats・splitIntoChunks）は Rust `incremental::SnapshotParseCache` / `IncrementalParseCache` に対応する。既存の編集 corpus（spec-corpus/incremental-cache）は生成 parser の再利用と全再解析の一致を比べる。#854 で公開操作（put・get・getOrCompute 相当・invalidate・invalidateAll・clear・getCached・isCached・size・stats）を操作列として共通 corpus conformance/incremental-api/cases.tsv で両版から実行し、各操作の hit/miss と統計（件数・UTF-16 単位数・hits・misses）、LRU の追い出し、件数・単位数の上限、上限0、同じ鍵の置き換え、非BMP・CRLF を照合する。splitIntoChunks は区切り・引用符と escape・非BMP の区切り（一致しない）・区切りなしを含む12例で照合する。CachedChunk.hash（SHA-256）は Java の内部鍵で取得経路がなく、CacheStats.hitRate は hits/misses からの派生値。部分 CST の再配置は #1062 で扱い、この行の対象外。",
-      "route": "`incremental::SnapshotParseCache::new(max_entries, max_utf16_units)` と `IncrementalParseCache`、`stats()`、`IncrementalParseCache::split_into_chunks(source, &[\";\"])`。",
+      "reason": "SnapshotParseCache（Revisions・Stats）と IncrementalParseCache（CachedChunk・CacheStats・splitIntoChunks）は Rust `incremental::SnapshotParseCache` / `IncrementalParseCache` に対応する。既存の編集 corpus（spec-corpus/incremental-cache）は生成 parser の再利用と全再解析の一致を比べる。#854 で公開操作（put・get・getOrCompute 相当・invalidate・invalidateAll・clear・getCached・isCached・size・stats）を操作列として共通 corpus conformance/incremental-api/cases.tsv で両版から実行し、各操作の hit/miss と統計（件数・UTF-16 単位数・hits・misses）、LRU の追い出し、件数・単位数の上限、上限0、同じ鍵の置き換え、非BMP・CRLF を照合する。splitIntoChunks は区切り・引用符と escape・非BMP の区切り（一致しない）・区切りなしを含む12例で照合する。CachedChunk.hash（SHA-256）は Java の内部鍵で取得経路がなく、CacheStats.hitRate は hits/misses からの派生値。編集後の部分 CST の再配置・接合は、Java `IncrementalParser`（Mode・Outcome）と Rust `incremental::IncrementalParser` が #1062 で対応する。spec-corpus/incremental-splicing の編集列を両版の生成 parser で実行し、mode・再利用範囲・再解析範囲・破棄数・AST・失敗位置を期待値と、CST・AST・診断を全文解析と照合する。",
+      "route": "`incremental::SnapshotParseCache::new(max_entries, max_utf16_units)` と `IncrementalParseCache`、`stats()`、`IncrementalParseCache::split_into_chunks(source, &[\";\"])`。編集は `incremental::IncrementalParser::new(&grammar, root, whitespace, &[\"Statement\"])` の `parse` と `edit`。",
       "code": [
-        {"location": "rust/unlaxer-runtime/src/incremental.rs#L1", "anchor": "//! Bounded reuse of complete immutable snapshots. No partial parsing or offset rebasing."},
+        {"location": "rust/unlaxer-runtime/src/incremental.rs#L1", "anchor": "//! Bounded reuse of complete immutable snapshots, and [`IncrementalParser`], which reparses"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21", "anchor": "public class IncrementalParseCache"},
-        {"location": "rust/unlaxer-runtime/src/incremental.rs#L14", "anchor": "pub struct Stats {"},
-        {"location": "rust/unlaxer-runtime/src/incremental.rs#L190", "anchor": "pub fn split_into_chunks(source: &str, delimiters: &[&str]) -> Vec<String> {"}
+        {"location": "rust/unlaxer-runtime/src/incremental.rs#L18", "anchor": "pub struct Stats {"},
+        {"location": "rust/unlaxer-runtime/src/incremental.rs#L194", "anchor": "pub fn split_into_chunks(source: &str, delimiters: &[&str]) -> Vec<String> {"},
+        {"location": "rust/unlaxer-runtime/src/incremental.rs#L342", "anchor": "pub struct IncrementalParser {"},
+        {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParser.java#L32", "anchor": "public final class IncrementalParser {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/incremental.rs",
         "rust/unlaxer-runtime/tests/incremental_api.rs",
         "unlaxer-common/src/test/java/org/unlaxer/parser/incremental/IncrementalApiParityTest.java",
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java"
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java",
+        "rust/unlaxer-runtime/tests/incremental_splice.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalSplicingConformanceTest.java"
       ],
       "fixtures": [
         "conformance/incremental-api/cases.tsv",
         "spec-corpus/incremental-cache/chunks.tsv",
-        "spec-corpus/incremental-cache/edits.json"
+        "spec-corpus/incremental-cache/edits.json",
+        "spec-corpus/incremental-splicing/edits.json"
       ],
       "issues": [
-        854
+        854,
+        1062
       ],
       "followup_group": "context"
     },
     "token-memo": {
       "status": "language-specific",
-      "reason": "Token.MemoSnapshot と prepareMemoSnapshot は Java object graphのcopy/予算境界。Rustのowned memo payloadは別表現。parser identityと任意host objectの安全宣言は既存#184で扱い重複issueを作らない。 公開 API 行の利用経路と既存 memo corpus への接続は #854 で追跡する。",
+      "reason": "Token.MemoSnapshot と prepareMemoSnapshot は Java object graphのcopy/予算境界。Rustのowned memo payloadは別表現。parser identityと任意host objectの安全宣言は既存#184で扱い重複issueを作らない。 公開 API 行の利用経路と既存 memo corpus への接続は #854 で追跡する。 Token.rebase は増分解析（#1062）が保持した Token 木を新しい原文の位置へ写す Java 内部の copy で、Rust は CST の node を直接写す。",
       "route": "既存 memo options と pure-success-memo 契約。利用者が任意stateful parserを成功cacheへ無条件登録する機能ではない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/Token.java#L23", "anchor": "public class Token implements Serializable"},
@@ -1113,7 +1090,7 @@
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/PortableTokenMetadata.java#L15", "anchor": "public final class PortableTokenMetadata implements MutationAwareTransactionalState"},
         {"location": "rust/unlaxer-runtime/src/token.rs#L51", "anchor": "pub struct NodeId"},
-        {"location": "rust/unlaxer-runtime/src/token.rs#L322", "anchor": "pub fn put_token_extra("}
+        {"location": "rust/unlaxer-runtime/src/token.rs#L323", "anchor": "pub fn put_token_extra("}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java",
@@ -1163,11 +1140,11 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19", "anchor": "public record RaisedFailure(Kind kind, String label, String message, int offset)"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L639", "anchor": "pub enum Diagnostics"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L661", "anchor": "pub struct ParseOptions"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L801", "anchor": "pub struct RaisedFailure"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L829", "anchor": "pub struct ParseError"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L813", "anchor": "pub struct RaisedFailure"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L841", "anchor": "pub struct ParseError"},
         {"location": "rust/unlaxer-runtime/src/diagnostic_format.rs#L30", "anchor": "pub fn format(source: &str, offset: usize, message: &str) -> String {"},
         {"location": "rust/unlaxer-runtime/src/diagnostic_format.rs#L12", "anchor": "pub fn line_column(source: &str, offset: usize) -> (usize, usize) {"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L6611", "anchor": "pub fn grammar_allows_deferred_diagnostics(rules: &[Rule]) -> bool {"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L6635", "anchor": "pub fn grammar_allows_deferred_diagnostics(rules: &[Rule]) -> bool {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/diagnostic_format.rs",
@@ -1281,7 +1258,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateScope.java#L16", "anchor": "public final class SemanticPredicateScope extends ConstructedAbstractParser implements HasChildrenParser, DiagnosticsAgnostic {"},
         {"location": "rust/unlaxer-runtime/src/semantic_predicates.rs#L46", "anchor": "pub struct Bindings {"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L196", "anchor": "SemanticPredicate {"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2066", "anchor": "pub fn parse_detailed_shared_with_semantic_predicates("}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2080", "anchor": "pub fn parse_detailed_shared_with_semantic_predicates("}
       ],
       "tests": [
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/SemanticPredicateConformanceTest.java",
@@ -1335,7 +1312,7 @@
     },
     "memo-table-hooks": {
       "status": "language-specific",
-      "reason": "PackratMemoTable の lookup/replay/commitSuccess/memoizeFailure/positionKeyOf/successKey/beginFailure/memoizeSuccess と Entry・PositionKey、SafeFailureMemoizable/SafeSuccessMemoizable marker は、Java の combinator が自分の parse の中で呼ぶ memo 表の hook と、parser class 単位で cache してよいと宣言する marker。Rust の memo は runtime の評価器の内部にあり、生成 rule の安全性は generator/runtime が判定し、custom parser は Parser trait の transaction で rollback されるので、利用者が memo 表を直接操作したり任意の custom parser を成功 cache へ登録したりする公開経路はない（#184 の方針で、安全性の判定なしに cache しない）。観測できる効果（memo の有無で受理・cursor・状態が変わらないこと）は memo-reset-policy・classic-memo・pure-success-memo の共通 corpus で両版を照合している。",
+      "reason": "PackratMemoTable の lookup/replay/commitSuccess/memoizeFailure/positionKeyOf/successKey/beginFailure/memoizeSuccess と Entry・PositionKey、SafeFailureMemoizable/SafeSuccessMemoizable marker は、Java の combinator が自分の parse の中で呼ぶ memo 表の hook と、parser class 単位で cache してよいと宣言する marker。Rust の memo は runtime の評価器の内部にあり、生成 rule の安全性は generator/runtime が判定し、custom parser は Parser trait の transaction で rollback されるので、利用者が memo 表を直接操作したり任意の custom parser を成功 cache へ登録したりする公開経路はない（#184 の方針で、安全性の判定なしに cache しない）。観測できる効果（memo の有無で受理・cursor・状態が変わらないこと）は memo-reset-policy・classic-memo・pure-success-memo の共通 corpus で両版を照合している。 IncrementalParseContext と Reuse は Java の IncrementalParser が memo 表の hook から部分木を接合するための内部 context。Rust は同じ処理を runtime の評価器の内部に持つ。公開の利用経路は assessment `incremental` を参照する。",
       "route": "`ParseOptions { memoization: Memoization::.., .. }` で memo を選び、custom parser は `Parser` の実装として transaction に任せる。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37", "anchor": "public final class PackratMemoTable"},
@@ -1363,7 +1340,7 @@
       "route": "`ParseContext`（`ParseOptions` で memo・診断を選ぶ）、`Tree` と `Span`、`ParseError`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39", "anchor": "public class ParseContext implements"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2474", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2491", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java",
@@ -1486,6 +1463,7 @@
     {"id": "org.unlaxer.Token#empty(TokenKind,EndExclusiveCursor,Parser)", "kind": "static", "signature": " Token empty(TokenKind,EndExclusiveCursor,Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-results"},
     {"id": "org.unlaxer.Token#prepareMemoSnapshot(TokenList,List<Token>,long)", "kind": "static", "signature": " MemoSnapshot prepareMemoSnapshot(TokenList,List<Token>,long) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
     {"id": "org.unlaxer.Token#prepareMemoSnapshot(TokenList,long)", "kind": "static", "signature": " MemoSnapshot prepareMemoSnapshot(TokenList,long) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
+    {"id": "org.unlaxer.Token#rebase(TokenList,Source,StringSource,int)", "kind": "static", "signature": " TokenList rebase(TokenList,Source,StringSource,int) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
     {"id": "org.unlaxer.Token.AbstractDescendantFinder", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.Token.ChildrenKind", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "context-java-hooks"},
     {"id": "org.unlaxer.Token.MemoSnapshot", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/Token.java", "assessment": "token-memo"},
@@ -1533,6 +1511,10 @@
     {"id": "org.unlaxer.context.DiagnosticsAgnostic", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsAgnostic.java", "assessment": "parse-options-diagnostics"},
     {"id": "org.unlaxer.context.DiagnosticsSafety", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsSafety.java", "assessment": "parse-options-diagnostics"},
     {"id": "org.unlaxer.context.DiagnosticsSafety#isDeferredDiagnosticsSafe(Parser)", "kind": "static", "signature": " boolean isDeferredDiagnosticsSafe(Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsSafety.java", "assessment": "parse-options-diagnostics"},
+    {"id": "org.unlaxer.context.IncrementalParseContext", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/IncrementalParseContext.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.IncrementalParseContext.Reuse", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/IncrementalParseContext.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.IncrementalParseContext.Reuse#isBounded(Parser)", "kind": "static", "signature": " boolean isBounded(Parser) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/IncrementalParseContext.java", "assessment": "memo-table-hooks"},
+    {"id": "org.unlaxer.context.IncrementalParseContext.Reuse#of(Parser,Set<? extends Class<? extends Parser>>)", "kind": "static", "signature": " Reuse of(Parser,Set<? extends Class<? extends Parser>>) throws ", "path": "unlaxer-common/src/main/java/org/unlaxer/context/IncrementalParseContext.java", "assessment": "memo-table-hooks"},
     {"id": "org.unlaxer.context.Memoization", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java", "assessment": "memo-policy"},
     {"id": "org.unlaxer.context.MutationAwareTransactionalState", "kind": "type", "signature": "INTERFACE", "path": "unlaxer-common/src/main/java/org/unlaxer/context/MutationAwareTransactionalState.java", "assessment": "context-results"},
     {"id": "org.unlaxer.context.NameResolution", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java", "assessment": "name-snapshot-api"},
@@ -1862,6 +1844,9 @@
     {"id": "org.unlaxer.parser.incremental.IncrementalParseCache", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java", "assessment": "incremental"},
     {"id": "org.unlaxer.parser.incremental.IncrementalParseCache.CacheStats", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java", "assessment": "incremental"},
     {"id": "org.unlaxer.parser.incremental.IncrementalParseCache.CachedChunk", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java", "assessment": "incremental"},
+    {"id": "org.unlaxer.parser.incremental.IncrementalParser", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParser.java", "assessment": "incremental"},
+    {"id": "org.unlaxer.parser.incremental.IncrementalParser.Mode", "kind": "type", "signature": "ENUM", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParser.java", "assessment": "incremental"},
+    {"id": "org.unlaxer.parser.incremental.IncrementalParser.Outcome", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParser.java", "assessment": "incremental"},
     {"id": "org.unlaxer.parser.incremental.SnapshotParseCache", "kind": "type", "signature": "CLASS", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java", "assessment": "incremental"},
     {"id": "org.unlaxer.parser.incremental.SnapshotParseCache.Revisions", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java", "assessment": "incremental"},
     {"id": "org.unlaxer.parser.incremental.SnapshotParseCache.Stats", "kind": "type", "signature": "RECORD", "path": "unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java", "assessment": "incremental"},

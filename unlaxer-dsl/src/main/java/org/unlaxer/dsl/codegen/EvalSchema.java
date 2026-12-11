@@ -12,6 +12,10 @@ public final class EvalSchema {
         return value != null && !value.strategy().equals("manual")
             && List.of("literal", "passthrough", "conditional", "binary_arithmetic", "variable_ref").contains(value.kind());
     }
+    /** Kinds that hand the whole `value` field over, whatever its container shape. */
+    public static boolean wholeValue(EvalAnnotation value) {
+        return List.of("literal", "passthrough").contains(value.kind());
+    }
     public static Map<String, EvalAnnotation> specifications(GrammarDecl grammar) {
         var result = new LinkedHashMap<String, EvalAnnotation>();
         for (var rule : grammar.rules()) {

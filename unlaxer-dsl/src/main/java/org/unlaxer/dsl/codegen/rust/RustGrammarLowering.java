@@ -427,10 +427,12 @@ public final class RustGrammarLowering {
                 }
                 mapping = new Mapping(annotation.className(), fields);
             }
-            if (operators.get(i) != null && operators.get(i).associativity() == Associativity.LEFT) {
+            // NestedCaptures has already checked the fold of a nested owner.
+            boolean flat = !org.unlaxer.dsl.codegen.NestedCaptures.enabled(grammar.rules().get(i));
+            if (flat && operators.get(i) != null && operators.get(i).associativity() == Associativity.LEFT) {
                 checkLeftAssoc(i, mapping);
             }
-            if (operators.get(i) != null && operators.get(i).associativity() == Associativity.RIGHT) {
+            if (flat && operators.get(i) != null && operators.get(i).associativity() == Associativity.RIGHT) {
                 lowerRightAssoc(i, mapping);
             }
             if (skips.get(i)) mapping = null;
@@ -878,16 +880,23 @@ public final class RustGrammarLowering {
     }
 
     /** {@code leaf} marks each scalar leaf of a mixed container alternative, else null. */
-    private CaptureBoundary nestedBoundary(Expression expression, Kind leaf) {
+    private Expression nestedBoundary(Expression expression, Kind leaf) {
+        // Trivia of a one-element sequence or repeated item belongs around the value, as in Java's item chain.
+        var whole=wholeBoundary(expression,leaf);
+        if (whole.kind()!=BoundaryKind.VALUE || !org.unlaxer.dsl.codegen.NestedCaptures.readsTrivia(grammar)) return whole;
+        if (expression instanceof Sequence s && s.elements().size()==1) return new Sequence(List.of(nestedBoundary(s.elements().get(0),leaf)));
+        return expression instanceof Delimited d ? new Delimited(nestedBoundary(d.child(),leaf)) : whole;
+    }
+    private CaptureBoundary wholeBoundary(Expression expression, Kind leaf) {
         if (expression instanceof Sequence s && s.elements().size()==1) {
-            var inner=nestedBoundary(s.elements().get(0),leaf);
+            var inner=wholeBoundary(s.elements().get(0),leaf);
             return new CaptureBoundary(inner.kind(),new Sequence(List.of(inner.child())));
         }
         if (expression instanceof GeneralBody general) {
-            var inner=nestedBoundary(general.child(),leaf);
+            var inner=wholeBoundary(general.child(),leaf);
             return new CaptureBoundary(inner.kind(),general.withChild(inner.child()));
         }
-        if (expression instanceof Delimited d) { var inner=nestedBoundary(d.child(),leaf); return new CaptureBoundary(inner.kind(),new Delimited(inner.child())); }
+        if (expression instanceof Delimited d) { var inner=wholeBoundary(d.child(),leaf); return new CaptureBoundary(inner.kind(),new Delimited(inner.child())); }
         if (expression instanceof OptionalExpr o) return new CaptureBoundary(BoundaryKind.OPTIONAL,new OptionalExpr(nestedBoundary(o.child(),leaf)));
         if (expression instanceof Repeat r) return new CaptureBoundary(BoundaryKind.LIST,new Repeat(nestedBoundary(r.child(),leaf),r.min(),r.max()));
         if (expression instanceof Separated s) return new CaptureBoundary(BoundaryKind.LIST,new Separated(nestedBoundary(s.child(),leaf),new CaptureBoundary(BoundaryKind.SEPARATOR,s.separator())));

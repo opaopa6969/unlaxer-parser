@@ -791,6 +791,26 @@
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
     },
+    "1065": {
+      "state": "OPEN",
+      "title": "UBNF: 複数ソース provenance と一般 grammar import を扱う"
+    },
+    "1069": {
+      "state": "OPEN",
+      "title": "UBNF frontend: 部分 AST 回復・block comment・完全自己ホスト"
+    },
+    "1062": {
+      "state": "OPEN",
+      "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
+    },
+    "1061": {
+      "state": "OPEN",
+      "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
+    },
+    "1060": {
+      "state": "OPEN",
+      "title": "生成 mapper: 回復 CST から型付き partial/error AST を得る"
+    },
     "931": {
       "state": "OPEN",
       "title": "parity(generator): 複数 grammar のファイルで native generate が前の grammar の lowering エラーを後の grammar の validator エラーより先に返す（#918 レビュー由来）"
@@ -798,6 +818,10 @@
     "1068": {
       "state": "OPEN",
       "title": "両 CLI の check に --target java を追加する"
+    },
+    "1063": {
+      "state": "OPEN",
+      "title": "Classic LSP: semantic tokens の range/delta と文法由来の色付け"
     }
   },
   "entries": [
@@ -929,7 +953,7 @@
       "issues": [
         959
       ],
-      "observation": "package 本文は元の UTF-16 units を保持して UBNF を解析し、import path・literal・設定・文書と source snapshot に渡す。本文18件で両 CLI の終了コード・生成 bytes/途中出力・inspect stdout、両 authoring stdio の診断・定義 range・packageSource wire・後続 request を照合する。非 scalar の使用 literal は UTF-8 書込みで exit 4、非 scalar の相対 import 名は位置どおりに失敗する。両 deps resolve は raw lock/cache を保存する。block comment の構文追加は #1069。",
+      "observation": "package 本文は元の UTF-16 units を保持して UBNF を解析し、import path・literal・設定・文書と source snapshot に渡す。本文18件で両 CLI の終了コード・生成 bytes/途中出力・inspect stdout、両 authoring stdio の診断・定義 range・packageSource wire・後続 request を照合する。非 scalar の使用 literal は UTF-8 書込みで exit 4、非 scalar の相対 import 名は位置どおりに失敗する。両 deps resolve は raw lock/cache を保存する。UBNF の block comment（#1069）の後の位置も照合する。",
       "evidence": [
         "docs/ubnf-packages.md",
         "spec-corpus/package-json-acceptance.json",
@@ -1404,7 +1428,7 @@
       "issues": [
         583
       ],
-      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693は実装済み。残る拡張予定の4組合せは #694〜#697 に分離し、閉じた #583 に残課題を隠さない。",
+      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693〜#697の拡張は実装済みで、#583 から切り出した残課題はない。",
       "evidence": [
         "docs/typed-nested-captures.md",
         "spec-corpus/typed-nested-captures/invalid.json",
@@ -1845,7 +1869,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27、origin/master 5a4e51620dc245186f683cded7c6a191398a9550 の公開441宣言（型330・static111）を構文木で列挙し、Rust経路と根拠を全API対応表へ記録した。対応済み41、対応あり・全API共通検証なし233、未対応の動作58、言語固有109。名指し12項目は個別判定し、残る構築/参照・terminator・選択再利用・行境界・字句・補完・CST/tag・旧replay・combinator・context・失敗診断の実装と共通corpusは11本の子issueで追跡する。第1段は全API parity完了ではなく、#716/#111はopenを維持する。 #848で行境界6型の共通検証が揃った。 #851で parser tag・meta node・縮約 CST・解析後の条件の共通検証（conformance/cst-tags）が揃った。全宣言の現在の内訳はdocs/java-api-rust-parity.mdを参照。",
+      "observation": "2026-10-27 の第1段（公開441宣言、対応済み41・共通検証なし233・未対応58・言語固有109）を子issueで埋め、2026-12-11 に origin/master ce26e979 へ #1023・#852・#851・#716 を積んだ状態で再監査した。455宣言（型337・static118）のうち対応済み393、言語固有62、未対応0、共通検証なし0。名指し12項目はすべて対応済み。再監査で見つけた差は、種別を直接指定する入口の成功後に rule stack が残る Rust の不具合（conformance/rule-stack/direct-entry.tsv で固定）と、ParserWrapper の反転・virtual 固定の CST 未照合（conformance/terminated-repeat/holders.tsv に追加）で、どちらも解消した。残る差は、JVM の parser instance に結び付く listener/breakpoint（debug-observers）などの言語固有62宣言、Rust の custom parser の失敗が transaction ごと戻ること（Java は matched を戻す）、#1062 の部分 CST の再配置。全宣言の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",
@@ -2028,124 +2052,151 @@
     },
     {
       "id": "nested-owner-eval",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nested owner自身のeval",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         694,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#694で両版に実装した。literal / passthrough はcontainer全体を1つの値として変換hookへ渡し、passthroughはscalarのmapped node（mixed choiceのnode選択肢を含む）だけを評価する。manual / 未知のkindは手書き。平らなscalar fieldを読むconditional / binary_arithmetic / variable_refは両版で同じcodeと位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/evaluation-strategies.md",
+        "spec-corpus/evaluation/nested-cases.json",
+        "spec-corpus/evaluation/nested-mixed-cases.json",
+        "spec-corpus/evaluation/nested-container-cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/EvaluationConformanceTest.java"
       ]
     },
     {
       "id": "nested-associative",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nested ownerのleft/rightAssoc",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         695,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#695で両版に実装した。@leftAssocはleft { op right }、@rightAssocはleft { op Self }で、反復の各回のop / rightを外側のListの1要素にし、要素の中のOptional / List / mixed choiceは形を保つ。literal leafの合成は行わない。形の違う左右・余分なcapture・@typeofは両版で同じcodeと位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/associative-projection.md",
+        "spec-corpus/nested-associative/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedAssociativeConformanceTest.java"
       ]
     },
     {
       "id": "nested-token-stream",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nestedとtokenStreamの併用",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         696,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#696で両版に実装した。tokenStreamの4つの字句modeで、nestedの型・値・CP span・空と欠損・失敗位置が同じになる。外部parserの葉（i32）はtokenStream自身がE-TOKEN-STREAM-TOKENで拒否する。tokenのEMPTYの先読みの差は #1111。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/token-stream.md",
+        "spec-corpus/nested-token-stream/cases.json",
+        "spec-corpus/nested-trivia/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedTokenStreamConformanceTest.java",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedTriviaConformanceTest.java"
       ]
     },
     {
       "id": "nested-grouped-common",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nested grouped sum ownerのcommonField",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         697,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#697で両版に実装した。名前付きのgroup 1つだけをbodyに持ち、選択肢が全部mapped規則の単一参照のnested ownerは、flatに書いたsumと同じ型・値になる。@commonFieldも同じ。sumにならない形への@commonFieldはE-COMMONFIELD-MISMATCH、paramsのあるownerへの@commonFieldはE-NESTED-SHAPEで、両版で同じ位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/nested-shared-fields.md",
+        "spec-corpus/nested-grouped-sum/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedGroupedSumConformanceTest.java"
       ]
     },
     {
       "id": "partial-recovery-ast",
-      "category": "unsupported",
+      "category": "contract",
       "title": "回復後のpartial/error AST",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
-        111,
-        331
+        331,
+        1060
       ],
-      "observation": "回復CST/markerはあるが通常mapperはcannot map recovered syntaxで拒否する。型付きpartial/error ASTは未対応。旧文書にあった汎用mode伝播とRust LSP/DAPの未対応は後続で実装済みのため訂正する。",
+      "observation": "通常mapperは回復を含む木をcannot map recovered syntaxで拒否する（不変）。#1060で、@recoveryを使う文法にだけmapRecoveredToken / map_recoveredを足し、正常な規則は通常mapperと同じ型付きAST、回復を含む規則はfieldごとのpartial node、飛ばした範囲は診断番号付きのerror nodeとして両版で同じ形に返す。結合の畳み込み・入れ子container・数値等の値変換は完全な規則の中だけで行い、欠けた値は合成しない。custom parserだけが回復しうる文法には出さない。evaluator・LSP/DAPはこのviewを自動では使わない。",
       "evidence": [
         "docs/error-recovery.md",
-        "spec-corpus/recovery/README.md"
+        "spec-corpus/recovery/README.md",
+        "spec-corpus/recovery/partial.json",
+        "unlaxer-common/src/main/java/org/unlaxer/mapper/RecoveredAst.java",
+        "rust/unlaxer-runtime/src/mapping_recovered.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java"
       ]
     },
     {
       "id": "incremental-splicing",
-      "category": "unsupported",
+      "category": "contract",
       "title": "編集後の部分CST再接合・依存範囲",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        546
+        546,
+        1062
       ],
-      "observation": "#546 CLOSED はsnapshot/chunk cacheと無効化。編集後は全文解析で、部分CSTの再配置/接合と文法依存invalidation-rangeは両版未実装。",
+      "observation": "#1062で両版に`IncrementalParser`を実装した。指定した規則の部分CSTを、編集の影響を受けない範囲で再配置・接合し、残りを解析する。依存範囲は解析中に到達した最遠位置（捨てた選択肢と先読みを含む）に余裕を足して決める。依存範囲が確定できない文法（unknown-dependency）と失敗時は全文解析する。CST・位置・診断は全文解析と一致する。差: Javaの`token X = <class>`は`@memoSafeToken`がないとunknown-dependencyになる。Rustの組み込みtokenは監査済みなので増分解析できる。Rustは`UNTIL`系・grapheme境界・code block・lexical modeを含む文法もunknown-dependencyにする。生成LSPは編集後に全文を解析する（lsp-edit-transports）。",
       "evidence": [
         "docs/incremental-cache.md",
-        "docs/parser-execution-design-qa-ja.md"
+        "spec-corpus/incremental-splicing/edits.json",
+        "rust/unlaxer-runtime/tests/incremental_splice.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalSplicingConformanceTest.java"
       ]
     },
     {
       "id": "lsp-edit-transports",
-      "category": "unsupported",
-      "title": "LSP rename/format/codeAction・incremental sync",
+      "category": "contract",
+      "title": "Classic LSP の増分同期と rename/formatting/codeAction",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
         384,
-        451
+        451,
+        1061
       ],
-      "observation": "runtime/Playgroundの編集基盤とcapabilityはあるが、共通LSP transportへは未接続。部分syncも未対応。closed #384/#451の完了範囲から切り離し親 #111 で継続。",
+      "observation": "Java/Rust の生成 stdio は範囲つき didChange を順に適用し、不正な範囲では通知全体を拒否して全文置換か再openまで範囲つき変更を受けない。受理後は全文を再解析し、部分CSTは再接合しない（runtime の部分再解析は #1062）。登録済みかつprofileが許可した provider の編集だけを広告し、UTF-16範囲・URI・版付きWorkspaceEditで返す。単一文書の編集に限り、複数文書rename・prepareRename・range formatting・resolve は両版とも提供しない。UBNF authoring server は別契約。",
       "evidence": [
+        "docs/classic-rust-lsp.md",
         "docs/source-preserving-edits.md",
-        "docs/language-profiles.md",
-        "docs/classic-rust-lsp.md"
+        "docs/fixtures/classic-lsp/edits.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicLspEditConformanceTest.java"
       ]
     },
     {
       "id": "semantic-token-range-delta",
-      "category": "unsupported",
+      "category": "contract",
       "title": "semanticTokens range/deltaと自動色付け",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        535
+        535,
+        1063
       ],
-      "observation": "#535 CLOSED はfull provider/legend hook。range/delta、文法からの自動色付けは未対応で、既定full dataは空。",
+      "observation": "生成server の既定は、全文解析で確定した終端を literal・CI・組み込みの数値/識別子/引用符つき文字列で分類する。それ以外の終端・コメントは色付けせず、構文エラーの間は空。full/delta は文書ごとに最新の resultId だけを起点とし、期限切れ・close後の再open・configure後は full を返す。provider失敗は -32603 で起点を保つ。range は全体から選び、起点を変えない。宣言token・custom parser の色と modifier（@declares）は両版とも付けない。UBNF authoring server は別契約。",
       "evidence": [
-        "docs/lsp-dap-ide-gap-inventory.md",
-        "docs/classic-rust-lsp.md"
+        "docs/classic-rust-lsp.md",
+        "docs/fixtures/classic-lsp/semantic-token-delta.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicSemanticTokenDeltaConformanceTest.java"
       ]
     },
     {
@@ -2193,18 +2244,21 @@
     },
     {
       "id": "provenance-imports",
-      "category": "unsupported",
-      "title": "複数file source provenance と一般import合成",
+      "category": "contract",
+      "title": "複数source provenance と rule import",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        318
+        318,
+        1065
       ],
-      "observation": "source snapshotは単一file。token module/packageに対応し、import展開後のroot位置は#776で保持する。import先のsource識別子・位置の公開、rule/evaluator/host-code importと一般grammar合成は未対応。同一fileの複数grammar生成差は #714 に分離。",
+      "observation": "#1065で、`@feature: ruleModulesV1` のmoduleからのrule importと、source ID・元CP/UTF-16位置のAST・診断・生成物への伝播を両hostへ実装した。evaluator・host code・文法全体の設定はimportせず、位置付きの同じE-MODULEで拒否するのが契約。API形はhost別（Javaはnode同一性のsnapshot、Rustはspanから`LinkedFile::origin`）。検証失敗の本文はRust target生成が`note:`行、Java flag生成が文末の`(imported from ...)`で出典を示す。同一fileの複数grammar生成差は #714 に分離。",
       "evidence": [
+        "docs/ubnf-rule-modules.md",
         "docs/ubnf-source-snapshot.md",
         "docs/ubnf-packages.md",
-        "rust/FULL-SPEC.md"
+        "rust/FULL-SPEC.md",
+        "spec-corpus/rule-modules/corpus.json"
       ]
     },
     {
@@ -2260,18 +2314,22 @@
     },
     {
       "id": "frontend-selfhosting",
-      "category": "unsupported",
+      "category": "contract",
       "title": "UBNF frontend回復と完全自己ホスト",
       "hosts": "Java frontend / Rust native frontend",
       "issues": [
-        111
+        111,
+        1069
       ],
-      "observation": "frontendは最初のエラーで停止し部分AST回復を提供しない。完全自己ホスト（生成parserと生成mapperで再生成するfixpoint）は未完成で、Java shimの委譲/決定性試験はその完成証拠ではない。UBNF自身のblock commentも未対応。対象DSLのrecoveryやjavaStyleとは別。",
+      "observation": "#1069で、UBNF自身のblock comment、明示的な回復経路（Java `UBNFRecovery.parse`、Rust `parse_with_recovery`）の部分AST、生成parserと生成mapperで`ubnf.ubnf`から同じ生成物を作り直すfixpointを両版へ実装した。通常のfrontendは最初のエラーで停止し部分ASTを返さないのが契約。製品のfrontendは手書きのままで、引数付き規則（#701）と手書きparserの診断は`ubnf.ubnf`の対象外。対象DSLのrecoveryやjavaStyleとは別。",
       "evidence": [
-        "rust/unlaxer-ubnf/README.md",
-        "docs/architecture.md",
-        "README.md",
-        "unlaxer-dsl/README.md"
+        "docs/ubnf-recovery.md",
+        "docs/ubnf-self-hosting.md",
+        "spec-corpus/ubnf-block-comments/cases.json",
+        "spec-corpus/ubnf-recovery/cases.json",
+        "spec-corpus/ubnf-self-hosting/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/UbnfSelfHostingTest.java",
+        "rust/unlaxer-generator/tests/ubnf_self_hosting.rs"
       ]
     },
     {
@@ -3062,6 +3120,16 @@
       ]
     },
     {
+      "path": "spec-corpus/nested-associative/cases.json",
+      "fields": {
+        "java": 7,
+        "rust": 7
+      },
+      "entries": [
+        "host-types"
+      ]
+    },
+    {
       "path": "spec-corpus/ubnf-authoring-lsp/configuration.json",
       "fields": {
         "java": 4,
@@ -3407,8 +3475,8 @@
     {
       "path": "spec-corpus/nested-typeof/generated-cases.json",
       "fields": {
-        "javaMethods": 24,
-        "rustMethods": 24
+        "javaMethods": 25,
+        "rustMethods": 25
       },
       "entries": [
         "host-types"
@@ -3740,6 +3808,36 @@
       },
       "entries": [
         "deferred-diagnostics-safety"
+      ]
+    },
+    {
+      "path": "spec-corpus/nested-token-stream/cases.json",
+      "fields": {
+        "java": 7,
+        "rust": 7
+      },
+      "entries": [
+        "host-types"
+      ]
+    },
+    {
+      "path": "spec-corpus/nested-trivia/cases.json",
+      "fields": {
+        "java": 5,
+        "rust": 5
+      },
+      "entries": [
+        "host-types"
+      ]
+    },
+    {
+      "path": "spec-corpus/nested-grouped-sum/cases.json",
+      "fields": {
+        "java": 6,
+        "rust": 6
+      },
+      "entries": [
+        "host-types"
       ]
     }
   ],

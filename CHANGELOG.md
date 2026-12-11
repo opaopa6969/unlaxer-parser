@@ -12,6 +12,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 - Rust UBNF authoring LSP に Java の意味診断をすべて接続した（#893）。`@nestedCaptures`・`@namePredicate`・`@commonField`・`@enum` の検査と、final な Java class への token の束縛を、JVM を起動せず Java と同じ順序・文面・位置で報告する。Java class は同梱の索引で判定し、`UNLAXER_JAVA_CLASS_INDEX` で provider を足せる。手書き91件を LF・CRLF・非BMP で両実 stdio の全JSONで照合する。
 - Java の UBNF LSP が診断を出せなかった3つの文法を直した（#893）。共通の型解析が拒否する `@commonField`、`token NAME = XID_IDENTIFIER` などの組込みの宣言的 token、空白やコメントを含む `@whitespace(lib . GAP)`。
+- UBNF ファイルに block comment `/* ... */` を書ける。strict の frontend とは別に、壊れた UBNF から部分 AST と落とした宣言の位置を返す入口（Java `UBNFRecovery.parse`、Rust `unlaxer_ubnf::parse_with_recovery`）を加えた。`ubnf.ubnf` から生成した parser と mapper が `ubnf.ubnf` を読み、同じ生成物を作り直すことを Java と native Rust の両方で検査する（#1069）。[回復と block comment](docs/ubnf-recovery.md)、[自己ホスト](docs/ubnf-self-hosting.md#fixpoint)。Java の mapper が `@precedence(level=/**/1)` や `@mapping(A . B)` の値にコメント・空白を含めていた不具合も直した。
+- `@feature: ruleModulesV1` を書いた module から規則を import できる（#1065）。参照は `alias.Rule`。Java と native Rust の loader・check・生成・authoring LSP が、import した宣言の source ID と元位置を保持する。[契約](docs/ubnf-rule-modules.md)。`check --format json` の import 先の診断に `source` が加わる。Rust の `portability::Diagnostic` に `source` を追加し、`modules::resolve_ast` が `LinkedFile` を返すようにした。Java の `PortabilityCheck.Diagnostic` に `source` component を追加した（従来の constructor は残す）。
 - Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
 - Rust UBNF authoring LSP の構文・module 診断の共通ケース205件を、すべて全JSONで Java と照合する（#894）。hover だけを見ていた9件を全JSONへ移し、ディスク上の module の変更・削除、package cache の破損と復旧を、次の文書通知で再診断することを固定した。
 - Rust UBNF authoring LSP の構文認識を Java に揃える。構文診断と fallback hover は base LSP の parse、AST・検証・編集は `UBNFMapper` の parse に分ける。境界のない keyword、複数引数の parameterized 呼出し、mapper の値の失敗（Java と同じく `Valid UBNF`・診断なし・rename 拒否）、1024 frame を超える文書（Java と同じく保存も publish もしない）を共通17件の実 stdio で照合する（#1050）。通常 frontend と Java 製品は変更しない。
@@ -65,6 +67,17 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- sum を持つ規則自身に `@nestedCaptures` を付けられるようにした (#697)。`@mapping(Family) Value ::= @typeof(value) ( A | B ) @value;` は、`A | B` と書いた sum と同じ型・値になり、`@commonField` も付けられる。この形は、これまで `@commonField` がないと子を失った field のない node になっていた。再生成すると具体 node を返す。[意味](docs/nested-shared-fields.md#grouped-sum-owner697)。
+- `@nestedCaptures` を `@tokenStream: enabled` の文法でも使えるようにした (#696)。4 つの字句 mode と型・値・位置は変わらない。[意味](docs/token-stream.md#nested-capture-との併用696)。
+- 空白・コメントを読み飛ばす文法の `@nestedCaptures` を Java と Rust で揃えた (#696)。`{ '!' } @value` のような反復で、Java は 2 回目の前に空白があると失敗し、Rust は値に後ろの空白を混ぜていた。どちらも空白を値の外に置く。空白を読まない文法の生成物は変わらない。
+
+- `@nestedCaptures` の規則に `@leftAssoc` / `@rightAssoc` を付けられるようにした (#695)。反復の各回の `op` / `right` が外側の List の 1 要素になり、その中の Optional / List は形を保つ。[型と値](docs/associative-projection.md#nested-capture-を所有する結合規則695)。
+
+- 生成 Classic LSP（Java/Rust）の semantic tokens に、文法からの自動色付けと `full/delta`・`range` を追加 (#1063)。既定の legend は `valid`・`invalid` の後ろに `keyword`・`operator`・`number`・`string`・`variable` が加わり、`additionalSemanticTokenData` を上書きしていない Java サーバーも token を返す。色付けしないままにするには空の配列を返す。Rust の `ParseOptions` に公開 field `editor_token_trace` を追加した（構造体を直接組み立てる利用箇所は `..Default::default()` を使う）。[契約](docs/classic-rust-lsp.md#semantic-tokens)。
+- 編集した文書を部分的に解析し直す `IncrementalParser` を Java / Rust に追加した (issue #1062)。編集の影響を受けない部分 CST を再配置・接合し、依存範囲が確定できない文法と失敗時は全文を解析する。[仕様](docs/incremental-cache.md#編集後の増分解析)。
+- 生成 Classic LSP（Java/Rust）に範囲つき didChange と、登録済み provider の rename / formatting / codeAction を追加 (#1061)。`textDocumentSync` は Full から Incremental に変わる。文書 service を独自に置き換えて全文だけを扱う Java サーバーは `configureAdditionalCapabilities` で Full を設定し、`languageQueryTransports()` を接続済み操作に狭める。受理後は全文を再解析する。[契約](docs/classic-rust-lsp.md)。
+- `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
+
 - `@nestedCaptures` の capture で、Optional / List を選択肢に持つ choice を使えるようにした (#693)。値は `NestedValue` の `Optional` / `List` variant になる。[契約](docs/nested-mixed-values.md#container-を選択肢に持つ-choice693)。
 - `check --target java` を Java-host と native Rust の CLI に追加 (#1068)。Java の生成 CLI がその文法を受理するかを、生成物を書かずに同じ JSON・終了コードで答える。[契約](docs/portability-check.md#java-向け生成の検査1068)。
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。
@@ -111,6 +124,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 - Java の `PredicateAnyMatchForParsedParser` が条件に合わないときに位置と token を戻さない欠陥、parser の配下の探索（`addTagRecurciveChildrenOnly` など）と token の縮約が再帰する文法で `StackOverflowError` になる欠陥、`TokenPredicators` の前後・包含の判定が部分 source の中の位置を比べる欠陥を直した (#851)。
 - Java の `Slicer` が負の添字を UTF-16 の長さで数え、非BMP の文字を含む word で位置がずれる欠陥、token の predicate で作った `MatchedTokenParser` の `slice` / `effect` が `NullPointerException` になる欠陥、`OldMatchedTokenParser` が rollback 済みの token を使い続ける欠陥を直した。再照合する token がない失敗も、Java / Rust とも cursor の位置で報告する (#852)。
+- Rust で、種別を直接指定する入口（`parse_with_token_mode` / `parse_token`）が成功した後も `rule_stack()` が途中の失敗を返す欠陥を直した (#716)。
 - Rust の返却 source の残差を Java に揃えた (#1023)。値境界・規則・`@f` は、host が返した投影（空を含む）と別種別の token を捨てず、Classic では呼び出し側の種別の collector になる。別種別の子だけを包む `@f` も field を CST に残す。token trace も値境界と `@f` を collector として記録する。Java 実測の共通表 `conformance/collector-source/boundary-token*.tsv`・`boundary-kinds.tsv`（2922 行）を両言語で照合する。
 - Rust の深い文法で、LongestChoice（debug・release）、debug の Repeat の入れ子、Auto/memo 判定の補助再帰が、深さの資源エラーより先に 2 MiB の stack を使い切って abort していたのを直した (#1028)。LongestChoice の勝者を heap に移して再帰経路の frame を縮め（debug 4224→656 B）、Repeat の状態を helper に分け（debug 832→352 B）、補助の再帰は 256 段を超える部分木だけ heap の stack で同じ順序・短絡のまま走査する。active な expression が 1024 個までは受理し、1025 個から既存の資源エラーになる。元から受理・資源エラー・構文エラーで終わっていた結果は変わらない。確保は LongestChoice の評価で成功した候補があるときだけ +1 回。性能は未測定。
 - Rust の FIRST 候補除外（deferred 診断の既定）で、深い文法の FIRST 集合の走査が `expression nesting below 1024` の資源エラーより先に stack overflow で abort する問題を修正した (#1027)。走査は解析がその位置から入れ子にできる段数（1024 − 現在の入れ子）で打ち切り、超えた候補は `UNKNOWN`（除外しない）として評価に回すので、除外 off と同じ資源エラーになる。浅い文法の FIRST 集合と解析結果は変わらない。入れ子 1024 の境界で除外が資源エラーを隠していた差（除外 on だけ受理）も、除外 off・Detailed と同じ資源エラーに揃う。Optional・Choice・Sequence・nullable 列・Repeat・TriviaScope・Capture・先読み・未到達 rule・入れ子 grammar を、深さ 1200/1500/2000（と 10000）× 診断 × memo × 除外 on/off/audit で専用の子 process（2 MiB）で検証する。Java は変えていない。`FirstSets` は非再帰の不動点で、対応する Optional・Choice・Chain・nullable Chain・ZeroOrMore・MatchOnly の同じ深さの graph を、除外 on/off とも `ParseLimitException` で返す（1 MiB と 2 MiB の thread で実測）。

@@ -1,5 +1,5 @@
-# file fragment before unit<TAB>original UTF-16 unit<TAB>file fragment after unit<TAB>CP offset of unsupported block comment
-grammar G { /* a	d800	b */ R ::= 'a'; }	12
-grammar G { /* a	dc00	b */ R ::= 'a'; }	12
-grammar G { /* a	d800 0078 dc00	b */ R ::= 'a'; }	12
-grammar G { /* a	d83d de00	b */ R ::= 'a'; }	12
+# file fragment before unit<TAB>original UTF-16 unit<TAB>file fragment after unit<TAB>CP offset of the rule R
+grammar G { /* a	d800	b */ R ::= 'a'; }	22
+grammar G { /* a	dc00	b */ R ::= 'a'; }	22
+grammar G { /* a	d800 0078 dc00	b */ R ::= 'a'; }	24
+grammar G { /* a	d83d de00	b */ R ::= 'a'; }	22

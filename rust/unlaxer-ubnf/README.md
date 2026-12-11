@@ -30,7 +30,8 @@ ASTは入力の借用を持たず、入力文字列破棄後も使用できる�
   fileのspanのみ入力全体。`byte_start/end`はUTF-8 byte、`codepoint_start/end`はUnicode scalar数。
 - `Diagnostic`はkind/message/spanと1始まりのline/columnを持つ。列はUnicode scalar数。
   CRLFを一つの改行として扱い、CR単体・LFにも対応する。JavaのUTF-16 indexやLSP列ではない。
-- 最初のエラーで停止し、成功扱いの部分ASTは返さない。エラー回復は未実装。
+- `parse`は最初のエラーで停止し、成功扱いの部分ASTは返さない。部分ASTと落とした宣言の位置は、
+  明示的に[`parse_with_recovery`](../../docs/ubnf-recovery.md)を呼んだときだけ返す（#1069）。
   再帰nestingは128まで。超過は`NestingLimit`診断で、panic/stack overflowにしない。
 - `RuleBody`は単一alternativeも含め常に`Vec<Sequence>`で表す。Javaの後置`?/*`が
   内部生成する`SequenceBody`と明示括弧の`ChoiceBody`との差は、構造比較時だけ正規化する。

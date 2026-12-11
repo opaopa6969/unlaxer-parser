@@ -20,6 +20,7 @@ enum Kind {
     Adjacent,
     Parameterized,
     Lexical,
+    Comment,
 }
 
 impl Kind {
@@ -38,6 +39,7 @@ impl Kind {
             "adjacent" => Self::Adjacent,
             "parameterized" => Self::Parameterized,
             "lexical" => Self::Lexical,
+            "comment" => Self::Comment,
             _ => panic!("unknown parser kind in the bootstrap graph: {name}"),
         }
     }
@@ -236,7 +238,11 @@ impl Replay<'_> {
                     false
                 }
             }
-            Kind::Chain => {
+            Kind::Comment if !invert && block_comment(&self.source[start..]).is_some() => {
+                self.at += block_comment(&self.source[start..]).unwrap_or_default();
+                true
+            }
+            Kind::Chain | Kind::Comment => {
                 let mut success = true;
                 for &child in &node.children {
                     if !self.run(child, invert)? {
@@ -349,6 +355,12 @@ impl Replay<'_> {
         self.stack.pop();
         Some(success)
     }
+}
+
+/// Byte length of a closed block comment, which `UBNFParsers.BlockCommentParser` takes as one token.
+pub(super) fn block_comment(source: &str) -> Option<usize> {
+    let end = source.strip_prefix("/*")?.find("*/")?;
+    Some(end + 4)
 }
 
 impl<'a> Replay<'a> {

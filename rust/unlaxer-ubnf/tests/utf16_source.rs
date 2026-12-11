@@ -206,7 +206,7 @@ fn shared_trivia_rules_use_original_codepoint_boundaries() {
 }
 
 #[test]
-fn strict_frontend_reports_unsupported_block_comment_before_its_units() {
+fn block_comments_keep_the_positions_after_their_units() {
     for row in include_str!("../../../spec-corpus/package-source-utf16/block-comment.tsv").lines() {
         if row.starts_with('#') {
             continue;
@@ -221,10 +221,10 @@ fn strict_frontend_reports_unsupported_block_comment_before_its_units() {
             )
             .chain(fields[2].encode_utf16())
             .collect();
-        let error = unlaxer_ubnf::parse_source(SourceText::from_utf16(units)).unwrap_err();
-        let start: usize = fields[3].parse().unwrap();
-        assert_eq!(error.kind, unlaxer_ubnf::DiagnosticKind::UnsupportedSyntax);
-        assert_eq!(error.span.codepoint_start, start);
-        assert_eq!((error.line, error.column), (1, start + 1));
+        let snapshot = unlaxer_ubnf::parse_source(SourceText::from_utf16(units)).unwrap();
+        let span = snapshot.ast().grammars[0].rules[0].span;
+        assert_eq!(span.codepoint_start, fields[3].parse::<usize>().unwrap());
+        let rule = snapshot.slice(span).unwrap();
+        assert_eq!(rule.as_str(), Some("R ::= 'a';"));
     }
 }

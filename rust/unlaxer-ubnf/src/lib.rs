@@ -6,9 +6,11 @@ mod lexer;
 pub mod lexical;
 mod params;
 mod parser;
+pub mod recovery;
 pub mod source;
 pub use ast::*;
 pub use params::{MAX_EXPANDED_ELEMENTS, MAX_EXPANDED_NESTING};
+pub use recovery::parse_with_recovery;
 pub use source::SourceText;
 
 /// A finite recursion budget also bounds recursive AST destruction.

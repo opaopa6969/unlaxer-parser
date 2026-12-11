@@ -63,6 +63,8 @@ public final class LexicalSyntax {
                 while (position < source.length() && source.charAt(position) != '\n' && source.charAt(position) != '\r') position++;
                 continue;
             }
+            int end = source.startsWith("/*", position) ? source.indexOf("*/", position + 2) : -1;
+            if (end >= 0) { position = end + 2; continue; }
             break;
         }
     }

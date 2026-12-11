@@ -8,6 +8,7 @@ mod enums;
 pub mod ir;
 mod nested;
 pub mod preferred;
+mod recovered;
 pub use enums::{enum_constant_name, validate_enum_type};
 pub mod lexical;
 pub mod lsp;
@@ -983,6 +984,7 @@ fn mapper(ir: &GrammarIr) -> String {
                 }
                 writeln!(out, "        r#{}: {{\n            let mut values = Vec::new();\n            for capture in node.captures.iter().filter(|c| c.name == {}) {{", field.name, quote(&field.name)).unwrap();
                 if let Kind::Nested { leaf, containers } = &field.kind {
+                    let items = &containers[usize::from(nested::repeated(rule, field))..];
                     let projection = match leaf.as_ref() {
                         Kind::Value => Some("map_nested_values".to_owned()),
                         Kind::Node => Some("map_nodes".to_owned()),
@@ -1002,7 +1004,7 @@ fn mapper(ir: &GrammarIr) -> String {
                     writeln!(
                         out,
                         "                values.push({}?);",
-                        nested::mapped(leaf, containers, "&nested", 0, projection.as_deref())
+                        nested::mapped(leaf, items, "&nested", 0, projection.as_deref())
                     )
                     .unwrap();
                     if projection.is_some() {
@@ -1027,13 +1029,18 @@ fn mapper(ir: &GrammarIr) -> String {
                 writeln!(
                     out,
                     "            }}\n            {}\n        }},",
-                    mapped_value(field)
+                    if nested::repeated(rule, field) {
+                        "values".to_owned()
+                    } else {
+                        mapped_value(field)
+                    }
                 )
                 .unwrap();
             }
             out.push_str("    }])\n}\n");
         }
     }
+    out.push_str(&recovered::mapper(ir));
     out
 }
 
@@ -1282,7 +1289,8 @@ impl GeneratedFile {
     }
 }
 
-fn quote(value: &str) -> String {
+/// A Rust string literal.
+pub fn quote(value: &str) -> String {
     let mut out = String::from("\"");
     for c in value.chars() {
         match c {

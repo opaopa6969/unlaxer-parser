@@ -206,7 +206,7 @@ public class UBNFParsers {
     /**
      * BoundedQuantifier: '{' digits [',' digits?] '}'
      * Matches:  {2}   {1,3}   {2,}
-     * UBNF whitespace (SPACE, TAB, LF, CR, VT, FF) and // line comments are allowed
+     * UBNF whitespace (SPACE, TAB, LF, CR, VT, FF) and comments are allowed
      * between tokens inside {}; each ASCII digit run must remain contiguous.
      */
     public static class BoundedQuantifierParser extends UBNFLazyChain {
@@ -243,12 +243,50 @@ public class UBNFParsers {
     }
 
     // =========================================================================
-    // UBNF 専用 SpaceDelimitor（空白 + // コメントをスキップ）
+    // UBNF 専用 SpaceDelimitor（空白とコメントをスキップ）
     // =========================================================================
 
     /**
-     * 空白文字または // コメントを0回以上スキップするデリミタ。
-     * UBNF ファイルは // コメントを含むため、通常の SpaceDelimitor の代わりに使用する。
+     * // コメントと、入れ子にならず閉じている block comment。block comment の中は候補の診断を出さない。
+     * 閉じていない block comment は // コメントとして失敗し、strict parse がその開始位置で止まる。
+     */
+    public static class CommentParser extends CPPComment {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public org.unlaxer.Parsed parse(org.unlaxer.context.ParseContext context,
+                org.unlaxer.TokenKind tokenKind, boolean invertMatch) {
+            return false == invertMatch && BlockCommentParser.length(context, tokenKind) > 0
+                ? Parser.get(BlockCommentParser.class).parse(context, tokenKind, false)
+                : super.parse(context, tokenKind, invertMatch);
+        }
+    }
+
+    /** Leaf of a closed block comment: no character inside it is a failure candidate. */
+    public static class BlockCommentParser extends org.unlaxer.parser.elementary.AbstractTokenParser {
+        private static final long serialVersionUID = 1L;
+
+        static int length(org.unlaxer.context.ParseContext context, org.unlaxer.TokenKind tokenKind) {
+            var source = context.getSource();
+            int start = context.getPosition(tokenKind).value();
+            if (source.codePointValueAt(start) != '/' || source.codePointValueAt(start + 1) != '*') return 0;
+            for (int at = start + 2, point; (point = source.codePointValueAt(at)) >= 0; at++) {
+                if (point == '*' && source.codePointValueAt(at + 1) == '/') return at + 2 - start;
+            }
+            return 0;
+        }
+
+        @Override
+        public org.unlaxer.Token getToken(org.unlaxer.context.ParseContext context,
+                org.unlaxer.TokenKind tokenKind, boolean invertMatch) {
+            return new org.unlaxer.Token(tokenKind,
+                context.peek(tokenKind, new org.unlaxer.CodePointLength(length(context, tokenKind))), this);
+        }
+    }
+
+    /**
+     * 空白文字、// コメント、入れ子にならない block comment を0回以上スキップするデリミタ。
+     * UBNF ファイルはコメントを含むため、通常の SpaceDelimitor の代わりに使用する。
      */
     public static class UBNFSpaceDelimitor extends LazyZeroOrMore {
         private static final long serialVersionUID = 1L;
@@ -257,7 +295,7 @@ public class UBNFParsers {
         public Supplier<Parser> getLazyParser() {
             return new SupplierBoundCache<>(() -> new Choice(
                 SpaceParser.class,
-                CPPComment.class
+                CommentParser.class
             ));
         }
 

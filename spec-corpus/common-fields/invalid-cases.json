@@ -154,5 +154,65 @@
         159
       ]
     }
+  },
+  {
+    "name": "grouped-sum-mismatch",
+    "grammar": "grammar GroupedSum {\n @package: commonprobe\n @whitespace: none\n @root @nestedCaptures @mapping(Family) @commonField(text)\n Root ::= @typeof(value) ( A | B ) @value;\n @mapping(Family.A, params=[text])\n A ::= '😀' @text;\n @mapping(Family.B, params=[text])\n B ::= [ 'b' ] @text;\n}",
+    "error": {
+      "code": "P-COMMONFIELD",
+      "rule": "Root",
+      "span": [
+        64,
+        164
+      ]
+    }
+  },
+  {
+    "name": "grouped-sum-missing",
+    "grammar": "grammar GroupedSum {\n @package: commonprobe\n @whitespace: none\n @root @nestedCaptures @mapping(Family) @commonField(text)\n Root ::= @typeof(value) ( A | B ) @value;\n @mapping(Family.A, params=[text])\n A ::= '😀' @text;\n @mapping(Family.B, params=[other])\n B ::= 'b' @other;\n}",
+    "error": {
+      "code": "P-COMMONFIELD",
+      "rule": "Root",
+      "span": [
+        64,
+        164
+      ]
+    }
+  },
+  {
+    "name": "grouped-sum-container",
+    "grammar": "grammar GroupedSum {\n @package: commonprobe\n @whitespace: none\n @root @nestedCaptures @mapping(Family) @commonField(text)\n Root ::= @typeof(value) [ ( A | B ) ] @value;\n @mapping(Family.A, params=[text])\n A ::= '😀' @text;\n @mapping(Family.B, params=[text])\n B ::= 'b' @text;\n}",
+    "error": {
+      "code": "P-COMMONFIELD",
+      "rule": "Root",
+      "span": [
+        64,
+        168
+      ]
+    }
+  },
+  {
+    "name": "grouped-sum-token-alternative",
+    "grammar": "grammar GroupedSum {\n @package: commonprobe\n @whitespace: none\n @root @nestedCaptures @mapping(Family) @commonField(text)\n Root ::= @typeof(value) ( A | B | 'c' ) @value;\n @mapping(Family.A, params=[text])\n A ::= '😀' @text;\n @mapping(Family.B, params=[text])\n B ::= 'b' @text;\n}",
+    "error": {
+      "code": "P-COMMONFIELD",
+      "rule": "Root",
+      "span": [
+        64,
+        170
+      ]
+    }
+  },
+  {
+    "name": "grouped-sum-second-element",
+    "grammar": "grammar GroupedSum {\n @package: commonprobe\n @whitespace: none\n @root @nestedCaptures @mapping(Family) @commonField(text)\n Root ::= @typeof(value) ( A | B ) @value '!';\n @mapping(Family.A, params=[text])\n A ::= '😀' @text;\n @mapping(Family.B, params=[text])\n B ::= 'b' @text;\n}",
+    "error": {
+      "code": "P-COMMONFIELD",
+      "rule": "Root",
+      "span": [
+        64,
+        168
+      ]
+    }
   }
 ]

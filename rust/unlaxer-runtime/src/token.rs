@@ -276,6 +276,7 @@ impl ParseContext<'_> {
             None => result,
         };
         self.token_mode = previous;
+        self.finish_outermost_parse(result.is_ok());
         result
     }
 
@@ -466,6 +467,7 @@ impl ParseContext<'_> {
         let result = self.transaction(|context| parser.parse(context, kind, invert));
         self.grammar_frontier = frontier;
         self.call_depth -= 1;
+        self.finish_outermost_parse(result.is_ok());
         result
     }
 }

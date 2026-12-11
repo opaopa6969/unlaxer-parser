@@ -121,7 +121,22 @@ public final class LanguageQueries {
         if (false == provider.capabilities().contains(operation)) { return new Result(region.id(), State.UNSUPPORTED, List.of()); }
         OptionalInt cursor = region.sourceMap().cursor(new Location(currentHost, new Span(hostCursor, hostCursor)));
         if (cursor.isEmpty()) { return new Result(region.id(), State.UNSUPPORTED, List.of()); }
-        Response response = provider.query(new Request(region, operation, cursor.getAsInt(), project, parameters));
+        return query(region, provider, cursor.getAsInt(), operation, parameters);
+    }
+    /** Cursorless document operations such as FORMAT: every region whose provider registers the operation, in region order. */
+    public List<Result> queryAll(DocumentSnapshot currentHost, Project currentProject, Operation operation, Map<String, String> parameters) {
+        if (false == regions.host().equals(currentHost) || false == project.equals(currentProject)) {
+            throw new IllegalArgumentException("stale query context");
+        }
+        List<Result> results = new ArrayList<>();
+        for (Region region : regions.regions()) {
+            Provider provider = providers.get(region.language());
+            if (provider != null && provider.capabilities().contains(operation)) { results.add(query(region, provider, 0, operation, parameters)); }
+        }
+        return List.copyOf(results);
+    }
+    private Result query(Region region, Provider provider, int cursor, Operation operation, Map<String, String> parameters) {
+        Response response = provider.query(new Request(region, operation, cursor, project, parameters));
         if (false == response.snapshot().equals(region.sourceMap().output()) || false == response.project().equals(project.id())
                 || response.projectVersion() != project.version()) { throw new IllegalArgumentException("stale provider response"); }
         List<MappedItem> items = new ArrayList<>();
@@ -140,7 +155,7 @@ public final class LanguageQueries {
                 Location location = edit.location();
                 if (location.snapshot().equals(region.sourceMap().output())) { location = region.sourceMap().edit(location.span()); }
                 else { checkKnown(location.snapshot(), region); }
-                if (false == location.snapshot().equals(currentHost) || false == region.body().contains(location.span())) {
+                if (false == location.snapshot().equals(regions.host()) || false == region.body().contains(location.span())) {
                     throw new IllegalArgumentException("query edits must stay in the current host body");
                 }
                 edits.add(new Edit(location.span(), edit.replacement()));

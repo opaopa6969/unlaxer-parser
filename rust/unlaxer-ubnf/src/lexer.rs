@@ -119,6 +119,29 @@ fn lex_points(
             }
             continue;
         }
+        if c == '/' && chars.peek().is_some_and(|(_, c)| *c == Ok('*')) {
+            chars.next();
+            cp += 1;
+            let mut closed = false;
+            let mut star = false;
+            for (_, point) in chars.by_ref() {
+                cp += 1;
+                if star && point == Ok('/') {
+                    closed = true;
+                    break;
+                }
+                star = point == Ok('*');
+            }
+            if !closed {
+                return Err(diagnostic(
+                    source,
+                    span(start, start + 2, cp_start, cp_start + 2),
+                    DiagnosticKind::Syntax,
+                    "unterminated block comment",
+                ));
+            }
+            continue;
+        }
         let kind = if c.is_ascii_alphabetic() || c == '_' {
             while chars
                 .peek()
@@ -197,11 +220,7 @@ fn lex_points(
                 source,
                 span(start, start + source.width(c), cp_start, cp),
                 DiagnosticKind::UnsupportedSyntax,
-                if source.starts_with_ascii(start, "/*") {
-                    "UBNF block comments are unsupported; use // comments".to_owned()
-                } else {
-                    format!("unexpected character {c:?}")
-                },
+                format!("unexpected character {c:?}"),
             ));
         };
         let end = chars.peek().map_or(source.len(), |(i, _)| *i);

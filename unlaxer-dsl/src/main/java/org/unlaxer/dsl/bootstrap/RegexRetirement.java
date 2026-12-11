@@ -62,10 +62,8 @@ public final class RegexRetirement {
     }
 
     static MigrationException at(Token token, int length) {
-        String text = token.source.toString();
-        int whitespace = text.length() - text.stripLeading().length();
         String source = token.source.root().toString();
-        int start = token.source.offsetFromRoot().value() + text.codePointCount(0, whitespace);
+        int start = new UBNFSourceSnapshot.Builder(source).tokenSpan(token).orElseThrow().start();
         int line = 1, column = 1;
         boolean cr = false;
         for (int index = 0, point = 0; point < start; point++) {

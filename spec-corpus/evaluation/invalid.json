@@ -63,5 +63,20 @@
     "name": "condition-shared-mixed",
     "grammar": "grammar G { @root Root ::= C1 | C2; @mapping(Cond,params=[condition,thenExpr,elseExpr]) @eval(kind='conditional') C1 ::= A @condition A @thenExpr A @elseExpr; @mapping(Cond,params=[condition,thenExpr,elseExpr]) C2 ::= (A | Flag) @condition A @thenExpr A @elseExpr; @mapping(A) A ::= 'a'; @enum Flag ::= 'on'|'off'; }",
     "code": "E-EVAL"
+  },
+  {
+    "name": "nested-missing-value",
+    "grammar": "grammar G { @root @nestedCaptures @mapping(A,params=[text]) @eval(kind='literal') A ::= [ 'x' ] @text; }",
+    "code": "E-EVAL"
+  },
+  {
+    "name": "nested-duplicate",
+    "grammar": "grammar G { @root @nestedCaptures @mapping(A,params=[value]) @eval(kind='literal') @eval(kind='passthrough') A ::= [ 'x' ] @value; }",
+    "code": "E-EVAL"
+  },
+  {
+    "name": "nested-shared-conflict",
+    "grammar": "grammar G { @root Root ::= A | B; @nestedCaptures @mapping(V,params=[value]) @eval(kind='literal') A ::= { 'a' } @value; @nestedCaptures @mapping(V,params=[value]) @eval(kind='passthrough') B ::= { 'b' } @value; }",
+    "code": "E-EVAL"
   }
 ]

@@ -1,0 +1,27 @@
+mod generated;
+use generated::{ast::{Ast},evaluator::{Semantics,EvalValue,evaluate}};
+use serde_json::{Value,json};
+use unlaxer_runtime::{Span,ParseOptions,Memoization,Diagnostics};
+#[derive(Default)]struct Probe{events:Vec<String>,converted:Vec<Span>}
+fn node(n:&Ast)->Value{let Ast::Node{text,..}=n else{panic!("unexpected node")};json!(["node",text])}
+fn optional(v:Option<Value>)->Value{v.map_or(json!(["none"]),|v|json!(["some",v]))}
+fn value(v:EvalValue<'_>)->Value{match v{
+    EvalValue::Text(text)=>json!(text),EvalValue::Integer(n)=>json!(n),EvalValue::Enum{name,text}=>json!(["enum",name,text]),EvalValue::Node(n)=>node(n),
+    EvalValue::Optional(v)=>optional(v.map(|v|value(*v))),EvalValue::Many(v)=>json!(["list",v.into_iter().map(value).collect::<Vec<_>>()])}}
+impl Semantics for Probe{type Output=Result<Value,String>;
+    fn convert_value(&mut self,v:EvalValue<'_>,span:Span)->Self::Output{self.events.push("convert".into());self.converted.push(span);if matches!(v,EvalValue::Text("fail")){return Err("requested failure".into())}Ok(value(v))}
+    fn eval_node(&mut self,text:&str,_:Span)->Self::Output{self.events.push(format!("node:{text}"));if text=="fail"{return Err("requested failure".into())}Ok(json!(format!("evaluated:{text}")))}
+}
+fn main(){
+    let cases:Value=serde_json::from_str(&std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap()).unwrap();
+    for row in cases.as_array().unwrap(){let source=row["input"].as_str().unwrap();
+        for memoization in [Memoization::Off,Memoization::SafeFailures]{for diagnostics in [Diagnostics::Auto,Diagnostics::Detailed,Diagnostics::DetailedOnFailure]{
+            let tree=generated::parser::parse_tree_with_options(source,ParseOptions{memoization,diagnostics,..ParseOptions::default()}).unwrap();let ast=generated::mapper::map(&tree).unwrap();drop(tree);let mut p=Probe::default();
+            for _ in 0..2{p.events.clear();p.converted.clear();
+                let actual=evaluate(&ast,&mut p).unwrap_or_else(|error|json!(["error",error]));
+                assert_eq!(row["value"],actual,"{source}");assert_eq!(row["events"],json!(p.events),"{source}");assert_eq!(row["span"],json!([ast.span().start,ast.span().end]),"{source}");
+                assert!(p.converted.iter().all(|span|*span==ast.span()),"{source}");}
+        }}
+    }
+    println!("evaluation values oracle passed");
+}

@@ -58,7 +58,9 @@ final class PortabilityCheckCommand {
             if (i != 0) json.append(',');
             PortabilityCheck.Diagnostic diagnostic = result.diagnostics().get(i);
             json.append("{\"code\":").append(quote(diagnostic.code()))
-                .append(",\"severity\":").append(quote(diagnostic.severity())).append(",\"span\":");
+                .append(",\"severity\":").append(quote(diagnostic.severity()));
+            if (diagnostic.source() != null) json.append(",\"source\":").append(quote(diagnostic.source()));
+            json.append(",\"span\":");
             Span span = diagnostic.span();
             if (span == null) json.append("null");
             else json.append("{\"start\":").append(span.start()).append(",\"end\":").append(span.end()).append('}');

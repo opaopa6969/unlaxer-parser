@@ -1,0 +1,661 @@
+[
+ {
+  "name": "strict",
+  "source": "grammar G { @root A ::= 'a'; }",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     30
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "A",
+      "span": [
+       12,
+       28
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": []
+ },
+ {
+  "name": "missing-terminator",
+  "source": "// 😀\r\ngrammar G {\r\n  @root A ::= 'a'\r\n  @mapping(M, params=[x])\r\n  @doc('a;b')\r\n  B ::= 'b' @x;\r\n  C ::= 'c' @y D ::= 'd';\r\n}\r\n",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     6,
+     125
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "B",
+      "span": [
+       40,
+       95
+      ]
+     },
+     {
+      "construct": "rule",
+      "name": "D",
+      "span": [
+       112,
+       122
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "rule",
+    "name": "A",
+    "span": [
+     21,
+     36
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "C",
+    "span": [
+     99,
+     111
+    ]
+   }
+  ]
+ },
+ {
+  "name": "broken-bodies",
+  "source": "grammar G {\n  A ::= ( 'a' ;\n  B ::= { 'b' ;\n  C ::= 'c' } ;\n  D ::= 'd' # 'e';\n  E ::= 'é';\n  F ::= ;\n  'x' ::= 'y';\n}",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     118
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "E",
+      "span": [
+       81,
+       91
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "rule",
+    "name": "A",
+    "span": [
+     14,
+     27
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "B",
+    "span": [
+     30,
+     43
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "C",
+    "span": [
+     46,
+     59
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "D",
+    "span": [
+     62,
+     78
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "F",
+    "span": [
+     94,
+     101
+    ]
+   },
+   {
+    "construct": "unknown",
+    "name": null,
+    "span": [
+     104,
+     116
+    ]
+   }
+  ]
+ },
+ {
+  "name": "end-of-input",
+  "source": "grammar G { A ::= 'x'; B ::=",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     28
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "A",
+      "span": [
+       12,
+       22
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "grammar",
+    "name": "G",
+    "span": [
+     0,
+     11
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "B",
+    "span": [
+     23,
+     28
+    ]
+   }
+  ]
+ },
+ {
+  "name": "unclosed-grammar",
+  "source": "grammar G { // open\n  A ::= 'x'; // 😀 end",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     32
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "A",
+      "span": [
+       22,
+       32
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "grammar",
+    "name": "G",
+    "span": [
+     0,
+     11
+    ]
+   }
+  ]
+ },
+ {
+  "name": "unterminated",
+  "source": "grammar G {\r\n  A ::= 'a;\r\n  B ::= 'it\\'s';\r\n  C ::= /* open\r\n  D ::= 'd';\r\n}",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     76
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "B",
+      "span": [
+       28,
+       42
+      ]
+     },
+     {
+      "construct": "rule",
+      "name": "D",
+      "span": [
+       63,
+       73
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "rule",
+    "name": "A",
+    "span": [
+     15,
+     24
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "C",
+    "span": [
+     46,
+     59
+    ]
+   }
+  ]
+ },
+ {
+  "name": "declarations",
+  "source": "grammar G {\n  @import a 'a.ubnf'\n  @import b from 'b.ubnf'\n  @ubnf: v2\n  @package:\n  @comment: { line '//' }\n  @whitespace: none\n  token A ::= 'a' | ;\n  token B ::= 'b' ;\n  token C = UNTIL('x'\n  token D = UNTIL('y')\n  token E = a.b.Class\n  token F REGEX\n  token H ::= CHAR_RANGE('z', 'a');\n  token I = REGEX('i')\n  R ::= A B;\n}",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     327
+    ],
+    "declarations": [
+     {
+      "construct": "import",
+      "name": "b",
+      "span": [
+       35,
+       58
+      ]
+     },
+     {
+      "construct": "setting",
+      "name": "ubnf",
+      "span": [
+       61,
+       70
+      ]
+     },
+     {
+      "construct": "setting",
+      "name": "whitespace",
+      "span": [
+       111,
+       128
+      ]
+     },
+     {
+      "construct": "token",
+      "name": "B",
+      "span": [
+       153,
+       170
+      ]
+     },
+     {
+      "construct": "token",
+      "name": "D",
+      "span": [
+       195,
+       215
+      ]
+     },
+     {
+      "construct": "token",
+      "name": "E",
+      "span": [
+       218,
+       237
+      ]
+     },
+     {
+      "construct": "rule",
+      "name": "R",
+      "span": [
+       315,
+       325
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "import",
+    "name": "a",
+    "span": [
+     14,
+     32
+    ]
+   },
+   {
+    "construct": "setting",
+    "name": "package",
+    "span": [
+     73,
+     82
+    ]
+   },
+   {
+    "construct": "setting",
+    "name": "comment",
+    "span": [
+     85,
+     108
+    ]
+   },
+   {
+    "construct": "token",
+    "name": "A",
+    "span": [
+     131,
+     150
+    ]
+   },
+   {
+    "construct": "token",
+    "name": "C",
+    "span": [
+     173,
+     192
+    ]
+   },
+   {
+    "construct": "token",
+    "name": "F",
+    "span": [
+     240,
+     253
+    ]
+   },
+   {
+    "construct": "token",
+    "name": "H",
+    "span": [
+     256,
+     289
+    ]
+   },
+   {
+    "construct": "token",
+    "name": "I",
+    "span": [
+     292,
+     312
+    ]
+   }
+  ]
+ },
+ {
+  "name": "order",
+  "source": "grammar G { R ::= 'r'; token A ::= 'a'; @ubnf: v2 S ::= 's'; @import x from 'x.ubnf' }",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     86
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "R",
+      "span": [
+       12,
+       22
+      ]
+     },
+     {
+      "construct": "rule",
+      "name": "S",
+      "span": [
+       50,
+       60
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "token",
+    "name": "A",
+    "span": [
+     23,
+     39
+    ]
+   },
+   {
+    "construct": "setting",
+    "name": "ubnf",
+    "span": [
+     40,
+     49
+    ]
+   },
+   {
+    "construct": "import",
+    "name": "x",
+    "span": [
+     61,
+     84
+    ]
+   }
+  ]
+ },
+ {
+  "name": "several-grammars",
+  "source": "!! 😀\ngrammar { A ::= 'a'; }\ngrammar H { B ::= 'b'; } ?\ngrammar I { C ::= 'c';\ngrammar J { D ::= 'd'; }\ngrammar",
+  "grammars": [
+   {
+    "name": "H",
+    "span": [
+     28,
+     52
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "B",
+      "span": [
+       40,
+       50
+      ]
+     }
+    ]
+   },
+   {
+    "name": "I",
+    "span": [
+     55,
+     77
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "C",
+      "span": [
+       67,
+       77
+      ]
+     }
+    ]
+   },
+   {
+    "name": "J",
+    "span": [
+     78,
+     102
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "D",
+      "span": [
+       90,
+       100
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "unknown",
+    "name": null,
+    "span": [
+     0,
+     27
+    ]
+   },
+   {
+    "construct": "unknown",
+    "name": null,
+    "span": [
+     53,
+     54
+    ]
+   },
+   {
+    "construct": "grammar",
+    "name": "I",
+    "span": [
+     55,
+     66
+    ]
+   },
+   {
+    "construct": "grammar",
+    "name": null,
+    "span": [
+     103,
+     110
+    ]
+   }
+  ]
+ },
+ {
+  "name": "parameterized",
+  "source": "grammar G {\n  List(i, s) ::= i { s i };\n  Pair(i ::= i i;\n  @root R ::= List(A, ',');\n  Bad ::= List(A);\n  A ::= 'a' (;\n}",
+  "grammars": [
+   {
+    "name": "G",
+    "span": [
+     0,
+     121
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "R",
+      "span": [
+       60,
+       85
+      ]
+     },
+     {
+      "construct": "rule",
+      "name": "List_d43c52e8336dc46c",
+      "span": [
+       14,
+       39
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "rule",
+    "name": "i",
+    "span": [
+     42,
+     57
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "Bad",
+    "span": [
+     88,
+     104
+    ]
+   },
+   {
+    "construct": "rule",
+    "name": "A",
+    "span": [
+     107,
+     119
+    ]
+   }
+  ]
+ },
+ {
+  "name": "whole-grammar",
+  "source": "grammar G { List(i) ::= i; List(i) ::= i i; R ::= List('a'); }\ngrammar H { @root R ::= 'r'; }",
+  "grammars": [
+   {
+    "name": "H",
+    "span": [
+     63,
+     93
+    ],
+    "declarations": [
+     {
+      "construct": "rule",
+      "name": "R",
+      "span": [
+       75,
+       91
+      ]
+     }
+    ]
+   }
+  ],
+  "problems": [
+   {
+    "construct": "grammar",
+    "name": "G",
+    "span": [
+     0,
+     62
+    ]
+   }
+  ]
+ },
+ {
+  "name": "empty",
+  "source": "",
+  "grammars": [],
+  "problems": [
+   {
+    "construct": "unknown",
+    "name": null,
+    "span": [
+     0,
+     0
+    ]
+   }
+  ]
+ }
+]

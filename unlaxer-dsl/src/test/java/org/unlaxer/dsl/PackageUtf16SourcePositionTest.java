@@ -126,16 +126,17 @@ public class PackageUtf16SourcePositionTest {
     }
 
     @Test
-    public void strictFrontendRejectsBlockComments() throws Exception {
+    public void blockCommentsKeepThePositionsAfterTheirUnits() throws Exception {
         for (String row : Files.readAllLines(Path.of("../spec-corpus/package-source-utf16/block-comment.tsv"))) {
             if (row.startsWith("#")) continue;
             String[] fields = row.split("\t");
             StringBuilder source = new StringBuilder(fields[0]);
             for (int unit : hex(fields[1])) source.append((char) unit);
             source.append(fields[2]);
-            int slash = Integer.parseInt(fields[3]);
-            assertEquals("/*", source.substring(slash, slash + 2));
-            assertThrows(IllegalArgumentException.class, () -> UBNFMapper.parseWithSource(source.toString()));
+            var snapshot = UBNFMapper.parseWithSource(source.toString());
+            var rule = snapshot.ast().grammars().get(0).rules().get(0);
+            assertEquals(Integer.parseInt(fields[3]), snapshot.spanOf(rule).orElseThrow().start());
+            assertEquals("R ::= 'a';", snapshot.sourceOf(rule).orElseThrow());
         }
     }
 

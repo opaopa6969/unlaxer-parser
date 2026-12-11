@@ -167,7 +167,7 @@ public class EvaluatorGenerator implements CodeGenerator {
                         }
                         case "passthrough" -> {
                             needsConvertValue = true;
-                            generatePassthroughMethod(methodsSb, astClass, name, methodName, eval, grammarName);
+                            generatePassthroughMethod(methodsSb, astClass, name, methodName, grammarName, nestedMixedValue(grammar, rule));
                         }
                         case "literal" -> {
                             needsConvertValue = true;
@@ -299,14 +299,22 @@ public class EvaluatorGenerator implements CodeGenerator {
     }
 
     private void generatePassthroughMethod(StringBuilder sb, String astClass, String name,
-            String methodName, EvalAnnotation eval, String grammarName) {
+            String methodName, String grammarName, boolean nestedMixed) {
         String p4AstClass = grammarName + "AST";
         sb.append("    protected T ").append(methodName).append("(")
           .append(astClass).append(".").append(name).append(" node) {\n");
         sb.append("        Object value = node.value();\n");
         sb.append("        if (value instanceof ").append(p4AstClass).append(" ast) return eval(ast);\n");
+        if (nestedMixed) sb.append("        if (value instanceof ").append(p4AstClass).append(".NestedValue.Node mapped) return eval(mapped.value());\n");
         sb.append("        return convertValue(value);\n");
         sb.append("    }\n");
+    }
+
+    /** A nested mixed choice without an outer container wraps its mapped node in the typed sum. */
+    private static boolean nestedMixedValue(GrammarDecl grammar, RuleDecl rule) {
+        if (!NestedCaptures.enabled(rule)) return false;
+        var shape = NestedCaptures.field(grammar, rule, "value");
+        return shape.leaf() == org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.VALUE && shape.containers().isEmpty();
     }
 
     private void generateLiteralMethod(StringBuilder sb, String astClass, String name,
