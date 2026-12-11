@@ -14,7 +14,7 @@ pub struct Symbol {
     pub detail: SourceText,
     pub origin: String,
     pub uri: String,
-    pub range: Value,
+    pub range: text::Range,
     pub start: usize,
     pub end: usize,
     pub exported: bool,
@@ -51,7 +51,7 @@ impl Index {
         let code = text::mask(source);
         // Every binding owns its source lifetime, but shares the immutable text.
         let shared_source: Arc<str> = source.into();
-        let failure::Document { base, parsed } = failure::document(source);
+        let failure::Document { base, parsed } = failure::document(source, &lex);
         let mut result = Self {
             scopes: Vec::new(),
             diagnostics: Vec::new(),
@@ -89,8 +89,8 @@ impl Index {
                     let (t, kind) = if !gap.chars().all(text::regex_space) {
                         cursor += 1;
                         continue;
-                    } else if matches!(first.text.as_str(), "grammar" | "token")
-                        && text::identifier(&next.text)
+                    } else if matches!(first.text, "grammar" | "token")
+                        && text::identifier(next.text)
                         && !gap.is_empty()
                     {
                         (
@@ -101,7 +101,7 @@ impl Index {
                                 "token"
                             },
                         )
-                    } else if text::identifier(&first.text) && next.text == "::=" {
+                    } else if text::identifier(first.text) && next.text == "::=" {
                         (first, "rule")
                     } else {
                         cursor += 1;
@@ -109,17 +109,17 @@ impl Index {
                     };
                     cursor += 2;
                     let symbol = Symbol {
-                        name: t.text.clone(),
+                        name: t.text.into(),
                         kind,
                         detail: "".into(),
                         origin: uri.into(),
                         uri: uri.into(),
-                        range: text::range(source, t.start, t.end),
+                        range: text::Range::new(source, t.start, t.end),
                         start: t.start,
                         end: t.end,
                         exported: false,
                     };
-                    scope.symbols.push((t.text.clone(), symbol.clone()));
+                    scope.symbols.push((t.text.into(), symbol.clone()));
                     result.declarations.push(symbol);
                 }
                 result.scopes.push(scope);
@@ -481,17 +481,21 @@ fn symbol(
         detail: source[span.byte_start..span.byte_end].into(),
         origin: uri.into(),
         uri: uri.into(),
-        range: text::range(source, start, end),
+        range: text::Range::new(source, start, end),
         start,
         end,
         exported,
     })
 }
 fn word_in(lex: &[Lexeme], start: usize, end: usize) -> Option<(String, usize, usize)> {
+    // Lexemes are in source order; a whole-document search per reference is quadratic.
+    let first = lex.partition_point(|t| t.start < start);
     let (i, t) = lex
         .iter()
         .enumerate()
-        .find(|(_, t)| t.start >= start && t.end <= end && text::identifier(&t.text))?;
+        .skip(first)
+        .take_while(|(_, t)| t.end <= end)
+        .find(|(_, t)| text::identifier(t.text))?;
     let (name, after) = qualified(lex, i);
     (lex[after - 1].end <= end).then_some((name, t.start, lex[after - 1].end))
 }
@@ -508,7 +512,7 @@ fn lexical_uses(source: &str, lex: &[Lexeme], span: Span) -> Vec<(String, usize,
     let mut out = Vec::new();
     while i < lex.len() && lex[i].start < span.byte_end {
         let t = &lex[i];
-        if !text::identifier(&t.text) {
+        if !text::identifier(t.text) {
             i += 1;
             continue;
         }
@@ -542,11 +546,11 @@ fn lexical_uses(source: &str, lex: &[Lexeme], span: Span) -> Vec<(String, usize,
     out
 }
 fn qualified(lex: &[Lexeme], start: usize) -> (String, usize) {
-    let mut name = lex[start].text.clone();
+    let mut name = lex[start].text.to_owned();
     let mut end = start + 1;
-    while end + 1 < lex.len() && lex[end].text == "." && text::identifier(&lex[end + 1].text) {
+    while end + 1 < lex.len() && lex[end].text == "." && text::identifier(lex[end + 1].text) {
         name.push('.');
-        name.push_str(&lex[end + 1].text);
+        name.push_str(lex[end + 1].text);
         end += 2;
     }
     (name, end)

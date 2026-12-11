@@ -103,6 +103,27 @@ public class NestedMixedValueConformanceTest extends PreferredAstConformanceTest
         String output=run(List.of(nativeGenerator(),"impact","--target","rust","--before",a.toString(),"--after",b.toString()),"",true,true);
         assertEquals(JsonParser.parseString(org.unlaxer.dsl.impact.ApiImpact.compare("rust",before,after).toJson()),JsonParser.parseString(output));
     }
+    @Test public void schemasDescribeContainerVariants()throws Exception {
+        assumeTrue("enable with -DrustConformance=true",Boolean.getBoolean("rustConformance"));
+        String after=corpus().asList().stream().map(JsonElement::getAsJsonObject).filter(f->f.get("name").getAsString().equals("container-choice")).findFirst().orElseThrow().get("grammar").getAsString();
+        String before=after.replace("( Leaf+ | Mode | [ N ] )","( Leaf | Mode | N )");
+        for(String target:List.of("java","rust")) {
+            var report=org.unlaxer.dsl.impact.ApiImpact.compare(target,before,after);
+            assertTrue(report.toJson(),report.ok());
+            var sum=report.after().nodes().stream().filter(n->n.name().equals("NestedValue")).findFirst().orElseThrow();
+            assertTrue(sum.variants().toString(),sum.variants().stream().map(v->v.substring(v.lastIndexOf('.')+1)).toList().containsAll(List.of("Optional","List","EnumMode")));
+            for(var expected:Map.of("Optional","optional","List","many").entrySet()) {
+                var field=report.after().nodes().stream().filter(n->n.name().equals("NestedValue."+expected.getKey())).findFirst().orElseThrow().fields().get(0);
+                assertEquals("value",field.name());assertEquals(expected.getValue(),field.cardinality());
+                assertTrue(report.before().nodes().stream().noneMatch(n->n.name().equals("NestedValue."+expected.getKey())));
+            }
+        }
+        buildNative();
+        Path directory=temporary.newFolder().toPath(),a=directory.resolve("before.ubnf"),b=directory.resolve("after.ubnf");
+        Files.writeString(a,before);Files.writeString(b,after);
+        assertEquals(JsonParser.parseString(org.unlaxer.dsl.impact.ApiImpact.compare("rust",before,after).toJson()),
+            JsonParser.parseString(run(List.of(nativeGenerator(),"impact","--target","rust","--before",a.toString(),"--after",b.toString()),"",true,true)));
+    }
     @Test public void unsupportedShapesAndReservedNamesFailWithOrigins()throws Exception {
         assumeTrue(Boolean.getBoolean("rustConformance"));buildNative();
         var rows=JsonParser.parseString(Files.readString(fixtures.resolve("invalid.json"))).getAsJsonArray();
@@ -210,6 +231,15 @@ public class NestedMixedValueConformanceTest extends PreferredAstConformanceTest
             if(value instanceof NestedMixedAST.NestedValue.Node item){if(!Arrays.equals(span(item),span(item.value())))throw new AssertionError("node occurrence span");return eval(item.value());}
             if(value instanceof NestedMixedAST.NestedValue.EnumMode item){var span=span(item);return array("enum","Mode",item.value().text(),span[0],span[1]);}
             if(value instanceof NestedMixedAST.NestedValue.EnumHeat item){var span=span(item);return array("enum","Heat",item.value().text(),span[0],span[1]);}
+            """;
+        if(fixture.has("containers"))handlers=rust?handlers.replace("Self::Node(node)=>node.observe(),","""
+            Self::Node(node)=>node.observe(),
+             Self::Optional{value:None,..}=>format!("[\\\"vnone\\\",{},{}]",span.start,span.end),
+             Self::Optional{value:Some(value),..}=>format!("[\\\"vsome\\\",{},{},{}]",value.observe(),span.start,span.end),
+             Self::List{value,..}=>format!("[\\\"vlist\\\",[{}],{},{}]",value.iter().map(Observe::observe).collect::<Vec<_>>().join(","),span.start,span.end),
+            """):handlers+"""
+            if(value instanceof NestedMixedAST.NestedValue.Optional item){var span=span(item);return item.value().isEmpty()?array("vnone",span[0],span[1]):array("vsome",value(item.value().get()),span[0],span[1]);}
+            if(value instanceof NestedMixedAST.NestedValue.List item){var span=span(item);var children=new JsonArray();for(var child:item.value())children.add(value(child));return array("vlist",children,span[0],span[1]);}
             """;
         String source=Files.readString(fixtures.resolve(rust?"rust-probe.rs.txt":"java-probe.java.txt"));
         if(fixture.has("family")) {

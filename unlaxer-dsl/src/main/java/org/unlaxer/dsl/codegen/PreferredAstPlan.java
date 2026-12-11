@@ -80,6 +80,10 @@ public final class PreferredAstPlan {
             nested(atom, depth + 1, plan, rules, calls);
             return;
         }
+        if (plan.nestedContainer(atom)) {
+            nested(atom, depth, plan, rules, calls);
+            return;
+        }
         if (!plan.bindings(atom).isEmpty()) depth++;
         if (atom instanceof RuleRefElement ref) {
             int id = rules.indexOf(ref.name());

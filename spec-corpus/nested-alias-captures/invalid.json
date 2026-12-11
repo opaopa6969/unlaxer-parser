@@ -67,7 +67,7 @@
     "grammar": "grammar Invalid { @package: org.example.nestedcaptures @root @nestedCaptures @mapping(Root,params=[value]) Root ::= A @value; A ::= ['a'] | ['b']; }",
     "startCP": 55,
     "endCP": 125,
-    "detail": "choice with container alternatives is not supported yet (#693)"
+    "detail": "nested capture through mixed-choice helper A is not supported"
   },
   {
     "id": "multi-element-helper",

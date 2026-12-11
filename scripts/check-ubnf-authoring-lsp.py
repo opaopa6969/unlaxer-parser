@@ -272,17 +272,13 @@ def run(java, native, directory):
             if 'hoverContains' in case:
                 hover = client.result('textDocument/hover', {**params, 'position': hover_position})
                 hovers.append(hover)
-                expected = case.get('nativeHoverContains', case['hoverContains']) if client is native else case['hoverContains']
-                assert expected in hover['contents']['value'], (case['id'], hover)
+                assert case['hoverContains'] in hover['contents']['value'], (case['id'], hover)
         assert completions[0] == completions[1], (case['id'], 'completion mismatch', [(i, a, b) for i, (a, b) in enumerate(zip(completions[0], completions[1])) if a != b][:2], [len(c) for c in completions])
-        if hovers and 'nativeHoverContains' not in case:
+        if hovers:
             assert hovers[0] == hovers[1], (case['id'], 'hover mismatch', hovers)
-        if 'diagnostics' in case:
-            assert diagnostics[0] == diagnostics[1], (case['id'], 'diagnostic mismatch', diagnostics)
-        if case.get('moduleError'):
-            # #932: local import I/O and cycle messages also match Java (absolute path, no errno).
-            select = lambda ds: [{k: d[k] for k in ('code', 'severity', 'source', 'range', 'message')} for d in ds if d['code'] == 'E-MODULE']
-            assert select(diagnostics[0]) == select(diagnostics[1]), (case['id'], diagnostics)
+        # Syntax and module failures too (#932, #1024): the whole JSON, order and absent keys.
+        # syntax-status.json holds the independent expectations for the syntax fields.
+        assert diagnostics[0] == diagnostics[1], (case['id'], 'diagnostic mismatch', diagnostics)
         for client in clients:
             fixed = "grammar Fixed { @root @mapping(Value) Root ::= 'a'; }"
             client.send('textDocument/didChange', {'textDocument': {'uri': uri, 'version': 2}, 'contentChanges': [{'text': fixed}]})
@@ -292,7 +288,7 @@ def run(java, native, directory):
             client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
             assert client.result('textDocument/hover', params) is None
             assert client.result('textDocument/completion', params) == []
-        evidence.append({'case': case['id'], 'completionItems': len(completions[0]), 'diagnosticContract': 'syntax-accept-reject-only' if case.get('syntaxError') else 'module-exact' if case.get('moduleError') else 'validator-pending' if case.get('validatorGap') else 'exact'})
+        evidence.append({'case': case['id'], 'completionItems': len(completions[0]), 'diagnosticContract': 'syntax-exact' if case.get('syntaxError') else 'module-exact' if case.get('moduleError') else 'exact'})
     evidence.extend(module_rejections(clients, directory))
     evidence.extend(import_buffers(clients, directory))
     evidence.extend(packages(clients, directory))
