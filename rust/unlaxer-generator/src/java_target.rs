@@ -88,6 +88,8 @@ pub(crate) fn emission(grammar: &GrammarDecl) -> Result<(), String> {
             }
         }
     }
+    // ParserGenerator and MapperGenerator stop here, nested owners included (#1136).
+    crate::preferred_plan::semantic_collections(grammar)?;
     crate::evaluation::validate(grammar)?;
     source.evaluations(&classes)
 }

@@ -534,7 +534,8 @@ pub fn lower(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
 pub(crate) fn lower_for_check(grammar: &ast::GrammarDecl) -> Result<GrammarIr> {
     validate_repeat_and_precedence_bounds(grammar)?;
     crate::nested_captures::validate(grammar)?;
-    crate::common_fields::families(grammar)?;
+    // Java compares the Java types here and the Rust fields only after the IR (#1136).
+    crate::validation::lowering_families(grammar)?;
     lower_in_order(grammar, true)
 }
 
@@ -868,7 +869,7 @@ impl Lowering<'_> {
         validate_global_declarations(self.grammar, &lexical)?;
         if !schema_checked {
             validate_repeat_and_precedence_bounds(self.grammar)?;
-            crate::common_fields::families(self.grammar)?;
+            crate::validation::lowering_families(self.grammar)?;
         }
         validate_enum_rules(self.grammar)?;
         let declaration_error = match validate_declarations(self.grammar, &lexical) {
@@ -3246,6 +3247,14 @@ pub(crate) fn collect_typeof(
         }
     }
     Ok(())
+}
+
+/// Every capture name of a body, at any depth (Java `CaptureBindingPlan.namesBySite`).
+pub(crate) fn capture_names(body: &ast::RuleBody) -> HashSet<&str> {
+    annotated_elements(body)
+        .into_iter()
+        .filter_map(|value| value.capture.as_deref())
+        .collect()
 }
 
 fn typeof_names(body: &ast::RuleBody) -> HashSet<String> {

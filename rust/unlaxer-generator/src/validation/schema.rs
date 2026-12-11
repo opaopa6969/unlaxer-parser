@@ -9,7 +9,7 @@ const COMMON_HINT: &str = "Align family fields and cardinalities.";
 
 pub(super) fn collect(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
     let types = Types::new(grammar);
-    match common_fields(&types) {
+    match common_fields(&types, false) {
         Err(Failure::Family(rule, detail)) => out.push(Issue::new(
             COMMON,
             format!("{COMMON}: {rule}: {detail}"),
@@ -39,7 +39,17 @@ fn invalid<T>(rule: &RuleDecl, detail: impl Into<String>) -> Result<T, Failure> 
     Err(Failure::Family(rule.name.clone(), detail.into()))
 }
 
-fn common_fields(types: &Types<'_>) -> Result<(), Failure> {
+/// Java `CommonFieldEmitter.families`: the schema check that Rust lowering runs before the IR.
+/// A nested leaf also compares its recursive representation, even when its Java type matches.
+pub(crate) fn lowering_families(grammar: &GrammarDecl) -> Result<(), String> {
+    match common_fields(&Types::new(grammar), true) {
+        Err(Failure::Family(rule, detail)) => Err(format!("{COMMON}: {rule}: {detail}")),
+        Err(Failure::Analysis(message)) => Err(message),
+        Ok(()) => Ok(()),
+    }
+}
+
+fn common_fields(types: &Types<'_>, nested: bool) -> Result<(), Failure> {
     let grammar = types.grammar;
     let mut normalized = HashMap::new();
     for rule in &grammar.rules {
@@ -101,6 +111,7 @@ fn common_fields(types: &Types<'_>) -> Result<(), Failure> {
                 return invalid(rule, format!("duplicate or reserved field {field}"));
             }
             let mut expected = None;
+            let mut representation = None;
             for (class, leaf) in &members {
                 if !mapping(leaf).unwrap().1.contains(field) {
                     return invalid(rule, format!("missing field {field} on {class}"));
@@ -118,10 +129,17 @@ fn common_fields(types: &Types<'_>) -> Result<(), Failure> {
                     }
                 }
                 let java = types.field(leaf, field).map_err(Failure::Analysis)?;
-                if expected.is_some_and(|previous| previous != java) {
+                let actual = match nested && crate::nested_captures::enabled(leaf) {
+                    true => Some(
+                        super::nested::field(grammar, leaf, field).map_err(Failure::Analysis)?,
+                    ),
+                    false => None,
+                };
+                if expected.is_some_and(|previous| previous != java || representation != actual) {
                     return invalid(rule, format!("incompatible field {field} on {class}"));
                 }
                 expected = Some(java);
+                representation = actual;
             }
         }
     }

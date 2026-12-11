@@ -878,15 +878,13 @@ impl<'a> Plan<'a> {
         }
     }
 }
-pub(crate) fn calls(g: &GrammarDecl) -> Result<Vec<Vec<(usize, usize)>>, String> {
-    let recursive = RecursiveShapes::new(g);
-    let mut plans: Vec<_> = g
-        .rules
+fn plans<'a>(g: &'a GrammarDecl, recursive: &'a RecursiveShapes<'a>) -> Vec<Plan<'a>> {
+    g.rules
         .iter()
         .map(|r| {
             let mut p = Plan {
                 g,
-                recursive: &recursive,
+                recursive,
                 nested: crate::nested_captures::enabled(r),
                 bindings: HashSet::new(),
                 containers: HashSet::new(),
@@ -898,8 +896,16 @@ pub(crate) fn calls(g: &GrammarDecl) -> Result<Vec<Vec<(usize, usize)>>, String>
             }
             p
         })
-        .collect();
-    let mut semantic = false;
+        .collect()
+}
+/// Java `SemanticCardinality.enabled`: whether a non-associative capture site, nested owners
+/// included, projects a collection of semantic values. The scan stops at the first such site, so
+/// a mapped separator later in the grammar is not reached (#1136).
+fn semantic(
+    g: &GrammarDecl,
+    plans: &[Plan<'_>],
+    recursive: &RecursiveShapes<'_>,
+) -> Result<bool, String> {
     for (p, r) in plans.iter().zip(&g.rules) {
         if r.annotations.iter().any(|a| {
             matches!(
@@ -910,16 +916,32 @@ pub(crate) fn calls(g: &GrammarDecl) -> Result<Vec<Vec<(usize, usize)>>, String>
             continue;
         }
         for a in &p.sites {
-            let s = site(g, a, &recursive)?;
+            let s = site(g, a, recursive)?;
             if s.0 != Kind::Text && s.1 != Count::One {
-                semantic = true;
-                break;
+                return Ok(true);
             }
         }
-        if semantic {
-            break;
+    }
+    Ok(false)
+}
+/// The Java generators ask [`semantic`] before they emit a parser or a mapper, and then mark the
+/// semantic values of every rule but nested owners (`CaptureBindingPlan(rule, semantics)`).
+pub(crate) fn semantic_collections(g: &GrammarDecl) -> Result<(), String> {
+    let recursive = RecursiveShapes::new(g);
+    let mut plans = plans(g, &recursive);
+    if semantic(g, &plans, &recursive)? {
+        for (p, r) in plans.iter_mut().zip(&g.rules) {
+            if !p.nested {
+                p.semantic_body(&r.body)?;
+            }
         }
     }
+    Ok(())
+}
+pub(crate) fn calls(g: &GrammarDecl) -> Result<Vec<Vec<(usize, usize)>>, String> {
+    let recursive = RecursiveShapes::new(g);
+    let mut plans = plans(g, &recursive);
+    let semantic = semantic(g, &plans, &recursive)?;
     plans
         .iter_mut()
         .zip(&g.rules)
