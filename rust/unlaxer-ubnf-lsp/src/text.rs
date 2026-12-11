@@ -2,15 +2,10 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 pub fn position(text: &str, byte: usize) -> Value {
-    let (mut line, mut character) = (0, 0);
-    for c in text[..byte].chars() {
-        if c == '\n' {
-            line += 1;
-            character = 0;
-        } else {
-            character += c.len_utf16();
-        }
-    }
+    let before = &text[..byte];
+    let line = before.bytes().filter(|&b| b == b'\n').count();
+    let last = before.rfind('\n').map_or(0, |at| at + 1);
+    let character = before[last..].encode_utf16().count();
     json!({"line":line,"character":character})
 }
 pub fn range(text: &str, start: usize, end: usize) -> Value {
