@@ -170,7 +170,7 @@ IDE と解析の再利用では、次の機能を開発ブランチで Java/Rust
 次は Java/Rust とも未対応です。
 
 - 編集後の部分 CST の再解析。編集した文書は、両版とも全文を解析し直します。
-- [nested capture の一部の組合せ](docs/typed-nested-captures.md#nested-の対応範囲と拡張先)（#693〜#697）。両版とも生成時に拒否します。
+- [nested capture の一部の組合せ](docs/typed-nested-captures.md#nested-の対応範囲と拡張先)。両版とも生成時に拒否します。
 
 診断の文言とホスト言語ごとの拡張 API には、文書に記した差があります。全 Java 文法との互換性は保証しません。残る境界の一覧は [full-spec 対応表](rust/FULL-SPEC.md) と [IDE 棚卸し](docs/lsp-dap-ide-gap-inventory.md) を参照してください。
 
