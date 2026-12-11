@@ -179,6 +179,36 @@ class ParityLedgerTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(0, self.run_check().returncode)
 
+    def write_api_table(self, statuses):
+        table = {"assessments": {f"a{i}": {"status": status} for i, status in enumerate(statuses)},
+                 "apis": [{"id": f"org.example.Api{i}", "assessment": f"a{i}"} for i in range(len(statuses))]}
+        (self.root / ledger.API_TABLE).write_text(json.dumps(table), encoding="utf-8")
+        if any(entry["id"] == ledger.API_AUDIT_ID for entry in self.data["entries"]):
+            return
+        self.data["entries"].append(dict(
+            id=ledger.API_AUDIT_ID, category="contract", title="API", hosts="Java / Rust", observation="表",
+            issues=[767], evidence=["docs/contract.md"]))
+
+    def test_contract_api_audit_rejects_missing_or_uncorroborated_apis(self):
+        # 積み上げの merge で対応表が古い版に戻っても contract のまま通った事故の再発防止。
+        self.write_api_table(["verified", "missing", "uncorroborated", "language-specific"])
+        result = self.run_check("--write-doc")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("missing の API が 1 件: org.example.Api1", result.stderr)
+        self.assertIn("uncorroborated の API が 1 件: org.example.Api2", result.stderr)
+        self.write_api_table(["verified", "language-specific"])
+        self.assertEqual(0, self.run_check("--write-doc").returncode)
+        self.assertEqual("", self.errors())
+
+    def test_api_table_is_not_judged_unless_the_audit_is_a_contract(self):
+        self.write_api_table(["missing"])
+        self.data["entries"][-1]["category"] = "unresolved"
+        self.assertEqual("", self.errors())
+        self.data["entries"][-1]["category"] = "contract"
+        self.assertIn("missing の API が 1 件", self.errors())
+        (self.root / ledger.API_TABLE).unlink()
+        self.assertIn("を読めない", self.errors())
+
     def check_issues(self, issues):
         path = self.root / "open-issues.json"
         path.write_text(json.dumps(issues), encoding="utf-8")

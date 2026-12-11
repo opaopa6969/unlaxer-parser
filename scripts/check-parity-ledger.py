@@ -32,6 +32,10 @@ DEFAULT_REPOSITORY = "opaopa6969/unlaxer-parser"
 API_URL = "https://api.github.com"
 # 台帳の外に置く open の parity issue と理由（#1144）。
 EXCLUSIONS = "open_issue_exclusions"
+# 公開 API 対応表。台帳の public-api-audit を契約とするなら、未対応・未検証の API が残ってはならない。
+API_AUDIT_ID = "public-api-audit"
+API_TABLE = "docs/java-api-rust-parity.json"
+API_OPEN_STATUSES = ("missing", "uncorroborated")
 
 
 # JSON の `host` / `hosts` の値で host を選ぶ形式（行ごとの host 別期待値）も拾う。
@@ -309,6 +313,30 @@ def render(data):
     return "\n".join(lines)
 
 
+def api_table_errors(root, data):
+    """public-api-audit が contract なのに、API 対応表に missing / uncorroborated の API があれば誤り。"""
+    entry = next((e for e in data["entries"] if e["id"] == API_AUDIT_ID), None)
+    if entry is None or entry["category"] != "contract":
+        return []
+    try:
+        table = json.loads((root / API_TABLE).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{API_AUDIT_ID}: {API_TABLE} を読めない: {error}"]
+    statuses = {name: item.get("status") for name, item in table.get("assessments", {}).items()}
+    errors = []
+    unknown = [api["id"] for api in table.get("apis", []) if api.get("assessment") not in statuses]
+    if unknown:
+        errors.append(f"{API_AUDIT_ID}: {API_TABLE} の assessment が assessments にない API が "
+                      f"{len(unknown)} 件: {', '.join(unknown[:5])}")
+    for status in API_OPEN_STATUSES:
+        ids = [api["id"] for api in table.get("apis", []) if statuses.get(api.get("assessment")) == status]
+        if ids:
+            errors.append(f"{API_AUDIT_ID} は contract だが {API_TABLE} に {status} の API が {len(ids)} 件: "
+                          f"{', '.join(ids[:5])}{' ...' if len(ids) > 5 else ''}"
+                          "（表が古い版に戻っていないか確かめ、残るなら分類を unresolved にする）")
+    return errors
+
+
 def validate(root, data):
     errors = []
     if data.get("schema_version") != 1:
@@ -361,6 +389,7 @@ def validate(root, data):
             if not item[values] or any(type(n) is not int or n < 1 for n in item[values].values()):
                 errors.append(f"{path}: キーの出現数が不正")
         compare(errors, label, inventory(root) if key == "corpora" else test_markers(root), recorded)
+    errors.extend(api_table_errors(root, data))
     if errors:
         errors.append(f"差を確認して {LEDGER} の該当項目（分類・issue・出現数）を更新し、"
                       "`python3 scripts/check-parity-ledger.py --write-doc` で文書を再生成する。")
