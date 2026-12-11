@@ -1,0 +1,561 @@
+[
+  {
+    "name": "left-recursion-before-alone",
+    "source": "// 😀\ngrammar G {\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 96
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 99
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-global-whitespace",
+    "source": "// 😀\ngrammar G {\n@whitespace: bad\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "blocked",
+        "diagnostics": [
+          {
+            "code": "P-WHITESPACE",
+            "severity": "error",
+            "span": {
+              "start": 30,
+              "end": 33
+            },
+            "subject": "bad"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "blocked",
+        "diagnostics": [
+          {
+            "code": "P-WHITESPACE",
+            "severity": "error",
+            "span": {
+              "start": 32,
+              "end": 35
+            },
+            "subject": "bad"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-duplicate-whitespace",
+    "source": "// 😀\ngrammar G {\n@whitespace: javaStyle\n@whitespace: javaStyle\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 142
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 147
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-rule-whitespace",
+    "source": "// 😀\ngrammar G {\n@whitespace(bad) @root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "blocked",
+        "diagnostics": [
+          {
+            "code": "P-WHITESPACE",
+            "severity": "error",
+            "span": {
+              "start": 17,
+              "end": 33
+            },
+            "subject": "bad"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "blocked",
+        "diagnostics": [
+          {
+            "code": "P-WHITESPACE",
+            "severity": "error",
+            "span": {
+              "start": 19,
+              "end": 35
+            },
+            "subject": "bad"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-undefined-rule",
+    "source": "// 😀\ngrammar G {\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\nB ::= Missing;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 111
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 115
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-missing-capture",
+    "source": "// 😀\ngrammar G {\n@root @mapping(Root, params=[missing]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 98
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 101
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-memo-safe-token",
+    "source": "// 😀\ngrammar G {\n@memoSafeToken: Missing\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 120
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 124
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-ubnf-version",
+    "source": "// 😀\ngrammar G {\n@ubnf: v3\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 106
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 110
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-duplicate-version",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\n@ubnf: v1\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 116
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 121
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-no-root",
+    "source": "// 😀\ngrammar G {\n@mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 90
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 93
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-assoc",
+    "source": "// 😀\ngrammar G {\n@leftAssoc @root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 107
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 110
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-lexical",
+    "source": "// 😀\ngrammar G {\n@ubnf: v2\ntoken A ::= Missing;\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 127
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 132
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  },
+  {
+    "name": "left-recursion-before-typeof",
+    "source": "// 😀\ngrammar G {\n@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'x' @value;\nOther ::= @typeof(absent) 'x';\n}",
+    "features": [],
+    "expected": {
+      "LF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 5,
+              "end": 127
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      },
+      "CRLF": {
+        "schemaVersion": 1,
+        "target": "rust",
+        "portable": false,
+        "structure": "failed",
+        "diagnostics": [
+          {
+            "code": "P-STRUCTURE",
+            "severity": "error",
+            "span": {
+              "start": 6,
+              "end": 131
+            },
+            "subject": "Rust structural constraints"
+          }
+        ]
+      }
+    },
+    "first": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+    "firstCode": "E-LEFT-RECURSION"
+  }
+]

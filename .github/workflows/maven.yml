@@ -442,7 +442,9 @@ jobs:
         test -s unlaxer-dsl/target/rust-feature-lexical-diagnostics.tsv
         priority_cases=$(python3 -c "import json; print(len(json.load(open('spec-corpus/feature-diagnostics/generate-priority.json'))))")
         test "$priority_cases" -gt 0
-        awk -v rows="$((653 + 2 * priority_cases))" 'END {exit NR != rows}' unlaxer-dsl/target/rust-feature-lexical-diagnostics.tsv
+        recursion_cases=$(python3 -c "import json; print(len(json.load(open('spec-corpus/feature-diagnostics/left-recursion-priority.json'))))")
+        test "$recursion_cases" -eq 13
+        awk -v rows="$((653 + 2 * (priority_cases + recursion_cases)))" 'END {exit NR != rows}' unlaxer-dsl/target/rust-feature-lexical-diagnostics.tsv
         test -s unlaxer-dsl/target/rust-token-adapter-runtime.tsv
         test -s unlaxer-dsl/target/rust-parse-bindings.tsv
     - name: Require declarative token codegen and runtime evidence
