@@ -114,6 +114,6 @@ CIは`unlaxer-dsl/target/rust-recovery.tsv`を必須artifactとする。
 root annotationの有効化、全幅marker、AUTOのdelimiter保持、回復時の明示診断とmapping拒否である。
 旧来の「回復したなら通常ASTも必ず作れる」という扱いには依存しないこと。
 
-部分/error ASTの型と編集後の部分CST再接合は #111 の未完了範囲。
+部分/error ASTの型は #111 の未完了範囲。
 汎用consume/invert伝播は #571、snapshot/chunk cache は #546、Rust LSP/DAP の基本transportは
 #451 / #462 / #463 で対応済み。残る範囲は [既知差台帳](parity-ledger.md) で分けて追跡する。

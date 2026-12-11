@@ -59,6 +59,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- 編集した文書を部分的に解析し直す `IncrementalParser` を Java / Rust に追加した (issue #1062)。編集の影響を受けない部分 CST を再配置・接合し、依存範囲が確定できない文法と失敗時は全文を解析する。[仕様](docs/incremental-cache.md#編集後の増分解析)。
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。
 
 - Rust runtime に構築時の名前解決 `RuleNames` / `RuleNameError` を追加し、Java の Class/Supplier factory・lazy children・`ReferenceByNameParser`・`ReferenceParser` の移植経路を Java 6 経路・Rust 5 経路の共通 corpus（`conformance/parser-construction`）で固定した (#845)。[移植の契約](docs/rust-shared-grammar.md#java-parser構築からの移植845)。

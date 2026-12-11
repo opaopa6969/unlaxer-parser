@@ -122,28 +122,6 @@
     </resources>
     <plugins>
       <plugin>
-        <artifactId>maven-antrun-plugin</artifactId>
-        <version>3.1.0</version>
-        <executions>
-          <execution>
-            <id>native-disk-reader</id>
-            <phase>process-resources</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <target>
-                <exec failonerror="true" executable="sh">
-                  <arg value="${project.basedir}/../scripts/build-disk-reader.sh" />
-                  <arg value="${java.home}" />
-                  <arg value="${project.build.outputDirectory}" />
-                </exec>
-              </target>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
         <artifactId>maven-clean-plugin</artifactId>
         <version>3.1.0</version>
       </plugin>
@@ -166,7 +144,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
         <configuration>
-          <argLine>--enable-preview ${unlaxer.test.jvmArgs}</argLine>
+          <argLine>--enable-preview</argLine>
         </configuration>
       </plugin>
       <plugin>
@@ -214,7 +192,6 @@
               <target>21</target>
               <fork>true</fork>
               <compilerArgs>
-                <arg>-J-Djava.io.tmpdir=${java.io.tmpdir}</arg>
                 <arg>--enable-preview</arg>
                 <arg>-XDcompilePolicy=simple</arg>
                 <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
@@ -245,7 +222,6 @@
             <artifactId>spotbugs-maven-plugin</artifactId>
             <version>4.10.2.0</version>
             <configuration>
-              <jvmArgs>-Djava.io.tmpdir=${java.io.tmpdir}</jvmArgs>
               <effort>Default</effort>
               <threshold>High</threshold>
               <excludeFilterFile>${project.basedir}/../config/spotbugs-exclude.xml</excludeFilterFile>
