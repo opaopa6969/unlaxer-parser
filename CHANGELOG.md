@@ -63,6 +63,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
+
 - `@nestedCaptures` の capture で、Optional / List を選択肢に持つ choice を使えるようにした (#693)。値は `NestedValue` の `Optional` / `List` variant になる。[契約](docs/nested-mixed-values.md#container-を選択肢に持つ-choice693)。
 - `check --target java` を Java-host と native Rust の CLI に追加 (#1068)。Java の生成 CLI がその文法を受理するかを、生成物を書かずに同じ JSON・終了コードで答える。[契約](docs/portability-check.md#java-向け生成の検査1068)。
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。

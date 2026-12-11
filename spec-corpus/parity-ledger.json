@@ -1401,7 +1401,7 @@
       "issues": [
         583
       ],
-      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693は実装済み。残る拡張予定の4組合せは #694〜#697 に分離し、閉じた #583 に残課題を隠さない。",
+      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693・#694は実装済み。残る拡張予定の3組合せは #695〜#697 に分離し、閉じた #583 に残課題を隠さない。",
       "evidence": [
         "docs/typed-nested-captures.md",
         "spec-corpus/typed-nested-captures/invalid.json",
@@ -2025,17 +2025,22 @@
     },
     {
       "id": "nested-owner-eval",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nested owner自身のeval",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         694,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#694で両版に実装した。literal / passthrough はcontainer全体を1つの値として変換hookへ渡し、passthroughはscalarのmapped node（mixed choiceのnode選択肢を含む）だけを評価する。manual / 未知のkindは手書き。平らなscalar fieldを読むconditional / binary_arithmetic / variable_refは両版で同じcodeと位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/evaluation-strategies.md",
+        "spec-corpus/evaluation/nested-cases.json",
+        "spec-corpus/evaluation/nested-mixed-cases.json",
+        "spec-corpus/evaluation/nested-container-cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/EvaluationConformanceTest.java"
       ]
     },
     {

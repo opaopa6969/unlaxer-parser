@@ -30,11 +30,18 @@
     "endCP": 137
   },
   {
-    "id": "auto-eval",
-    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @eval(kind='literal') @mapping(Root, params=[value]) Root ::= 'a' @value; }",
+    "id": "conditional-eval",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @eval(kind='conditional') @mapping(Root, params=[condition,thenExpr,elseExpr]) Root ::= 'a' @condition 'b' @thenExpr 'c' @elseExpr; }",
     "startCP": 56,
-    "endCP": 151,
-    "detail": "@eval on a nested capture owner is not supported yet (#694)"
+    "endCP": 209,
+    "detail": "@eval(kind='conditional') on a nested capture owner is not supported"
+  },
+  {
+    "id": "variable-eval",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @eval(kind='variable_ref') @mapping(Root, params=[name]) Root ::= 'a' @name; }",
+    "startCP": 56,
+    "endCP": 154,
+    "detail": "@eval(kind='variable_ref') on a nested capture owner is not supported"
   },
   {
     "id": "left-assoc",
@@ -65,11 +72,11 @@
     "detail": "@skip/@enum rules cannot own nested captures"
   },
   {
-    "id": "manual-eval",
-    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @eval(kind='literal', strategy='manual') @mapping(Root, params=[value]) Root ::= 'a' @value; }",
+    "id": "binary-eval",
+    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @eval(kind='binary_arithmetic') @mapping(Root, params=[left,op,right]) Root ::= 'a' @left { '+' } @op { 'b' } @right; }",
     "startCP": 56,
-    "endCP": 170,
-    "detail": "@eval on a nested capture owner is not supported yet (#694)"
+    "endCP": 195,
+    "detail": "@eval(kind='binary_arithmetic') on a nested capture owner is not supported"
   },
   {
     "id": "shared",
