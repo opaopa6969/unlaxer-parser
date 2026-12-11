@@ -22,6 +22,7 @@ final class RustEvalEmitter {
                     var field = field(mapping, "value");
                     String value = value(field, "r#value");
                     body = spec.kind().equals("passthrough") && field.cardinality() == Cardinality.ONE
+                            && (field.kind() != Kind.NESTED || field.nested().containers().isEmpty())
                         ? "match " + value + " { EvalValue::Node(node) => evaluate(node, self), value => self.convert_value(value, span) }"
                         : "self.convert_value(" + value + ", span)";
                 }
@@ -70,6 +71,14 @@ final class RustEvalEmitter {
                     type += "        AstValue::Enum"+rule.name()+" { value, .. } => EvalValue::Enum { name: "+RustBackend.quote(rule.name())+", text: value.text() },\n";
                 type += "    }\n}\n";
             }
+            if (ir.mappings().stream().flatMap(m -> m.fields().stream()).anyMatch(f -> f.kind()==Kind.NESTED && f.nested().leaf()==Kind.VALUE)) {
+                type += "\nfn eval_nested_value(value: &NestedValue) -> EvalValue<'_> {\n    match value {\n        NestedValue::Text { text, .. } => EvalValue::Text(text),\n        NestedValue::Integer { value, .. } => EvalValue::Integer(*value),\n        NestedValue::Node(node) => EvalValue::Node(node),\n";
+                if (NestedEmitter.hasContainers(ir))
+                    type += "        NestedValue::Optional { value, .. } => EvalValue::Optional(value.as_ref().map(|value| Box::new(eval_nested_value(value)))),\n        NestedValue::List { value, .. } => EvalValue::Many(value.iter().map(eval_nested_value).collect()),\n";
+                for (var rule : ir.rules()) if (!rule.enumLiterals().isEmpty())
+                    type += "        NestedValue::Enum"+rule.name()+" { value, .. } => EvalValue::Enum { name: "+RustBackend.quote(rule.name())+", text: value.text() },\n";
+                type += "    }\n}\n";
+            }
             source = source.replace("\n#[allow(non_snake_case)]\npub trait Semantics",type+"\n#[allow(non_snake_case)]\npub trait Semantics");
         }
         return source;
@@ -84,16 +93,25 @@ final class RustEvalEmitter {
             throw new IllegalArgumentException("E-EVAL: invalid field "+name+" on "+mapping.name());
     }
     private static String value(Field field, String expression) {
+        if (field.kind()==Kind.NESTED) return nested(field.nested(),expression,0);
         if (field.cardinality()==Cardinality.OPTIONAL)
             return "EvalValue::Optional("+expression+".map(|value| Box::new("+scalar(field,"value")+")))";
         if (field.cardinality()==Cardinality.MANY)
             return "EvalValue::Many("+expression+".iter().map(|value| "+scalar(field,"value")+").collect())";
         return scalar(field,expression);
     }
+    private static String nested(NestedShape shape, String expression, int depth) {
+        if (depth == shape.containers().size())
+            return shape.leaf()==Kind.VALUE ? "eval_nested_value("+expression+")" : scalar(new Field("value",shape.leaf(),Cardinality.ONE,shape.enumName()),expression);
+        String child = "nested_"+depth, inner = nested(shape,child,depth+1);
+        return shape.containers().get(depth)==Cardinality.OPTIONAL
+            ? "EvalValue::Optional("+expression+".as_ref().map(|"+child+"| Box::new("+inner+")))"
+            : "EvalValue::Many("+expression+".iter().map(|"+child+"| "+inner+").collect())";
+    }
     private static String scalar(Field field, String expression) {
         return switch(field.kind()) {
             case TEXT -> "EvalValue::Text("+expression+")";
-            case NESTED -> throw new IllegalArgumentException("E-NESTED-SHAPE: @eval on a nested capture owner is not supported yet (#694)");
+            case NESTED -> throw new IllegalStateException("validated nested evaluation restriction");
             case INTEGER -> "EvalValue::Integer(*"+expression+")";
             case NODE -> "EvalValue::Node("+expression+")";
             case NULLABLE_NODE -> throw new IllegalArgumentException("nullable node only permitted as associative left");
@@ -105,7 +123,7 @@ final class RustEvalEmitter {
         return switch(field.kind()) {
             case NODE, NULLABLE_NODE -> "evaluate("+expression+", self)";
             case TEXT -> "self.evaluate_literal("+expression+")";
-            case NESTED -> throw new IllegalArgumentException("E-NESTED-SHAPE: @eval on a nested capture owner is not supported yet (#694)");
+            case NESTED -> throw new IllegalStateException("validated nested evaluation restriction");
             case INTEGER -> "self.evaluate_literal(&"+expression+".to_string())";
             case ENUM -> "self.evaluate_literal(&format!(\"{:?}\", "+expression+"))";
             case VALUE -> {

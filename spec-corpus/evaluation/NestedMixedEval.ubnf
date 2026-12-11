@@ -1,0 +1,19 @@
+grammar NestedMixedEval {
+  @package: org.example.nestedmixedeval
+  @whitespace: none
+  token TEXT = UNTIL(')')
+  token NUM = NumberParser
+  @root Root ::= Single | Maybe | Many | Pass | PassMany;
+  @enum Mode ::= 'on' | 'off';
+  @mapping(Node,params=[text]) Node ::= 'n(' TEXT @text ')';
+  @nestedCaptures @mapping(Single,params=[value]) @eval(kind='literal')
+  Single ::= 's(' (Mode | Node | NUM | '👨‍👩‍👧‍👦') @value ')';
+  @nestedCaptures @mapping(Maybe,params=[value]) @eval(kind='literal')
+  Maybe ::= 'o(' [ Mode | Node | NUM | 'é' ] @value ')';
+  @nestedCaptures @mapping(Many,params=[value]) @eval(kind='literal')
+  Many ::= 'a(' [ (Mode | Node | NUM | 'raw') % ',' ] @value ')';
+  @nestedCaptures @mapping(Pass,params=[value]) @eval(kind='passthrough')
+  Pass ::= 'p(' (Mode | Node | NUM | 'raw') @value ')';
+  @nestedCaptures @mapping(PassMany,params=[value]) @eval(kind='passthrough')
+  PassMany ::= 'v(' { Mode | Node | 'raw' } @value ')';
+}

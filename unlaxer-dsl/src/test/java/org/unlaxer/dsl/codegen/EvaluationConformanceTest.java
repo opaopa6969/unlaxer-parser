@@ -14,7 +14,9 @@ public class EvaluationConformanceTest {
     @Rule public org.junit.rules.TemporaryFolder temporary=new org.junit.rules.TemporaryFolder();
     static final Path FIXTURES=Path.of("../spec-corpus/evaluation");
     @Before public void baseline(){Assume.assumeTrue("Java21 baseline",Runtime.version().feature()>=21);}
-    @Test public void javaEvaluationOracle()throws Exception{javaOracle("AutoEval","autoeval","probe.java.txt","cases.json");javaOracle("ValueEval","valueeval","value-probe.java.txt","value-cases.json");}
+    @Test public void javaEvaluationOracle()throws Exception{javaOracle("AutoEval","autoeval","probe.java.txt","cases.json");javaOracle("ValueEval","valueeval","value-probe.java.txt","value-cases.json");
+        javaOracle("NestedEval","nestedeval","nested-probe.java.txt","nested-cases.json");javaOracle("NestedMixedEval","nestedmixedeval","nested-mixed-probe.java.txt","nested-mixed-cases.json");javaOracle("NestedContainerEval","nestedcontainereval","nested-container-probe.java.txt","nested-container-cases.json");
+    }
     private void javaOracle(String grammarName,String packageName,String probeFile,String casesFile)throws Exception{
         var grammar=UBNFMapper.parse(Files.readString(FIXTURES.resolve(grammarName+".ubnf"))).grammars().get(0);
         var units=new ArrayList<JavaFileObject>();
@@ -61,6 +63,7 @@ public class EvaluationConformanceTest {
     }
     @Test public void nativeAndJavaRustHostsExecuteOracle()throws Exception{
         rustOracle("AutoEval","probe.rs.txt","cases.json");rustOracle("ValueEval","value-probe.rs.txt","value-cases.json");
+        rustOracle("NestedEval","nested-probe.rs.txt","nested-cases.json");rustOracle("NestedMixedEval","nested-mixed-probe.rs.txt","nested-mixed-cases.json");rustOracle("NestedContainerEval","nested-container-probe.rs.txt","nested-container-cases.json");
     }
     private void rustOracle(String grammarName,String probeFile,String casesFile)throws Exception{
         Assume.assumeTrue("requires -DrustConformance=true",Boolean.getBoolean("rustConformance"));

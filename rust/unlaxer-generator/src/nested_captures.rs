@@ -143,11 +143,20 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)",
         ));
     }
-    if has(|k| matches!(k, AnnotationKind::Eval { .. })) {
-        return Err(error(
-            rule,
-            "@eval on a nested capture owner is not supported yet (#694)",
-        ));
+    // These kinds read fixed flat fields (condition, name, left/op/right); a container has no such meaning.
+    for annotation in &rule.annotations {
+        if let AnnotationKind::Eval { kind, strategy, .. } = &annotation.kind {
+            if let Some(kind @ ("conditional" | "binary_arithmetic" | "variable_ref")) =
+                kind.as_str()
+            {
+                if strategy != "manual" {
+                    return Err(error(
+                        rule,
+                        &format!("@eval(kind='{kind}') on a nested capture owner is not supported"),
+                    ));
+                }
+            }
+        }
     }
     if !mapping.1.is_empty() && has(|k| matches!(k, AnnotationKind::CommonField { .. })) {
         return Err(error(

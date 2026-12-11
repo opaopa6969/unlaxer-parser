@@ -43,8 +43,10 @@ public final class NestedCaptures {
             // Each unsupported combination names its tracking issue; native Rust uses the same order and text.
             if (rule.annotations().stream().anyMatch(a -> a instanceof LeftAssocAnnotation || a instanceof RightAssocAnnotation))
                 throw invalid(rule,"@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)");
-            if (rule.annotations().stream().anyMatch(a -> a instanceof EvalAnnotation))
-                throw invalid(rule,"@eval on a nested capture owner is not supported yet (#694)");
+            // These kinds read fixed flat fields (condition, name, left/op/right); a container has no such meaning.
+            for (var annotation : rule.annotations())
+                if (annotation instanceof EvalAnnotation eval && EvalSchema.automatic(eval) && !EvalSchema.wholeValue(eval))
+                    throw invalid(rule,"@eval(kind='"+eval.kind()+"') on a nested capture owner is not supported");
             if (rule.annotations().stream().anyMatch(a -> a instanceof CommonFieldAnnotation) && !mapping.paramNames().isEmpty())
                 throw invalid(rule,"@commonField on a nested owner with fields is not supported yet (#697)");
             if (TokenStreamGrammar.enabled(grammar))
