@@ -19,7 +19,7 @@ UBNFMapper.parseWithSource は全入力と mapper 値検査も要求するため
 | deepestMatchedRule | trial recording がなければ最遠失敗 stack の最深 parser class 名 | UBNFFile/GrammarDecl/Identifierに加えAnnotation/RuleBody等のgraphも再現し、最遠frameのclass名を返す（#1048） |
 | ruleStack / ruleStackOmitted / relatedInformation | GrammarRule の失敗で最遠に達した stack（frame数最大、同数は先着）。成功 prefix の残入力 stack は別 API。offset一致時だけ公開し frame 開始を CP→UTF16 変換 | bootstrap UBNF parser は GrammarRule 非実装のため参照の通常syntaxでは欄自体が不在。存在しない stack を空配列として捏造しない。native 一般 runtime の stack はこの frontend とは別 |
 | fallback hover | Ext は base DocumentState の consumedLength を表示。editor snapshot の成功/失敗とは別 | 最初の frontend error offset を表示していた。失敗時の prefix 再認識へ分離 |
-| module/package | 個別 import の失敗は宣言 range で順に集約。URI変換/最終link失敗は文書先頭で説明prefix付き。既存 resolver が lock/hash/依存/境界を検証 | 個別解決は既存 Resolver を継続使用。最終link/URIのLSP envelopeを合わせる。import先のsyntax本文は#1049で継続 |
+| module/package | 個別 import の失敗は宣言 range で順に集約。URI変換/最終link失敗は文書先頭で説明prefix付き。既存 resolver が lock/hash/依存/境界を検証 | 個別解決は既存 Resolver を継続使用。最終link/URIのLSP envelopeを合わせる。import先のsyntax本文は#1049でUBNFMapperの文面へ揃えた |
 
 rule の写像は `UBNFFileParser → UBNFFile`、`GrammarDeclParser → GrammarDecl`、
 `AnnotationParser → Annotation`、`RuleBodyParser → RuleBody` として ubnf.ubnf に合わせる。
@@ -30,7 +30,7 @@ syntax 診断の range と data.line/character は DocumentSnapshot の規則（
 LF だけを数える module 回復 range とは別に扱う。
 
 #1048はJava combinatorの投機的失敗をLSP専用graphで再現する。
-mapper値失敗・資源上限とimport先本文は#1049/#1050に残り、この棚卸しだけで親を完了扱いにしない。
+mapper値失敗・資源上限のhoverは#1050に残り（import先本文は#1049で接続済み）、この棚卸しだけで親を完了扱いにしない。
 通常frontendへの計測追加は#197の凍結と正常系コスト維持に反するため採用しない。
 
 追跡: #864、親 #111。Java 参照 revision は `465b434eb7b1321bc5450600401869fde7a18e13`（#888 / #896 merge 後）。第一段の基準は `b96a9c07`。
@@ -629,7 +629,7 @@ LF/CR/CRLF/VT/FF/非BMPと成功prefix後の2個目・3個目のgrammarを含む
 この入力域で20件を超える候補を実stdioで検査したとは主張しない。
 
 未完了は [#1048](https://github.com/opaopa6969/unlaxer-parser/issues/1048)（本文診断・EOF comment）、
-[#1049](https://github.com/opaopa6969/unlaxer-parser/issues/1049)（import先parse本文）、
+[#1049](https://github.com/opaopa6969/unlaxer-parser/issues/1049)（import先parse本文、後述の節で接続済み）、
 [#1050](https://github.com/opaopa6969/unlaxer-parser/issues/1050)（hover構文認識）。
 #1024/#894/#885/#864/#111 は閉じない。Java製品、通常parser、公開3.3.0、新crate、
 resolverのネットワーク/lock/実行境界に変更はない。
@@ -806,10 +806,43 @@ lexical bodyは構文だけを認識し、CHAR_RANGE等の値検証でsyntax成�
 性能改善の主張や #197 のfreeze解除はしない。
 replay接続除去・候補展開深さ1・上限19・同深度後着の4 mutationに加え、mapper状態を使う誤りも実stdio suiteで検出する。
 深さ1024では不完全な診断を返さず、2 MiB stackで安全に打ち切る。
-この資源失敗時の文書状態とmapper値失敗のhoverは #1050、import先本文は #1049、
+この資源失敗時の文書状態とmapper値失敗のhoverは #1050、import先本文は次の #1049、
 全体の残差と監査は #894/#1024および親issueで継続する。
 
 追加39ケースの実stdio区間はJDK21で0.630秒、JDK17で0.842秒。
 JDK17は同一Java sourceを `--release 17` で再コンパイルし、構造照合と153件の実stdioを
 JUnit 2件・failure/error/skip 0で実行した。packaged VSIXの両backendにも同じ独立fixtureから
 mapping・未終端quote・非BMP不正文字の3件を送り、表示message/severity/source/rangeと修復を検査する。
+
+### import 先の失敗本文（#1049）
+
+Java の editor は import 先を `UBNFMapper` で読み、例外の `getMessage()` を宣言範囲の `E-MODULE` に載せる。
+native は通常 frontend の `行:列: message` を載せていた。`failure/mapper.rs` で Java の文面へ揃える。
+
+| 失敗 | Java の文面 | native の求め方 |
+|---|---|---|
+| root の失敗 | `UBNF パース失敗: ` + 先頭80 UTF-16単位 | graph replay の root 失敗 |
+| 残入力 | `UBNF パース失敗: line L, column C に未消費の入力があります: ` + 残り80 UTF-16単位 | replay の消費長。行は LF だけ、列は UTF-16 |
+| 文字クラスの値 | `E-TOKEN-… at code points [s,e), line L, column C` | frontend の値エラーの span |
+| v2 でない CHAR_RANGE | `CHAR_RANGE token N minimum/maximum must be …`、`… requires minimum <= maximum` | 値エラーの位置より前の字句 |
+| REGEX の廃止 | `E-REGEX-RETIRED: … at code points …` | 同上（trivia を除いた長さ） |
+| `@eval` の重複 | `duplicate @eval argument K` | frontend の値エラー |
+| parameterized 規則 | `E-PARAM-…: … (line L, column C)` | frontend の展開エラー |
+| frame 上限 | `ULX-PARSE-DEPTH-LIMIT: active parser frames exceed 1024 at code-point offset N` | replay の 1025 個目の frame の位置 |
+
+値の失敗は全文の syntax が成功した後だけ報告する。native だけの AST 上限（入れ子128）に達しても Java は
+規則を組み立てて「declarative token だけを import できる」と拒否するので、その文面にする。
+Java の keyword は語の境界を要求しない。`grammarT{…}`・`tokenA ::= …` は受理され、`ANYoot R ::= …` は
+拒否される。綴りが keyword で始まる長い識別子があるとき（または括弧の入れ子が深いとき）だけ、成功した場合も
+recognizer を動かす。受理なら `parse_source_with_breaks` が原文の位置のまま識別子を区切る。
+それ以外の成功した import には、字句の走査のほかに処理を加えない。
+
+JSON package の本文にある単独サロゲートは保持し、文面に写すときだけ UTF-8 の出力と同じく `?` になる。
+editor は Java と同じく AST を link するので、複数 grammar の位置 wrapper を除く処理は要らなくなった。
+
+手書き34件（`syntax-status.json` の `moduleParses`）を実 stdio の全JSONで照合する。期待値は Java のソースの
+文面から書き、応答から生成しない。期待値を書いた後の探索として、壊した import 4,000件と手書き130件も両 server へ
+送り、差がないことを確かめた（独立 oracle の代わりにはしない）。
+
+残り: 入れ子129段以上の parameterized 呼出しを持つ import では、Java は `E-PARAM-LIMIT`、native は
+規則を持つ module の拒否になる（AST の上限の差。#893 の表現境界で扱う）。

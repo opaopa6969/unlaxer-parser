@@ -3,6 +3,8 @@
 mod graph;
 mod header;
 mod lexical;
+mod mapper;
+pub use mapper::parse_module;
 
 use crate::text;
 use serde_json::{json, Value};

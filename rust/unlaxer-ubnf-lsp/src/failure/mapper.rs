@@ -1,0 +1,396 @@
+//! Java `UBNFMapper.parseWithSource` as an import sees it: the same acceptance and
+//! the same exception text. The ordinary frontend still builds every AST (#1049).
+use super::graph::{self, Recognition};
+use super::text;
+use std::collections::BTreeSet;
+use std::path::Path;
+use unlaxer_ubnf::{
+    parse_source_with_breaks, source::SourcePoint, Diagnostic, DiagnosticKind,
+    LosslessSourceSnapshot, SourceText,
+};
+
+/// A `grammar Name { ... }` block and its `Name(params) ::=` rules, in bytes.
+pub(super) struct Region {
+    start: usize,
+    end: usize,
+    names: BTreeSet<String>,
+}
+
+/// Parse one imported module; the error is Java's `getMessage()`.
+pub fn parse_module(source: SourceText, path: &Path) -> Result<LosslessSourceSnapshot, String> {
+    let scalar = scalar(&source);
+    // ParseContext raises its frame limit before any ordinary failure.
+    let recognize = || {
+        graph::recognize(&scalar, &prescan(&scalar)).map_err(|at| {
+            format!(
+                "ULX-PARSE-DEPTH-LIMIT: active parser frames exceed {} at code-point offset {}",
+                graph::MAX_FRAMES,
+                scalar[..at].chars().count()
+            )
+        })
+    };
+    let mut found = None;
+    let mut breaks = vec![];
+    if needs_recognition(&scalar) {
+        let result = recognize()?;
+        // The frontend may read the run as one name where Java cannot continue.
+        if let Some(message) = syntax_message(&source, &scalar, &result) {
+            return Err(message);
+        }
+        let point = |at: &usize| scalar[..*at].chars().count();
+        breaks = result.breaks.iter().map(point).collect();
+        found = Some(result);
+    }
+    parse_source_with_breaks(source.clone(), &breaks).map_err(|error| {
+        match found.map_or_else(recognize, Ok) {
+            Ok(found) => message(&source, &scalar, &found, &error, path),
+            Err(limit) => limit,
+        }
+    })
+}
+
+/// Same code points and units, for a recognizer that only tests ASCII syntax.
+fn scalar(source: &SourceText) -> String {
+    source
+        .points()
+        .map(|point| match point {
+            SourcePoint::Scalar(c) => c,
+            SourcePoint::Surrogate(_) => '\u{fffd}',
+        })
+        .collect()
+}
+
+/// Spellings whose acceptance can differ from the frontend pay for the recognizer:
+/// a keyword running into a name (Java reads `tokenA` as `token A`), and nesting
+/// that could reach Java's parser-frame limit.
+fn needs_recognition(source: &str) -> bool {
+    let lexemes = text::scan(source);
+    let mut depth = 0usize;
+    lexemes.iter().enumerate().any(|(i, lexeme)| {
+        match lexeme.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        let at = i > 0 && lexemes[i - 1].text == "@" && lexemes[i - 1].end == lexeme.start;
+        let keyword_run = text::identifier(&lexeme.text)
+            && graph::keywords().any(|word| {
+                let word = match word.strip_prefix('@') {
+                    Some(word) if at => word,
+                    None if !at => word,
+                    _ => return false,
+                };
+                lexeme.text.len() > word.len() && lexeme.text.starts_with(word)
+            });
+        // Even a whole body nested directly takes far fewer frames per bracket.
+        keyword_run || depth > graph::MAX_FRAMES / 32
+    })
+}
+
+/// `parseInternal`: the root must succeed and consume every unit.
+fn syntax_message(source: &SourceText, scalar: &str, found: &Recognition) -> Option<String> {
+    if found.success && found.consumed == scalar.len() {
+        return None;
+    }
+    let before = &scalar[..found.consumed];
+    let consumed = before.encode_utf16().count();
+    let tail: Vec<u16> = source.utf16().into_iter().skip(consumed).take(80).collect();
+    let tail = SourceText::from_utf16(tail);
+    let tail = tail.java_utf8_stream();
+    if !found.success {
+        return Some(format!("UBNF パース失敗: {tail}"));
+    }
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next()?.encode_utf16().count() + 1;
+    Some(format!(
+        "UBNF パース失敗: line {line}, column {column} に未消費の入力があります: {tail}"
+    ))
+}
+
+fn message(
+    source: &SourceText,
+    scalar: &str,
+    found: &Recognition,
+    error: &Diagnostic,
+    path: &Path,
+) -> String {
+    if let Some(message) = syntax_message(source, scalar, found) {
+        return message;
+    }
+    // Syntax succeeded, so the mapper rejected a value of the complete file.
+    let value = &error.message;
+    // Only a rule body can exceed the native AST limit; Java builds it and then
+    // rejects the module for having rules.
+    if error.kind == DiagnosticKind::NestingLimit {
+        let reason = if found.grammars == 1 {
+            "only declarative token modules can be imported"
+        } else {
+            "import requires exactly one grammar"
+        };
+        return format!("E-MODULE: {reason}: {}", path.display());
+    }
+    if value.starts_with("E-PARAM-") {
+        return format!("{value} (line {}, column {})", error.line, error.column);
+    }
+    if value.starts_with("duplicate @eval argument ") {
+        return value.clone();
+    }
+    if value.starts_with("E-REGEX-RETIRED: ") {
+        return retired(scalar, error);
+    }
+    if value.starts_with("CHAR_RANGE ") {
+        return char_range(scalar, error);
+    }
+    if error.kind == DiagnosticKind::InvalidValue && value.starts_with("E-TOKEN-") {
+        return format!(
+            "{value}{}",
+            code_points(scalar, error.span.codepoint_start, error.span.codepoint_end)
+        );
+    }
+    error.to_string()
+}
+
+fn code_points(source: &str, start: usize, end: usize) -> String {
+    let (mut line, mut column, mut previous) = (1, 1, '\0');
+    for c in source.chars().take(start) {
+        match c {
+            '\n' if previous == '\r' => {}
+            '\r' | '\n' => (line, column) = (line + 1, 1),
+            _ => column += 1,
+        }
+        previous = c;
+    }
+    format!(" at code points [{start},{end}), line {line}, column {column}")
+}
+
+/// Byte offset of a code point.
+fn byte(source: &str, point: usize) -> usize {
+    source
+        .char_indices()
+        .nth(point)
+        .map_or(source.len(), |(at, _)| at)
+}
+
+/// The end counts the spelling without trivia.
+fn retired(scalar: &str, error: &Diagnostic) -> String {
+    let start = error.span.codepoint_start;
+    let end = byte(scalar, error.span.codepoint_end);
+    let spelled = &scalar[byte(scalar, start)..end];
+    let length: usize = text::scan(spelled).iter().map(|l| l.text.len()).sum();
+    format!(
+        "{}{}",
+        error.message,
+        code_points(scalar, start, start + length)
+    )
+}
+
+/// A CHAR_RANGE outside `@ubnf: v2` names its token and side instead of a position.
+fn char_range(scalar: &str, error: &Diagnostic) -> String {
+    let before = text::scan(&scalar[..byte(scalar, error.span.codepoint_start)]);
+    let Some(equals) = before.iter().rposition(|l| l.text == "=") else {
+        return error.to_string();
+    };
+    let name = &before[equals - 1].text;
+    // `tokenA` is one native word when Java ends the keyword inside it.
+    let name = match equals.checked_sub(2).map(|i| before[i].text.as_str()) {
+        Some("token") => name,
+        _ => name.strip_prefix("token").unwrap_or(name),
+    };
+    if error.message.contains("minimum exceeds maximum") {
+        return format!("CHAR_RANGE token {name} requires minimum <= maximum");
+    }
+    let side = if before[equals..].iter().any(|l| l.text == ",") {
+        "maximum"
+    } else {
+        "minimum"
+    };
+    format!("CHAR_RANGE token {name} {side} must be one non-surrogate BMP character")
+}
+
+/// `ParameterizedRules.prescan`: names that make an adjacent `Name(` a call.
+fn prescan(source: &str) -> Vec<Region> {
+    struct Word<'a> {
+        text: &'a str,
+        start: usize,
+        end: usize,
+    }
+    // The reference scans strings as a token and skips comments, like text::scan;
+    // a string is visible only as something that is neither a name nor a symbol.
+    let mut words: Vec<Word> = vec![];
+    let mut at = 0;
+    let b = source.as_bytes();
+    while at < b.len() {
+        let start = at;
+        match b[at] {
+            b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c => {
+                at += 1;
+                continue;
+            }
+            b'/' if b[at..].starts_with(b"//") => {
+                at += source[at..].find(['\n', '\r']).unwrap_or(b.len() - at);
+                continue;
+            }
+            b'/' if b[at..].starts_with(b"/*") => {
+                at += source[at + 2..]
+                    .find("*/")
+                    .map_or(b.len() - at, |end| end + 4);
+                continue;
+            }
+            quote @ (b'\'' | b'"') => {
+                at += 1;
+                while at < b.len() && b[at] != quote {
+                    if b[at] == b'\\' {
+                        at += 1;
+                    }
+                    at += source[at.min(b.len())..]
+                        .chars()
+                        .next()
+                        .map_or(1, char::len_utf8);
+                }
+                at = (at + 1).min(b.len());
+                words.push(Word {
+                    text: "'",
+                    start: 0,
+                    end: 0,
+                });
+                continue;
+            }
+            c if c.is_ascii_alphabetic() || c == b'_' => {
+                at += source[at..]
+                    .bytes()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == b'_')
+                    .count();
+            }
+            b':' if b[at..].starts_with(b"::=") => at += 3,
+            _ => at += source[at..].chars().next().unwrap().len_utf8(),
+        }
+        words.push(Word {
+            text: &source[start..at],
+            start,
+            end: at,
+        });
+    }
+    let name = |i: usize| words.get(i).is_some_and(|w| text::identifier(w.text));
+    let is = |i: usize, t: &str| words.get(i).is_some_and(|w| w.text == t);
+    let mut regions = vec![];
+    let mut t = 0;
+    while t < words.len() {
+        if !(is(t, "grammar") && name(t + 1) && is(t + 2, "{")) {
+            t += 1;
+            continue;
+        }
+        let (mut end, mut depth) = (t + 2, 0usize);
+        while end < words.len() {
+            if is(end, "{") {
+                depth += 1;
+            } else if is(end, "}") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            end += 1;
+        }
+        let last = end.min(words.len());
+        let inside = |i: usize, t: &str| i < last && is(i, t);
+        let mut names = BTreeSet::new();
+        for i in t + 3..last {
+            if !(name(i) && inside(i + 1, "(") && words[i + 1].start == words[i].end) {
+                continue;
+            }
+            let mut j = i + 2;
+            let closed = loop {
+                j += usize::from(inside(j, "="));
+                if !(j < last && name(j)) {
+                    break false;
+                }
+                j += 1;
+                if !inside(j, ",") {
+                    break true;
+                }
+                j += 1;
+            };
+            if closed && inside(j, ")") && inside(j + 1, "::=") {
+                names.insert(words[i].text.to_owned());
+            }
+        }
+        regions.push(Region {
+            start: words[t].start,
+            end: words.get(end).map_or(source.len(), |w| w.end),
+            names,
+        });
+        t = end + 1;
+    }
+    regions
+}
+
+/// `ParameterizedRuleNameParser`: the end of a call's name at `start`, if it is one.
+pub(super) fn call_name(source: &str, start: usize, regions: &[Region]) -> Option<usize> {
+    let names = &regions
+        .iter()
+        .rfind(|r| r.start <= start && start < r.end)?
+        .names;
+    let rest = &source[start..];
+    let name = &rest[..rest.find(|c| !text::word(c)).unwrap_or(rest.len())];
+    let builtin = matches!(
+        name,
+        "CAPTURE" | "SAME_AS" | "CAPTURE_SCOPE" | "COMMIT" | "LABEL" | "CATCH" | "ERROR"
+    );
+    let call = text::identifier(name)
+        && rest[name.len()..].starts_with('(')
+        && names.contains(name)
+        && !builtin;
+    call.then_some(start + name.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn module_oracles() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../spec-corpus/ubnf-authoring-lsp/syntax-status.json"
+        ))
+        .unwrap();
+        let mut checked = 0;
+        for case in fixture["moduleParses"].as_array().unwrap() {
+            let Some(source) = case["files"]["t.ubnf"].as_str() else {
+                continue;
+            };
+            let id = case["id"].as_str().unwrap();
+            let parsed = parse_module(source.into(), Path::new("$DIR/t.ubnf"));
+            let expected = case["errors"][0].as_str();
+            let expected = expected.map(|error| error.strip_prefix("import m: ").unwrap());
+            if id == "parse-two-grammars" {
+                // A complete parse; the module loader rejects it.
+                assert!(parsed.is_ok());
+            } else {
+                assert_eq!(parsed.as_ref().err().map(String::as_str), expected, "{id}");
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 30);
+    }
+
+    #[test]
+    fn keyword_run_keeps_input_positions() {
+        let parsed = parse_module("// 😀\ngrammarT{tokenA ::= 'a';}".into(), Path::new("t"));
+        let parsed = parsed.unwrap();
+        let grammar = &parsed.ast().grammars[0];
+        assert_eq!(grammar.name, "T");
+        assert_eq!(grammar.tokens[0].name, "A");
+        let span = grammar.tokens[0].name_span;
+        assert_eq!((span.codepoint_start, span.codepoint_end), (19, 20));
+        assert_eq!((span.byte_start, span.byte_end), (22, 23));
+    }
+
+    #[test]
+    fn native_successes_do_not_pay_for_the_recognizer() {
+        assert!(!needs_recognition(
+            "grammar T { @root R ::= ( 'tokenA' ) ; // grammarX\n}"
+        ));
+        assert!(needs_recognition("grammar T { tokenA ::= 'a'; }"));
+        assert!(needs_recognition("grammar T { @rootR ::= 'a'; }"));
+    }
+}
