@@ -97,15 +97,21 @@ public final class GrammarValidator {
     }
 
     public static List<ValidationIssue> validate(GrammarDecl grammar) {
-        return validate(grammar, true);
+        return validate(grammar, true, false);
+    }
+
+    /** {@link #validate} for an open document: a refused type analysis is an issue, not an exception (#893). */
+    public static List<ValidationIssue> validateForEditor(GrammarDecl grammar) {
+        return validate(grammar, true, true);
     }
 
     /** Pure validation for tooling that must not resolve Java parser classes. */
     public static List<ValidationIssue> validateWithoutClassLoading(GrammarDecl grammar) {
-        return validate(grammar, false);
+        return validate(grammar, false, false);
     }
 
-    private static List<ValidationIssue> validate(GrammarDecl grammar, boolean resolveParserClasses) {
+    private static List<ValidationIssue> validate(
+            GrammarDecl grammar, boolean resolveParserClasses, boolean editor) {
         List<ValidationIssue> errors = new ArrayList<>();
         for (TokenDecl token : grammar.tokens()) {
             if (org.unlaxer.dsl.bootstrap.RegexRetirement.retired(token)) {
@@ -190,7 +196,7 @@ public final class GrammarValidator {
         validateRuleTokenParserNameCollisions(grammar, errors);
         validateAdapterTokenParserNameCollisions(grammar, errors);
         validateBoundedRepeatElements(grammar, errors);
-        validateCommonFields(grammar, errors);
+        validateCommonFields(grammar, errors, editor);
         validateEnumRules(grammar, errors);
 
         for (RuleDecl rule : grammar.rules()) {
@@ -1205,7 +1211,8 @@ public final class GrammarValidator {
         }
     }
 
-    private static void validateCommonFields(GrammarDecl grammar, List<ValidationIssue> errors) {
+    private static void validateCommonFields(
+            GrammarDecl grammar, List<ValidationIssue> errors, boolean editor) {
         try {
             CommonFieldSchema.build(grammar);
         } catch (CommonFieldSchema.SchemaException error) {
@@ -1217,6 +1224,10 @@ public final class GrammarValidator {
                     message,
                     "Align family fields and cardinalities.",
                     "E-COMMONFIELD-MISMATCH");
+        } catch (IllegalArgumentException error) {
+            // The shared type analysis refused the grammar, so no family rule owns the problem.
+            if (!editor) throw error;
+            addError(errors, error.getMessage(), "Align family fields and cardinalities.", "E-COMMONFIELD-MISMATCH");
         }
     }
 

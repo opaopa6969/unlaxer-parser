@@ -1,0 +1,118 @@
+package wire.edits;
+
+import java.util.*;
+import org.eclipse.lsp4j.*;
+import org.unlaxer.source.*;
+import org.unlaxer.source.DocumentSnapshot.Span;
+import org.unlaxer.source.LanguageQueries.*;
+import org.unlaxer.source.LanguageQueries.Provider;
+import org.unlaxer.source.LanguageQueries.Request;
+import org.unlaxer.source.LanguageQueries.Response;
+import org.unlaxer.source.LanguageQueries.TextEdit;
+import org.unlaxer.source.LanguageRegions.*;
+import org.unlaxer.source.SegmentSourceMap.Location;
+
+/** Same observable providers as main.rs.txt; the expected values live in docs/fixtures/classic-lsp/edits.json. */
+public final class Main extends EmojiLspLauncher {
+    private static boolean edits;
+    static final Language WORDS = new Language("words", "example/words", "1", "Emoji", "Root");
+    static final Language OTHER = new Language("other", "example/other", "1", "Emoji", "Root");
+
+    public static final class Server extends EmojiLanguageServer {
+        @Override protected List<CompletionItem> additionalCompletionItems(CompletionParams params, String content) {
+            return edits ? List.of() : List.of(new CompletionItem("text:" + documentVersions.get(params.getTextDocument().getUri()) + ":" + content));
+        }
+        @Override protected Set<Operation> languageQueryCapabilities() {
+            return edits ? Set.of(Operation.RENAME, Operation.FORMAT, Operation.CODE_ACTION) : Set.of();
+        }
+        @Override protected LanguageQueries languageQueries(DocumentSnapshot host) {
+            if (!edits) return null;
+            int[] points = host.text().codePoints().toArray();
+            var regions = new ArrayList<Region>();
+            for (int start = 1, index = 1; index < points.length; index++) {
+                if (points[index] != '|' && points[index] != '>') continue;
+                if (start < index) {
+                    var body = new Span(start, index);
+                    var inner = new DocumentSnapshot("virtual:" + start, host.version(), host.slice(body));
+                    var map = new SegmentSourceMap(inner, List.of(new SegmentSourceMap.Segment(new Span(0, inner.length()), SegmentSourceMap.Kind.COPY, new Location(host, body))));
+                    regions.add(new Region("r" + start, null, points[start] == '#' ? OTHER : WORDS, body, body, map, State.COMPLETE));
+                }
+                start = index + 1;
+                if (points[index] == '>') break;
+            }
+            var project = new Project("words", 3, Map.of(host.uri(), host), Map.of());
+            return new LanguageQueries(new LanguageRegions(host, regions), project, Map.<Language, Provider>of(WORDS, new Words(host), OTHER, new Words(host) {
+                @Override public Set<Operation> capabilities() { return Set.of(Operation.COMPLETION); }
+            }));
+        }
+        @Override protected Map<String, String> languageQueryParameters(DocumentSnapshot host, int cursor, Operation operation) { return Map.of("newName", "host default"); }
+    }
+
+    static class Words implements Provider {
+        private final DocumentSnapshot host;
+        Words(DocumentSnapshot host) { this.host = host; }
+        @Override public Set<Operation> capabilities() { return Set.of(Operation.RENAME, Operation.FORMAT, Operation.CODE_ACTION); }
+        @Override public Response query(Request request) {
+            var inner = request.region().sourceMap().output();
+            State state = inner.text().contains("😀") ? State.PARTIAL : State.COMPLETE;
+            List<Item> items = switch (request.operation()) {
+                case RENAME -> rename(inner, request.cursor(), request.parameters().get("newName"));
+                case FORMAT -> format(inner, request.parameters());
+                default -> actions(inner, request.parameters());
+            };
+            if (items == null) { state = State.FAILED; items = List.of(); }
+            boolean stale = "stale".equals(request.parameters().get("newName"));
+            return new Response(inner, request.project().id(), request.project().version() + (stale ? 1 : 0), state, items);
+        }
+        private static TextEdit edit(DocumentSnapshot owner, int start, int end, String text) { return new TextEdit(new Location(owner, new Span(start, end)), text); }
+        private static boolean space(int point) { return point == ' ' || point == '\t' || point == '\r' || point == '\n'; }
+        private List<Item> rename(DocumentSnapshot inner, int cursor, String name) {
+            if (name.equals("throw")) throw new IllegalArgumentException("provider failure");
+            int[] points = inner.text().codePoints().toArray();
+            if (name.equals("fail") || cursor >= points.length || space(points[cursor])) return null;
+            if (name.equals("escape")) return List.of(new Item("rename", "", List.of(), List.of(edit(host, 0, 1, name))));
+            if (name.equals("conflict")) return List.of(new Item("rename", "", List.of(), List.of(edit(inner, 0, 2, name), edit(inner, 1, 2, name))));
+            if (name.equals("empty")) return List.of(new Item("rename", "", List.of(), List.of()));
+            var words = new ArrayList<Span>();
+            for (int start = 0, index = 0; index <= points.length; index++) {
+                if (index < points.length && !space(points[index])) continue;
+                if (start < index) words.add(new Span(start, index));
+                start = index + 1;
+            }
+            String target = words.stream().filter(word -> word.start() <= cursor && cursor < word.end()).map(inner::slice).findFirst().orElseThrow();
+            var item = new Item("rename", "", List.of(), words.stream().filter(word -> inner.slice(word).equals(target)).map(word -> edit(inner, word.start(), word.end(), name)).toList());
+            return name.equals("two") ? List.of(item, item) : List.of(item);
+        }
+        private List<Item> format(DocumentSnapshot inner, Map<String, String> parameters) {
+            if (inner.text().startsWith("BAD")) throw new IllegalArgumentException("provider failure");
+            if (inner.text().startsWith("SKIP")) return null;
+            if (inner.text().startsWith("HALF")) return List.of(new Item("format", "", List.of(), List.of(edit(inner, 4, 5, " "))));
+            int[] points = inner.text().codePoints().toArray();
+            var edits = new ArrayList<TextEdit>();
+            for (int start = 0; start < points.length; start++) {
+                if (!space(points[start])) continue;
+                int end = start;
+                while (end < points.length && space(points[end])) end++;
+                String run = inner.slice(new Span(start, end)), replacement = " ";
+                if (run.contains("\n")) replacement = "\n" + ("true".equals(parameters.get("insertSpaces")) ? " ".repeat(Integer.parseInt(parameters.get("tabSize"))) : "\t");
+                if (!run.equals(replacement)) edits.add(edit(inner, start, end, replacement));
+                start = end;
+            }
+            var item = new Item("format", "", List.of(), edits);
+            return inner.text().startsWith("TWO") ? List.of(item, item) : List.of(item);
+        }
+        private List<Item> actions(DocumentSnapshot inner, Map<String, String> parameters) {
+            int start = Integer.parseInt(parameters.get("rangeStart")), end = Integer.parseInt(parameters.get("rangeEnd"));
+            return List.of(
+                new Item("wrap", "selection", List.of(), List.of(edit(host, start, end, "[" + host.slice(new Span(start, end)) + "]"))),
+                new Item("no edits", "dropped", List.of(), List.of()),
+                new Item("mark", "region", List.of(), List.of(edit(inner, 0, 0, "*"))));
+        }
+    }
+
+    @Override protected EmojiLanguageServer createServer() { return new Server(); }
+    public static void main(String[] args) throws Exception {
+        edits = args[0].equals("edits");
+        System.exit(new Main().launchStdio());
+    }
+}

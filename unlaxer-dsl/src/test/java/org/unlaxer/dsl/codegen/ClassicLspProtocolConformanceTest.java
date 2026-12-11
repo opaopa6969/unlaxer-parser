@@ -129,14 +129,14 @@ public class ClassicLspProtocolConformanceTest {
     }
     private void exercise(Wire wire) throws Exception {
         JsonObject initialized=wire.request("initialize",Map.of("capabilities",Map.of()));
-        assertEquals(1,initialized.getAsJsonObject("capabilities").get("textDocumentSync").getAsInt());
+        assertEquals(2,initialized.getAsJsonObject("capabilities").get("textDocumentSync").getAsInt());
         assertNotNull(initialized.getAsJsonObject("capabilities").get("completionProvider"));
         var consumer=initialized.getAsJsonObject("capabilities").getAsJsonObject("experimental").getAsJsonObject("languageQueryConsumer");
         assertEquals(1,consumer.get("schemaVersion").getAsInt());
         var operations=consumer.getAsJsonObject("operations");assertEquals(7,operations.size());
         for(String name:List.of("VALIDATE","COMPLETION","HOVER","DEFINITION","RENAME","FORMAT","CODE_ACTION")) {
             var operation=operations.getAsJsonObject(name);
-            assertEquals(name,Set.of("VALIDATE","COMPLETION","HOVER","DEFINITION").contains(name),operation.get("transport").getAsBoolean());
+            assertTrue(name,operation.get("transport").getAsBoolean());
             assertFalse(name,operation.get("providerRegistered").getAsBoolean());
             assertTrue(name,operation.get("profileAllowed").getAsBoolean());
             assertFalse(name,operation.get("available").getAsBoolean());
@@ -166,7 +166,7 @@ public class ClassicLspProtocolConformanceTest {
         }
         wire.notify("textDocument/didOpen",Map.of("textDocument",Map.of("uri",uri,"languageId","emoji","version",2,"text","<😀>!")));
         assertEquals(0,wire.notification("textDocument/publishDiagnostics").getAsJsonArray("diagnostics").size());
-        for(Object changes:List.of(List.of(Map.of("text","bad")),List.of(),List.of(Map.of("text","bad","range",Map.of("start",Map.of("line",0,"character",0),"end",Map.of("line",0,"character",1)))))) {
+        for(Object changes:List.of(List.of(Map.of("text","bad")),List.of(),List.of(Map.of("text","bad","range",Map.of("start",Map.of("line",9,"character",0),"end",Map.of("line",9,"character",1)))))) {
             int next=changes instanceof List<?> list && list.size()==1 && !((Map<?,?>)list.get(0)).containsKey("range")?1:3;
             wire.notify("textDocument/didChange",Map.of("textDocument",Map.of("uri",uri,"version",next),"contentChanges",changes));
             assertFalse(wire.requestArray("textDocument/completion",Map.of("textDocument",Map.of("uri",uri),"position",Map.of("line",0,"character",5))).isEmpty());

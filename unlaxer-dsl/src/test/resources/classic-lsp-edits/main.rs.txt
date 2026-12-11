@@ -1,0 +1,138 @@
+//! Same observable providers as Main.java.txt; the expected values live in docs/fixtures/classic-lsp/edits.json.
+mod generated;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use unlaxer_lsp::{Backend, Completion, Diagnostic, GrammarBackend};
+use unlaxer_runtime::language_queries::{Item, LanguageQueries, Project, Provider, Request, Response, TextEdit};
+use unlaxer_runtime::source::{Kind, Language, LanguageRegions, Location, Operation, Region, Segment, Snapshot, SourceMap, State};
+use unlaxer_runtime::Span;
+
+fn language(id: &str) -> Language {
+    Language { id: id.into(), package_id: format!("example/{id}"), version: "1".into(), grammar: "Emoji".into(), entry: "Root".into() }
+}
+struct Server { grammar: GrammarBackend, edits: bool }
+impl Backend for Server {
+    fn grammar(&self) -> &str { self.grammar.grammar() }
+    fn entry(&self) -> &str { self.grammar.entry() }
+    fn keywords(&self) -> &[String] { self.grammar.keywords() }
+    fn validate(&mut self, snapshot: &Snapshot) -> Vec<Diagnostic> { self.grammar.validate(snapshot) }
+    fn complete(&mut self, snapshot: &Snapshot, _: usize) -> Vec<Completion> {
+        if self.edits { return vec![]; }
+        vec![Completion { snapshot: snapshot.clone(), label: format!("text:{}:{}", snapshot.version, snapshot.text), replacement: None, detail: None, data: Default::default() }]
+    }
+    fn query_capabilities(&self) -> HashSet<Operation> {
+        if self.edits { HashSet::from([Operation::Rename, Operation::Format, Operation::CodeAction]) } else { HashSet::new() }
+    }
+    fn language_queries(&mut self, host: &Snapshot) -> Option<LanguageQueries> {
+        if !self.edits { return None; }
+        let points: Vec<char> = host.text.chars().collect();
+        let mut regions = vec![];
+        let mut start = 1;
+        for index in 1..points.len() {
+            if points[index] != '|' && points[index] != '>' { continue; }
+            if start < index {
+                let body = Span { start, end: index };
+                let inner = Snapshot::new(&format!("virtual:{start}"), host.version, host.slice(body).unwrap()).unwrap();
+                let segment = Segment { output: Span { start: 0, end: inner.len() }, kind: Kind::Copy, origin: Some(Location::new(host.clone(), body).unwrap()) };
+                regions.push(Region { id: format!("r{start}"), parent: None, language: language(if points[start] == '#' { "other" } else { "words" }),
+                    full: body, body, source_map: SourceMap::new(inner, vec![segment]).unwrap(), parse_state: State::Complete });
+            }
+            start = index + 1;
+            if points[index] == '>' { break; }
+        }
+        let project = Project { id: "words".into(), version: 3, documents: BTreeMap::from([(host.uri.clone(), host.clone())]), configuration: BTreeMap::new() };
+        let provider = |edits| Box::new(Words { host: host.clone(), edits }) as Box<dyn Provider>;
+        Some(LanguageQueries::new(LanguageRegions::new(host.clone(), regions).unwrap(), project,
+            HashMap::from([(language("words"), provider(true)), (language("other"), provider(false))])).unwrap())
+    }
+    fn query_parameters(&self, _: &Snapshot, _: usize, _: Operation) -> BTreeMap<String, String> {
+        BTreeMap::from([("newName".into(), "host default".into())])
+    }
+}
+struct Words { host: Snapshot, edits: bool }
+fn edit(owner: &Snapshot, start: usize, end: usize, text: &str) -> TextEdit {
+    TextEdit { location: Location::new(owner.clone(), Span { start, end }).unwrap(), replacement: text.into() }
+}
+fn item(label: &str, detail: &str, edits: Vec<TextEdit>) -> Item {
+    Item { label: label.into(), detail: detail.into(), locations: vec![], edits }
+}
+fn space(point: char) -> bool { matches!(point, ' ' | '\t' | '\r' | '\n') }
+impl Provider for Words {
+    fn capabilities(&self) -> HashSet<Operation> {
+        if self.edits { HashSet::from([Operation::Rename, Operation::Format, Operation::CodeAction]) } else { HashSet::from([Operation::Completion]) }
+    }
+    fn query(&self, request: &Request<'_>) -> Result<Response, &'static str> {
+        let inner = request.region.source_map.output();
+        let items = match request.operation {
+            Operation::Rename => self.rename(inner, request.cursor, &request.parameters["newName"])?,
+            Operation::Format => self.format(inner, request.parameters)?,
+            _ => Some(self.actions(inner, request.parameters)),
+        };
+        let stale = request.parameters.get("newName").is_some_and(|name| name == "stale");
+        Ok(Response {
+            snapshot: inner.clone(), project: request.project.id.clone(), project_version: request.project.version + u64::from(stale),
+            state: if items.is_none() { State::Failed } else if inner.text.contains('😀') { State::Partial } else { State::Complete },
+            items: items.unwrap_or_default(),
+        })
+    }
+}
+impl Words {
+    fn rename(&self, inner: &Snapshot, cursor: usize, name: &str) -> Result<Option<Vec<Item>>, &'static str> {
+        if name == "throw" { return Err("provider failure"); }
+        let points: Vec<char> = inner.text.chars().collect();
+        if name == "fail" || cursor >= points.len() || space(points[cursor]) { return Ok(None); }
+        match name {
+            "escape" => return Ok(Some(vec![item("rename", "", vec![edit(&self.host, 0, 1, name)])])),
+            "conflict" => return Ok(Some(vec![item("rename", "", vec![edit(inner, 0, 2, name), edit(inner, 1, 2, name)])])),
+            "empty" => return Ok(Some(vec![item("rename", "", vec![])])),
+            _ => {}
+        }
+        let mut words = vec![];
+        let mut start = 0;
+        for index in 0..=points.len() {
+            if index < points.len() && !space(points[index]) { continue; }
+            if start < index { words.push((start, index)); }
+            start = index + 1;
+        }
+        let (start, end) = *words.iter().find(|(start, end)| *start <= cursor && cursor < *end).unwrap();
+        let make = || item("rename", "", words.iter().filter(|(from, to)| points[*from..*to] == points[start..end]).map(|(from, to)| edit(inner, *from, *to, name)).collect());
+        Ok(Some(if name == "two" { vec![make(), make()] } else { vec![make()] }))
+    }
+    fn format(&self, inner: &Snapshot, parameters: &BTreeMap<String, String>) -> Result<Option<Vec<Item>>, &'static str> {
+        if inner.text.starts_with("BAD") { return Err("provider failure"); }
+        if inner.text.starts_with("SKIP") { return Ok(None); }
+        if inner.text.starts_with("HALF") { return Ok(Some(vec![item("format", "", vec![edit(inner, 4, 5, " ")])])); }
+        let points: Vec<char> = inner.text.chars().collect();
+        let make = || {
+            let mut edits = vec![];
+            let mut start = 0;
+            while start < points.len() {
+                if !space(points[start]) { start += 1; continue; }
+                let mut end = start;
+                while end < points.len() && space(points[end]) { end += 1; }
+                let run: String = points[start..end].iter().collect();
+                let replacement = if !run.contains('\n') { " ".to_owned() }
+                    else if parameters.get("insertSpaces").is_some_and(|value| value == "true") { format!("\n{}", " ".repeat(parameters["tabSize"].parse().unwrap())) }
+                    else { "\n\t".to_owned() };
+                if run != replacement { edits.push(edit(inner, start, end, &replacement)); }
+                start = end + 1;
+            }
+            item("format", "", edits)
+        };
+        Ok(Some(if inner.text.starts_with("TWO") { vec![make(), make()] } else { vec![make()] }))
+    }
+    fn actions(&self, inner: &Snapshot, parameters: &BTreeMap<String, String>) -> Vec<Item> {
+        let (start, end) = (parameters["rangeStart"].parse().unwrap(), parameters["rangeEnd"].parse().unwrap());
+        let selected = self.host.slice(Span { start, end }).unwrap();
+        vec![
+            item("wrap", "selection", vec![edit(&self.host, start, end, &format!("[{selected}]"))]),
+            item("no edits", "dropped", vec![]),
+            item("mark", "region", vec![edit(inner, 0, 0, "*")]),
+        ]
+    }
+}
+fn main() {
+    let edits = std::env::args().nth(1).as_deref() == Some("edits");
+    let mut server = unlaxer_lsp::Server::new(Server { grammar: generated::lsp::backend(), edits });
+    server.serve_stdio().unwrap();
+    std::process::exit(server.exit_code());
+}

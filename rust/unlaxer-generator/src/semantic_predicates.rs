@@ -20,12 +20,6 @@ fn name_predicates(grammar: &GrammarDecl) -> bool {
     })
 }
 
-/// Java validates name predicates first. When both annotations occur, defer the semantic
-/// refusal until native lowering has checked name predicates against the source syntax.
-pub fn waits_for_name_predicates(grammar: &GrammarDecl) -> bool {
-    enabled(grammar) && name_predicates(grammar)
-}
-
 /// Distinct names in rule order, including rules unreachable from the root.
 pub fn requirements(grammar: &GrammarDecl) -> Vec<String> {
     let mut names = Vec::<String>::new();

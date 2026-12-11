@@ -350,6 +350,7 @@ pub fn feature_diagnostics(grammar: &GrammarDecl) -> Vec<AdapterDiagnostic> {
                     | "parseBindingsV1"
                     | "tokenProgressContractsV1"
                     | "declarativeTokensV1"
+                    | crate::modules::RULE_MODULES
             ) {
                 Some("E-FEATURE-UNKNOWN")
             } else if !seen.insert(value.clone()) {

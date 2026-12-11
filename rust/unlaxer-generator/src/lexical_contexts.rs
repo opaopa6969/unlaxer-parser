@@ -66,6 +66,7 @@ pub fn problems(grammar: &GrammarDecl) -> Vec<crate::portability::Diagnostic> {
         code,
         subject: subject.into(),
         span: Some(span),
+        source: None,
     }]
 }
 pub fn validate(grammar: &GrammarDecl) -> Result<(), String> {

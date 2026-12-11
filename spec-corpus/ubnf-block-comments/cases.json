@@ -1,0 +1,58 @@
+{
+ "accept": [
+  "    grammar    Full    {\n    @import    part    from    'part.ubnf'\n    @ubnf    :    v2\n    @feature    :    contextAccessorsV1\n    @package    :    a.    b\n    @comment    :    {    line    :    '//'    }\n    token    A    ::=    'a'    (    'b'    |    CHAR_RANGE    (    '0'    ,    '9'    )    )    *    [    'c'    ]    {    2    ,    3    }    ;\n    token    B    ::=    CAPTURE    (    x    ,    ANY    )    SAME_AS    (    x    )    NEGATIVE_LOOKAHEAD    (    EOF    )    ;\n    token    C    =    ADAPTER    (    'x.y'    ,    version    =    1    )    \n    token    D    =    org.unlaxer.Some    \n    token    E    =    UNTIL    (    '*/'    )    \n    @root    @mapping    (    Outer    .    Root    ,    params    =    [    x    ,    y    ]    )    @eval    (    kind    =    'binary'    ,    left    =    'x'    )\n    @doc    (    '/* not a comment */'    )    @recovery    (    sync    =    ';'    )    @leftAssoc    @precedence    (    level    =    1    )\n    Root    ::=    part.    Item    @x    {    '+'    @typeof    (    x    )    Item    @y    }    |    Item    {    1    ,    2    }    |    [    A    ]    (    Item    %    ','    )    |    Item    +    |    'x'    ?    ;\n    Item    ::=    COMMIT(    A    ,    'm'    )    |    LABEL(    l    ,    B    )    |    CATCH(    A    ,    B    ,    l    )    |    ERROR    (    'e'    )    ;\n    }    ",
+  "    grammar    Params    {\n    List(    item    ,    sep    )    ::=    item    {    sep    item    }    ;\n    @root    Root    ::=    List(    Item    ,    ','    )    ;\n    Item    ::=    'i'    ;\n    }    \n    grammar    Two    {    @ubnf    :    2    @root    R    ::=    'r'    ;    }    "
+ ],
+ "reject": [
+  {
+   "id": "unterminated",
+   "source": "grammar G { /* open\n@root R ::= 'x'; }",
+   "offset": 12
+  },
+  {
+   "id": "unterminated-star",
+   "source": "grammar G { @root R ::= 'x'; } /* *",
+   "offset": 31
+  },
+  {
+   "id": "slash-star-slash",
+   "source": "grammar G { /*/ @root R ::= 'x'; }",
+   "offset": 12
+  },
+  {
+   "id": "not-nested",
+   "source": "grammar G { /* /* */ */ @root R ::= 'x'; }",
+   "offset": 22
+  },
+  {
+   "id": "in-token-body",
+   "source": "grammar G { @ubnf: v2 token A ::= 'a' /* ; @root R ::= A; }",
+   "offset": 38
+  },
+  {
+   "id": "after-non-bmp-crlf",
+   "source": "// 😀\r\ngrammar G { /* 😀 */ /* }",
+   "offset": 26
+  },
+  {
+   "id": "inside-identifier",
+   "source": "grammar G/**/H { @root R ::= 'x'; }",
+   "offset": 13
+  },
+  {
+   "id": "inside-number",
+   "source": "grammar G { @root R ::= 'x' {1/**/2}; }",
+   "offset": 34
+  },
+  {
+   "id": "retired",
+   "source": "grammar G { @ubnf: v2 token X = /* 😀 */ REGEX /**/ ('a') @root R ::= X; }",
+   "offset": 40
+  },
+  {
+   "id": "slash",
+   "source": "grammar G { / @root R ::= 'x'; }",
+   "offset": 12
+  }
+ ]
+}

@@ -7,7 +7,7 @@ double-quoted-string	grammar G { R ::= "x"; }
 missing-semicolon	grammar G { R ::= 'x' }
 trailing-input	grammar G { R ::= 'x'; } garbage
 trailing-input-no-space	grammar G { R ::= 'x'; }garbage
-block-comment	grammar G { /* no */ R ::= 'x'; }
+unclosed-block-comment	grammar G { /* no R ::= 'x'; }
 unknown-annotation-args	grammar G { @unknown(x) R ::= 'x'; }
 unknown-token-constructor	grammar G { token T=UNKNOWN('x') R ::= T; }
 empty-params	grammar G { @mapping(X,params=[]) R ::= 'x'; }
@@ -84,7 +84,11 @@ non-ascii-lexical-upper-bound	grammar G { token T ::= 'x'{1,２}; R ::= T; }
 split-exact-bound	grammar G { R ::= 'x'{1 0}; }
 split-lower-bound	grammar G { R ::= 'x'{1 0,12}; }
 split-upper-bound	grammar G { R ::= 'x'{2,1 0}; }
-quantifier-block-comment	grammar G { R ::= 'x'{2,/* comment */3}; }
+quantifier-unclosed-block-comment	grammar G { R ::= 'x'{2,/* comment 3}; }
 quantifier-nbsp	grammar G { R ::= 'x'{2, 3}; }
 quantifier-em-space	grammar G { R ::= 'x'{2, 3}; }
 quantifier-ideographic-space	grammar G { R ::= 'x'{2,　3}; }
+import-space	grammar G { @ import m from 'm.ubnf' R ::= 'x'; }
+import-comment	grammar G { @/* c */import m from 'm.ubnf' R ::= 'x'; }
+typeof-space	grammar G { R ::= 'x' @a @ typeof(a) 'y' @b; }
+typeof-space-prefix	grammar G { R ::= 'x' @a | @ typeof(a) 'y' @b; }

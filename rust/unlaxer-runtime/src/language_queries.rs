@@ -262,6 +262,45 @@ impl LanguageQueries {
         let Some(cursor) = region.source_map.cursor(&original)? else {
             return Ok(unavailable(State::Unsupported));
         };
+        self.query_region(region, provider.as_ref(), cursor, operation, parameters)
+    }
+    /// Cursorless document operations such as Format: every region whose provider
+    /// registers the operation, in region order.
+    pub fn query_all(
+        &self,
+        host: &Snapshot,
+        project: &Project,
+        operation: Operation,
+        parameters: &BTreeMap<String, String>,
+    ) -> Result<Vec<QueryResult>> {
+        if self.regions.host() != host || &self.project != project {
+            return Err("stale query context");
+        }
+        let mut results = vec![];
+        for region in self.regions.regions() {
+            let Some(provider) = self.providers.get(&region.language) else {
+                continue;
+            };
+            if provider.capabilities().contains(&operation) {
+                results.push(self.query_region(
+                    region,
+                    provider.as_ref(),
+                    0,
+                    operation,
+                    parameters,
+                )?);
+            }
+        }
+        Ok(results)
+    }
+    fn query_region(
+        &self,
+        region: &Region,
+        provider: &dyn Provider,
+        cursor: usize,
+        operation: Operation,
+        parameters: &BTreeMap<String, String>,
+    ) -> Result<QueryResult> {
         let response = provider.query(&Request {
             region,
             operation,
@@ -304,7 +343,7 @@ impl LanguageQueries {
                 } else {
                     self.check_known(&location.snapshot, region)?;
                 }
-                if &location.snapshot != current_host
+                if &location.snapshot != self.regions.host()
                     || region.body.start > location.span.start
                     || location.span.end > region.body.end
                 {

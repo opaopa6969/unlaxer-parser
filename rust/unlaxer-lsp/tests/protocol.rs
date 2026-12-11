@@ -112,7 +112,7 @@ fn version_and_failure_transactions_preserve_last_snapshot_and_close_clears_diag
     for params in [
         json!({"textDocument":{"uri":uri,"version":1},"contentChanges":[{"text":"bad"}]}),
         json!({"textDocument":{"uri":uri,"version":3},"contentChanges":[]}),
-        json!({"textDocument":{"uri":uri,"version":3},"contentChanges":[{"text":"bad","range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}}}]}),
+        json!({"textDocument":{"uri":uri,"version":3},"contentChanges":[{"text":"bad","range":{"start":{"line":9,"character":0},"end":{"line":9,"character":1}}}]}),
     ] {
         assert!(server
             .handle(call("textDocument/didChange", params, None))

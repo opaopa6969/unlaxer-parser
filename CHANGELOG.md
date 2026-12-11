@@ -11,6 +11,13 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 ### Changed
 
 - `@declares` のある文法から生成した LSP は、その位置で見える宣言を補完の候補に加え、名前から宣言への移動（`definitionProvider`）に対応する。DAP は変数の scope に `Bindings` を足す。評価器は `ScopeTree` と `Environment` で、解析時の scope と評価時の closure を使える（#1067）。[契約](docs/generated-scope-effects.md)。
+- UBNF authoring LSP の入力の境界を Java / Rust で揃えた（#902）。サロゲートペアの内側の位置、JDK 21 の文字分類、文書 URI の読み方とエラー、file でない文書を開いたときの扱いを、手書き149件の実 stdio で照合する。Java は、file 以外の URI（`jar:`・`jrt:` を含む）を開こうとしなくなり、そうした文書が開いていても import が E-MODULE にならない。native は `file:///` で異常終了しなくなった。
+- UBNF の native frontend は、Java と同じく `@ typeof(…)`・`@ import …`（`@` の後に空白やコメントがある綴り）を、制約や import と見なさない（#902）。
+- UBNF の VS Code 拡張は、server を起動できなかったときの終了処理で失敗しなくなった（#902）。
+- Rust UBNF authoring LSP に Java の意味診断をすべて接続した（#893）。`@nestedCaptures`・`@namePredicate`・`@commonField`・`@enum` の検査と、final な Java class への token の束縛を、JVM を起動せず Java と同じ順序・文面・位置で報告する。Java class は同梱の索引で判定し、`UNLAXER_JAVA_CLASS_INDEX` で provider を足せる。手書き91件を LF・CRLF・非BMP で両実 stdio の全JSONで照合する。
+- Java の UBNF LSP が診断を出せなかった3つの文法を直した（#893）。共通の型解析が拒否する `@commonField`、`token NAME = XID_IDENTIFIER` などの組込みの宣言的 token、空白やコメントを含む `@whitespace(lib . GAP)`。
+- UBNF ファイルに block comment `/* ... */` を書ける。strict の frontend とは別に、壊れた UBNF から部分 AST と落とした宣言の位置を返す入口（Java `UBNFRecovery.parse`、Rust `unlaxer_ubnf::parse_with_recovery`）を加えた。`ubnf.ubnf` から生成した parser と mapper が `ubnf.ubnf` を読み、同じ生成物を作り直すことを Java と native Rust の両方で検査する（#1069）。[回復と block comment](docs/ubnf-recovery.md)、[自己ホスト](docs/ubnf-self-hosting.md#fixpoint)。Java の mapper が `@precedence(level=/**/1)` や `@mapping(A . B)` の値にコメント・空白を含めていた不具合も直した。
+- `@feature: ruleModulesV1` を書いた module から規則を import できる（#1065）。参照は `alias.Rule`。Java と native Rust の loader・check・生成・authoring LSP が、import した宣言の source ID と元位置を保持する。[契約](docs/ubnf-rule-modules.md)。`check --format json` の import 先の診断に `source` が加わる。Rust の `portability::Diagnostic` に `source` を追加し、`modules::resolve_ast` が `LinkedFile` を返すようにした。Java の `PortabilityCheck.Diagnostic` に `source` component を追加した（従来の constructor は残す）。
 - Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
 - Rust UBNF authoring LSP の構文・module 診断の共通ケース205件を、すべて全JSONで Java と照合する（#894）。hover だけを見ていた9件を全JSONへ移し、ディスク上の module の変更・削除、package cache の破損と復旧を、次の文書通知で再診断することを固定した。
 - Rust UBNF authoring LSP の構文認識を Java に揃える。構文診断と fallback hover は base LSP の parse、AST・検証・編集は `UBNFMapper` の parse に分ける。境界のない keyword、複数引数の parameterized 呼出し、mapper の値の失敗（Java と同じく `Valid UBNF`・診断なし・rename 拒否）、1024 frame を超える文書（Java と同じく保存も publish もしない）を共通17件の実 stdio で照合する（#1050）。通常 frontend と Java 製品は変更しない。
@@ -64,6 +71,15 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- sum を持つ規則自身に `@nestedCaptures` を付けられるようにした (#697)。`@mapping(Family) Value ::= @typeof(value) ( A | B ) @value;` は、`A | B` と書いた sum と同じ型・値になり、`@commonField` も付けられる。この形は、これまで `@commonField` がないと子を失った field のない node になっていた。再生成すると具体 node を返す。[意味](docs/nested-shared-fields.md#grouped-sum-owner697)。
+- `@nestedCaptures` を `@tokenStream: enabled` の文法でも使えるようにした (#696)。4 つの字句 mode と型・値・位置は変わらない。[意味](docs/token-stream.md#nested-capture-との併用696)。
+- 空白・コメントを読み飛ばす文法の `@nestedCaptures` を Java と Rust で揃えた (#696)。`{ '!' } @value` のような反復で、Java は 2 回目の前に空白があると失敗し、Rust は値に後ろの空白を混ぜていた。どちらも空白を値の外に置く。空白を読まない文法の生成物は変わらない。
+
+- `@nestedCaptures` の規則に `@leftAssoc` / `@rightAssoc` を付けられるようにした (#695)。反復の各回の `op` / `right` が外側の List の 1 要素になり、その中の Optional / List は形を保つ。[型と値](docs/associative-projection.md#nested-capture-を所有する結合規則695)。
+
+- 生成 Classic LSP（Java/Rust）の semantic tokens に、文法からの自動色付けと `full/delta`・`range` を追加 (#1063)。既定の legend は `valid`・`invalid` の後ろに `keyword`・`operator`・`number`・`string`・`variable` が加わり、`additionalSemanticTokenData` を上書きしていない Java サーバーも token を返す。色付けしないままにするには空の配列を返す。Rust の `ParseOptions` に公開 field `editor_token_trace` を追加した（構造体を直接組み立てる利用箇所は `..Default::default()` を使う）。[契約](docs/classic-rust-lsp.md#semantic-tokens)。
+- 編集した文書を部分的に解析し直す `IncrementalParser` を Java / Rust に追加した (issue #1062)。編集の影響を受けない部分 CST を再配置・接合し、依存範囲が確定できない文法と失敗時は全文を解析する。[仕様](docs/incremental-cache.md#編集後の増分解析)。
+- 生成 Classic LSP（Java/Rust）に範囲つき didChange と、登録済み provider の rename / formatting / codeAction を追加 (#1061)。`textDocumentSync` は Full から Incremental に変わる。文書 service を独自に置き換えて全文だけを扱う Java サーバーは `configureAdditionalCapabilities` で Full を設定し、`languageQueryTransports()` を接続済み操作に狭める。受理後は全文を再解析する。[契約](docs/classic-rust-lsp.md)。
 - `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
 
 - `@nestedCaptures` の capture で、Optional / List を選択肢に持つ choice を使えるようにした (#693)。値は `NestedValue` の `Optional` / `List` variant になる。[契約](docs/nested-mixed-values.md#container-を選択肢に持つ-choice693)。

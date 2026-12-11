@@ -5257,25 +5257,25 @@
         "LF": {
           "check": {
             "exit": 3,
-            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":119,\"end\":149},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical1\"}]}\n",
+            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":119,\"end\":149},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical1\"}]}\n",
             "lastError": ""
           },
           "playground": {
             "exit": 3,
             "stdout": "",
-            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=119, end=149], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical1]]"
+            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=119, end=149], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical1]]"
           }
         },
         "CRLF": {
           "check": {
             "exit": 3,
-            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":124,\"end\":154},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":null,\"subject\":\"ImportedLexical1\"}]}\n",
+            "stdout": "{\"schemaVersion\":1,\"target\":\"rust\",\"portable\":false,\"structure\":\"blocked\",\"diagnostics\":[{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"span\":{\"start\":124,\"end\":154},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical0\"},{\"code\":\"E-TOKEN-STREAM-TOKEN\",\"severity\":\"error\",\"source\":\"parts/nested.ubnf\",\"span\":{\"start\":57,\"end\":84},\"subject\":\"ImportedLexical1\"}]}\n",
             "lastError": ""
           },
           "playground": {
             "exit": 3,
             "stdout": "",
-            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=124, end=154], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=null, subject=ImportedLexical1]]"
+            "lastError": "Playground requires a Rust-portable grammar: [Diagnostic[code=E-TOKEN-STREAM-TOKEN, span=Span[start=124, end=154], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical0], Diagnostic[code=E-TOKEN-STREAM-TOKEN, source=parts/nested.ubnf, span=Span[start=57, end=84], subject=ImportedLexical1]]"
           }
         }
       }
@@ -65138,7 +65138,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
+          "cacf3bc736e3eb167da8f14b37ebeaa2ac726fd6a57569b097325053b418b405"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -65146,7 +65146,7 @@
         ],
         "runtime/src/language_queries.rs": [
           33188,
-          "f98a2f3a22d14170b2079545a7ef148aec99bd9cb38193070ca693e2c6416fe7"
+          "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513"
         ],
         "runtime/src/lexical.rs": [
           33188,
@@ -65158,7 +65158,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "085795c68fbc42cfacf8997cf0e20cba3ef2e2e9a02da59465cf73e0bb42a80a"
+          "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65274,7 +65274,7 @@
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "1554c325d7068af3a2ac715295fefe268ebcbbe208b14430101f2369b26158db"
+          "ee2fe4615544bad8da9eec958fed482cbb719448603b937be45bfc09da92a06e"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -65491,7 +65491,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
+          "cacf3bc736e3eb167da8f14b37ebeaa2ac726fd6a57569b097325053b418b405"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -65499,7 +65499,7 @@
         ],
         "runtime/src/language_queries.rs": [
           33188,
-          "f98a2f3a22d14170b2079545a7ef148aec99bd9cb38193070ca693e2c6416fe7"
+          "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513"
         ],
         "runtime/src/lexical.rs": [
           33188,
@@ -65511,7 +65511,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "085795c68fbc42cfacf8997cf0e20cba3ef2e2e9a02da59465cf73e0bb42a80a"
+          "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65627,7 +65627,7 @@
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "1554c325d7068af3a2ac715295fefe268ebcbbe208b14430101f2369b26158db"
+          "ee2fe4615544bad8da9eec958fed482cbb719448603b937be45bfc09da92a06e"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -65839,7 +65839,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
+          "cacf3bc736e3eb167da8f14b37ebeaa2ac726fd6a57569b097325053b418b405"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -65847,7 +65847,7 @@
         ],
         "runtime/src/language_queries.rs": [
           33188,
-          "f98a2f3a22d14170b2079545a7ef148aec99bd9cb38193070ca693e2c6416fe7"
+          "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513"
         ],
         "runtime/src/lexical.rs": [
           33188,
@@ -65859,7 +65859,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "085795c68fbc42cfacf8997cf0e20cba3ef2e2e9a02da59465cf73e0bb42a80a"
+          "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -65975,7 +65975,7 @@
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "1554c325d7068af3a2ac715295fefe268ebcbbe208b14430101f2369b26158db"
+          "ee2fe4615544bad8da9eec958fed482cbb719448603b937be45bfc09da92a06e"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -66192,7 +66192,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
+          "cacf3bc736e3eb167da8f14b37ebeaa2ac726fd6a57569b097325053b418b405"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -66200,7 +66200,7 @@
         ],
         "runtime/src/language_queries.rs": [
           33188,
-          "f98a2f3a22d14170b2079545a7ef148aec99bd9cb38193070ca693e2c6416fe7"
+          "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513"
         ],
         "runtime/src/lexical.rs": [
           33188,
@@ -66212,7 +66212,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "085795c68fbc42cfacf8997cf0e20cba3ef2e2e9a02da59465cf73e0bb42a80a"
+          "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66328,7 +66328,7 @@
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "1554c325d7068af3a2ac715295fefe268ebcbbe208b14430101f2369b26158db"
+          "ee2fe4615544bad8da9eec958fed482cbb719448603b937be45bfc09da92a06e"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -66601,7 +66601,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
+          "cacf3bc736e3eb167da8f14b37ebeaa2ac726fd6a57569b097325053b418b405"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -66609,7 +66609,7 @@
         ],
         "runtime/src/language_queries.rs": [
           33188,
-          "f98a2f3a22d14170b2079545a7ef148aec99bd9cb38193070ca693e2c6416fe7"
+          "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513"
         ],
         "runtime/src/lexical.rs": [
           33188,
@@ -66621,7 +66621,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "085795c68fbc42cfacf8997cf0e20cba3ef2e2e9a02da59465cf73e0bb42a80a"
+          "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -66737,7 +66737,7 @@
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "1554c325d7068af3a2ac715295fefe268ebcbbe208b14430101f2369b26158db"
+          "ee2fe4615544bad8da9eec958fed482cbb719448603b937be45bfc09da92a06e"
         ],
         "runtime/src/type_system.rs": [
           33188,
@@ -66954,7 +66954,7 @@
         ],
         "runtime/src/incremental.rs": [
           33188,
-          "9ff1979751e4304a956ed38688fe13ab1fa795ca0fb4a5a90e1f3e0a5f7a6da1"
+          "cacf3bc736e3eb167da8f14b37ebeaa2ac726fd6a57569b097325053b418b405"
         ],
         "runtime/src/language_profile.rs": [
           33188,
@@ -66962,7 +66962,7 @@
         ],
         "runtime/src/language_queries.rs": [
           33188,
-          "f98a2f3a22d14170b2079545a7ef148aec99bd9cb38193070ca693e2c6416fe7"
+          "6c9dd6f56e00beb9f5e7d064f37d120acd9b5783c3f2dab16e5c0c6fb12b0513"
         ],
         "runtime/src/lexical.rs": [
           33188,
@@ -66974,7 +66974,7 @@
         ],
         "runtime/src/lib.rs": [
           33188,
-          "085795c68fbc42cfacf8997cf0e20cba3ef2e2e9a02da59465cf73e0bb42a80a"
+          "c5980764ca2c427be4ca1f2427f74c9cf95dfa6245949f250062c7c3c9f2170e"
         ],
         "runtime/src/long_code_fence.rs": [
           33188,
@@ -67090,7 +67090,7 @@
         ],
         "runtime/src/token_trace.rs": [
           33188,
-          "1554c325d7068af3a2ac715295fefe268ebcbbe208b14430101f2369b26158db"
+          "ee2fe4615544bad8da9eec958fed482cbb719448603b937be45bfc09da92a06e"
         ],
         "runtime/src/type_system.rs": [
           33188,

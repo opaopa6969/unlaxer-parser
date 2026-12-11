@@ -1,0 +1,584 @@
+[
+  {
+    "name": "Grouped",
+    "grammar": "grammar Grouped { @package: preferredprobe @whitespace: none @nestedCaptures @mapping(Family) @commonField(text) Value ::= @typeof(value) ( A | B ) @value; @mapping(Family.A,params=[text]) A ::= ('a' | '😀') @text; @mapping(Family.B,params=[text]) B ::= ('b' | 'é') @text; @root @nestedCaptures @mapping(Duo,params=[left,right]) Root ::= Value @left '=' [ { Value } ] @right; }",
+    "java": "private String common(GroupedAST.Family v){return String.valueOf(v.text());} protected String evalDuo(GroupedAST.Duo n){return common(n.left())+eval(n.left())+\"/\"+n.right().map(l->String.join(\",\",l.stream().map(v->common(v)+eval(v)).toList())).orElse(\"none\");} protected String evalFamilyA(GroupedAST.Family.A n){return \"A\";} protected String evalFamilyB(GroupedAST.Family.B n){return \"B\";}",
+    "rust": "fn eval_duo(&mut self,left:&Box<Ast>,right:&Option<Vec<Box<Ast>>>,_:unlaxer_runtime::Span)->String{let mut one=|v:&Ast|format!(\"{}{}\",v.common_family().unwrap().r#text,evaluate(v,self));format!(\"{}/{}\",one(left),right.as_ref().map_or(\"none\".to_owned(),|l|l.iter().map(|v|one(v)).collect::<Vec<_>>().join(\",\")))} fn eval_family__a(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"A\".to_owned()} fn eval_family__b(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"B\".to_owned()}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "a=",
+        "candidates": [
+          [
+            "Duo",
+            0,
+            0,
+            2,
+            "aA/"
+          ],
+          [
+            "A",
+            3,
+            0,
+            1,
+            "A"
+          ],
+          [
+            "A",
+            7,
+            0,
+            1,
+            "A"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "😀=b😀",
+        "candidates": [
+          [
+            "Duo",
+            0,
+            0,
+            4,
+            "😀A/bB,😀A"
+          ],
+          [
+            "A",
+            3,
+            0,
+            1,
+            "A"
+          ],
+          [
+            "A",
+            7,
+            0,
+            1,
+            "A"
+          ],
+          [
+            "B",
+            7,
+            2,
+            3,
+            "B"
+          ],
+          [
+            "B",
+            11,
+            2,
+            3,
+            "B"
+          ],
+          [
+            "A",
+            7,
+            3,
+            4,
+            "A"
+          ],
+          [
+            "A",
+            11,
+            3,
+            4,
+            "A"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "=a",
+        "stage": "parse"
+      },
+      {
+        "input": "ab=",
+        "stage": "parse"
+      },
+      {
+        "input": "a=c",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "RootSum",
+    "grammar": "grammar RootSum { @package: preferredprobe @whitespace: javaStyle token N = NumberParser @root @nestedCaptures @mapping(Family) @commonField(items,count) Root ::= @typeof(value) ( One | Two ) @value; @nestedCaptures @mapping(One,params=[items,count]) One ::= '1' [ Leaf % ',' ] @items N @count ';'; @nestedCaptures @mapping(Two,params=[count,items]) Two ::= '2' N @count [ Leaf % ',' ] @items ';'; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
+    "java": "private String common(RootSumAST.Family v){return v.count()+\":\"+v.items().map(l->String.join(\",\",l.stream().map(this::eval).toList())).orElse(\"none\");} protected String evalLeaf(RootSumAST.Leaf n){return String.valueOf(n.text());} protected String evalOne(RootSumAST.One n){return \"1/\"+common(n);} protected String evalTwo(RootSumAST.Two n){return \"2/\"+common(n);}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_one(&mut self,items:&Option<Vec<Box<Ast>>>,count:&i32,span:unlaxer_runtime::Span)->String{let node=Ast::One{span,items:items.clone(),count:*count};let v=node.common_family().unwrap();format!(\"1/{}:{}\",v.count,v.items.as_ref().map_or(\"none\".to_owned(),|l|l.iter().map(|x|evaluate(x,self)).collect::<Vec<_>>().join(\",\")))} fn eval_two(&mut self,count:&i32,items:&Option<Vec<Box<Ast>>>,span:unlaxer_runtime::Span)->String{let node=Ast::Two{span,items:items.clone(),count:*count};let v=node.common_family().unwrap();format!(\"2/{}:{}\",v.count,v.items.as_ref().map_or(\"none\".to_owned(),|l|l.iter().map(|x|evaluate(x,self)).collect::<Vec<_>>().join(\",\")))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "1 7;",
+        "candidates": [
+          [
+            "One",
+            0,
+            0,
+            4,
+            "1/7:none"
+          ],
+          [
+            "One",
+            4,
+            0,
+            4,
+            "1/7:none"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": " 2 -3 a , /* 😀 */ 😀 ; ",
+        "candidates": [
+          [
+            "Two",
+            0,
+            0,
+            22,
+            "2/-3:a,😀",
+            [
+              1,
+              22
+            ]
+          ],
+          [
+            "Two",
+            4,
+            1,
+            22,
+            "2/-3:a,😀"
+          ],
+          [
+            "Leaf",
+            11,
+            6,
+            8,
+            "a"
+          ],
+          [
+            "Leaf",
+            13,
+            18,
+            20,
+            "😀"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "2 99999999999;",
+        "stage": "map"
+      },
+      {
+        "input": "3;",
+        "stage": "parse"
+      },
+      {
+        "input": "1 a;",
+        "stage": "parse"
+      },
+      {
+        "input": "2 1 a,;",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "Chain",
+    "grammar": "grammar Chain { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Doc,params=[items,last]) Root ::= [ Outer % ',' ] @items ';' [ Outer ] @last; @nestedCaptures @mapping(Outer) @commonField(child) Outer ::= @typeof(v) ( Middle | C ) @v; @mapping(Middle) Middle ::= Inner | D; @nestedCaptures @mapping(Inner) @commonField(child) Inner ::= @typeof(v) ( (( E | F )) ) @v; @mapping(C,params=[child]) C ::= '<' Leaf @child '>'; @mapping(D,params=[child]) D ::= '[' Leaf @child ']'; @mapping(E,params=[child]) E ::= '{' Leaf @child '}'; @mapping(F,params=[child]) F ::= Leaf @child; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
+    "java": "private String common(ChainAST.Outer v){return eval(v.child())+\"~\"+eval(v);} private String inner(ChainAST.Inner v){return eval(v.child());} protected String evalDoc(ChainAST.Doc n){return n.items().map(l->String.join(\",\",l.stream().map(this::common).toList())).orElse(\"none\")+\"/\"+n.last().map(this::common).orElse(\"none\");} protected String evalLeaf(ChainAST.Leaf n){return String.valueOf(n.text());} protected String evalC(ChainAST.C n){return \"C\"+eval(n.child());} protected String evalD(ChainAST.D n){return \"D\"+eval(n.child());} protected String evalE(ChainAST.E n){return \"E\"+inner(n);} protected String evalF(ChainAST.F n){return \"F\"+inner(n);}",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_doc(&mut self,items:&Option<Vec<Box<Ast>>>,last:&Option<Box<Ast>>,_:unlaxer_runtime::Span)->String{let mut one=|v:&Ast|format!(\"{}~{}\",evaluate(v.common_outer().unwrap().child,self),evaluate(v,self));format!(\"{}/{}\",items.as_ref().map_or(\"none\".to_owned(),|l|l.iter().map(|v|one(v)).collect::<Vec<_>>().join(\",\")),last.as_ref().map_or(\"none\".to_owned(),|v|one(v)))} fn eval_c(&mut self,child:&Ast,_:unlaxer_runtime::Span)->String{format!(\"C{}\",evaluate(child,self))} fn eval_d(&mut self,child:&Ast,_:unlaxer_runtime::Span)->String{format!(\"D{}\",evaluate(child,self))} fn eval_e(&mut self,child:&Ast,span:unlaxer_runtime::Span)->String{let n=Ast::E{span,child:Box::new(child.clone())};format!(\"E{}\",evaluate(n.common_inner().unwrap().child,self))} fn eval_f(&mut self,child:&Ast,span:unlaxer_runtime::Span)->String{let n=Ast::F{span,child:Box::new(child.clone())};format!(\"F{}\",evaluate(n.common_inner().unwrap().child,self))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": ";",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            1,
+            "none/none"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "<a>,[😀],{a};😀",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            13,
+            "a~Ca,😀~D😀,a~Ea/😀~F😀"
+          ],
+          [
+            "C",
+            7,
+            0,
+            3,
+            "Ca"
+          ],
+          [
+            "C",
+            11,
+            0,
+            3,
+            "Ca"
+          ],
+          [
+            "Leaf",
+            13,
+            1,
+            2,
+            "a"
+          ],
+          [
+            "D",
+            9,
+            4,
+            7,
+            "D😀"
+          ],
+          [
+            "D",
+            13,
+            4,
+            7,
+            "D😀"
+          ],
+          [
+            "D",
+            14,
+            4,
+            7,
+            "D😀"
+          ],
+          [
+            "Leaf",
+            16,
+            5,
+            6,
+            "😀"
+          ],
+          [
+            "E",
+            9,
+            8,
+            11,
+            "Ea"
+          ],
+          [
+            "E",
+            13,
+            8,
+            11,
+            "Ea"
+          ],
+          [
+            "E",
+            14,
+            8,
+            11,
+            "Ea"
+          ],
+          [
+            "E",
+            18,
+            8,
+            11,
+            "Ea"
+          ],
+          [
+            "Leaf",
+            20,
+            9,
+            10,
+            "a"
+          ],
+          [
+            "F",
+            5,
+            12,
+            13,
+            "F😀"
+          ],
+          [
+            "F",
+            9,
+            12,
+            13,
+            "F😀"
+          ],
+          [
+            "F",
+            10,
+            12,
+            13,
+            "F😀"
+          ],
+          [
+            "F",
+            14,
+            12,
+            13,
+            "F😀"
+          ],
+          [
+            "Leaf",
+            16,
+            12,
+            13,
+            "😀"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "a",
+        "stage": "parse"
+      },
+      {
+        "input": "a,;",
+        "stage": "parse"
+      },
+      {
+        "input": "<a;",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "Alone",
+    "grammar": "grammar Alone { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Box,params=[value]) Root ::= '(' Only @value ')'; @nestedCaptures @mapping(Only) @commonField(text) Only ::= @typeof(v) ( Leaf ) @v; @mapping(Leaf,params=[text]) Leaf ::= ('a' | '😀') @text; }",
+    "java": "private String common(AloneAST.Only v){return String.valueOf(v.text());} protected String evalBox(AloneAST.Box n){return common(n.value())+eval(n.value());} protected String evalLeaf(AloneAST.Leaf n){return String.valueOf(n.text());} ",
+    "rust": "fn eval_leaf(&mut self,text:&str,_:unlaxer_runtime::Span)->String{text.to_owned()} fn eval_box(&mut self,value:&Box<Ast>,_:unlaxer_runtime::Span)->String{format!(\"{}{}\",value.common_only().unwrap().text,evaluate(value,self))}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "(😀)",
+        "candidates": [
+          [
+            "Box",
+            0,
+            0,
+            3,
+            "😀😀"
+          ],
+          [
+            "Leaf",
+            3,
+            1,
+            2,
+            "😀"
+          ],
+          [
+            "Leaf",
+            6,
+            1,
+            2,
+            "😀"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "()",
+        "stage": "parse"
+      },
+      {
+        "input": "(a",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "Plain",
+    "grammar": "grammar Plain { @package: preferredprobe @whitespace: none @nestedCaptures @mapping(Family) Value ::= @typeof(value) ( A | B ) @value; @mapping(Family.A,params=[text]) A ::= ('a' | '😀') @text; @mapping(Family.B,params=[text]) B ::= ('b' | 'é') @text; @root @nestedCaptures @mapping(Duo,params=[left,right]) Root ::= Value @left '=' [ { Value } ] @right; }",
+    "java": "protected String evalDuo(PlainAST.Duo n){return eval(n.left())+\"/\"+n.right().map(l->String.join(\",\",l.stream().map(this::eval).toList())).orElse(\"none\");} protected String evalFamilyA(PlainAST.Family.A n){return \"A\"+n.text();} protected String evalFamilyB(PlainAST.Family.B n){return \"B\"+n.text();}",
+    "rust": "fn eval_duo(&mut self,left:&Box<Ast>,right:&Option<Vec<Box<Ast>>>,_:unlaxer_runtime::Span)->String{format!(\"{}/{}\",evaluate(left,self),right.as_ref().map_or(\"none\".to_owned(),|l|l.iter().map(|v|evaluate(v,self)).collect::<Vec<_>>().join(\",\")))} fn eval_family__a(&mut self,t:&str,_:unlaxer_runtime::Span)->String{format!(\"A{t}\")} fn eval_family__b(&mut self,t:&str,_:unlaxer_runtime::Span)->String{format!(\"B{t}\")}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": "é=😀",
+        "candidates": [
+          [
+            "Duo",
+            0,
+            0,
+            3,
+            "Bé/A😀"
+          ],
+          [
+            "B",
+            3,
+            0,
+            1,
+            "Bé"
+          ],
+          [
+            "B",
+            7,
+            0,
+            1,
+            "Bé"
+          ],
+          [
+            "A",
+            7,
+            2,
+            3,
+            "A😀"
+          ],
+          [
+            "A",
+            11,
+            2,
+            3,
+            "A😀"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "a=",
+        "candidates": [
+          [
+            "Duo",
+            0,
+            0,
+            2,
+            "Aa/"
+          ],
+          [
+            "A",
+            3,
+            0,
+            1,
+            "Aa"
+          ],
+          [
+            "A",
+            7,
+            0,
+            1,
+            "Aa"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "=",
+        "stage": "parse"
+      }
+    ]
+  },
+  {
+    "name": "Mixed",
+    "grammar": "grammar Mixed { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Doc,params=[items,last]) Root ::= { ( Value | '=' ) } @items ';' [ ( Value | Other ) ] @last; @nestedCaptures @mapping(Family) @commonField(text) Value ::= @typeof(value) ( A | B ) @value; @mapping(Family.A,params=[text]) A ::= '😀' @text; @mapping(Family.B,params=[text]) B ::= 'b' @text; @mapping(Other,params=[text]) Other ::= 'o' @text; }",
+    "java": "private String v(MixedAST.NestedValue v){return v instanceof MixedAST.NestedValue.Text t?\"t:\"+t.value():\"n:\"+((MixedAST.Family)((MixedAST.NestedValue.Node)v).value()).text()+eval(((MixedAST.NestedValue.Node)v).value());} protected String evalDoc(MixedAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\";\"+n.last().map(x->eval(((MixedAST.NestedValue.Node)x).value())).orElse(\"none\");} protected String evalFamilyA(MixedAST.Family.A n){return \"A\";} protected String evalFamilyB(MixedAST.Family.B n){return \"B\";} protected String evalOther(MixedAST.Other n){return \"O\";}",
+    "rust": "fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,last:&Option<generated::ast::NestedValue>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}{}\",n.common_family().unwrap().r#text,evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items};{}\",match last{Some(generated::ast::NestedValue::Node(n))=>evaluate(n,self),None=>\"none\".to_owned(),other=>panic!(\"{other:?}\")})} fn eval_family__a(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"A\".to_owned()} fn eval_family__b(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"B\".to_owned()} fn eval_other(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"O\".to_owned()}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": ";",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            1,
+            ";none"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "b=😀;o",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "n:bB|t:=|n:😀A;O"
+          ],
+          [
+            "B",
+            6,
+            0,
+            1,
+            "B"
+          ],
+          [
+            "B",
+            10,
+            0,
+            1,
+            "B"
+          ],
+          [
+            "A",
+            6,
+            2,
+            3,
+            "A"
+          ],
+          [
+            "A",
+            10,
+            2,
+            3,
+            "A"
+          ],
+          [
+            "Other",
+            6,
+            4,
+            5,
+            "O"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": ";😀",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            ";A"
+          ],
+          [
+            "A",
+            6,
+            1,
+            2,
+            "A"
+          ],
+          [
+            "A",
+            10,
+            1,
+            2,
+            "A"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "o;",
+        "stage": "parse"
+      },
+      {
+        "input": ";=",
+        "stage": "parse"
+      }
+    ]
+  }
+]

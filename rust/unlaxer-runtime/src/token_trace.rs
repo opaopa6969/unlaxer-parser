@@ -145,9 +145,10 @@ pub(crate) struct Trace {
     bytes: u32,
     scope: Scope,
     error: Option<Error>,
+    editor: bool,
 }
 impl Trace {
-    pub(crate) fn new(limits: Limits) -> Self {
+    pub(crate) fn new(limits: Limits, editor: bool) -> Self {
         let hard = Limits::default();
         Self {
             limits: Limits {
@@ -159,6 +160,7 @@ impl Trace {
             bytes: 0,
             scope: Scope::OPEN,
             error: None,
+            editor,
         }
     }
     fn result(&self) -> Result<&[Leaf], Error> {
@@ -380,7 +382,9 @@ impl ParseContext<'_> {
     }
     pub(crate) fn unsupported_trace(&mut self, label: &'static str) {
         if let Some(trace) = self.token_trace.as_mut() {
-            if trace.error.is_none() {
+            if trace.editor {
+                // The terminal stays out of the trace; later ones are still recorded.
+            } else if trace.error.is_none() {
                 trace.error = Some(Error::Unsupported(label));
             }
         }
@@ -414,6 +418,10 @@ impl ParseContext<'_> {
                 start,
                 self.position,
             ),
+            // Coloring tells a grammar literal from a declared token; the Java trace does not.
+            Expr::JavaLiteral(_) if self.token_trace.as_ref().is_some_and(|t| t.editor) => {
+                ("LiteralParser", TokenKind::Consumed, start, self.position)
+            }
             // Java's Lexing.LiteralParser("") is a LexicalTokenParser that adds a zero-width token.
             Expr::Lexical(_, _) | Expr::JavaLiteral(_) | Expr::JavaEmptyLiteral => (
                 "LexicalTokenParser",
@@ -454,6 +462,42 @@ impl ParseContext<'_> {
                 start: self.code_point(begin),
                 end: self.code_point(end),
             }),
+        );
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ParseOptions;
+
+    #[test]
+    fn editor_trace_skips_unsupported_terminals_and_labels_lexical_literals() {
+        let rules = vec![crate::Rule {
+            name: "Root",
+            expression: Expr::Sequence(vec![
+                Expr::JavaUntil("b"),
+                Expr::JavaLiteral("b"),
+                Expr::Literal("c"),
+            ]),
+        }];
+        let trace = |options| {
+            let tree = crate::parse_with_options(&rules, 0, false, "abc", options).unwrap();
+            tree.token_trace().unwrap().map(|leaves| {
+                leaves
+                    .iter()
+                    .map(|leaf| leaf.label)
+                    .filter(|label| label.ends_with("Parser"))
+                    .collect::<Vec<_>>()
+            })
+        };
+        let limits = Limits::default();
+        assert!(matches!(
+            trace(ParseOptions::default().with_token_trace(limits)),
+            Err(Error::Unsupported(_))
+        ));
+        assert_eq!(
+            trace(ParseOptions::default().with_editor_token_trace(limits)),
+            Ok(vec!["LiteralParser", "WordParser"])
         );
     }
 }
