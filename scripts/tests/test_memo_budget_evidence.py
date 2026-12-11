@@ -228,6 +228,48 @@ class EvidenceCheckTest(unittest.TestCase):
         self.assertIn(f'OK {EVIDENCE}', result.stdout)
 
 
+class DefaultRowsTest(unittest.TestCase):
+    """#1142: without --rows the expected count is cases x one profile product."""
+
+    def run_checker(self, cases, path):
+        return subprocess.run([sys.executable, str(CHECKER), '--cases', str(cases), str(path)],
+                              capture_output=True, text=True)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lines = EVIDENCE.read_text().splitlines()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, lines):
+        path = Path(self.tmp.name) / name
+        path.write_text('\n'.join(lines) + '\n')
+        return path
+
+    def test_complete_evidence_passes(self):
+        result = self.run_checker(CASES, EVIDENCE)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f'OK {EVIDENCE}: 600 rows, 10 cases', result.stdout)
+
+    def test_partial_evidence_is_rejected(self):
+        result = self.run_checker(CASES, self.write('evidence.tsv', self.lines[:-1]))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('599 rows, expected 600', result.stdout)
+
+    def test_header_only_evidence_is_rejected(self):
+        result = self.run_checker(CASES, self.write('evidence.tsv', self.lines[:1]))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('0 rows, expected 600', result.stdout)
+
+    def test_expected_count_follows_an_added_case(self):
+        cases = self.write('cases.tsv', CASES.read_text().splitlines() + ['added-case\t1\t1'])
+        result = self.run_checker(cases, EVIDENCE)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('600 rows, expected 660', result.stdout)
+        self.assertIn("missing case ids ['added-case']", result.stdout)
+
+
 class WorkflowTest(unittest.TestCase):
     def setUp(self):
         workflow = yaml.safe_load((ROOT / '.github/workflows/maven.yml').read_text())
@@ -242,7 +284,9 @@ class WorkflowTest(unittest.TestCase):
         for kind in ('failure', 'success'):
             run = self.steps[self.step(f'Require bounded {kind} memo conformance evidence')]['run']
             self.assertIn('scripts/check-memo-budget-evidence.py', run)
-            self.assertIn(f'conformance/{kind}-memo-budget/cases.tsv --rows 600', run)
+            self.assertIn(f'--cases conformance/{kind}-memo-budget/cases.tsv', run)
+            # #1142: the row count comes from cases.tsv, not from a fixed --rows.
+            self.assertNotIn('--rows', run)
             self.assertIn(f'unlaxer-dsl/target/{kind}-memo-budget-java.tsv', run)
             self.assertIn(f'unlaxer-dsl/target/{kind}-memo-budget-rust.tsv', run)
             self.assertNotIn('.log', run)
