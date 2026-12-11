@@ -161,9 +161,17 @@ fn needs_values(ir: &GrammarIr) -> bool {
 }
 
 fn contains_recovery(expression: &Expression) -> bool {
+    matches!(
+        expression,
+        Expression::Recovery { .. } | Expression::CustomToken(_)
+    ) || children(expression)
+        .iter()
+        .any(|child| contains_recovery(child))
+}
+
+fn children(expression: &Expression) -> Vec<&Expression> {
     use Expression::*;
     match expression {
-        Recovery { .. } | CustomToken(_) => true,
         RuleEffects { child, .. }
         | NamePredicate { child, .. }
         | SemanticPredicate { child, .. }
@@ -177,28 +185,30 @@ fn contains_recovery(expression: &Expression) -> bool {
         | CaptureBoundary { child, .. }
         | Delimited(child)
         | OptionalExpr(child)
-        | Repeat { child, .. } => contains_recovery(child),
-        Capture { expression, .. }
-        | OwnedCapture {
-            child: expression, ..
-        }
-        | CaptureScope(expression)
-        | Commit {
-            child: expression, ..
-        }
-        | Label {
-            child: expression, ..
-        } => contains_recovery(expression),
-        Separated { child, separator } => contains_recovery(child) || contains_recovery(separator),
+        | Repeat { child, .. }
+        | OwnedCapture { child, .. }
+        | Commit { child, .. }
+        | Label { child, .. } => vec![child],
+        Capture { expression, .. } | CaptureScope(expression) => vec![expression],
+        Separated { child, separator } => vec![child, separator],
         CatchLabels {
             child, alternative, ..
-        } => contains_recovery(child) || contains_recovery(alternative),
+        } => vec![child, alternative],
         Sequence(values) | Choice(values) | LongestChoice(values) | UniqueLongestChoice(values) => {
-            values.iter().any(contains_recovery)
+            values.iter().collect()
         }
-        PredictiveChoice { alternatives, .. } => alternatives.iter().any(contains_recovery),
-        _ => false,
+        PredictiveChoice { alternatives, .. } => alternatives.iter().collect(),
+        _ => Vec::new(),
     }
+}
+
+/// Whether a nested mixed sum has an Optional/List alternative (#693).
+pub fn has_nested_containers(ir: &GrammarIr) -> bool {
+    has_nested_values(ir)
+        && ir
+            .rules
+            .iter()
+            .any(|rule| nested::containers(&rule.body, false))
 }
 
 fn ast(ir: &GrammarIr) -> String {
@@ -213,10 +223,7 @@ fn ast(ir: &GrammarIr) -> String {
         out.push_str(&ast_values(ir));
     }
     if has_nested_values(ir) {
-        out.push_str(&ast_values(ir).replace("AstValue","NestedValue")
-            .replace("    Node(Box<Ast>),\n","    Integer { value: i32, span: Span },\n    Node(Box<Ast>),\n")
-            .replace("            Self::Node(node) => node.span(),\n","            Self::Integer { span, .. } => *span,\n            Self::Node(node) => node.span(),\n")
-            .replace("            Self::Node(node) => node.canonical_json(),\n","            Self::Integer { value, .. } => value.to_string(),\n            Self::Node(node) => node.canonical_json(),\n"));
+        out.push_str(&nested::ast_values(ir, &ast_values(ir)));
     }
     out.push_str("#[allow(non_snake_case, non_camel_case_types)]\n#[derive(Debug, Clone, PartialEq)]\npub enum Ast {\n");
     for mapping in mappings(ir) {

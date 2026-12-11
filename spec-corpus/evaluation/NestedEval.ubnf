@@ -1,0 +1,44 @@
+grammar NestedEval {
+  @package: org.example.nestedeval
+  @whitespace: none
+  token TEXT = UNTIL(')')
+  token NUM = NumberParser
+  @root Root ::= Single | Integer | Flag | Tree | OptionalText | Numbers | Grid | Flags | Trees
+    | Pass | PassText | PassOptional | PassTrees | Manual | Unknown | SharedA | SharedB;
+  @enum Mode ::= 'on' | 'off';
+  @mapping(Node,params=[text]) Node ::= 'n(' TEXT @text ')';
+  @nestedCaptures @mapping(Single,params=[value]) @eval(kind='literal')
+  Single ::= 's(' ('raw' | 'fail' | '👨‍👩‍👧‍👦') @value ')';
+  @nestedCaptures @mapping(IntegerValue,params=[value]) @eval(kind='literal')
+  Integer ::= 'i(' NUM @value ')';
+  @nestedCaptures @mapping(FlagValue,params=[value]) @eval(kind='literal')
+  Flag ::= 'f(' Mode @value ')';
+  @nestedCaptures @mapping(TreeValue,params=[value]) @eval(kind='literal')
+  Tree ::= 't(' Node @value ')';
+  @nestedCaptures @mapping(OptionalText,params=[value]) @eval(kind='literal')
+  OptionalText ::= 'o(' [ 'raw' | '😀' ] @value ')';
+  @nestedCaptures @mapping(Numbers,params=[value]) @eval(kind='literal')
+  Numbers ::= 'k(' [ NUM % ',' ] @value ')';
+  @nestedCaptures @mapping(Grid,params=[value]) @eval(kind='literal')
+  Grid ::= 'g(' ('x' % ',') % ';' @value ')';
+  @nestedCaptures @mapping(Flags,params=[value]) @eval(kind='literal')
+  Flags ::= 'm(' [ { Mode } ] @value ')';
+  @nestedCaptures @mapping(Trees,params=[value]) @eval(kind='literal')
+  Trees ::= 'r(' { Node } @value ')';
+  @nestedCaptures @mapping(Pass,params=[value]) @eval(kind='passthrough')
+  Pass ::= 'p(' Node @value ')';
+  @nestedCaptures @mapping(PassText,params=[value]) @eval(kind='passthrough')
+  PassText ::= 'q(' ('raw' | 'fail') @value ')';
+  @nestedCaptures @mapping(PassOptional,params=[value]) @eval(kind='passthrough')
+  PassOptional ::= 'u(' [ Node ] @value ')';
+  @nestedCaptures @mapping(PassTrees,params=[value]) @eval(kind='passthrough')
+  PassTrees ::= 'v(' [ Node % ',' ] @value ')';
+  @nestedCaptures @mapping(Manual,params=[value]) @eval(kind='literal', strategy='manual')
+  Manual ::= 'w(' [ Node % ',' ] @value ')';
+  @nestedCaptures @mapping(Unknown,params=[flags,number]) @eval(kind='custom')
+  Unknown ::= 'x(' { Mode } @flags ':' [ NUM ] @number ')';
+  @nestedCaptures @mapping(Shared,params=[value]) @eval(kind='literal')
+  SharedA ::= 'y(' [ Mode ] @value ')';
+  @nestedCaptures @mapping(Shared,params=[value]) @eval(kind='literal')
+  SharedB ::= 'z(' [ Mode ] @value ')';
+}

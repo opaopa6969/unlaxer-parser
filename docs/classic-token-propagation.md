@@ -73,11 +73,15 @@ including plain input without CST nodes
 (`conformance/collector-source/empty-token.tsv`, `returned-token.tsv`,
 `lexical-token.tsv`, `host-token.tsv`, `host-token-lexical.tsv` and their
 `-boundary.tsv` tables).
-These tables bound what is verified. Differences that remain open in #1023
-include a host token of another kind at a position other than the cursor
-(`hvx`, `hmx`, `hvc`), the node span of a value boundary around a projection, the Classic-entry rows whose Java
-counterpart is still unconfirmed, and generated anchors/text (D); they are not
-treated as language-specific exceptions.
+A host token of another kind is returned the same way wherever its input is
+(`hvx`, `hmx`, `hvc`), while collectors still exclude it by kind. The value
+boundaries (`TextValue`, `ValueBoundary`, `CaptureBoundary`) and an `@f` site
+(`Expr::Capture`) are Java `Chain`s: under an explicit token mode they commit a
+CST meta node of the caller's kind (`CaptureBoundaryParser`, `__CaptureSite`),
+whatever their child's kind, and on every entry they collect a host projection,
+whose logical origin is then the boundary node's span
+(`boundary-token.tsv`, `boundary-token-boundary.tsv`, and `boundary-kinds.tsv`
+for the four caller kinds). These tables bound what is verified.
 
 | Kind | Cursor used to recognize a leaf | Cursor movement after nonempty recognition |
 |---|---|---|

@@ -195,6 +195,41 @@ public class RuleStackTest {
     }
   }
 
+  /** A direct token-kind entry is a parse of its own: its success clears the stack as any other (#856). */
+  @Test
+  public void directTokenKindEntriesFollowTheSharedCorpus() throws Exception {
+    int rows = 0;
+    for (String row : Files.readAllLines(Path.of("../conformance/rule-stack/direct-entry.tsv"))) {
+      if (row.isEmpty() || row.startsWith("#")) continue;
+      String[] c = row.split("\t", -1);
+      var kind = org.unlaxer.TokenKind.valueOf(c[2]);
+      for (var memo : Memoization.values()) {
+        Parser[] elem = new Parser[1];
+        Parser list = new ListRule(() -> elem[0]);
+        elem[0] = new AltRule("Elem", new Chain(w("("), list, w(")")), w("é"), w("😀"));
+        Parser root = c[0].equals("list") ? list : new Rule("Top", list, w("!"));
+        try (var context = ParseContext.withOptions(StringSource.createRootSource(c[1]), ParseOptions.withMemoization(memo))) {
+          String actual = (root.parse(context, kind, false).isSucceeded() ? "ok" : "fail") + "\t"
+              + render(context.getRuleStack()) + "\t" + render(context.getUnconsumedInputRuleStack());
+          assertEquals(row + " " + memo, String.join("\t", c[3], c[4], c[5]), actual);
+        }
+      }
+      rows++;
+    }
+    assertEquals(20, rows);
+  }
+
+  /** List ::= Elem*, where Elem refers back to List. */
+  static final class ListRule extends org.unlaxer.parser.combinator.LazyChain implements GrammarRule, SafeFailureMemoizable {
+    private static final long serialVersionUID = 1L;
+    private final java.util.function.Supplier<Parser> elem;
+    ListRule(java.util.function.Supplier<Parser> elem) { this.elem = elem; }
+    @Override public String grammarRuleName() { return "List"; }
+    @Override public org.unlaxer.parser.Parsers getLazyParsers() {
+      return new org.unlaxer.parser.Parsers(new org.unlaxer.parser.combinator.ZeroOrMore(elem.get()));
+    }
+  }
+
   @Test
   public void namesComeFromTheOverrideOrFallBackToTheClass() {
     final class FooParser extends Chain implements GrammarRule {

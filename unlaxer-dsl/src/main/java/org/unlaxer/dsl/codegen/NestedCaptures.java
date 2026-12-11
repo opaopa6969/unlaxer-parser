@@ -43,8 +43,10 @@ public final class NestedCaptures {
             // Each unsupported combination names its tracking issue; native Rust uses the same order and text.
             if (rule.annotations().stream().anyMatch(a -> a instanceof LeftAssocAnnotation || a instanceof RightAssocAnnotation))
                 throw invalid(rule,"@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)");
-            if (rule.annotations().stream().anyMatch(a -> a instanceof EvalAnnotation))
-                throw invalid(rule,"@eval on a nested capture owner is not supported yet (#694)");
+            // These kinds read fixed flat fields (condition, name, left/op/right); a container has no such meaning.
+            for (var annotation : rule.annotations())
+                if (annotation instanceof EvalAnnotation eval && EvalSchema.automatic(eval) && !EvalSchema.wholeValue(eval))
+                    throw invalid(rule,"@eval(kind='"+eval.kind()+"') on a nested capture owner is not supported");
             if (rule.annotations().stream().anyMatch(a -> a instanceof CommonFieldAnnotation) && !mapping.paramNames().isEmpty())
                 throw invalid(rule,"@commonField on a nested owner with fields is not supported yet (#697)");
             if (TokenStreamGrammar.enabled(grammar))
@@ -131,6 +133,8 @@ public final class NestedCaptures {
      * instead of exponential in shared multi-element helpers. Native Rust uses the same scheme.
      */
     private static final class Expansion {
+        /** Refuses container alternatives: outside a nested capture, and within CATCH. */
+        boolean strict;
         final List<String> stack=new ArrayList<>();
         final java.util.Map<String,GrammarIR.NestedShape> memo=new java.util.HashMap<>();
     }
@@ -141,6 +145,11 @@ public final class NestedCaptures {
         if (element instanceof SeparatedElement e) return wrap(Cardinality.MANY,shape(grammar,e.element(),depth+1,helpers));
         if (element instanceof OneOrMoreElement e) return wrap(Cardinality.MANY,shape(grammar,e.body(),depth+1,helpers));
         if (element instanceof BoundedRepeatElement e) return wrap(Cardinality.MANY,shape(grammar,e.body(),depth+1,helpers));
+        if (element instanceof CatchElement e) {
+            // Its operands stay ordinary parsers, so no boundary could classify a container.
+            boolean strict=helpers.strict; helpers.strict=true;
+            try { return body(grammar,e.body(),depth+1,helpers); } finally { helpers.strict=strict; }
+        }
         if (element instanceof TransparentElement e) return body(grammar,e.body(),depth+1,helpers);
         if (element instanceof TerminalElement || element instanceof ReplayElement) return new GrammarIR.NestedShape(Kind.TEXT,null,List.of());
         if (element instanceof RuleRefElement e) {
@@ -282,9 +291,10 @@ public final class NestedCaptures {
                 current=new GrammarIR.NestedShape(Kind.TEXT,null,List.of());
             }
             if (result != null) {
-                if (!result.containers().isEmpty() || !current.containers().isEmpty())
-                    throw new IllegalArgumentException("E-NESTED-SHAPE: choice with container alternatives is not supported yet (#693)");
-                if (!result.equals(current) || current.javaLeafType() != null)
+                boolean container=!result.containers().isEmpty() || !current.containers().isEmpty();
+                if (container && helpers.strict)
+                    throw new IllegalArgumentException("E-NESTED-SHAPE: CATCH with container alternatives is not supported");
+                if (container || !result.equals(current) || current.javaLeafType() != null)
                     current = new GrammarIR.NestedShape(Kind.VALUE,null,List.of(),grammar.name()+"AST.NestedValue");
             }
             result=current;
@@ -299,6 +309,38 @@ public final class NestedCaptures {
             if (helper!=null) throw new IllegalArgumentException("E-NESTED-SHAPE: mixed choice alternative through helper "+helper+" is not supported");
         }
         return result;
+    }
+    /**
+     * Whether a choice in a nested rule is a mixed sum. Container alternatives only count within a
+     * capture ({@code captured}); elsewhere the choice keeps its ordinary parser.
+     */
+    public static boolean mixed(GrammarDecl grammar, RuleBody choice, boolean captured) {
+        var helpers=new Expansion(); helpers.strict=!captured;
+        try { return body(grammar,choice,0,helpers).leaf()==Kind.VALUE; }
+        catch (IllegalArgumentException ignored) { return false; }
+    }
+    /** Whether any mixed sum of this grammar has an Optional/List alternative (#693). */
+    public static boolean hasMixedContainers(GrammarDecl grammar) {
+        return grammar.rules().stream().filter(NestedCaptures::enabled).anyMatch(rule -> {
+            var plan=new CaptureBindingPlan(rule);
+            return captureNames(rule).stream().anyMatch(name -> mixedContainer(grammar,expandAliases(grammar,plan.sites(name).get(0).element())));
+        });
+    }
+    private static boolean mixedContainer(GrammarDecl grammar, AtomicElement element) {
+        if (element instanceof TransparentElement e) return mixedContainer(grammar,e.body());
+        if (element instanceof OptionalElement e) return mixedContainer(grammar,e.body());
+        if (element instanceof RepeatElement e) return mixedContainer(grammar,e.body());
+        if (element instanceof OneOrMoreElement e) return mixedContainer(grammar,e.body());
+        if (element instanceof BoundedRepeatElement e) return mixedContainer(grammar,e.body());
+        return element instanceof SeparatedElement e && mixedContainer(grammar,e.element());
+    }
+    private static boolean mixedContainer(GrammarDecl grammar, RuleBody body) {
+        var sequences=body instanceof ChoiceBody c?c.alternatives():List.of((SequenceBody)body);
+        for (var sequence:sequences) for (var e:sequence.elements()) {
+            if (sequences.size()>1 && sequence.elements().size()==1 && !shape(grammar,e.element(),0).containers().isEmpty()
+                    || mixedContainer(grammar,e.element())) return true;
+        }
+        return false;
     }
     static java.util.Set<String> captureNames(RuleDecl rule) {
         var names = new java.util.LinkedHashSet<>(MapperElementUtil.getMappingAnnotation(rule).orElseThrow().paramNames());

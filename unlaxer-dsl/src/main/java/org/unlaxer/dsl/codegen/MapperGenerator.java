@@ -179,6 +179,9 @@ public class MapperGenerator implements CodeGenerator {
                 sb.append("        if (value instanceof ").append(astClass).append(".NestedValue.Text) return java.lang.String.class;\n")
                     .append("        if (value instanceof ").append(astClass).append(".NestedValue.Integer) return java.lang.Integer.class;\n")
                     .append("        if (value instanceof ").append(astClass).append(".NestedValue.Node item) return semanticType(item.value());\n");
+                if (NestedCaptures.hasMixedContainers(grammar))
+                    sb.append("        if (value instanceof ").append(astClass).append(".NestedValue.Optional) return java.util.Optional.class;\n")
+                        .append("        if (value instanceof ").append(astClass).append(".NestedValue.List) return java.util.List.class;\n");
                 for (RuleDecl rule : grammar.rules()) if (EnumSchema.isEnum(rule))
                     sb.append("        if (value instanceof ").append(astClass).append(".NestedValue.Enum").append(rule.name()).append(" item) return item.value().getDeclaringClass();\n");
             }
