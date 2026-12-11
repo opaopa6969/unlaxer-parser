@@ -80,175 +80,207 @@ pub fn sites(rule: &RuleDecl) -> Result<BTreeMap<String, &AtomicElement>, String
     Ok(result)
 }
 pub fn validate(grammar: &GrammarDecl) -> Result<(), String> {
-    let mut checked_mappings = HashSet::new();
-    let mut validated = Vec::new();
-    for rule in &grammar.rules {
-        if !enabled(rule) {
-            continue;
+    match problems(grammar).into_iter().next() {
+        Some((_, message)) => Err(message),
+        None => Ok(()),
+    }
+}
+/// Rules that own a rejected nested shape, in declaration order.
+pub(crate) fn problem_rules(grammar: &GrammarDecl) -> Vec<String> {
+    problems(grammar)
+        .into_iter()
+        .map(|(rule, _)| rule)
+        .collect()
+}
+fn problems(grammar: &GrammarDecl) -> Vec<(String, String)> {
+    let mut result = Vec::new();
+    for rule in grammar.rules.iter().filter(|rule| enabled(rule)) {
+        if let Err(message) = validate_rule(grammar, rule) {
+            result.push((rule.name.clone(), message));
         }
-        if rule
-            .annotations
-            .iter()
-            .filter(|a| matches!(&a.kind,AnnotationKind::Simple{name} if name=="nestedCaptures"))
-            .count()
-            != 1
-        {
-            return Err(error(rule, "duplicate annotation"));
-        }
-        // Each unsupported combination names its tracking issue; Java uses the same order and text.
-        let has =
-            |pred: fn(&AnnotationKind) -> bool| rule.annotations.iter().any(|a| pred(&a.kind));
-        // Checked before @mapping: a skipped rule publishes no mapping on either host.
-        if has(|k| matches!(k, AnnotationKind::Skip | AnnotationKind::Enum)) {
-            return Err(error(rule, "@skip/@enum rules cannot own nested captures"));
-        }
-        let mapping = rule
-            .annotations
-            .iter()
-            .find_map(|a| {
-                if let AnnotationKind::Mapping { class_name, params } = &a.kind {
-                    Some((class_name, params))
-                } else {
-                    None
-                }
-            })
-            .ok_or_else(|| error(rule, "@mapping required"))?;
-        if has(|k| matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)) {
-            return Err(error(
-                rule,
-                "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)",
-            ));
-        }
-        if has(|k| matches!(k, AnnotationKind::Eval { .. })) {
-            return Err(error(
-                rule,
-                "@eval on a nested capture owner is not supported yet (#694)",
-            ));
-        }
-        if !mapping.1.is_empty() && has(|k| matches!(k, AnnotationKind::CommonField { .. })) {
-            return Err(error(
-                rule,
-                "@commonField on a nested owner with fields is not supported yet (#697)",
-            ));
-        }
-        if grammar.settings.iter().any(|s| s.key == "tokenStream") {
-            return Err(error(
-                rule,
-                "token stream with nested captures is not supported yet (#696)",
-            ));
-        }
-        let values = sites(rule)?;
-        let mut usages = Vec::new();
-        crate::lowering::collect_typeof(&rule.body, &mut usages)?;
-        for (_, reference) in &usages {
-            if !values.contains_key(reference) {
-                return Err(format!("E-TYPEOF-UNKNOWN-CAPTURE: {reference}"));
-            }
-        }
-        let typeof_names: Vec<String> = usages.into_iter().flat_map(|(a, b)| [a, b]).collect();
-        let names: HashSet<_> = mapping
-            .1
-            .iter()
-            .cloned()
-            .chain(typeof_names.iter().cloned())
-            .collect();
-        if values.len() != names.len() || !names.iter().all(|p| values.contains_key(p)) {
-            return Err(error(rule, "mapping must name each unique outer capture"));
-        }
-        let local_trivia = has_annotation(rule, |k| {
-            matches!(
-                k,
-                AnnotationKind::Whitespace { .. } | AnnotationKind::Interleave { .. }
-            )
-        });
-        // Same field order as Java's captureNames: mapping params, then typeof captures.
-        let mut ordered: Vec<&String> = Vec::new();
-        for name in mapping.1.iter().chain(typeof_names.iter()) {
-            if !ordered.contains(&name) {
-                ordered.push(name);
-            }
-        }
-        for value in ordered.iter().map(|name| values[*name]) {
-            shape(grammar, value, 0).map_err(|e| error(rule, &e))?;
-            // Inlined alias helpers keep the grammar trivia; a rule-local override would differ per host.
-            if local_trivia && expand_aliases(grammar, value) != *value {
-                return Err(error(
-                    rule,
-                    "nested capture through a helper under rule-local trivia is not supported",
-                ));
-            }
-        }
-        if values
-            .values()
-            .any(|value| matches!(shape(grammar, value, 0).map(parts), Ok((Kind::Value, _))))
-        {
-            for candidate in &grammar.rules {
-                if candidate.annotations.iter().any(|a| matches!(&a.kind,AnnotationKind::Mapping{class_name,..} if class_name=="NestedValue" || class_name.starts_with("NestedValue.")))
-                    || candidate.name=="NestedValue" && candidate.annotations.iter().any(|a| matches!(a.kind,AnnotationKind::Enum)) {
-                    return Err(error(rule,"NestedValue is reserved for the nested mixed sum type"));
-                }
-            }
-        }
-        validated.push((rule, mapping, values));
     }
     // Cross-rule comparison only follows bounded validation of every contributor.
-    for (rule, mapping, values) in validated {
-        if !checked_mappings.insert(mapping.0.clone()) {
-            continue;
+    if result.is_empty() {
+        let mut checked = HashSet::new();
+        for rule in grammar.rules.iter().filter(|rule| enabled(rule)) {
+            if let Err(message) = validate_shared(grammar, rule, &mut checked) {
+                result.push((rule.name.clone(), message));
+            }
         }
+    }
+    result
+}
+fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
+    if rule
+        .annotations
+        .iter()
+        .filter(|a| matches!(&a.kind,AnnotationKind::Simple{name} if name=="nestedCaptures"))
+        .count()
+        != 1
+    {
+        return Err(error(rule, "duplicate annotation"));
+    }
+    // Each unsupported combination names its tracking issue; Java uses the same order and text.
+    let has = |pred: fn(&AnnotationKind) -> bool| rule.annotations.iter().any(|a| pred(&a.kind));
+    // Checked before @mapping: a skipped rule publishes no mapping on either host.
+    if has(|k| matches!(k, AnnotationKind::Skip | AnnotationKind::Enum)) {
+        return Err(error(rule, "@skip/@enum rules cannot own nested captures"));
+    }
+    let mapping = rule
+        .annotations
+        .iter()
+        .find_map(|a| {
+            if let AnnotationKind::Mapping { class_name, params } = &a.kind {
+                Some((class_name, params))
+            } else {
+                None
+            }
+        })
+        .ok_or_else(|| error(rule, "@mapping required"))?;
+    if has(|k| matches!(k, AnnotationKind::LeftAssoc | AnnotationKind::RightAssoc)) {
+        return Err(error(
+            rule,
+            "@leftAssoc/@rightAssoc projection of nested captures is not supported yet (#695)",
+        ));
+    }
+    if has(|k| matches!(k, AnnotationKind::Eval { .. })) {
+        return Err(error(
+            rule,
+            "@eval on a nested capture owner is not supported yet (#694)",
+        ));
+    }
+    if !mapping.1.is_empty() && has(|k| matches!(k, AnnotationKind::CommonField { .. })) {
+        return Err(error(
+            rule,
+            "@commonField on a nested owner with fields is not supported yet (#697)",
+        ));
+    }
+    if grammar.settings.iter().any(|s| s.key == "tokenStream") {
+        return Err(error(
+            rule,
+            "token stream with nested captures is not supported yet (#696)",
+        ));
+    }
+    let values = sites(rule)?;
+    let mut usages = Vec::new();
+    crate::lowering::collect_typeof(&rule.body, &mut usages)?;
+    for (_, reference) in &usages {
+        if !values.contains_key(reference) {
+            return Err(format!("E-TYPEOF-UNKNOWN-CAPTURE: {reference}"));
+        }
+    }
+    let typeof_names: Vec<String> = usages.into_iter().flat_map(|(a, b)| [a, b]).collect();
+    let names: HashSet<_> = mapping
+        .1
+        .iter()
+        .cloned()
+        .chain(typeof_names.iter().cloned())
+        .collect();
+    if values.len() != names.len() || !names.iter().all(|p| values.contains_key(p)) {
+        return Err(error(rule, "mapping must name each unique outer capture"));
+    }
+    let local_trivia = has_annotation(rule, |k| {
+        matches!(
+            k,
+            AnnotationKind::Whitespace { .. } | AnnotationKind::Interleave { .. }
+        )
+    });
+    // Same field order as Java's captureNames: mapping params, then typeof captures.
+    let mut ordered: Vec<&String> = Vec::new();
+    for name in mapping.1.iter().chain(typeof_names.iter()) {
+        if !ordered.contains(&name) {
+            ordered.push(name);
+        }
+    }
+    for value in ordered.iter().map(|name| values[*name]) {
+        shape(grammar, value, 0).map_err(|e| error(rule, &e))?;
+        // Inlined alias helpers keep the grammar trivia; a rule-local override would differ per host.
+        if local_trivia && expand_aliases(grammar, value) != *value {
+            return Err(error(
+                rule,
+                "nested capture through a helper under rule-local trivia is not supported",
+            ));
+        }
+    }
+    if values
+        .values()
+        .any(|value| matches!(shape(grammar, value, 0).map(parts), Ok((Kind::Value, _))))
+    {
         for candidate in &grammar.rules {
-            // Skipped rules do not contribute a public mapping, matching Java's schema.
-            if candidate
-                .annotations
-                .iter()
-                .any(|a| matches!(a.kind, AnnotationKind::Skip))
-            {
-                continue;
-            }
-            let Some(params) = candidate.annotations.iter().find_map(|a| match &a.kind {
-                AnnotationKind::Mapping { class_name, params } if class_name == mapping.0 => {
-                    Some(params)
-                }
-                _ => None,
-            }) else {
-                continue;
-            };
-            if std::ptr::eq(candidate, rule) {
-                continue;
-            }
-            if !enabled(candidate) || params != mapping.1 {
-                return Err(error(
-                    rule,
-                    &format!(
-                        "shared nested mapping requires identical opt-in and parameters: {}",
-                        candidate.name
-                    ),
-                ));
-            }
-            let other_sites = sites(candidate)?;
-            for name in mapping.1 {
-                let own = values[name];
-                let Some(other) = other_sites.get(name) else {
-                    return Err(error(rule, "shared nested mapping is missing a capture"));
-                };
-                if shape(grammar, own, 0).map_err(|e| error(rule, &e))?
-                    != shape(grammar, other, 0).map_err(|e| error(rule, &e))?
-                    || nominal_leaf(grammar, own) != nominal_leaf(grammar, other)
-                {
-                    return Err(error(
-                        rule,
-                        &format!(
-                            "shared nested mapping requires identical shape for {name} on {}",
-                            candidate.name
-                        ),
-                    ));
-                }
+            if candidate.annotations.iter().any(|a| matches!(&a.kind,AnnotationKind::Mapping{class_name,..} if class_name=="NestedValue" || class_name.starts_with("NestedValue.")))
+                || candidate.name=="NestedValue" && candidate.annotations.iter().any(|a| matches!(a.kind,AnnotationKind::Enum)) {
+                return Err(error(rule,"NestedValue is reserved for the nested mixed sum type"));
             }
         }
     }
     Ok(())
 }
-// Rust stores every mapped node in Ast; sharing must still respect Java's nominal leaf type.
+fn validate_shared(
+    grammar: &GrammarDecl,
+    rule: &RuleDecl,
+    checked: &mut HashSet<String>,
+) -> Result<(), String> {
+    let Some(mapping) = rule.annotations.iter().find_map(|a| match &a.kind {
+        AnnotationKind::Mapping { class_name, params } => Some((class_name, params)),
+        _ => None,
+    }) else {
+        return Ok(());
+    };
+    if !checked.insert(mapping.0.clone()) {
+        return Ok(());
+    }
+    let values = sites(rule)?;
+    for candidate in &grammar.rules {
+        // Skipped rules do not contribute a public mapping, matching Java's schema.
+        if candidate
+            .annotations
+            .iter()
+            .any(|a| matches!(a.kind, AnnotationKind::Skip))
+        {
+            continue;
+        }
+        let Some(params) = candidate.annotations.iter().find_map(|a| match &a.kind {
+            AnnotationKind::Mapping { class_name, params } if class_name == mapping.0 => {
+                Some(params)
+            }
+            _ => None,
+        }) else {
+            continue;
+        };
+        if std::ptr::eq(candidate, rule) {
+            continue;
+        }
+        if !enabled(candidate) || params != mapping.1 {
+            return Err(error(
+                rule,
+                &format!(
+                    "shared nested mapping requires identical opt-in and parameters: {}",
+                    candidate.name
+                ),
+            ));
+        }
+        let other_sites = sites(candidate)?;
+        for name in mapping.1 {
+            let own = values[name];
+            let Some(other) = other_sites.get(name) else {
+                return Err(error(rule, "shared nested mapping is missing a capture"));
+            };
+            if shape(grammar, own, 0).map_err(|e| error(rule, &e))?
+                != shape(grammar, other, 0).map_err(|e| error(rule, &e))?
+                || nominal_leaf(grammar, own) != nominal_leaf(grammar, other)
+            {
+                return Err(error(
+                    rule,
+                    &format!(
+                        "shared nested mapping requires identical shape for {name} on {}",
+                        candidate.name
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
 pub(crate) fn nominal_leaf(grammar: &GrammarDecl, atom: &AtomicElement) -> Option<String> {
     if let Some(element) = inlined_alias(grammar, atom) {
         return nominal_leaf(grammar, element);

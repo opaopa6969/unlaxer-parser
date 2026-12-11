@@ -3438,7 +3438,7 @@ fn enum_literals(rule: &ast::RuleDecl) -> Result<Vec<String>> {
     }
     Ok(result)
 }
-fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
+pub(crate) fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
     let mut types = HashSet::new();
     types.insert(format!("{}AST", grammar.name));
     for rule in &grammar.rules {

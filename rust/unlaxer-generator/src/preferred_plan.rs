@@ -115,7 +115,7 @@ fn body_contains_mapped_ref(
             .any(|item| contains_mapped_ref(&item.element, g, indices, visited))
     })
 }
-fn contains_mapped_ref(
+pub(crate) fn contains_mapped_ref(
     a: &AtomicElement,
     g: &GrammarDecl,
     indices: &HashMap<&str, usize>,
@@ -430,6 +430,16 @@ fn site(
 }
 fn key(tag: u8, s: Span) -> Key {
     (tag, s.codepoint_start, s.codepoint_end)
+}
+
+/// Whether a reference projects exactly one AST value (Java's `SemanticCardinality.shape`).
+pub(crate) fn one_node(
+    g: &GrammarDecl,
+    atom: &AtomicElement,
+    recursive: &RecursiveShapes<'_>,
+) -> Result<bool, String> {
+    let Shape(kind, count) = shape(g, atom, &mut HashSet::new(), recursive)?;
+    Ok(kind == Kind::Node && count == Count::One)
 }
 
 /// Source-level capture cardinality, shared with the common-field preflight.

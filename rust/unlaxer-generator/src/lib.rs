@@ -9,6 +9,7 @@ pub mod global_comment;
 mod grammar_files;
 pub mod impact;
 pub mod input;
+mod java_target;
 mod lexical;
 mod lexical_contexts;
 pub mod lowering;
