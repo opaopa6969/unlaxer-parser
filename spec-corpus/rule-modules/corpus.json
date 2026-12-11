@@ -1,0 +1,806 @@
+{
+ "rejected": [
+  {
+   "name": "imported-positions",
+   "files": {
+    "root.ubnf": "// 😀\r\ngrammar Main { @import part from 'lib/part.ubnf' @ubnf: v2 @root Root ::= part.Item part.More Own; @interleave(profile=own) Own ::= 'o'; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @interleave(profile=other) Item ::= 'i'; @mapping(Bad, params=[span]) More ::= 'm' @span; }\r\n"
+   },
+   "exit": 3,
+   "notes": [
+    "note: rule Item is imported from lib/part.ubnf [55,95)"
+   ],
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-INTERLEAVE",
+      "severity": "error",
+      "span": {
+       "start": 105,
+       "end": 129
+      },
+      "subject": "own"
+     },
+     {
+      "code": "P-INTERLEAVE",
+      "severity": "error",
+      "source": "lib/part.ubnf",
+      "span": {
+       "start": 55,
+       "end": 81
+      },
+      "subject": "other"
+     },
+     {
+      "code": "P-FIELD-NAME",
+      "severity": "error",
+      "source": "lib/part.ubnf",
+      "span": {
+       "start": 96,
+       "end": 124
+      },
+      "subject": "span"
+     }
+    ]
+   }
+  },
+  {
+   "name": "imported-validation",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @mapping(Bad, params=[missing]) Item ::= 'i' @value; }\r\n"
+   },
+   "exit": 3,
+   "notes": [
+    "note: rule Item is imported from lib/part.ubnf [55,107)"
+   ],
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "failed",
+    "diagnostics": [
+     {
+      "code": "P-STRUCTURE",
+      "severity": "error",
+      "span": {
+       "start": 0,
+       "end": 87
+      },
+      "subject": "Rust structural constraints"
+     }
+    ]
+   }
+  }
+ ],
+ "schemaVersion": 1,
+ "valid": [
+  {
+   "name": "calc",
+   "files": {
+    "root.ubnf": "grammar Calc {\n  @import expr from 'lib/expr.ubnf'\n  @import again from 'lib/../lib/expr.ubnf'\n  @ubnf: v2\n  @package: rulemodule.probe\n  @whitespace: javaStyle\n  token DIGITS ::= 'd';\n  @root @mapping(Program, params=[value, extra])\n  Program ::= 'print' expr.Expression @value [ ',' again.Group @extra ] ';';\n}\n",
+    "lib/expr.ubnf": "// 😀 式\r\ngrammar Expr {\r\n  @import num from 'number.ubnf'\r\n  @ubnf: v2\r\n  @feature: ruleModulesV1\r\n  @package: should.not.leak\r\n  @whitespace: GAP\r\n  token GAP ::= ' '+;\r\n  @root @mapping(Binary, params=[left, op, right]) @leftAssoc @precedence(level=1)\r\n  Expression ::= Factor @left { ('+' | '-') @op Factor @right };\r\n  Factor ::= num.Number | Group;\r\n  @mapping(Group, params=[inner]) Group ::= '(' Expression @inner ')';\r\n  Unused ::= 'unused';\r\n}\r\n",
+    "lib/number.ubnf": "grammar Number { @ubnf: v2 @feature: ruleModulesV1 token DIGITS ::= CHAR_RANGE('0','9')+; @mapping(Num, params=[value]) Number ::= DIGITS @value; }\n"
+   },
+   "sources": [
+    "root.ubnf",
+    "lib/expr.ubnf",
+    "lib/number.ubnf"
+   ],
+   "imported": [
+    {
+     "rule": "Expression",
+     "source": "lib/expr.ubnf",
+     "span": [
+      172,
+      318
+     ],
+     "utf16": [
+      173,
+      319
+     ],
+     "reference": [
+      256,
+      271
+     ]
+    },
+    {
+     "rule": "Group",
+     "source": "lib/expr.ubnf",
+     "span": [
+      356,
+      424
+     ],
+     "utf16": [
+      357,
+      425
+     ],
+     "reference": [
+      285,
+      296
+     ]
+    },
+    {
+     "rule": "Factor",
+     "source": "lib/expr.ubnf",
+     "span": [
+      322,
+      352
+     ],
+     "utf16": [
+      323,
+      353
+     ],
+     "reference": [
+      256,
+      271
+     ]
+    },
+    {
+     "rule": "Number",
+     "source": "lib/number.ubnf",
+     "span": [
+      90,
+      145
+     ],
+     "utf16": [
+      90,
+      145
+     ],
+     "reference": [
+      256,
+      271
+     ]
+    }
+   ],
+   "parsers": "rulemodule.probe.Calc",
+   "cases": [
+    {
+     "input": "print 1;",
+     "accept": true
+    },
+    {
+     "input": "print 12 + (3 - 4) - 5;",
+     "accept": true
+    },
+    {
+     "input": "print /* 😀 */ 1 + 2, (3) ;",
+     "accept": true
+    },
+    {
+     "input": "print 1 /* module trivia is ' ' only */ + 2;",
+     "accept": false
+    },
+    {
+     "input": "print 1\n+ 2;",
+     "accept": false
+    },
+    {
+     "input": "print d;",
+     "accept": false
+    },
+    {
+     "input": "print (1;",
+     "accept": false
+    }
+   ]
+  },
+  {
+   "name": "package",
+   "files": {
+    "root.ubnf": "grammar Packaged {\n  @import team from 'pkg:team/rules'\n  @ubnf: v2\n  @package: rulemodule.packaged\n  @root @mapping(Pair, params=[left, right]) Pair ::= team.Word @left ':' team.Word @right;\n}\n",
+    "ubnf.json": "{\"schemaVersion\": 1, \"dependencies\": {\"team/rules\": {\"version\": \"1.2.0\", \"source\": \"local:packages/rules.json\"}}}",
+    "packages/rules.json": "{\"schemaVersion\": 1, \"id\": \"team/rules\", \"version\": \"1.2.0\", \"entry\": \"rules/word.ubnf\", \"files\": {\"rules/word.ubnf\": \"// パッケージ 😀\\ngrammar Rules { @ubnf: v2 @feature: ruleModulesV1 token WORD ::= CHAR_RANGE('a','z')+; @mapping(Word, params=[text]) Word ::= WORD @text; }\\n\"}, \"dependencies\": {}}"
+   },
+   "sources": [
+    "root.ubnf",
+    "pkg:team/rules@1.2.0/rules/word.ubnf"
+   ],
+   "imported": [
+    {
+     "rule": "Word",
+     "source": "pkg:team/rules@1.2.0/rules/word.ubnf",
+     "span": [
+      98,
+      148
+     ],
+     "utf16": [
+      99,
+      149
+     ],
+     "reference": [
+      154,
+      163
+     ]
+    }
+   ],
+   "parsers": "rulemodule.packaged.Packaged",
+   "cases": [
+    {
+     "input": "ab:c",
+     "accept": true
+    },
+    {
+     "input": "ab:",
+     "accept": false
+    },
+    {
+     "input": "a b:c",
+     "accept": false
+    }
+   ]
+  },
+  {
+   "name": "diamond",
+   "root": "app/root.ubnf",
+   "files": {
+    "app/root.ubnf": "grammar Diamond {\n  @import left from '../lib/left.ubnf'\n  @import right from '../lib/right.ubnf'\n  @ubnf: v2\n  @package: rulemodule.diamond\n  @root @mapping(Text, params=[text]) Text ::= (left.L right.R) @text;\n}\n",
+    "lib/left.ubnf": "grammar Left { @import s from 'shared.ubnf' @ubnf: v2 @feature: ruleModulesV1 L ::= s.Common s.A; }\n",
+    "lib/right.ubnf": "grammar Right { @import t from 'shared.ubnf' @ubnf: v2 @feature: ruleModulesV1 R ::= t.Common; }\n",
+    "lib/shared.ubnf": "grammar Shared { @ubnf: v2 @feature: ruleModulesV1 @whitespace: none token A ::= 'a'; Common ::= A | 'b'; }\n"
+   },
+   "sources": [
+    "root.ubnf",
+    "../lib/left.ubnf",
+    "../lib/shared.ubnf",
+    "../lib/right.ubnf"
+   ],
+   "imported": [
+    {
+     "rule": "L",
+     "source": "../lib/left.ubnf",
+     "span": [
+      78,
+      97
+     ],
+     "utf16": [
+      78,
+      97
+     ],
+     "reference": [
+      189,
+      195
+     ]
+    },
+    {
+     "rule": "R",
+     "source": "../lib/right.ubnf",
+     "span": [
+      79,
+      94
+     ],
+     "utf16": [
+      79,
+      94
+     ],
+     "reference": [
+      196,
+      203
+     ]
+    },
+    {
+     "rule": "Common",
+     "source": "../lib/shared.ubnf",
+     "span": [
+      86,
+      105
+     ],
+     "utf16": [
+      86,
+      105
+     ],
+     "reference": [
+      189,
+      195
+     ]
+    }
+   ],
+   "parsers": "rulemodule.diamond.Diamond",
+   "cases": [
+    {
+     "input": "aab",
+     "accept": true
+    },
+    {
+     "input": "baa",
+     "accept": true
+    },
+    {
+     "input": "ab",
+     "accept": false
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "name": "feature-required",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2  Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: only declarative token modules can be imported: ${DIR}/lib/part.ubnf",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "format-required",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part {  @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: invalid module features: ${DIR}/lib/part.ubnf",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "evaluator",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @eval(kind='binary_arithmetic') @mapping(X, params=[v]) Item ::= 'i' @v; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: evaluator cannot be imported: @eval on Item (lib/part.ubnf [55,86))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "host-predicate",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; @predicate('even') Unused ::= 'u'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: host code cannot be imported: @predicate on Unused (lib/part.ubnf [69,87))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "host-token",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 token ID = IdentifierParser Item ::= ID; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: host token cannot be imported: ID (lib/part.ubnf [55,82))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "host-setting",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @comment: { line: '//' } Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: setting cannot be imported: @comment (lib/part.ubnf [55,79))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "token-stream-setting",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @tokenStream: enabled Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: setting cannot be imported: @tokenStream (lib/part.ubnf [55,76))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "captured-by-importer",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; Helper ::= 'h'; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= Helper; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: undefined reference in rule module: Helper (lib/part.ubnf [64,70))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "undefined-in-unused-rule",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; Unused ::= { [ part.X ] }; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: undefined reference in rule module: part.X (lib/part.ubnf [84,90))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "undefined-whitespace",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @whitespace(GAP) Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: undefined reference in rule module: GAP (lib/part.ubnf [55,71))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "duplicate-name",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 token Item ::= 't'; Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: duplicate name in rule module: Item (lib/part.ubnf [75,88))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "undefined-rule",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Missing; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: undefined imported rule or token: part.Missing",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rule-name-conflict",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item Item; Item ::= 'x'; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: imported rule name is already used: Item (lib/part.ubnf [55,68))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rule-token-conflict",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  token Item ::= 'x'; @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: imported rule name is already used: Item (lib/part.ubnf [55,68))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rule-as-token",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  token T ::= part.Item; @root Root ::= T; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: imported rule is not a token: part.Item",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rule-as-whitespace",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2 @whitespace: part.Item @root Root ::= 'x'; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: imported rule is not a token: part.Item",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "module-name-conflict",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @import other from 'lib/other.ubnf' @ubnf: v2 @root Root ::= part.Item other.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n",
+    "lib/other.ubnf": "grammar Other { @ubnf: v2 @feature: ruleModulesV1 Item ::= 'o'; }\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: imported rule name is already used: Item (lib/other.ubnf [50,63))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "mapping-conflict",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root @mapping(Node, params=[v]) Root ::= part.Item @v; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @mapping(Node, params=[v]) Item ::= 'i' @v; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: imported mapping class is already used: Node on Item (lib/part.ubnf [55,98))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cycle",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @import main from '../root.ubnf' @ubnf: v2 @feature: ruleModulesV1 Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: cyclic import: ${DIR}/root.ubnf",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "transitive-evaluator",
+   "files": {
+    "root.ubnf": "grammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @import deep from 'deep.ubnf' @ubnf: v2 @feature: ruleModulesV1 Item ::= deep.Deep; }\r\n",
+    "lib/deep.ubnf": "grammar Deep { @ubnf: v2 @feature: ruleModulesV1 @eval(kind='binary_arithmetic') Deep ::= 'd'; }\n"
+   },
+   "exit": 3,
+   "stderr": "E-MODULE: evaluator cannot be imported: @eval on Deep (lib/deep.ubnf [49,80))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  },
+  {
+   "name": "grammar-location",
+   "files": {
+    "root.ubnf": "// 😀\ngrammar First { @ubnf: v2 @root Root ::= 'x'; }\ngrammar Main { @import part from 'lib/part.ubnf' @ubnf: v2  @root Root ::= part.Item; }\n",
+    "lib/part.ubnf": "// 😀\r\ngrammar Part { @ubnf: v2 @feature: ruleModulesV1 @eval(kind='binary_arithmetic') Item ::= 'i'; }\r\n"
+   },
+   "exit": 3,
+   "stderr": "grammar Main [53,140): E-MODULE: evaluator cannot be imported: @eval on Item (lib/part.ubnf [55,86))",
+   "check": {
+    "schemaVersion": 1,
+    "target": "rust",
+    "portable": false,
+    "structure": "blocked",
+    "diagnostics": [
+     {
+      "code": "P-MODULE",
+      "severity": "error",
+      "span": null,
+      "subject": "UBNF module resolution"
+     }
+    ]
+   }
+  }
+ ]
+}

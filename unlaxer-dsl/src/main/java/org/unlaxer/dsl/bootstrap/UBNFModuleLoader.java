@@ -376,7 +376,7 @@ public final class UBNFModuleLoader {
         private LexicalExpression externalRefs(LexicalExpression expression) {
             if (expression.op() == Op.REF && expression.text().contains(".")) {
                 var target = qualified(null, expression.text());
-                if (target.rule() != null) throw error("imported rule is not a token: " + target.name());
+                if (target.rule() != null) throw error("imported rule is not a token: " + expression.text());
                 return target.module().exports().get(target.name()); // already compiled inside its own module and wrapped in SCOPE
             }
             return new LexicalExpression(expression.op(), expression.text(), expression.min(), expression.max(),
