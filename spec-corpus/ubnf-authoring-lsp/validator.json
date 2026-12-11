@@ -185,13 +185,24 @@
    "source": [
     "grammar G {",
     "@root @nestedCaptures @mapping(Root, params=[value])",
-    "Root ::= (['a'] | ['b']) @value;",
+    "Root ::= (['a'] | { 'b' }) @value;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-catch-container",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= { CATCH([LABEL(L, Leaf)], 'm', L) } @value;",
+    "@mapping(Leaf, params=[text]) Leaf ::= 'l' @text;",
     "}"
    ],
    "expected": [
     {
      "code": "E-NESTED-SHAPE",
-     "message": "E-NESTED-SHAPE: choice with container alternatives is not supported yet (#693)",
+     "message": "E-NESTED-SHAPE: CATCH with container alternatives is not supported",
      "rule": "Root"
     }
    ]

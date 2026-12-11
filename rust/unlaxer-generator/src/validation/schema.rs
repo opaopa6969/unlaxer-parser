@@ -211,7 +211,14 @@ fn enums(types: &Types<'_>) -> Result<(), String> {
         .find(|rule| has(rule, |a| matches!(a, AnnotationKind::Root)));
     let projected = root_enums(types, root);
     if let (Some(root), false) = (root, projected.is_empty()) {
-        if !crate::preferred_plan::projects_one_node(root, &types.recursive)? {
+        let reference = AtomicElement {
+            kind: ElementKind::RuleRef {
+                namespace: None,
+                name: root.name.clone(),
+            },
+            span: root.span,
+        };
+        if !crate::preferred_plan::one_node(grammar, &reference, &types.recursive)? {
             return Err("E-ENUM: root must project exactly one enum value".into());
         }
     }

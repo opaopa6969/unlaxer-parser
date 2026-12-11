@@ -251,6 +251,19 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
     out.extend(advisory);
     out
 }
+/// Whether Java's GrammarValidator phase rejects this grammar, as opposed to RustBackend's
+/// lowering (#931). That phase runs without class loading, so Java bindings do not count.
+pub(crate) fn rejects_before_lowering(grammar: &GrammarDecl) -> bool {
+    // RustGenerateCommand hides exactly `@whitespace: none` from the common validator.
+    let mut grammar = grammar.clone();
+    grammar.settings.retain(|s| {
+        s.key != "whitespace" || !matches!(&s.value, SettingValue::String(v) if v == "none")
+    });
+    collect(&grammar)
+        .iter()
+        .any(|issue| !issue.code.starts_with("W-") && issue.code != "E-JAVA-TOKEN-FINAL")
+        || crate::lowering::schema_rejects(&grammar)
+}
 fn has(rule: &RuleDecl, test: impl Fn(&AnnotationKind) -> bool) -> bool {
     rule.annotations.iter().any(|a| test(&a.kind))
 }

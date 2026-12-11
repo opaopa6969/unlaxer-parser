@@ -30,13 +30,6 @@
     "endCP": 137
   },
   {
-    "id": "choice-containers",
-    "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @mapping(Root, params=[value]) Root ::= (['a'] | ['b']) @value; }",
-    "startCP": 56,
-    "endCP": 141,
-    "detail": "choice with container alternatives is not supported yet (#693)"
-  },
-  {
     "id": "auto-eval",
     "grammar": "grammar Invalid { @package: org.example.nestedcaptures  @root @nestedCaptures @eval(kind='literal') @mapping(Root, params=[value]) Root ::= 'a' @value; }",
     "startCP": 56,

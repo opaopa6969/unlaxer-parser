@@ -265,21 +265,6 @@ fn plain_separator(
         Err("Mapped semantic separator is unsupported".into())
     }
 }
-/// Whether a reference to `rule` projects exactly one AST value (`SemanticCardinality.shape`).
-pub(crate) fn projects_one_node(
-    rule: &RuleDecl,
-    recursive: &RecursiveShapes<'_>,
-) -> Result<bool, String> {
-    let reference = AtomicElement {
-        kind: ElementKind::RuleRef {
-            namespace: None,
-            name: rule.name.clone(),
-        },
-        span: rule.span,
-    };
-    let shape = shape(recursive.g, &reference, &mut HashSet::new(), recursive)?;
-    Ok(shape == Shape(Kind::Node, Count::One))
-}
 // Java の RecursiveSemanticShapes と同じ有限固定点を使う。再帰を Text で打ち切ると、
 // Node の反復を Value と誤認し、存在しない semantic wrapper を深さに加えてしまう (#730)。
 // IR 版は lowering.rs の Lowering::recursive_shapes / fixed_shape を参照。
@@ -506,6 +491,16 @@ fn key(tag: u8, s: Span) -> Key {
     (tag, s.codepoint_start, s.codepoint_end)
 }
 
+/// Whether a reference projects exactly one AST value (Java's `SemanticCardinality.shape`).
+pub(crate) fn one_node(
+    g: &GrammarDecl,
+    atom: &AtomicElement,
+    recursive: &RecursiveShapes<'_>,
+) -> Result<bool, String> {
+    let Shape(kind, count) = shape(g, atom, &mut HashSet::new(), recursive)?;
+    Ok(kind == Kind::Node && count == Count::One)
+}
+
 /// Source-level capture cardinality, shared with the common-field preflight.
 /// Returns whether the capture carries semantic values, and its cardinality.
 /// Unlike semantic `wrap`, a captured text repetition is also a collection.
@@ -619,6 +614,7 @@ struct Plan<'a> {
     recursive: &'a RecursiveShapes<'a>,
     bindings: HashSet<Key>,
     sites: Vec<&'a AtomicElement>,
+    containers: HashSet<Key>,
 }
 impl<'a> Plan<'a> {
     fn bind_values(&mut self, a: &'a AtomicElement) {
@@ -652,6 +648,37 @@ impl<'a> Plan<'a> {
                 }
                 self.visit_atom(&a.element);
             }
+        }
+    }
+    /// Container alternatives of mixed choices keep their own boundaries (#693).
+    fn mark_containers(&mut self, body: &RuleBody, captured: bool) {
+        let mixed = crate::nested_captures::mixed(self.g, body, captured);
+        for sequence in &body.alternatives {
+            if let ([element], true) = (sequence.elements.as_slice(), mixed) {
+                let shape = crate::nested_captures::shape(self.g, &element.element, 0);
+                if matches!(shape, Ok(unlaxer_codegen::Kind::Nested { .. })) {
+                    self.containers.insert(key(2, element.element.span));
+                }
+            }
+            for element in &sequence.elements {
+                self.mark_container(&element.element, captured || element.capture.is_some());
+            }
+        }
+    }
+    fn mark_container(&mut self, atom: &AtomicElement, captured: bool) {
+        match &atom.kind {
+            ElementKind::Group(body)
+            | ElementKind::OwnedCapture { body, .. }
+            | ElementKind::CaptureScope(body)
+            | ElementKind::Commit { body, .. }
+            | ElementKind::Label { body, .. }
+            | ElementKind::Catch { choice: body, .. }
+            | ElementKind::Optional(body)
+            | ElementKind::Repeat(body) => self.mark_containers(body, captured),
+            ElementKind::OneOrMore(element)
+            | ElementKind::BoundedRepeat { element, .. }
+            | ElementKind::Separated { element, .. } => self.mark_container(element, captured),
+            _ => {}
         }
     }
     fn visit_atom(&mut self, a: &'a AtomicElement) {
@@ -746,6 +773,10 @@ impl<'a> Plan<'a> {
     fn atom(&self, a: &AtomicElement, depth: usize, out: &mut Vec<(usize, usize)>) {
         if self.nested && self.bindings.contains(&key(2, a.span)) {
             self.nested_atom(a, depth + 1, out);
+            return;
+        }
+        if self.containers.contains(&key(2, a.span)) {
+            self.nested_atom(a, depth, out);
             return;
         }
         let depth = depth + usize::from(self.bindings.contains(&key(2, a.span)));
@@ -858,9 +889,13 @@ pub(crate) fn calls(g: &GrammarDecl) -> Result<Vec<Vec<(usize, usize)>>, String>
                 recursive: &recursive,
                 nested: crate::nested_captures::enabled(r),
                 bindings: HashSet::new(),
+                containers: HashSet::new(),
                 sites: vec![],
             };
             p.visit(&r.body);
+            if p.nested {
+                p.mark_containers(&r.body, false);
+            }
             p
         })
         .collect();

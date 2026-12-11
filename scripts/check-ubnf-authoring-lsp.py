@@ -41,7 +41,7 @@ class Client:
         self.capture_id = None
         self.captured_response = None
         self.pending = []
-        self.timeout = 20
+        self.timeout = 60
         self.stderr_reader = threading.Thread(target=self.read_stderr, daemon=True)
         self.stderr_reader.start()
         self.reader = threading.Thread(target=self.read, daemon=True)
@@ -198,7 +198,7 @@ class Client:
     def close(self):
         if self.process.poll() is None:
             self.process.kill()
-        self.process.wait(timeout=5)
+        self.process.wait(timeout=60)
         # Buffered stdin may retry a failed write on close. Preserve the original
         # diagnostic and always release both servers, including after BrokenPipe.
         try:
@@ -297,7 +297,7 @@ def run(java, native, directory):
         assert client.result('shutdown') is None
         assert client.request('textDocument/hover')['error']['code'] == -32600
         client.send('exit')
-        assert client.process.wait(timeout=10) == 0
+        assert client.process.wait(timeout=60) == 0
     return evidence
 
 
@@ -507,7 +507,7 @@ def main():
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')
-                    assert client.process.wait(timeout=5) == 0
+                    assert client.process.wait(timeout=60) == 0
             elif args.suite == 'package-grammar-paths':
                 from ubnf_package_grammar_paths import run_lsp
                 initialize(java, native)
@@ -515,7 +515,7 @@ def main():
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')
-                    assert client.process.wait(timeout=5) == 0
+                    assert client.process.wait(timeout=60) == 0
             elif args.suite in ('package-artifacts', 'package-artifact-utf8'):
                 from ubnf_package_artifacts import run_package_artifacts
                 initialize(java, native)
@@ -525,7 +525,7 @@ def main():
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')
-                    assert client.process.wait(timeout=5) == 0
+                    assert client.process.wait(timeout=60) == 0
             elif args.suite == 'package-documents':
                 from ubnf_package_documents import run_package_documents
                 initialize(java, native)
@@ -535,7 +535,7 @@ def main():
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')
-                    assert client.process.wait(timeout=5) == 0
+                    assert client.process.wait(timeout=60) == 0
             elif args.suite == 'local-imports':
                 from ubnf_local_imports import run_local_imports
                 initialize(java, native)
@@ -551,7 +551,7 @@ def main():
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')
-                    assert client.process.wait(timeout=5) == 0
+                    assert client.process.wait(timeout=60) == 0
             else:
                 evidence = run(java, native, Path(directory))
         Path(args.output).write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + '\n')

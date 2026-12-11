@@ -32,34 +32,38 @@ final class CaptureBindingPlan {
 
     static final String NESTED_TEXT = "#nested:text";
     static final String NESTED_INTEGER = "#nested:integer";
+    /** A container alternative of a mixed choice: rendered as nested boundaries, never as a site. */
+    private final java.util.Set<AtomicElement> nestedContainers =
+        java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    boolean nestedContainer(AtomicElement element) { return nestedContainers.contains(element); }
     boolean outerCapture(Object element) {
         return bindings(element).stream().anyMatch(binding -> !binding.startsWith("#"));
     }
     void markNestedMixed(GrammarDecl grammar, RuleDecl rule) {
-        if (nested) markNestedMixed(grammar, rule.body());
+        if (nested) markNestedMixed(grammar, rule.body(), false);
     }
-    private void markNestedMixed(GrammarDecl grammar, RuleBody body) {
+    private void markNestedMixed(GrammarDecl grammar, RuleBody body, boolean captured) {
         if (body instanceof ChoiceBody choice) {
-            boolean mixed;
-            try { mixed=NestedCaptures.body(grammar,body,0).leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.VALUE; }
-            catch (IllegalArgumentException ignored) { mixed=false; }
+            boolean mixed=NestedCaptures.mixed(grammar,body,captured);
             for (var alternative : choice.alternatives()) {
                 if (mixed) {
                     var shape=NestedCaptures.body(grammar,alternative,0);
-                    if (shape.leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.TEXT) bindUnit(alternative,NESTED_TEXT);
+                    if (!shape.containers().isEmpty()) nestedContainers.add(alternative.elements().get(0).element());
+                    else if (shape.leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.TEXT) bindUnit(alternative,NESTED_TEXT);
                     else if (shape.leaf()==org.unlaxer.dsl.codegen.rust.GrammarIR.Kind.INTEGER) bindUnit(alternative,NESTED_INTEGER);
                 }
-                markNestedMixed(grammar,alternative);
+                markNestedMixed(grammar,alternative,captured);
             }
-        } else for (var element:((SequenceBody)body).elements()) markNestedMixed(grammar,element.element());
+        } else for (var element:((SequenceBody)body).elements())
+            markNestedMixed(grammar,element.element(),captured || element.captureName().isPresent());
     }
-    private void markNestedMixed(GrammarDecl grammar, AtomicElement element) {
-        if(element instanceof TransparentElement e) markNestedMixed(grammar,e.body());
-        else if(element instanceof OptionalElement e) markNestedMixed(grammar,e.body());
-        else if(element instanceof RepeatElement e) markNestedMixed(grammar,e.body());
-        else if(element instanceof OneOrMoreElement e) markNestedMixed(grammar,e.body());
-        else if(element instanceof BoundedRepeatElement e) markNestedMixed(grammar,e.body());
-        else if(element instanceof SeparatedElement e) markNestedMixed(grammar,e.element());
+    private void markNestedMixed(GrammarDecl grammar, AtomicElement element, boolean captured) {
+        if(element instanceof TransparentElement e) markNestedMixed(grammar,e.body(),captured);
+        else if(element instanceof OptionalElement e) markNestedMixed(grammar,e.body(),captured);
+        else if(element instanceof RepeatElement e) markNestedMixed(grammar,e.body(),captured);
+        else if(element instanceof OneOrMoreElement e) markNestedMixed(grammar,e.body(),captured);
+        else if(element instanceof BoundedRepeatElement e) markNestedMixed(grammar,e.body(),captured);
+        else if(element instanceof SeparatedElement e) markNestedMixed(grammar,e.element(),captured);
     }
 
     private void markSemanticValues(RuleBody body, SemanticCardinality semantics) {
