@@ -1,0 +1,19 @@
+grammar Script {
+  @package: splice.fixture
+  @whitespace: javaStyle
+  @memoSafeToken: NAME
+  @memoSafeToken: TEXT
+  token NAME = org.unlaxer.parser.clang.IdentifierParser
+  token TEXT = org.unlaxer.parser.elementary.SingleQuotedParser
+  @root @mapping(Script, params=[statements])
+  Script ::= { Statement @statements };
+  Statement ::= Block | Open | Assign | Call;
+  @mapping(Block, params=[body])
+  Block ::= '{' { Statement @body } '}';
+  @mapping(Open, params=[mark])
+  Open ::= '{' @mark;
+  @mapping(Assign, params=[name, value])
+  Assign ::= NAME @name '=' TEXT @value ';';
+  @mapping(Call, params=[name])
+  Call ::= NAME @name ';';
+}

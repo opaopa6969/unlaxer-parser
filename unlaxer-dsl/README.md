@@ -1481,6 +1481,8 @@ unlaxer-dsl/
 When `grammar/ubnf.ubnf` (the UBNF grammar itself written in UBNF) is processed by `ParserGenerator`,
 it generates `org.unlaxer.dsl.bootstrap.generated.UBNFParsers`.
 `SelfHostingRoundTripTest` verifies that this generated parser can fully parse `ubnf.ubnf` itself.
+`UbnfSelfHostingTest` adds the generated mapper: both read `ubnf.ubnf`, and generating from what they
+read gives the same parser and mapper again (#1069).
 
 ### Round-trip Verification Flow
 

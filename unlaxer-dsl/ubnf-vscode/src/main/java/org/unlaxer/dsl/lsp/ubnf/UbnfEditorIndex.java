@@ -46,6 +46,8 @@ final class UbnfEditorIndex {
     final Map<String, String> virtualSources = new LinkedHashMap<>();
     final UBNFSourceSnapshot snapshot;
     List<GrammarDecl> linked;
+    /** Origins of {@link #linked} when it has imports. */
+    UBNFSourceSnapshot linkedSnapshot;
     boolean safe = true;
     private static final Pattern WORD = Pattern.compile("[A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_]\\w*)*");
 
@@ -59,8 +61,10 @@ final class UbnfEditorIndex {
                 int[] bounds = bounds(parsed, grammar);
                 var scope = new Scope(bounds[0], bounds[1], grammar); scopes.add(scope);
                 declare(scope, grammar, grammar.name(), "grammar", false);
-                for (var token : grammar.tokens()) declare(scope, token, token.name(), "token", grammar.rules().isEmpty());
-                for (var rule : grammar.rules()) declare(scope, rule, rule.name(), "rule", false);
+                // Other files may refer to a rule module, so this document alone cannot rename it.
+                boolean exportsRules = UBNFModuleLoader.exportsRules(grammar);
+                for (var token : grammar.tokens()) declare(scope, token, token.name(), "token", grammar.rules().isEmpty() || exportsRules);
+                for (var rule : grammar.rules()) declare(scope, rule, rule.name(), "rule", exportsRules);
                 for (var token : grammar.tokens()) if (token instanceof TokenDecl.Declarative lexical) lexicalUses(scope, lexical);
                 for (var setting : grammar.settings()) if (setting.key().equals("whitespace") && setting.value() instanceof StringSettingValue value)
                     policyUse(scope, setting, value.value());
@@ -121,12 +125,20 @@ final class UbnfEditorIndex {
                             if (symbol != null) scope.add(declaration.alias() + "." + token.name(), new Symbol(symbol.name(), symbol.kind(), symbol.uri(),
                                 symbol.source(), symbol.start(), symbol.end(), symbol.detail(), true, origin));
                         }
+                        for (var rule : moduleSnapshot.ast().grammars().get(0).rules()) {
+                            var symbol = symbol(moduleSnapshot, rule, rule.name(), "rule", moduleUri, true);
+                            if (symbol != null) scope.add(declaration.alias() + "." + rule.name(), new Symbol(symbol.name(), symbol.kind(), symbol.uri(),
+                                symbol.source(), symbol.start(), symbol.end(), symbol.detail(), true, origin));
+                        }
                     } catch (IOException | RuntimeException error) {
                         problems.add(new Problem("import " + declaration.alias() + ": " + error.getMessage(), importRange(declaration)));
                     }
                 }
             }
-            if (snapshot != null && problems.isEmpty()) linked = UBNFModuleLoader.resolve(snapshot.ast(), file, stable).grammars();
+            if (snapshot != null && problems.isEmpty()) {
+                linkedSnapshot = UBNFModuleLoader.linkWithSource(snapshot, file, stable);
+                linked = linkedSnapshot.ast().grammars();
+            }
         } catch (IOException | RuntimeException error) {
             problems.add(new Problem("import を解決できません。保存場所・alias・token 名を確認してください: " + error.getMessage(), rangeOf(source, 0, Math.min(1, source.length()))));
         }

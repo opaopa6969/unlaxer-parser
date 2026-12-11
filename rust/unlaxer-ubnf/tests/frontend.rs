@@ -336,7 +336,7 @@ fn malformed_or_unknown_constructs_are_explicit_errors() {
         "grammar G { R ::= \"x\"; }",
         "grammar G { R ::= 'x' }",
         "grammar G { R ::= 'x'; } garbage",
-        "grammar G { /* no */ R ::= 'x'; }",
+        "grammar G { /* no R ::= 'x'; }",
         "grammar G { @unknown(x) R ::= 'x'; }",
         "grammar G { token T=UNKNOWN('x') R ::= T; }",
         "grammar G { @mapping(X,params=[]) R ::= 'x'; }",

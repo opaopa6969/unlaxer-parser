@@ -30,30 +30,42 @@
       }
     },
     {
-      "id": "comment/block-rejected",
+      "id": "comment/block-accepted",
       "scope": "parse",
       "citation": {
         "file": "unlaxer-dsl/specs/ubnf-syntax.md",
-        "heading": "## ルール宣言",
-        "sentence": "UBNF ファイル自体のコメント構文は `//` のみで、`/* ... */` は未対応です。"
+        "heading": "## コメント",
+        "sentence": "`/* ... */` のブロックコメントも、空白を置ける場所に書けます。"
       },
-      "input": "grammar G { /* no */ R ::= 'x'; }",
+      "input": "grammar G { /* yes */ R ::= 'x'; }",
       "expectation": {
-        "verdict": "reject"
-      },
-      "note": "`/* ... */` は未対応と明記されている。"
+        "verdict": "accept"
+      }
     },
     {
-      "id": "comment/block-in-body-rejected",
+      "id": "comment/block-nested-rejected",
       "scope": "parse",
       "citation": {
         "file": "unlaxer-dsl/specs/ubnf-syntax.md",
-        "heading": "## ルール宣言",
-        "sentence": "UBNF ファイル自体のコメント構文は `//` のみで、`/* ... */` は未対応です。"
+        "heading": "## コメント",
+        "sentence": "最初の `*/` で閉じ（入れ子にはなりません）、閉じていない `/*` は構文エラーです。"
       },
-      "input": "grammar G { R ::= /* no */ 'x'; }",
+      "input": "grammar G { /* /* */ */ R ::= 'x'; }",
       "expectation": {
         "verdict": "reject"
+      }
+    },
+    {
+      "id": "comment/block-in-body-accepted",
+      "scope": "parse",
+      "citation": {
+        "file": "unlaxer-dsl/specs/ubnf-syntax.md",
+        "heading": "## コメント",
+        "sentence": "`/* ... */` のブロックコメントも、空白を置ける場所に書けます。"
+      },
+      "input": "grammar G { R ::= /* yes */ 'x'; }",
+      "expectation": {
+        "verdict": "accept"
       }
     },
     {
@@ -61,8 +73,8 @@
       "scope": "parse",
       "citation": {
         "file": "unlaxer-dsl/specs/ubnf-syntax.md",
-        "heading": "## ルール宣言",
-        "sentence": "UBNF ファイル自体のコメント構文は `//` のみで、`/* ... */` は未対応です。"
+        "heading": "## コメント",
+        "sentence": "最初の `*/` で閉じ（入れ子にはなりません）、閉じていない `/*` は構文エラーです。"
       },
       "input": "grammar G { R ::= 'x'; } /* dangling",
       "expectation": {

@@ -161,7 +161,18 @@ MulOp ::= '*' | '/' ;
 
 同じく未公開の追加として、規則注釈 [`@predicate('name')`](docs/semantic-predicates.md) で、呼出し側が名前で登録した純粋な条件を規則の候補（原文と code point 範囲）に適用できます。`false` は候補を巻き戻して次の候補へ進み、未登録や callback の失敗は `predicate_missing` / `predicate_error` の明示診断になります。Java 生成 parser（`parseWithPredicates`）、Java host の Rust 生成物、native Rust 生成物（`parse_tree_detailed_with_semantic_predicates`）を同じ手書き期待値で検証しています。性能は未測定です。
 
-残る境界は [full-spec 対応表](rust/FULL-SPEC.md) と [IDE 棚卸し](docs/lsp-dap-ide-gap-inventory.md) を参照してください。Rust の増分解析、LSP cancellation / semantic tokens / rename・format transport、一部の token・annotation は未対応です。DAP の AST/token ステップは実装済みですが、live evaluator の停止・再開ではありません。数値 capture の型・変換や一部の診断にも Java/Rust 差があり、全 Java 文法の互換性は保証しません。
+IDE と解析の再利用では、次の機能を開発ブランチで Java/Rust 両方に実装しています。いずれも3.3.0公開後の追加で、公開済み3.3.0には含まれません。
+
+- [上限付きの snapshot / chunk cache](docs/incremental-cache.md)。内容の変わらない文書の解析結果を使い回し、編集・設定変更・外部状態の更新で無効にします。
+- 生成 LSP の[範囲つきの変更通知と、登録済み provider の rename / formatting / code action](docs/classic-rust-lsp.md#増分同期と編集要求)、[文法からの色付けと semantic tokens の full / delta / range](docs/classic-rust-lsp.md#semantic-tokens)、[要求単位の協調キャンセル](docs/classic-rust-lsp.md#検証と残る差)。
+- AST / token のステップに加えて、利用者が明示した evaluator を停止・再開する [live DAP](rust/FULL-SPEC.md#classic-live-evaluator1064)。
+
+次は Java/Rust とも未対応です。
+
+- 編集後の[増分解析](docs/incremental-cache.md#編集後の増分解析)の生成サーバーへの接続。編集した文書は、両版の生成サーバーとも全文を解析し直します。
+- [nested capture の一部の組合せ](docs/typed-nested-captures.md#nested-の対応範囲と拡張先)。両版とも生成時に拒否します。
+
+診断の文言とホスト言語ごとの拡張 API には、文書に記した差があります。全 Java 文法との互換性は保証しません。残る境界の一覧は [full-spec 対応表](rust/FULL-SPEC.md) と [IDE 棚卸し](docs/lsp-dap-ide-gap-inventory.md) を参照してください。
 
 下流の `tinyexpression-rs` と `rustcodeblock` AOT は実在しますが、別 engine の **ubnfc** による実装です。その成果を Classic Rust の全面互換性や本番実績の証拠とは扱いません。[engine の選び方](docs/engine-selection-guide-ja.md)と[固定 revision の監査](rust/FULL-SPEC.md#下流tinyexpressionの現状監査2026-09-30)を参照してください。
 

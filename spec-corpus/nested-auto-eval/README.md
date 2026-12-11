@@ -10,10 +10,8 @@ compile/mapまで確認した2経路の**evaluator実行**を共通の手書き�
 
 ここで手書きcallbackとは`@eval`を付けない既存abstract methodの実装です。
 `@eval(..., strategy='manual')`をnested ownerへ追加する機能ではありません。
-nested owner自身への自動評価/assoc/tokenStream等の制約は変更しません。
-既存`TypedNestedCaptureConformanceTest.unsupportedShapesFailBeforeEmissionWithSourceOrigins`も
-実行し、`typed-nested-captures/invalid.json`のauto-eval ownerがJava/Rust両generatorで
-`E-NESTED-SHAPE`と元のCP位置を保って拒否されることを確認します。
+nested owner自身の`@eval`（#694）は`spec-corpus/evaluation/`の`Nested*Eval.ubnf`で検証し、
+意味は`docs/evaluation-strategies.md`の「Nested capture owners」に書いてあります。
 
 ## 期待値の出所と意味
 

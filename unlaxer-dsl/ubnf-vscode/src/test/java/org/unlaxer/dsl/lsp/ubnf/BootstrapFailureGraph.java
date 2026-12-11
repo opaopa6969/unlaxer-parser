@@ -56,7 +56,8 @@ public final class BootstrapFailureGraph {
                     }
                 }
                 node.add("ranges", ranges);
-            } else if (parser instanceof ChainInterface) node.addProperty("kind", "chain");
+            } else if (parser instanceof UBNFParsers.CommentParser) node.addProperty("kind", "comment");
+            else if (parser instanceof ChainInterface) node.addProperty("kind", "chain");
             else if (parser instanceof ChoiceInterface) node.addProperty("kind", "choice");
             else if (parser instanceof Occurs occurs) {
                 node.addProperty("kind", occurs.isZeroMatchCheck() ? "zero" : "repeat");

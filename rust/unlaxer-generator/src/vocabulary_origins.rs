@@ -29,7 +29,9 @@ pub fn inspect_resolved(
             let text = module.source().java_utf8_stream();
             let definitions: Vec<Value> = module.ast().grammars[0].tokens.iter().map(|token| {
                 json!({"end":token.span.codepoint_end,"name":token.name,"start":token.span.codepoint_start})
-            }).collect();
+            }).chain(module.ast().grammars[0].rules.iter().map(|rule| {
+                json!({"end":rule.span.codepoint_end,"kind":"rule","name":rule.name,"start":rule.span.codepoint_start})
+            })).collect();
             modules.push(json!({"alias":imported.alias,"grammar":grammar.name,"identity":resolver.identity(&target)?,
                 "source":specifier,"text":text,"definitions":definitions}));
         }

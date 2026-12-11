@@ -1,12 +1,15 @@
 package org.unlaxer.dsl.bootstrap;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 import org.unlaxer.Token;
 import org.unlaxer.dsl.bootstrap.UBNFAST.AnnotatedElement;
+import org.unlaxer.dsl.bootstrap.UBNFAST.RuleDecl;
 import org.unlaxer.dsl.bootstrap.UBNFAST.UBNFFile;
 
 /**
@@ -40,6 +43,29 @@ public final class UBNFSourceSnapshot {
         }
     }
 
+    /** One UBNF source of a linked snapshot: the root grammar file or an imported module. */
+    public record LinkedSource(String id, String text) {
+        public String slice(Span span) {
+            int start = utf16(span.start());
+            return text.substring(start, text.offsetByCodePoints(start, span.end() - span.start()));
+        }
+
+        private int utf16(int codePoint) { return text.offsetByCodePoints(0, codePoint); }
+    }
+
+    /** Where a node of a linked AST was written: its own source, not necessarily the root. */
+    public record LinkedOrigin(LinkedSource source, Span span, Kind kind) {
+        public int utf16Start() { return source.utf16(span.start()); }
+        public int utf16End() { return source.utf16(span.end()); }
+    }
+
+    /** A rule merged into {@code grammar}; {@code reference} is the root reference that imported it. */
+    public record ImportedRule(String grammar, String rule, LinkedOrigin declaration, Span reference) {}
+
+    private final List<LinkedSource> sources;
+    private final Map<Object, LinkedOrigin> linked;
+    private final List<ImportedRule> importedRules;
+
     private final UBNFFile ast;
     private final String source;
     private final Map<Object, Origin> origins;
@@ -50,7 +76,25 @@ public final class UBNFSourceSnapshot {
         source = builder.source;
         origins = new IdentityHashMap<>(builder.origins);
         captures = new IdentityHashMap<>(builder.captures);
+        sources = List.copyOf(builder.sources);
+        linked = new IdentityHashMap<>(builder.linked);
+        importedRules = List.copyOf(builder.imported);
     }
+
+    /**
+     * The sources of a snapshot linked by {@link UBNFModuleLoader#resolveWithSource}, root first;
+     * empty for a parse. An ID is the path relative to the root grammar's directory, or
+     * {@code pkg:<id>@<version>/<file>}.
+     */
+    public List<LinkedSource> sources() { return sources; }
+    /** The origin of a linked node in its own source. Unlike {@link #originOf}, covers imported nodes. */
+    public Optional<LinkedOrigin> linkedOriginOf(Object node) { return Optional.ofNullable(linked.get(node)); }
+    /** Like {@link #linkedOriginOf}, for nodes of imported sources only. */
+    public Optional<LinkedOrigin> importedOriginOf(Object node) {
+        return linkedOriginOf(node).filter(origin -> origin.source() != sources.get(0));
+    }
+    /** Imported rules in generation order. */
+    public List<ImportedRule> importedRules() { return importedRules; }
 
     public UBNFFile ast() { return ast; }
     public String source() { return source; }
@@ -72,6 +116,9 @@ public final class UBNFSourceSnapshot {
         final String source;
         final Map<Object, Origin> origins = new IdentityHashMap<>();
         final Map<AnnotatedElement, Span> captures = new IdentityHashMap<>();
+        final List<LinkedSource> sources = new ArrayList<>();
+        final Map<Object, LinkedOrigin> linked = new IdentityHashMap<>();
+        final List<ImportedRule> imported = new ArrayList<>();
         private final Map<Token, Optional<Span>> tokenSpans = new IdentityHashMap<>();
 
         Builder(String source) { this.source = source; }
@@ -80,6 +127,18 @@ public final class UBNFSourceSnapshot {
             source = snapshot.source;
             origins.putAll(snapshot.origins);
             captures.putAll(snapshot.captures);
+        }
+
+        /** Register the nodes of one linked source; the root comes first. */
+        void link(String id, UBNFSourceSnapshot snapshot) {
+            var source = new LinkedSource(id, snapshot.source);
+            sources.add(source);
+            snapshot.origins.forEach((node, origin) ->
+                linked.put(node, new LinkedOrigin(source, origin.span(), origin.kind())));
+        }
+
+        void imported(String grammar, RuleDecl rule, Object reference) {
+            imported.add(new ImportedRule(grammar, rule.name(), linked.get(rule), origins.get(reference).span()));
         }
 
         <T> T bind(T node, Token token) {
@@ -97,6 +156,8 @@ public final class UBNFSourceSnapshot {
         <T> T copy(T node, Object from) {
             Origin origin = origins.get(from);
             if (origin != null) origins.put(node, origin);
+            LinkedOrigin source = linked.get(from);
+            if (source != null) linked.put(node, source);
             if (node instanceof AnnotatedElement target && from instanceof AnnotatedElement owner) {
                 Span capture = captures.get(owner);
                 if (capture != null) captures.put(target, capture);
