@@ -8,6 +8,7 @@ mod index;
 mod navigation;
 mod rpc;
 mod text;
+mod uri;
 use index::Index;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -48,7 +49,7 @@ impl Server {
             .documents
             .iter()
             .filter_map(|(uri, doc)| {
-                text::file_path(uri)
+                uri::file_path(uri)
                     .ok()
                     .map(|path| (path, doc.source.clone()))
             })
@@ -228,18 +229,17 @@ impl Server {
                     if position.character < 0 {
                         return Err(rpc::internal());
                     }
-                    let offset = text::offset(&doc.source, position)
-                        .ok_or_else(|| invalid("invalid UTF-16 position"))?;
-                    let index_offset =
-                        (text::index_offset(&doc.source, position) >= 0).then_some(offset);
+                    let cursor = text::cursor(&doc.source, position);
+                    let index_cursor =
+                        (text::index_offset(&doc.source, position) >= 0).then_some(cursor);
                     let source = doc.source.clone();
                     let index = self.index(uri).unwrap();
                     let empty_line =
                         position.line < 0 || position.line as usize >= source.split('\n').count();
                     Ok(if method.ends_with("completion") {
-                        features::completion(&source, &index, offset, empty_line, index_offset)
+                        features::completion(&source, &index, cursor, empty_line, index_cursor)
                     } else {
-                        features::hover(&source, &index, offset, empty_line, index_offset)
+                        features::hover(&source, &index, cursor, empty_line, index_cursor)
                     })
                 }
                 "ubnf/packageSource" if request => {

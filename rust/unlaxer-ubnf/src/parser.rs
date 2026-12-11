@@ -222,12 +222,14 @@ impl Parser<'_> {
         }
         Ok(value)
     }
+    /// Java reads `@import` and `@typeof` as one word: trivia after `@` makes it a plain
+    /// annotation or capture (#902).
     fn annotation_is(&self, name: &str) -> bool {
         self.is('@')
-            && self
-                .tokens
-                .get(self.pos + 1)
-                .is_some_and(|t| matches!(&t.kind, Kind::Identifier(s) if s == name))
+            && self.tokens.get(self.pos + 1).is_some_and(|t| {
+                t.span.codepoint_start == self.current().span.codepoint_end
+                    && matches!(&t.kind, Kind::Identifier(s) if s == name)
+            })
     }
     fn setting_ahead(&self) -> bool {
         self.is('@')

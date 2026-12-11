@@ -135,8 +135,8 @@ pub fn folding(source: &str) -> Value {
     for (i, line) in source.split('\n').enumerate() {
         let prefix = line.trim_start_matches(text::regex_space);
         let grammar = prefix.strip_prefix("grammar").is_some_and(|s| {
-            s.chars().next().is_none_or(|c| !text::word(c))
-                && !s.contains(['\r', '\u{85}', '\u{2028}', '\u{2029}'])
+            text::java_boundary(prefix, prefix.len() - s.len())
+                && !s.contains(text::java_line_terminator)
         });
         if brace.is_none() && line.contains('{') && grammar {
             brace = Some(i);

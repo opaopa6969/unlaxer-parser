@@ -86,7 +86,7 @@ final class UbnfEditorIndex {
         }
         if (!code.contains("@import")) return;
         try {
-            Path file = Path.of(URI.create(uri)).toAbsolutePath().normalize();
+            Path file = localPath(uri);
             var sources = new LinkedHashMap<Path, String>();
             sources.put(file, source);
             UBNFModuleLoader.SourceReader stable = new UBNFModuleLoader.SourceReader() {
@@ -252,6 +252,16 @@ final class UbnfEditorIndex {
         for (int line = 0; line < position.getLine(); line++) { int next = text.indexOf('\n', start); if (next < 0) return text.length(); start = next + 1; }
         int end = text.indexOf('\n', start); if (end < 0) end = text.length();
         return Math.min(end, start + Math.max(0, position.getCharacter()));
+    }
+    /** The local file that a document URI names. Other file systems are never opened (#902). */
+    static Path localPath(String uri) {
+        URI location = URI.create(uri);
+        if (location.getScheme() != null && !location.getScheme().equalsIgnoreCase("file"))
+            throw new IllegalArgumentException("Provider \"" + location.getScheme() + "\" not installed");
+        Path path = Path.of(location).toAbsolutePath().normalize();
+        // An import is resolved next to its document, so the root itself is not one.
+        if (path.getParent() == null) throw new IllegalArgumentException("URI does not name a file");
+        return path;
     }
     private static int[] bounds(UBNFSourceSnapshot snapshot, Object node) {
         var span = snapshot.spanOf(node).orElseThrow(() -> new IllegalStateException("missing source origin"));
