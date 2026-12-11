@@ -17,9 +17,9 @@ import org.unlaxer.dsl.bootstrap.UBNFMapper;
 import org.unlaxer.dsl.codegen.rust.RustBackend;
 
 /**
- * #1133: whether a document was read to its end is decided by the consumed cursor, also where a
- * collector removed a consumed token from the root token. The same editor and debugger sessions run
- * over generated Java, Java-host Rust and native Rust.
+ * Whether a document was read to its end is decided by the consumed cursor, also where a collector
+ * removed a consumed token from the root token (#1133). The same editor and debugger sessions run
+ * over generated Java, Java-host Rust and native Rust. Fixture: docs/fixtures/complete-input.
  */
 public class CompleteInputProtocolConformanceTest {
     @org.junit.Rule public org.junit.rules.TemporaryFolder temporary = new org.junit.rules.TemporaryFolder();
@@ -96,7 +96,9 @@ public class CompleteInputProtocolConformanceTest {
                 if (use >= 0) for (var item : wire.requestArray("textDocument/definition", Map.of("textDocument", document,
                         "position", Map.of("line", 0, "character", use + 4)))) definition.add(range(item.getAsJsonObject().getAsJsonObject("range")));
                 actual.add("definition", definition);
-                check(backend, row, "lsp", actual);
+                var expected = new JsonObject();
+                for (String key : actual.keySet()) expected.add(key, row.get(key));
+                check(backend, row, "lsp", expected, actual);
             }
         }
     }
@@ -127,15 +129,16 @@ public class CompleteInputProtocolConformanceTest {
                 var output = event.getAsJsonObject("body");
                 if (output.get("category").getAsString().equals("stderr")) actual.add("error", output.get("output"));
                 wire.event("terminated"); wire.event("exited");
-                check(backend, row, mode, actual);
+                check(backend, row, mode, row.get(mode), actual);
             }
             wire.request("disconnect", Map.of());
         }
     }
 
-    private void check(String backend, JsonObject row, String key, JsonElement actual) {
-        System.out.println("OBS\t" + backend + "\t" + row.get("name").getAsString() + "\t" + key + "\t" + actual);
-        evidence.add(backend + "\t" + row.get("name").getAsString() + "\t" + key + "\t" + actual);
+    private void check(String backend, JsonObject row, String protocol, JsonElement expected, JsonElement actual) {
+        String name = row.get("name").getAsString();
+        assertEquals(backend + " " + name + " " + protocol, expected, actual);
+        evidence.add(backend + "\t" + name + "\t" + protocol + "\t" + actual);
     }
 
     private static JsonArray range(JsonObject range) {

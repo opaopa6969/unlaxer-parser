@@ -767,6 +767,10 @@
       "state": "OPEN",
       "title": "実験用の既存 engine 再利用を Java/Rust 共通の facade で検証する"
     },
+    "1135": {
+      "state": "OPEN",
+      "title": "parity(dap): 中身がすべて collector に除かれた Optional / 反復が Java だけ token step になる"
+    },
     "1133": {
       "state": "OPEN",
       "title": "parity: 生成 Java DAP / LSP の読み切り判定が root Token の本文の長さなので、collector が除く Token を読む callback で構文エラーになる"
@@ -2267,35 +2271,36 @@
       "issues": [
         111,
         1064,
-        1076
+        1076,
+        1133
       ],
-      "observation": "Java/Rust の明示 live evaluator は停止・再開・step/pause、行 breakpoint、evaluate・変数変更・source の capability/hook を提供する。生成 Java と両 Rust host の実 stdio で同じ原文 CP/UTF-16・失敗後の状態を比較。既存 AST/token inspection と VSIX 起動は維持。対象言語の意味・scope/AOT は明示実装、conditional/function/data breakpoint・複数 frame は両版未提供。未宣言 custom trace は拒否。#866 の trace 予算は、生成文法の custom callback（返す・返さない・除かれる kind・choice 敗者・未宣言）を docs/fixtures/trace-budget-dap の Java 実 leaf・両 cursor・原文位置と照合し、Rust の件数・bytes の n-1/n/n+1 を両 host の実 stdio で検証する（#1076、merge 待ち）。Java には予算 API も宣言も無いので、Limit と Unsupported は Rust だけで起きる。",
+      "observation": "Java/Rust の明示 live evaluator は停止・再開・step/pause、行 breakpoint、evaluate・変数変更・source の capability/hook を提供する。生成 Java と両 Rust host の実 stdio で同じ原文 CP/UTF-16・失敗後の状態を比較。既存 AST/token inspection と VSIX 起動は維持。対象言語の意味・scope/AOT は明示実装、conditional/function/data breakpoint・複数 frame は両版未提供。未宣言 custom trace は拒否。#866 の trace 予算は、生成文法の custom callback（返す・返さない・除かれる kind・choice 敗者・未宣言）を docs/fixtures/trace-budget-dap の Java 実 leaf・両 cursor・原文位置と照合し、Rust の件数・bytes の n-1/n/n+1 を両 host の実 stdio で検証する（#1076、merge 待ち）。Java には予算 API も宣言も無いので、Limit と Unsupported は Rust だけで起きる。入力の読み切りは両言語とも consumed cursor で判定し、collector が除く Token を読む callback でも同じ診断・色付け・補完・step になることを docs/fixtures/complete-input の共通 stdio で検証する（#1133、merge 待ち）。",
       "evidence": [
         "docs/classic-rust-dap.md",
         "docs/token-trace.md",
+        "docs/fixtures/complete-input/cases.json",
         "docs/fixtures/live-dap/README.md",
         "docs/fixtures/live-dap/session.json",
         "docs/fixtures/trace-budget-dap/cases.json",
         "rust/unlaxer-dap/src/live.rs",
         "unlaxer-dsl/src/main/java/org/unlaxer/dsl/debug/LiveDebugSession.java",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LiveDapProtocolConformanceTest.java",
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/TraceBudgetDapProtocolConformanceTest.java"
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/TraceBudgetDapProtocolConformanceTest.java",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/CompleteInputProtocolConformanceTest.java"
       ]
     },
     {
-      "id": "java-complete-input-by-root-token",
+      "id": "removed-only-occurrence-trace-leaf",
       "category": "unresolved",
-      "title": "生成 Java DAP / LSP の読み切り判定",
+      "title": "中身がすべて除かれた Optional / 反復の token step",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
-        1133
+        1135
       ],
-      "observation": "生成 Java の DAP / LSP は入力の読み切りを root Token の本文の長さで判定する。collector が除く Token（virtual など）を custom callback が読むと、cursor が末尾でも Java だけが構文エラーとする。受理・両 cursor・残る leaf は同じ。UBNF だけの文法では起きない。",
+      "observation": "Optional や反復の中身が一致し、その Token がすべて collector に除かれる（virtual など）とき、生成 Java の token stepping は幅 0 の Optional を1件の step にし、Rust は出さない。受理・両 cursor・ほかの leaf は同じ。virtual を読む custom callback があるときだけ起きる。",
       "evidence": [
-        "docs/fixtures/trace-budget-dap/README.md",
-        "docs/fixtures/trace-budget-dap/cases.json",
-        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/DAPRuntimeEmitter.java",
-        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/TraceBudgetDapProtocolConformanceTest.java"
+        "rust/unlaxer-runtime/src/lib.rs",
+        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/DAPRuntimeEmitter.java"
       ]
     },
     {
@@ -3116,15 +3121,6 @@
     }
   ],
   "corpora": [
-    {
-      "path": "docs/fixtures/trace-budget-dap/cases.json",
-      "fields": {
-        "javaDapError": 1
-      },
-      "entries": [
-        "java-complete-input-by-root-token"
-      ]
-    },
     {
       "path": "conformance/nested-longest-choice/cases.tsv",
       "fields": {

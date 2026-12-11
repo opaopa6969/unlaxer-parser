@@ -981,7 +981,7 @@ public ParseResult parseDocument(String uri, String content) {
     ParseContext context = new ParseContext(createRootSourceCompat(content));
     Parsed result = parser.parse(context);
     int consumedLength = result.isSucceeded()
-        ? result.getConsumed().source.sourceAsString().length() : 0;
+        ? codePointOffsetToStringOffset(content, context.getConsumedPosition().value()) : 0;
     // ...
     if (client != null) {
         publishDiagnostics(uri, content, parseResult);

@@ -1695,7 +1695,7 @@ class MapperRuleEmitter {
         w.line("/** UTF-16 length up to the consumed cursor; a collector can drop a consumed token from the root token. */");
         w.line("static int consumedLengthCompat(ParseContext context, String source) {");
         w.indent();
-        w.line("return source.offsetByCodePoints(0, Math.min(context.getConsumedPosition().value(), source.codePointCount(0, source.length())));");
+        w.line("return source.offsetByCodePoints(0, context.getConsumedPosition().value());");
         w.dedent();
         w.line("}");
         w.blankLine();

@@ -520,7 +520,7 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
         Parsed result = parser.parse(context);
         int consumedLength = 0;
         if (result.isSucceeded()) {
-            consumedLength = result.getConsumed().source.sourceAsString().length();
+            consumedLength = codePointOffsetToStringOffset(content, context.getConsumedPosition().value());
         }
         ParseFailureDiagnostics failure = context.getParseFailureDiagnostics();
         int farthestFailureOffset = codePointOffsetToStringOffset(content, failure.getFarthestOffset());
@@ -800,7 +800,7 @@ public abstract class SnapshotLanguageServer implements LanguageServer, Language
         Parser parser = SnapshotParsers.getRootParser();
         try (ParseContext context = new ParseContext(createRootSourceCompat(content))) {
             Parsed result = parser.parse(context);
-            if (!result.isSucceeded() || result.getConsumed().source.sourceAsString().length() != content.length()) return new int[0];
+            if (!result.isSucceeded() || codePointOffsetToStringOffset(content, context.getConsumedPosition().value()) != content.length()) return new int[0];
             return org.unlaxer.dsl.runtime.GrammarSemanticTokens.encode(content, result.getConsumed(),
                 semanticTokenLegend == null ? List.of() : semanticTokenLegend.getTokenTypes());
         }

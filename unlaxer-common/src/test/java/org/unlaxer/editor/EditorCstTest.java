@@ -3,7 +3,11 @@ package org.unlaxer.editor;
 import static org.junit.Assert.*;
 import java.util.List;
 import org.junit.Test;
+import org.unlaxer.Parsed;
+import org.unlaxer.TokenKind;
+import org.unlaxer.context.ParseContext;
 import org.unlaxer.parser.Parser;
+import org.unlaxer.parser.combinator.Chain;
 import org.unlaxer.parser.elementary.WordParser;
 
 public class EditorCstTest {
@@ -28,6 +32,20 @@ public class EditorCstTest {
             assertEquals("😀", capture.text());
             assertFalse(capture.synthetic());
         }
+    }
+    /** #1133: the consumed cursor decides complete input; the collector drops the virtual token's text. */
+    @Test public void removedConsumedTokenStillCountsAsReadInput() {
+        Parser hidden = new WordParser("😀") {
+            private static final long serialVersionUID = 1L;
+            @Override public Parsed parse(ParseContext context, TokenKind kind, boolean invert) {
+                return super.parse(context, TokenKind.virtualTokenConsumed, invert);
+            }
+        };
+        Parser parser = new Chain(hidden, new WordParser("a"));
+        assertEquals(EditorCst.Status.COMPLETE, EditorCst.parse("😀a", parser, List.of(), value -> null,
+            value -> List.of(), EditorCst.Options.defaults()).status());
+        assertEquals(EditorCst.Status.FAILED, EditorCst.parse("😀ab", parser, List.of(), value -> null,
+            value -> List.of(), EditorCst.Options.defaults()).status());
     }
     @Test public void syntaxAndSearchLimitRemainDistinct() {
         assertEquals(EditorCst.Reason.SYNTAX,parse("h@","hello",List.of("o"),EditorCst.Options.defaults()).reason());

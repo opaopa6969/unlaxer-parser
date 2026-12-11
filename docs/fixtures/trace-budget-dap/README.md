@@ -33,8 +33,6 @@
 - Java には trace の予算 API がない。Java の実 leaf・両 cursor・原文位置を完全な trace の基準にし、
   n-1 / n / n+1（件数と bytes）は Rust だけで動かす。
 - Java には complete 宣言がない。`undeclared` は Java では表示でき、Rust では `Unsupported` になる。
-- `virtual` は、生成 Java の DAP だけが `javaDapError` の構文エラーになる。Java は読み切りを root Token の
-  本文の長さで判定するためで、解析の受理・cursor・leaf は Rust と同じ（#1133）。
 
 `Limit`・`Unsupported` では、`stopped` を送らず、`stderr` → `terminated` → `exited` で終わる。
 frame・scope・token の変数は空で、`next` / `continue` は失敗する。表示中の session からの relaunch も確かめる。

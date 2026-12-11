@@ -173,7 +173,7 @@ public class TraceBudgetDapProtocolConformanceTest {
                     if (rust) budgets.addAll(budgets(row));
                     for (var budget : budgets) {
                         // The oracle has steps for every accepted case; only Rust rejects undeclared callbacks.
-                        String error = rust ? error(row, budget) : row.has("javaDapError") ? text(row, "javaDapError")
+                        String error = rust ? error(row, budget)
                             : row.get("accepted").getAsBoolean() ? null : text(row, "error");
                         String at = backend + " " + text(row, "name") + " " + budget + " base=" + base + " offset=" + offset;
                         session(wire, row, budget, error, base, offset, at);
