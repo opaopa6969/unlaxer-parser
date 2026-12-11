@@ -582,7 +582,9 @@ fn body_shape_in(
                     shape_in(grammar, &element.element, depth + 1, helpers)?,
                     Kind::Nested { .. } | Kind::Node | Kind::Enum(_) | Kind::Value
                 ) {
-                    return Err("multi-element container/mapped group needs an explicit mapped node".into());
+                    return Err(
+                        "multi-element container/mapped group needs an explicit mapped node".into(),
+                    );
                 }
             }
             Kind::Text

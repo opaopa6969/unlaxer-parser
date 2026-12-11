@@ -8,8 +8,8 @@ mod recursion;
 mod rules;
 mod schema;
 mod types;
-pub use java_classes::JavaClasses;
 use crate::adapters::AdapterRegistry;
+pub use java_classes::JavaClasses;
 use unlaxer_ubnf::*;
 
 /// Bounded source analysis shared by generation and authoring diagnostics.

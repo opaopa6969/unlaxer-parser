@@ -24,6 +24,20 @@ public class UbnfAuthoringProtocolConformanceTest {
 
     @Test public void bundledParserCandidatesMatchJavaClasspath() throws Exception {
         var actual = new java.util.TreeSet<String>();
+        for (var entry : parserClassFiles()) {
+            if (!entry.matches("org/unlaxer/parser/(elementary|posix|clang|combinator|ascii)/[^/$]+\\.class")) continue;
+            var name = entry.replace('/', '.').replace(".class", "");
+            Class.forName(name, false, getClass().getClassLoader());
+            actual.add(name);
+        }
+        var expected = new java.util.TreeSet<String>();
+        JsonParser.parseString(Files.readString(root().resolve("rust/unlaxer-generator/src/validation/java-classes.json")))
+            .getAsJsonArray().forEach(name -> expected.add(name.getAsString()));
+        assertEquals("native suggestions must follow the bundled reference classes", actual, expected);
+    }
+
+    /** Class files under org/unlaxer/parser, in the reference runtime's jar or directory. */
+    private static java.util.List<String> parserClassFiles() throws Exception {
         var classes = Path.of(org.unlaxer.parser.Parser.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         var entries = new java.util.ArrayList<String>();
         if (Files.isDirectory(classes)) {
@@ -35,16 +49,52 @@ public class UbnfAuthoringProtocolConformanceTest {
                 jar.stream().forEach(entry -> entries.add(entry.getName()));
             }
         }
-        for (var entry : entries) {
-            if (!entry.matches("org/unlaxer/parser/(elementary|posix|clang|combinator|ascii)/[^/$]+\\.class")) continue;
-            var name = entry.replace('/', '.').replace(".class", "");
-            Class.forName(name, false, getClass().getClassLoader());
-            actual.add(name);
+        entries.removeIf(entry -> !entry.startsWith("org/unlaxer/parser/") || !entry.endsWith(".class"));
+        return entries;
+    }
+
+    /** The native index of final classes (#893) holds only final reference classes, and every parser one. */
+    @Test public void bundledFinalClassesMatchJavaClasspath() throws Exception {
+        var listed = new java.util.TreeSet<>(Files.readAllLines(root().resolve("rust/unlaxer-generator/src/validation/java-final-classes.txt")));
+        for (var name : listed) {
+            var type = canonical(name);
+            // A class that is gone stops nothing; the next regeneration drops it.
+            if (type != null) assertTrue(name + " must be final", java.lang.reflect.Modifier.isFinal(type.getModifiers()));
         }
         var expected = new java.util.TreeSet<String>();
-        JsonParser.parseString(Files.readString(root().resolve("rust/unlaxer-generator/src/validation/java-classes.json")))
-            .getAsJsonArray().forEach(name -> expected.add(name.getAsString()));
-        assertEquals("native suggestions must follow the bundled reference classes", actual, expected);
+        for (var entry : parserClassFiles()) {
+            var type = Class.forName(entry.substring(0, entry.length() - ".class".length()).replace('/', '.'), false, getClass().getClassLoader());
+            if (type.getCanonicalName() != null && java.lang.reflect.Modifier.isFinal(type.getModifiers())) expected.add(type.getCanonicalName());
+        }
+        var jdk = java.net.URI.create("jrt:/java.base/java");
+        try (var paths = Files.walk(Path.of(jdk))) {
+            for (var path : (Iterable<Path>) paths::iterator) {
+                var file = path.toString();
+                if (!file.endsWith(".class") || file.endsWith("-info.class")) continue;
+                var type = Class.forName(file.substring("/java.base/".length(), file.length() - ".class".length()).replace('/', '.'), false, null);
+                if (type.getCanonicalName() != null && java.lang.reflect.Modifier.isFinal(type.getModifiers()) && isPublic(type)) expected.add(type.getCanonicalName());
+            }
+        }
+        // The index describes the reference JDK 21; another JDK has its own java.base.
+        if (Runtime.version().feature() != 21) expected.removeIf(name -> name.startsWith("java."));
+        expected.removeAll(listed);
+        assertEquals("missing from java-final-classes.txt", java.util.Set.of(), expected);
+    }
+
+    private static boolean isPublic(Class<?> type) {
+        for (Class<?> owner = type; owner != null; owner = owner.getEnclosingClass())
+            if (!java.lang.reflect.Modifier.isPublic(owner.getModifiers())) return false;
+        return true;
+    }
+
+    private static Class<?> canonical(String name) {
+        for (String binary = name; ; ) {
+            try { return Class.forName(binary, false, UbnfAuthoringProtocolConformanceTest.class.getClassLoader()); }
+            catch (ClassNotFoundException next) { /* A member class of the preceding name. */ }
+            int dot = binary.lastIndexOf('.');
+            if (dot < 0) return null;
+            binary = binary.substring(0, dot) + "$" + binary.substring(dot + 1);
+        }
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareAuthoringFixtures() throws Exception {
@@ -93,6 +143,10 @@ public class UbnfAuthoringProtocolConformanceTest {
 
     @Test(timeout=120000) public void nativeAndJavaServersShareSyntaxStatusAndModuleFixtures() throws Exception {
         runProtocol("syntax-status", 205);
+    }
+
+    @Test(timeout=240000) public void nativeAndJavaServersShareValidatorFixtures() throws Exception {
+        runProtocol("validator", 94);
     }
 
     private void runProtocol(String suite, int count) throws Exception {

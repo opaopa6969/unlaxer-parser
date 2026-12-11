@@ -1,0 +1,1687 @@
+{
+ "hints": {
+  "E-NESTED-SHAPE": "Use supported explicit nested scalar containers.",
+  "E-COMMONFIELD-MISMATCH": "Align family fields and cardinalities.",
+  "E-ENUM": "Use distinct nonempty literal alternatives and valid enum names.",
+  "W-LEFT-RECURSION": "Rewrite using repetition (e.g. A ::= B { Op B }) or right recursion.",
+  "W-LEFT-RECURSION-LIMIT": "Rewrite using repetition (e.g. A ::= B { Op B }) or right recursion.",
+  "E-PREDICATE-COMBINATION": "Use one @predicate('registeredName') per rule beside only @root/@mapping/@doc, at most 64 distinct names, without @namePredicate, token-stream or embedding grammars.",
+  "E-NAME-PREDICATE-DUPLICATE": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-IDENTITY": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-KIND": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-CONFLICT": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-CAPTURE": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-VERSION": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-LIMIT": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NAME-PREDICATE-LEFT-RECURSION": "Use one versioned name predicate over a required scalar text capture."
+ },
+ "cases": [
+  {
+   "id": "nested-valid",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= { ['a'] } @value;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-every-rule-in-order",
+   "source": [
+    "grammar G {",
+    "@nestedCaptures @nestedCaptures @mapping(A, params=[value])",
+    "A ::= ['a'] @value;",
+    "@skip @nestedCaptures",
+    "B ::= ['b'] @value;",
+    "@nestedCaptures",
+    "D ::= ['d'] @value;",
+    "@root",
+    "Root ::= A | B | D;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: A: duplicate annotation",
+     "rule": "A"
+    },
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: B: @skip/@enum rules cannot own nested captures",
+     "rule": "B"
+    },
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: D: @mapping required",
+     "rule": "D"
+    }
+   ]
+  },
+  {
+   "id": "nested-associative-eval-common-stream",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "@tokenStream: enabled",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= 'a' @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: token stream with nested captures is not supported yet (#696)",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-mapping-params",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= ('a' @value) @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: mapping must name each unique outer capture",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-container-owner",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= { 'a' @value };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: capture must own its complete container",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-reserved-sum",
+   "source": [
+    "grammar G {",
+    "@nestedCaptures @mapping(Root, params=[values])",
+    "@root Root ::= { (Mode | Leaf) } @values;",
+    "@enum Mode ::= 'sync' | 'auto';",
+    "@mapping(NestedValue, params=[text]) Leaf ::= 'l' @text;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: NestedValue is reserved for the nested mixed sum type",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-unknown-rule",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= [S] @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: unknown rule S",
+     "rule": "Root"
+    },
+    {
+     "code": "E-RULE-UNDEFINED",
+     "message": "rule Root references undefined rule or token 'S'",
+     "rule": "Root",
+     "hint": "Define a rule or token named 'S'."
+    }
+   ]
+  },
+  {
+   "id": "nested-error-element",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= [ERROR('e')] @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: unsupported element ErrorElement",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-explicit-node",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= ('a' ['b']) @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: multi-element container/mapped group needs an explicit mapped node",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-container-choice",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= (['a'] | ['b']) @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: choice with container alternatives is not supported yet (#693)",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-helper-kinds",
+   "source": [
+    "grammar A {",
+    "@root @nestedCaptures @mapping(R, params=[value]) R ::= [H] @value;",
+    "@skip H ::= 'a';",
+    "}",
+    "grammar B {",
+    "@root @nestedCaptures @mapping(R, params=[value]) R ::= [H] @value;",
+    "@whitespace H ::= 'a';",
+    "}",
+    "grammar C {",
+    "@root @nestedCaptures @mapping(R, params=[value]) R ::= [H] @value;",
+    "H ::= 'a' @inner;",
+    "}",
+    "grammar D {",
+    "@root @nestedCaptures @mapping(R, params=[value]) R ::= H @value;",
+    "H ::= ['a' H];",
+    "}",
+    "grammar E {",
+    "token NUM = org.unlaxer.parser.elementary.NumberParser",
+    "@root @nestedCaptures @mapping(R, params=[value]) R ::= [H] @value;",
+    "H ::= 'x' | NUM;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: nested capture through @skip rule H is not supported",
+     "rule": "R"
+    },
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: nested capture through annotated helper H is not supported",
+     "rule": "R"
+    },
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: nested capture through helper H with captures is not supported",
+     "rule": "R"
+    },
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: nested capture through recursive helper H is not supported",
+     "rule": "R"
+    },
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: nested capture through mixed-choice helper H is not supported",
+     "rule": "R"
+    }
+   ]
+  },
+  {
+   "id": "nested-shared-opt-in",
+   "source": [
+    "grammar G {",
+    "@root Root ::= A | B;",
+    "@nestedCaptures @mapping(Row, params=[value])",
+    "A ::= 'a' ['x'] @value;",
+    "@mapping(Row, params=[value])",
+    "B ::= 'b' 'x' @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: A: shared nested mapping requires identical opt-in and parameters: B",
+     "rule": "A",
+     "hint": "Use identical recursive field schemas."
+    }
+   ]
+  },
+  {
+   "id": "nested-shared-shape",
+   "source": [
+    "grammar G {",
+    "@root Root ::= A | B;",
+    "@nestedCaptures @mapping(Row, params=[value])",
+    "A ::= 'a' ['x'] @value;",
+    "@nestedCaptures @mapping(Row, params=[value])",
+    "B ::= 'b' {'x'} @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: A: shared nested mapping requires identical shape for value on B",
+     "rule": "A",
+     "hint": "Use identical recursive field schemas."
+    }
+   ]
+  },
+  {
+   "id": "nested-shared-after-rules",
+   "source": [
+    "grammar G {",
+    "@root Root ::= A | B | D;",
+    "@nestedCaptures @mapping(Row, params=[value])",
+    "A ::= 'a' ['x'] @value;",
+    "@nestedCaptures @mapping(Row, params=[value])",
+    "B ::= 'b' {'x'} @value;",
+    "@nestedCaptures",
+    "D ::= ['d'] @value;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: D: @mapping required",
+     "rule": "D"
+    }
+   ]
+  },
+  {
+   "id": "common-valid",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "common-requires-sum",
+   "source": [
+    "grammar G {",
+    "@commonField(v)",
+    "S ::= 'x';",
+    "@root Root ::= S;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: requires a mapped sum family",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-cyclic-sum",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S)",
+    "S ::= B;",
+    "@mapping(B)",
+    "B ::= S;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION",
+     "message": "E-LEFT-RECURSION: left recursion at S -> B -> S; rewrite using repetition or input-consuming right recursion",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: cyclic or over-deep sum family",
+     "rule": "S"
+    },
+    {
+     "code": "W-LEFT-RECURSION",
+     "message": "left-recursive cycle detected: S -> B -> S",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-over-deep-sum",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S0) S0 ::= S1;",
+    {
+     "from": 1,
+     "to": 255,
+     "line": "@mapping(S{i}) S{i} ::= S{next};"
+    },
+    "@mapping(S256) S256 ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION-LIMIT",
+     "message": "E-LEFT-RECURSION-LIMIT: rule analysis resource limit",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S256: cyclic or over-deep sum family",
+     "rule": "S256"
+    },
+    {
+     "code": "W-LEFT-RECURSION-LIMIT",
+     "message": "analysis limit: E-LEFT-RECURSION-LIMIT: rule analysis resource limit"
+    }
+   ]
+  },
+  {
+   "id": "common-nested-dotted",
+   "source": [
+    "grammar G {",
+    "@root @mapping(Family.Inner.Item)",
+    "Root ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Root: nested dotted mapping requires #547",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "common-normalized-name",
+   "source": [
+    "grammar G {",
+    "@mapping(Family.Item) A ::= 'x';",
+    "@root @mapping(Family__Item)",
+    "Root ::= A;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Root: normalized mapping name collision",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "common-duplicate-family",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "@mapping(S) @commonField(v)",
+    "S2 ::= A | B;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S2: duplicate family declaration",
+     "rule": "S2"
+    }
+   ]
+  },
+  {
+   "id": "common-view-name",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "@enum SFields ::= 'q';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: view name collision",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-duplicate-field",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v, v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: duplicate or reserved field v",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-reserved-field",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(hashCode)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: duplicate or reserved field hashCode",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-missing-field",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B) B ::= 'b';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: missing field v on B",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-missing-capture",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "@mapping(B, params=[v])",
+    "B2 ::= 'z';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: missing capture v on B2",
+     "rule": "S"
+    },
+    {
+     "code": "E-MAPPING-MISSING-CAPTURE",
+     "message": "rule B2 @mapping(B) param 'v' has no matching capture",
+     "rule": "B2",
+     "hint": "Add @v capture in the rule body or remove it from params."
+    }
+   ]
+  },
+  {
+   "id": "common-incompatible-field",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' ['y' @v];",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: incompatible field v on B",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-dotted-sibling",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(S.Extra) Extra ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: missing field v on S.Extra",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "common-shared-schema",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "@mapping(A, params=[v])",
+    "A2 ::= 'c' ['x' @v];",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "Incompatible shared mapping schema A: capture cardinality differs for v"
+    }
+   ]
+  },
+  {
+   "id": "common-mapped-separator",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(Leaf, params=[text]) Leaf ::= 'l' @text;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= ('y' % Leaf) @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "Mapped semantic separator is unsupported"
+    }
+   ]
+  },
+  {
+   "id": "enum-valid",
+   "source": [
+    "grammar G {",
+    "@root @enum Mode ::= 'on' | '😀';",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "enum-reserved-name",
+   "source": [
+    "grammar G {",
+    "@root Root ::= type;",
+    "@enum type ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: type: invalid or reserved enum type name"
+    }
+   ]
+  },
+  {
+   "id": "enum-sequence",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode;",
+    "@enum Mode ::= 'x' 'y';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: requires one literal per alternative"
+    }
+   ]
+  },
+  {
+   "id": "enum-captured",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode;",
+    "@enum Mode ::= 'x' | 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: requires uncaptured literal alternatives"
+    }
+   ]
+  },
+  {
+   "id": "enum-constant-name",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode;",
+    "@enum Mode ::= 'ok' | '1';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: invalid enum constant name for literal: 1"
+    }
+   ]
+  },
+  {
+   "id": "enum-duplicate-literal",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode;",
+    "@enum Mode ::= 'sync' | 'sync';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: duplicate enum literal: sync"
+    }
+   ]
+  },
+  {
+   "id": "enum-constant-collision",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode;",
+    "@enum Mode ::= 'a-b' | 'a_b';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: enum constant name collision: A_B"
+    }
+   ]
+  },
+  {
+   "id": "enum-annotation",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode;",
+    "@enum @skip Mode ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: conflicting or duplicate @enum annotation"
+    }
+   ]
+  },
+  {
+   "id": "enum-type-collision",
+   "source": [
+    "grammar G {",
+    "@root Root ::= GAST;",
+    "@enum GAST ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: GAST: enum type name collision: GAST"
+    }
+   ]
+  },
+  {
+   "id": "enum-value-wrapper",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode | V;",
+    "@enum Mode ::= 'x';",
+    "@mapping(EnumValue) V ::= 'v';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: mapping collides with EnumValue occurrence wrapper"
+    }
+   ]
+  },
+  {
+   "id": "enum-shared-fields",
+   "source": [
+    "grammar G {",
+    "@root Root ::= Mode | A | B;",
+    "@enum Mode ::= 'x';",
+    "@mapping(S) A ::= 'a';",
+    "@mapping(S, params=[v]) B ::= 'b' 'c' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: incompatible shared mapping field schema"
+    }
+   ]
+  },
+  {
+   "id": "enum-root-value",
+   "source": [
+    "grammar G {",
+    "@enum Mode ::= 'x';",
+    "@root Root ::= { Mode };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: root must project exactly one enum value"
+    }
+   ]
+  },
+  {
+   "id": "enum-root-method",
+   "source": [
+    "grammar G {",
+    "@root @enum FooBar ::= 'x';",
+    "@mapping(Foo_BarNode) Other ::= 'o';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: enum root semantic method collision: FooBarNode"
+    }
+   ]
+  },
+  {
+   "id": "enum-root-wrapper",
+   "source": [
+    "grammar G {",
+    "@root @enum Mode ::= 'x';",
+    "@mapping(ModeNode) Other ::= 'o';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: enum root wrapper name collision: ModeNode"
+    }
+   ]
+  },
+  {
+   "id": "predicate-valid",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "predicate-duplicate",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='s', version='v1', name='n', kind='type')",
+    "@namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-DUPLICATE",
+     "message": "E-NAME-PREDICATE-DUPLICATE: R"
+    }
+   ]
+  },
+  {
+   "id": "predicate-identity",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='1bad', version='v1', name='n', kind='type') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-IDENTITY",
+     "message": "E-NAME-PREDICATE-IDENTITY: R"
+    }
+   ]
+  },
+  {
+   "id": "predicate-kind",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='bad') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-KIND",
+     "message": "E-NAME-PREDICATE-KIND: R"
+    }
+   ]
+  },
+  {
+   "id": "predicate-conflict",
+   "source": [
+    "grammar G {",
+    "@root @recovery(sync=';') @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-CONFLICT",
+     "message": "E-NAME-PREDICATE-CONFLICT: R"
+    }
+   ]
+  },
+  {
+   "id": "predicate-missing-capture",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='missing', kind='type') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-CAPTURE",
+     "message": "E-NAME-PREDICATE-CAPTURE: R:missing"
+    }
+   ]
+  },
+  {
+   "id": "predicate-repeated-capture",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n 'y' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-CAPTURE",
+     "message": "E-NAME-PREDICATE-CAPTURE: R:n"
+    }
+   ]
+  },
+  {
+   "id": "predicate-other-capture",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n ('y' % Leaf) @w;",
+    "@mapping(Leaf, params=[text]) Leaf ::= 'l' @text;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-CAPTURE",
+     "message": "Mapped semantic separator is unsupported"
+    }
+   ]
+  },
+  {
+   "id": "predicate-version-after-rules",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n S;",
+    "@namePredicate(snapshot='names', version='v2', name='n', kind='type') S ::= 'x' @n;",
+    "@namePredicate(snapshot='names', version='v1', name='n', kind='bad') T ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-KIND",
+     "message": "E-NAME-PREDICATE-KIND: T"
+    }
+   ]
+  },
+  {
+   "id": "predicate-version",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n S;",
+    "@namePredicate(snapshot='names', version='v2', name='n', kind='type') S ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-VERSION",
+     "message": "E-NAME-PREDICATE-VERSION: S"
+    }
+   ]
+  },
+  {
+   "id": "predicate-limit",
+   "source": [
+    "grammar G {",
+    "@root Root ::= R0;",
+    {
+     "from": 0,
+     "to": 64,
+     "line": "@namePredicate(snapshot='s{i}', version='v1', name='n', kind='type') R{i} ::= 'x' @n;"
+    },
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-LIMIT",
+     "message": "E-NAME-PREDICATE-LIMIT: at most 64 snapshots"
+    }
+   ]
+  },
+  {
+   "id": "predicate-left-recursion",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='n', kind='type') R ::= 'x' @n S;",
+    "S ::= S 'y' | 'z';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION",
+     "message": "E-LEFT-RECURSION: left recursion at S -> S; rewrite using repetition or input-consuming right recursion",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "E-NAME-PREDICATE-LEFT-RECURSION",
+     "message": "E-NAME-PREDICATE-LEFT-RECURSION: G"
+    },
+    {
+     "code": "W-LEFT-RECURSION",
+     "message": "left-recursive cycle detected: S -> S",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "predicate-before-semantic-refusal",
+   "source": [
+    "grammar G {",
+    "@root @namePredicate(snapshot='names', version='v1', name='missing', kind='type') R ::= 'x' @n;",
+    "@predicate('p') S ::= 'y';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NAME-PREDICATE-CAPTURE",
+     "message": "E-NAME-PREDICATE-CAPTURE: R:missing"
+    },
+    {
+     "code": "E-PREDICATE-COMBINATION",
+     "message": "E-PREDICATE-COMBINATION: @namePredicate"
+    }
+   ]
+  },
+  {
+   "id": "class-builtin",
+   "source": [
+    "grammar G {",
+    "token T = org.unlaxer.parser.clang.IdentifierParser",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "class-unknown",
+   "source": [
+    "grammar G {",
+    "token T = com.example.missing.FancyParser",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "class-final",
+   "source": [
+    "grammar G {",
+    "token T = java.lang.String",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token T cannot generate a Java alias extending final class java.lang.String",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    }
+   ]
+  },
+  {
+   "id": "class-nested-unlaxer",
+   "source": [
+    "grammar G {",
+    "token T = org.unlaxer.parser.combinator.ChoicePredictor.Literal",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "W-TOKEN-UNRESOLVED",
+     "message": "token T references unresolved parser class: org.unlaxer.parser.combinator.ChoicePredictor.Literal",
+     "hint": "Ensure the parser class is fully qualified or in a known package (org.unlaxer.parser.clang, elementary, posix).",
+     "text": "org.unlaxer.parser.combinator.ChoicePredictor.Literal"
+    },
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token T cannot generate a Java alias extending final class org.unlaxer.parser.combinator.ChoicePredictor.Literal",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    }
+   ]
+  },
+  {
+   "id": "class-nested",
+   "source": [
+    "grammar G {",
+    "token T = java.lang.Character.UnicodeScript",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "W-TOKEN-UNRESOLVED",
+     "message": "token T references unresolved parser class: java.lang.Character.UnicodeScript",
+     "hint": "Ensure the parser class is fully qualified or in a known package (org.unlaxer.parser.clang, elementary, posix).",
+     "text": "java.lang.Character.UnicodeScript"
+    },
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token T cannot generate a Java alias extending final class java.lang.Character.UnicodeScript",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    }
+   ]
+  },
+  {
+   "id": "class-nested-nonfinal",
+   "source": [
+    "grammar G {",
+    "token T = java.lang.ProcessBuilder.Redirect",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "W-TOKEN-UNRESOLVED",
+     "message": "token T references unresolved parser class: java.lang.ProcessBuilder.Redirect",
+     "hint": "Ensure the parser class is fully qualified or in a known package (org.unlaxer.parser.clang, elementary, posix).",
+     "text": "java.lang.ProcessBuilder.Redirect"
+    }
+   ]
+  },
+  {
+   "id": "class-separated-name",
+   "source": [
+    "grammar G {",
+    "token T = java . lang. // dot",
+    "  String",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token T cannot generate a Java alias extending final class java.lang.String",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    }
+   ]
+  },
+  {
+   "id": "class-adapter",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "@tokenAdapter: { id: 'x.y' version: '1' java: 'java.lang.String' rust: 'crate::token' }",
+    "token T = ADAPTER('x.y', version=1)",
+    "@root Root ::= T;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token T cannot generate a Java alias extending final class java.lang.String",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    }
+   ]
+  },
+  {
+   "id": "class-order",
+   "source": [
+    "grammar G {",
+    "token A = java.lang.String",
+    "token U = Fancy",
+    "token Root = java.lang.Integer",
+    "@root Root ::= A U;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "W-TOKEN-UNRESOLVED",
+     "message": "token U references unresolved parser class: Fancy",
+     "hint": "Ensure the parser class is fully qualified or in a known package (org.unlaxer.parser.clang, elementary, posix).",
+     "text": "Fancy"
+    },
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token A cannot generate a Java alias extending final class java.lang.String",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    },
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token Root cannot generate a Java alias extending final class java.lang.Integer",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    },
+    {
+     "code": "E-RULE-TOKEN-NAME-COLLISION",
+     "message": "rule Root and token Root both resolve to generated parser class RootParser",
+     "hint": "Rename the rule or token so their generated parser class names differ.",
+     "text": "Root"
+    }
+   ]
+  },
+  {
+   "id": "lexical-first-declaration",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token A = ANY",
+    "token B ::= MissingB;",
+    "token A ::= MissingA;",
+    "@root Root ::= B;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEXICAL",
+     "message": "E-LEXICAL: undefined declarative token MissingB",
+     "hint": "Correct the declarative token expression."
+    }
+   ]
+  },
+  {
+   "id": "lexical-duplicate",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token B ::= MissingB;",
+    "token B ::= 'b';",
+    "@root Root ::= B;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEXICAL",
+     "message": "E-LEXICAL: duplicate token B",
+     "hint": "Correct the declarative token expression."
+    },
+    {
+     "code": "E-TOKEN-ADAPTER-NAME-COLLISION",
+     "message": "token B and token B both resolve to parser class BParser",
+     "hint": "Rename one token or use a distinct parser class so the adapter wrapper cannot shadow it."
+    }
+   ]
+  },
+  {
+   "id": "raising-unbounded",
+   "source": [
+    "grammar G {",
+    "@root Root ::= (COMMIT('x')){1,2147483647};",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "whitespace-spelling",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token GAP ::= ' '+;",
+    "@root @whitespace( // style",
+    "  GAP )",
+    "Root ::= 'x';",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "whitespace-unknown",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token GAP ::= ' '+;",
+    "@root @whitespace( lib . // dot",
+    " GAP )",
+    "Root ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-WHITESPACE-RULE-STYLE",
+     "message": "rule Root uses unsupported @whitespace style: lib.GAP (allowed: javaStyle, none, non-nullable declarative token)",
+     "rule": "Root",
+     "hint": "Use @whitespace, @whitespace(none), or @whitespace(TOKEN_NAME)."
+    }
+   ]
+  },
+  {
+   "id": "lexical-context-literal-before-token",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token ID ::= 'x'+;",
+    "@root @lexicalContext(tokens=['MISSING'], literals=['a', 'a'])",
+    "Root ::= ID;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEXICAL-CONTEXT-LITERAL",
+     "message": "E-LEXICAL-CONTEXT-LITERAL: empty or duplicate literal",
+     "hint": "Select non-nullable declarative tokens and nonempty unique literals."
+    }
+   ]
+  },
+  {
+   "id": "lexical-context-earlier-rule",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token ID ::= 'x'+;",
+    "@root @lexicalContext(tokens=['MISSING'])",
+    "Root ::= ID S;",
+    "@lexicalContext(tokens=['ID']) @lexicalContext(tokens=['ID'])",
+    "S ::= ID;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEXICAL-CONTEXT-TOKEN",
+     "message": "E-LEXICAL-CONTEXT-TOKEN: MISSING",
+     "hint": "Select non-nullable declarative tokens and nonempty unique literals."
+    }
+   ]
+  },
+  {
+   "id": "lexical-context-before-predicate",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token N = NumberParser",
+    "@root @lexicalContext(tokens=['MISSING'])",
+    "@namePredicate(snapshot='names', version='v1', name='n', kind='bad') R ::= 'x' @n;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEXICAL-CONTEXT-TOKEN",
+     "message": "E-LEXICAL-CONTEXT-TOKEN: MISSING",
+     "hint": "Select non-nullable declarative tokens and nonempty unique literals."
+    },
+    {
+     "code": "E-NAME-PREDICATE-KIND",
+     "message": "E-NAME-PREDICATE-KIND: R"
+    },
+    {
+     "code": "W-TOKEN-UNRESOLVED",
+     "message": "token N references unresolved parser class: NumberParser",
+     "hint": "Did you mean 'org.unlaxer.parser.elementary.NumberParser'? Ensure the parser class is fully qualified or in a known package (org.unlaxer.parser.clang, elementary, posix).",
+     "text": "NumberParser"
+    }
+   ]
+  },
+  {
+   "id": "retired-regex-class",
+   "source": [
+    "grammar G {",
+    "token R = RegexTokenParser",
+    "@root Root ::= R;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "recursion-depth-accepted",
+   "source": [
+    "grammar G {",
+    "@root R0 ::= R1;",
+    {
+     "from": 1,
+     "to": 254,
+     "line": "R{i} ::= R{next};"
+    },
+    "R255 ::= 'x';",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "recursion-depth-limit",
+   "source": [
+    "grammar G {",
+    "@root R0 ::= R1;",
+    {
+     "from": 1,
+     "to": 299,
+     "line": "R{i} ::= R{next};"
+    },
+    "R300 ::= 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION-LIMIT",
+     "message": "E-LEFT-RECURSION-LIMIT: rule analysis resource limit",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "W-LEFT-RECURSION-LIMIT",
+     "message": "analysis limit: E-LEFT-RECURSION-LIMIT: rule analysis resource limit"
+    }
+   ]
+  },
+  {
+   "id": "nesting-group-127",
+   "source": [
+    "grammar G {",
+    "@root Root ::= ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nesting-group-128",
+   "source": [
+    "grammar G {",
+    "@root Root ::= (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x'))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION-LIMIT",
+     "message": "E-LEFT-RECURSION-LIMIT: rule analysis resource limit",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "W-LEFT-RECURSION-LIMIT",
+     "message": "analysis limit: E-LEFT-RECURSION-LIMIT: rule analysis resource limit"
+    }
+   ]
+  },
+  {
+   "id": "nesting-optional-85",
+   "source": [
+    "grammar G {",
+    "@root Root ::= ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nesting-optional-86",
+   "source": [
+    "grammar G {",
+    "@root Root ::= (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION-LIMIT",
+     "message": "E-LEFT-RECURSION-LIMIT: rule analysis resource limit",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "W-LEFT-RECURSION-LIMIT",
+     "message": "analysis limit: E-LEFT-RECURSION-LIMIT: rule analysis resource limit"
+    }
+   ]
+  },
+  {
+   "id": "nesting-plus-85",
+   "source": [
+    "grammar G {",
+    "@root Root ::= ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nesting-plus-86",
+   "source": [
+    "grammar G {",
+    "@root Root ::= (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+)+;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION-LIMIT",
+     "message": "E-LEFT-RECURSION-LIMIT: rule analysis resource limit",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "W-LEFT-RECURSION-LIMIT",
+     "message": "analysis limit: E-LEFT-RECURSION-LIMIT: rule analysis resource limit"
+    }
+   ]
+  },
+  {
+   "id": "nesting-group-160",
+   "source": [
+    "grammar G {",
+    "@root Root ::= (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) Missing;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-LEFT-RECURSION-LIMIT",
+     "message": "E-LEFT-RECURSION-LIMIT: rule analysis resource limit",
+     "hint": "Rewrite using repetition or input-consuming right recursion."
+    },
+    {
+     "code": "E-RULE-UNDEFINED",
+     "message": "rule Root references undefined rule or token 'Missing'",
+     "rule": "Root",
+     "hint": "Define a rule or token named 'Missing'."
+    },
+    {
+     "code": "W-LEFT-RECURSION-LIMIT",
+     "message": "analysis limit: E-LEFT-RECURSION-LIMIT: rule analysis resource limit"
+    }
+   ]
+  },
+  {
+   "id": "several-problems-in-java-order",
+   "source": [
+    "grammar G {",
+    "@ubnf: v2",
+    "token F = java.lang.String",
+    "@nestedCaptures",
+    "N ::= ['a'] @v;",
+    "@namePredicate(snapshot='names', version='v1', name='n', kind='bad') R ::= 'x' @n;",
+    "@mapping(S) @commonField(v)",
+    "S ::= R;",
+    "@enum Mode ::= 'x' | 'x';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: N: @mapping required",
+     "rule": "N"
+    },
+    {
+     "code": "E-NAME-PREDICATE-KIND",
+     "message": "E-NAME-PREDICATE-KIND: R"
+    },
+    {
+     "code": "W-GENERAL-NO-ROOT",
+     "message": "grammar G has no @root rule",
+     "hint": "Add @root to at least one entry rule."
+    },
+    {
+     "code": "E-JAVA-TOKEN-FINAL",
+     "message": "token F cannot generate a Java alias extending final class java.lang.String",
+     "hint": "Use a public nonfinal Parser with an accessible no-argument constructor for the Java target. Rust bindings are checked separately."
+    },
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: requires a mapped sum family",
+     "rule": "S"
+    },
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: duplicate enum literal: x"
+    }
+   ]
+  },
+  {
+   "id": "several-grammars",
+   "source": [
+    "grammar A {",
+    "@enum Mode ::= 'x' 'y';",
+    "@root Root ::= Mode;",
+    "}",
+    "grammar B {",
+    "@root @mapping(S) @commonField(v)",
+    "Root ::= 'b';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-ENUM",
+     "message": "E-ENUM: Mode: requires one literal per alternative"
+    },
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: Root: requires a mapped sum family",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "non-bmp-column",
+   "source": [
+    "grammar G {",
+    "@doc('😀') @commonField(v) S ::= 'x';",
+    "@doc('😀 é') @nestedCaptures @nestedCaptures @mapping(A) A ::= 'x';",
+    "@root Root ::= S | A;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: A: duplicate annotation",
+     "rule": "A"
+    },
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: requires a mapped sum family",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "import-valid",
+   "source": [
+    "grammar G {",
+    "@import lib from 'lib.ubnf'",
+    "@ubnf: v2",
+    "@whitespace: lib.GAP",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= [lib.WORD] @value;",
+    "}"
+   ],
+   "expected": [],
+   "files": {
+    "lib.ubnf": [
+     "grammar Lib {",
+     "@ubnf: v2",
+     "token WORD ::= CHAR_RANGE('a','z')+;",
+     "token GAP ::= ' '+;",
+     "}"
+    ]
+   }
+  },
+  {
+   "id": "import-fields",
+   "source": [
+    "grammar G {",
+    "@import lib from 'lib.ubnf'",
+    "@ubnf: v2",
+    "@root @mapping(S) @commonField(v)",
+    "S ::= A | B;",
+    "@mapping(A, params=[v]) A ::= lib.WORD @v;",
+    "@mapping(B, params=[v]) B ::= { lib.WORD @v };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: incompatible field v on B",
+     "rule": "S"
+    }
+   ],
+   "files": {
+    "lib.ubnf": [
+     "grammar Lib {",
+     "@ubnf: v2",
+     "token WORD ::= CHAR_RANGE('a','z')+;",
+     "token GAP ::= ' '+;",
+     "}"
+    ]
+   }
+  },
+  {
+   "id": "import-undefined-rule",
+   "source": [
+    "grammar G {",
+    "@import lib from 'lib.ubnf'",
+    "@ubnf: v2",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= [Nope] @value lib.WORD;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: unknown rule Nope",
+     "rule": "Root"
+    },
+    {
+     "code": "E-RULE-UNDEFINED",
+     "message": "rule Root references undefined rule or token 'Nope'",
+     "rule": "Root",
+     "hint": "Define a rule or token named 'Nope'."
+    }
+   ],
+   "files": {
+    "lib.ubnf": [
+     "grammar Lib {",
+     "@ubnf: v2",
+     "token WORD ::= CHAR_RANGE('a','z')+;",
+     "token GAP ::= ' '+;",
+     "}"
+    ]
+   }
+  }
+ ]
+}

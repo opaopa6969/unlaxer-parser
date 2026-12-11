@@ -257,11 +257,7 @@ impl<'a> Types<'a> {
         self.cardinal(rule, name, legacy)
     }
 
-    fn legacy_parts(
-        &self,
-        rule: &RuleDecl,
-        name: &str,
-    ) -> Result<(String, Option<&'static str>)> {
+    fn legacy_parts(&self, rule: &RuleDecl, name: &str) -> Result<(String, Option<&'static str>)> {
         let mut found = vec![];
         sites(&rule.body, name, false, false, &mut found);
         let inner = only(
@@ -285,8 +281,7 @@ impl<'a> Types<'a> {
         if associative(rule) {
             return Ok(legacy);
         }
-        let Some((semantic, count)) =
-            capture_contract(self.grammar, rule, name, &self.recursive)?
+        let Some((semantic, count)) = capture_contract(self.grammar, rule, name, &self.recursive)?
         else {
             return Ok(legacy);
         };
@@ -581,12 +576,18 @@ impl<'a> Types<'a> {
         if family.len() < 2 || family.iter().any(|rule| associative(rule)) {
             return Ok(None);
         }
-        let invalid =
-            |detail: String| Err(format!("Incompatible shared mapping schema {class}: {detail}"));
+        let invalid = |detail: String| {
+            Err(format!(
+                "Incompatible shared mapping schema {class}: {detail}"
+            ))
+        };
         let mut contract: Option<(&str, String)> = None;
         for candidate in family {
             if mapping(candidate).unwrap().1 != params {
-                return invalid(format!("parameter names/order differ on {}", candidate.name));
+                return invalid(format!(
+                    "parameter names/order differ on {}",
+                    candidate.name
+                ));
             }
             let java = self.mapper(candidate, name)?;
             let (wrapper, inner) = match (unwrap(&java, "List"), unwrap(&java, "Optional")) {

@@ -145,7 +145,8 @@ fn parse_source_within(
     if !breaks.is_empty() {
         tokens = lexer::break_identifiers(tokens, breaks);
     }
-    let ast = parser::parse_within(source.as_ref(), tokens, nesting).map(auto_commit::apply_file)?;
+    let ast =
+        parser::parse_within(source.as_ref(), tokens, nesting).map(auto_commit::apply_file)?;
     Ok(LosslessSourceSnapshot { source, ast })
 }
 
@@ -158,7 +159,8 @@ pub struct AuthoringParse {
 
 pub fn parse_authoring(source: &str, breaks: &[usize]) -> Result<AuthoringParse, Diagnostic> {
     let tokens = lexer::break_identifiers(lexer::lex(source)?, breaks);
-    let written = parser::parse_within(source::SourceRef::Scalar(source), tokens, AUTHORING_NESTING)?;
+    let written =
+        parser::parse_within(source::SourceRef::Scalar(source), tokens, AUTHORING_NESTING)?;
     let file = auto_commit::apply_file(written.clone());
     Ok(AuthoringParse { written, file })
 }

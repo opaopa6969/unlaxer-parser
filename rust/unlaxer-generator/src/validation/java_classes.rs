@@ -40,7 +40,12 @@ impl JavaClasses {
             }
             let class = match line.split_whitespace().collect::<Vec<_>>()[..] {
                 [kind @ ("class" | "final"), name] if source_name(name) => (kind, name),
-                _ => return Err(format!("line {}: expected `class NAME` or `final NAME`", number + 1)),
+                _ => {
+                    return Err(format!(
+                        "line {}: expected `class NAME` or `final NAME`",
+                        number + 1
+                    ))
+                }
             };
             added.push(class);
         }
@@ -95,4 +100,40 @@ fn source_name(name: &str) -> bool {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_provider_adds_classes_after_the_bundled_ones() {
+        let mut classes = JavaClasses::bundled();
+        let index = "# provider\nclass org.unlaxer.parser.posix.Extra # short name\n\nfinal com.example.Outer.Closed\nfinal org.unlaxer.parser.clang.IdentifierParser\n";
+        classes.add_provider(index).unwrap();
+        assert_eq!(
+            classes.candidates("Extra"),
+            ["org.unlaxer.parser.posix.Extra"]
+        );
+        assert!(classes.finals.contains("com.example.Outer.Closed"));
+        // The reference class comes first on the class path.
+        assert!(!classes
+            .finals
+            .contains("org.unlaxer.parser.clang.IdentifierParser"));
+    }
+
+    #[test]
+    fn a_malformed_index_adds_nothing() {
+        for (index, line) in [
+            ("class com.example.Good\nopen com.example.Bad", 2),
+            ("class com.example.Good extra", 1),
+            ("final com..Bad", 1),
+            ("class", 1),
+        ] {
+            let mut classes = JavaClasses::bundled();
+            let error = classes.add_provider(index).unwrap_err();
+            assert!(error.starts_with(&format!("line {line}:")), "{error}");
+            assert!(!classes.candidates.contains("com.example.Good"));
+        }
+    }
 }
