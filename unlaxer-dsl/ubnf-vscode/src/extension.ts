@@ -70,6 +70,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     () => outputChannel?.appendLine("[ubnf-lsp] language server started"),
     (error: unknown) => {
       outputChannel?.appendLine(`[ubnf-lsp] failed to start: ${String(error)}`);
+      client = undefined; // A client that never ran cannot be stopped.
       void vscode.window.showErrorMessage(
         `UBNF language server failed to start (${backend}). ` +
         (backend === "rust" ? "Check ubnfLsp.server.rustPath. " : "Java 21+ is required. ") +

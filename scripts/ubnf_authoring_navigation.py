@@ -255,9 +255,9 @@ def package_navigation(clients, directory):
                 assert client.result('ubnf/packageSource', {'uri': package_uri}) is None, label
                 artifact.write_bytes(raw)
                 imported_binding(client, uri, source, package_uri, module, 'layout.GAP', 'GAP', refs, label)
-                # The VSIX selector sends file documents only. An open buffer at
-                # the virtual cache file must not replace the verified package.
-                for spoof in [(folder / '.ubnf-cache/sources' / digest / entry).as_uri()]:
+                # An open buffer must not replace the verified package: neither at the
+                # virtual cache file, nor at the URI of the package source itself (#902).
+                for spoof in [(folder / '.ubnf-cache/sources' / digest / entry).as_uri(), package_uri]:
                     open_document(client, spoof, "grammar Fake { @ubnf: v2 token SPOOF ::= 'x'; }")
                     diagnostics = client.diagnostics(uri)
                     actual = client.result('ubnf/packageSource', {'uri': package_uri})

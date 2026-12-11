@@ -149,6 +149,27 @@ public class UbnfAuthoringProtocolConformanceTest {
         runProtocol("validator", 96);
     }
 
+    @Test(timeout=240000) public void nativeAndJavaServersShareInputBoundaries() throws Exception {
+        runProtocol("input-boundaries", 147);
+    }
+
+    /** The native server has no JDK to ask, so its character categories are pinned here (#902). */
+    @Test public void nativeCharacterCategoriesMatchReferenceJdk() throws Exception {
+        String expected = "letter-or-digit " + ranges(0xFFFF, c -> Character.isLetterOrDigit((char) c))
+            + "\nnonspacing-mark " + ranges(0x10FFFF, c -> Character.getType(c) == Character.NON_SPACING_MARK) + "\n";
+        assertEquals(expected, Files.readString(root().resolve("rust/unlaxer-ubnf-lsp/src/java-unicode.txt")));
+    }
+
+    private static String ranges(int last, java.util.function.IntPredicate category) {
+        var result = new java.util.ArrayList<String>();
+        for (int c = 0; c <= last; c++) {
+            int first = c;
+            while (c <= last && category.test(c)) c++;
+            if (c > first) result.add(Integer.toHexString(first) + (c - 1 > first ? "-" + Integer.toHexString(c - 1) : ""));
+        }
+        return String.join(" ", result);
+    }
+
     private void runProtocol(String suite, int count) throws Exception {
         if (!Boolean.getBoolean("rustConformance")) System.out.println("[assumption] rustConformance=true is required for native authoring stdio");
         Assume.assumeTrue(Boolean.getBoolean("rustConformance"));
