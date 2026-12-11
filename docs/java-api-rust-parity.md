@@ -332,7 +332,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `recipes::composite::{number, exponent, identifier, quoted, quoted_contents, double_quoted, single_quoted}`、または既存の `Expr::Number` / `Identifier` / `Quoted`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19)、[rust/unlaxer-runtime/src/recipes.rs#L381](../rust/unlaxer-runtime/src/recipes.rs#L381)、[rust/unlaxer-runtime/src/recipes.rs#L348](../rust/unlaxer-runtime/src/recipes.rs#L348)、[rust/unlaxer-runtime/src/recipes.rs#L395](../rust/unlaxer-runtime/src/recipes.rs#L395)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19)、[rust/unlaxer-runtime/src/recipes.rs#L381](../rust/unlaxer-runtime/src/recipes.rs#L381)、[rust/unlaxer-runtime/src/recipes.rs#L348](../rust/unlaxer-runtime/src/recipes.rs#L348)、[rust/unlaxer-runtime/src/recipes.rs#L395](../rust/unlaxer-runtime/src/recipes.rs#L395)、[rust/unlaxer-runtime/src/lib.rs#L117](../rust/unlaxer-runtime/src/lib.rs#L117)
 
 テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[rust/unlaxer-runtime/tests/number_token.rs](../rust/unlaxer-runtime/tests/number_token.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
 
@@ -504,7 +504,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `recipes::composite::wild_card_interleave([p.capture("part")])` と、capture の間の原文を並びとする mapper（tests/character_recipes.rs）。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20)、[rust/unlaxer-runtime/src/recipes.rs#L448](../rust/unlaxer-runtime/src/recipes.rs#L448)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20)、[rust/unlaxer-runtime/src/recipes.rs#L448](../rust/unlaxer-runtime/src/recipes.rs#L448)、[rust/unlaxer-runtime/src/lib.rs#L441](../rust/unlaxer-runtime/src/lib.rs#L441)
 
 テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)
 
