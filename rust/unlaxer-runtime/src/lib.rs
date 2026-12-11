@@ -4813,7 +4813,6 @@ impl<'a> ParseContext<'a> {
                         (
                             [_],
                             Some(token::TokenInfo {
-                                kind: token::TokenKind::Consumed,
                                 source: token::TokenSource::Input(span),
                                 ..
                             }),
