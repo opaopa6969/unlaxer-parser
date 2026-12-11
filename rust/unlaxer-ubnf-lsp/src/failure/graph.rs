@@ -110,7 +110,7 @@ impl Ids {
     }
 
     fn iter(self) -> impl Iterator<Item = usize> {
-        (0..nodes().len()).filter(move |id| self.0[id / 64] >> (id % 64) & 1 == 1)
+        (0..nodes().len()).filter(move |id| (self.0[id / 64] >> (id % 64)) & 1 == 1)
     }
 }
 
