@@ -59,6 +59,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `check --target java` を Java-host と native Rust の CLI に追加 (#1068)。Java の生成 CLI がその文法を受理するかを、生成物を書かずに同じ JSON・終了コードで答える。[契約](docs/portability-check.md#java-向け生成の検査1068)。
 - Rust UBNF authoring LSP に未解決パーサーの FQN 修正候補、注釈の署名ヘルプ、文書全体のセマンティックトークンを追加した (#901)。
 
 - Rust runtime に構築時の名前解決 `RuleNames` / `RuleNameError` を追加し、Java の Class/Supplier factory・lazy children・`ReferenceByNameParser`・`ReferenceParser` の移植経路を Java 6 経路・Rust 5 経路の共通 corpus（`conformance/parser-construction`）で固定した (#845)。[移植の契約](docs/rust-shared-grammar.md#java-parser構築からの移植845)。

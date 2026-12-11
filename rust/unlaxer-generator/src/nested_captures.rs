@@ -231,20 +231,11 @@ fn validate_shared(
     }
     let values = sites(rule)?;
     for candidate in &grammar.rules {
-        // Skipped rules do not contribute a public mapping, matching Java's schema.
-        if candidate
-            .annotations
-            .iter()
-            .any(|a| matches!(a.kind, AnnotationKind::Skip))
-        {
-            continue;
-        }
-        let Some(params) = candidate.annotations.iter().find_map(|a| match &a.kind {
-            AnnotationKind::Mapping { class_name, params } if class_name == mapping.0 => {
-                Some(params)
-            }
-            _ => None,
-        }) else {
+        // Skipped rules publish no mapping, and only the first one counts, matching Java's schema.
+        let Some(params) = crate::common_fields::mapping(candidate)
+            .filter(|(class, _)| *class == mapping.0.as_str())
+            .map(|(_, params)| params)
+        else {
             continue;
         };
         if std::ptr::eq(candidate, rule) {
