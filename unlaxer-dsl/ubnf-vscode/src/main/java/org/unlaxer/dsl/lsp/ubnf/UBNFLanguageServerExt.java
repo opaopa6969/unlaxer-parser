@@ -250,7 +250,7 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
         }
         for (UBNFAST.GrammarDecl grammar : grammars) {
             List<GrammarValidator.ValidationIssue> issues =
-                new ArrayList<>(GrammarValidator.validate(grammar));
+                new ArrayList<>(GrammarValidator.validateForEditor(grammar));
             issues.addAll(GrammarValidator.detectLeftRecursionIssues(grammar));
             for (GrammarValidator.ValidationIssue issue : issues) {
                 // The validator API keeps this warning; the collector above supplies its source span.

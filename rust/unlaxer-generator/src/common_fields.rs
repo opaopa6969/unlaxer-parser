@@ -62,7 +62,7 @@ pub(crate) fn grouped_sum<'a>(grammar: &GrammarDecl, rule: &'a RuleDecl) -> Opti
         .filter(|_| is_sum(grammar, rule))
         .map(|(name, _)| name)
 }
-fn variants<'a>(grammar: &'a GrammarDecl, rule: &RuleDecl) -> Vec<&'a RuleDecl> {
+pub(crate) fn variants<'a>(grammar: &'a GrammarDecl, rule: &RuleDecl) -> Vec<&'a RuleDecl> {
     let Some((name, params)) = mapping(rule) else {
         return vec![];
     };

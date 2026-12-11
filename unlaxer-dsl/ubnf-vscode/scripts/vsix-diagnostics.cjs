@@ -82,6 +82,22 @@ exports.verify = async function () {
     assert.deepEqual(values, [test.hover.contents.value], id);
     assert.ok(values[0].startsWith(text), id);
   }
+  // #893: the semantic validator checks, in the same order and at the same rules.
+  const semantic = JSON.parse(fs.readFileSync(path.join(__dirname,
+    '../../../spec-corpus/ubnf-authoring-lsp/validator.json'), 'utf8'));
+  for (const id of ['several-problems-in-java-order', 'predicate-repeated-capture', 'class-nested', 'non-bmp-column']) {
+    const test = semantic.cases.find(c => c.id === id);
+    assert.ok(test, id);
+    await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), test.source.join('\r\n')));
+    const messages = test.expected.map(d => d.message + ' — ' + (d.hint ?? semantic.hints[d.code]));
+    const actual = await diagnostics(messages.length, values => values[0].message === messages[0]);
+    assert.deepEqual(actual.map(d => [d.code, d.severity, d.source, d.message]), test.expected.map((d, i) =>
+      [d.code, d.code.startsWith('W-') ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error, 'ubnf-validator', messages[i]]), id);
+    // Rules on the line of a non-BMP @doc: VS Code columns are UTF-16 too.
+    test.expected.forEach((d, i) => {
+      if (d.rule) assert.equal(document.getText(actual[i].range), d.rule, id);
+    });
+  }
   await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), "grammar G { @root Start ::= 'x'; }"));
   await diagnostics(0);
   await document.save();

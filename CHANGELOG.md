@@ -10,6 +10,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- Rust UBNF authoring LSP に Java の意味診断をすべて接続した（#893）。`@nestedCaptures`・`@namePredicate`・`@commonField`・`@enum` の検査と、final な Java class への token の束縛を、JVM を起動せず Java と同じ順序・文面・位置で報告する。Java class は同梱の索引で判定し、`UNLAXER_JAVA_CLASS_INDEX` で provider を足せる。手書き91件を LF・CRLF・非BMP で両実 stdio の全JSONで照合する。
+- Java の UBNF LSP が診断を出せなかった3つの文法を直した（#893）。共通の型解析が拒否する `@commonField`、`token NAME = XID_IDENTIFIER` などの組込みの宣言的 token、空白やコメントを含む `@whitespace(lib . GAP)`。
 - UBNF ファイルに block comment `/* ... */` を書ける。strict の frontend とは別に、壊れた UBNF から部分 AST と落とした宣言の位置を返す入口（Java `UBNFRecovery.parse`、Rust `unlaxer_ubnf::parse_with_recovery`）を加えた。`ubnf.ubnf` から生成した parser と mapper が `ubnf.ubnf` を読み、同じ生成物を作り直すことを Java と native Rust の両方で検査する（#1069）。[回復と block comment](docs/ubnf-recovery.md)、[自己ホスト](docs/ubnf-self-hosting.md#fixpoint)。Java の mapper が `@precedence(level=/**/1)` や `@mapping(A . B)` の値にコメント・空白を含めていた不具合も直した。
 - `@feature: ruleModulesV1` を書いた module から規則を import できる（#1065）。参照は `alias.Rule`。Java と native Rust の loader・check・生成・authoring LSP が、import した宣言の source ID と元位置を保持する。[契約](docs/ubnf-rule-modules.md)。`check --format json` の import 先の診断に `source` が加わる。Rust の `portability::Diagnostic` に `source` を追加し、`modules::resolve_ast` が `LinkedFile` を返すようにした。Java の `PortabilityCheck.Diagnostic` に `source` component を追加した（従来の constructor は残す）。
 - Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
