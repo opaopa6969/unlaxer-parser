@@ -17,7 +17,7 @@ try {
   await promisify(execFile)(process.execPath,[path.join(project,'build.mjs')],{timeout:60000});
   server=spawn(process.execPath,[path.join(project,'serve.mjs')],{stdio:['ignore','pipe','pipe']});
   const url=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('server did not start')),10000);let log='';server.stdout.on('data',data=>{log+=data;const match=log.match(/UBNF_PLAYGROUND_URL=(http:\/\/127\.0\.0\.1:\d+\/)/);if(match){clearTimeout(timer);resolve(match[1]);}});server.once('error',error=>{clearTimeout(timer);reject(error);});});
-  browser=await chromium.launch();const page=await browser.newPage();const errors=[];page.on('pageerror',error=>errors.push(String(error)));await page.goto(url);
+  browser=await chromium.launch({args: ["--password-store=basic"]});const page=await browser.newPage();const errors=[];page.on('pageerror',error=>errors.push(String(error)));await page.goto(url);
   await page.waitForFunction(()=>!document.getElementById('parse').disabled);await page.locator('#editor-mode').check();const evidence=[];
   let version=0;
   for(const line of (await readFile(path.join(fixtures,'editor.tsv'),'utf8')).trimEnd().split('\n')) {

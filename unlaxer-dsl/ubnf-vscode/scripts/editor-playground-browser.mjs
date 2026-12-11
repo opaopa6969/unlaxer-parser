@@ -16,7 +16,7 @@ try {
   await promisify(execFile)(process.execPath,[path.join(project,'build.mjs')],{timeout:60000});
   server=spawn(process.execPath,[path.join(project,'serve.mjs')],{stdio:['ignore','pipe','pipe']});
   const url=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('server did not start')),10000);let log='';server.stdout.on('data',data=>{log+=data;const match=log.match(/UBNF_PLAYGROUND_URL=(http:\/\/127\.0\.0\.1:\d+\/)/);if(match){clearTimeout(timer);resolve(match[1]);}});server.once('error',error=>{clearTimeout(timer);reject(error);});});
-  browser=await chromium.launch();const page=await browser.newPage();const errors=[];page.on('pageerror',error=>errors.push(String(error)));await page.goto(url);
+  browser=await chromium.launch({args: ["--password-store=basic"]});const page=await browser.newPage();const errors=[];page.on('pageerror',error=>errors.push(String(error)));await page.goto(url);
   await page.waitForFunction(()=>!document.getElementById('parse').disabled);await page.locator('#editor-mode').check();const evidence=[];
   for(const row of fixture.cases.filter(row=>!['inserted-identifier','crossing-name','limit','keyword-fragment'].includes(row.id))) {
     const raw=fixture.prefix+row.tail;const source=raw.replace(/\r\n/g,'\n');const cursor=row.cursor-[...raw].slice(0,row.cursor).filter(value=>value==='\r').length;await page.getByLabel('試験入力',{exact:true}).fill(source);
