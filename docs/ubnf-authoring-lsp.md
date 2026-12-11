@@ -67,7 +67,7 @@ Java の既存経路は維持し、Rust は対応した capability だけを広�
 将来機能の formatting、workspace 全体索引、completion resolve、semantic delta は今回の parity 条件に混ぜない。
 未知 request は `-32601 Unsupported request method: <method>`、lsp4j 宣言済み未実装 request は `-32603 Internal error.`（#994）。全診断/profile は [#885](https://github.com/opaopa6969/unlaxer-parser/issues/885)、
 navigation/編集支援/packageSource/native 配布の親は [#886](https://github.com/opaopa6969/unlaxer-parser/issues/886)。
-AST navigation と編集支援を検証し、入力域/platform/起動失敗は [#902](https://github.com/opaopa6969/unlaxer-parser/issues/902) で継続する。
+AST navigation と編集支援に続いて、入力域・文書 URI・起動失敗を [#902](#入力の境界902) で検証した。Linux x64 以外は [#1116](https://github.com/opaopa6969/unlaxer-parser/issues/1116)。
 
 ## FQN 修正候補・署名ヘルプ・セマンティックトークン（#901）
 
@@ -84,7 +84,7 @@ Java の編集支援は `465b434eb7b1321bc5450600401869fde7a18e13` を参照し�
 `cd rust && RUSTUP_TOOLCHAIN=1.85.0 cargo build -p unlaxer-ubnf-lsp --release` で
 `target/release/ubnf-language-server` を作る。stdin/stdout は既存 `unlaxer-lsp` の framed JSON-RPC を使い、JVM を起動しない。
 VSIX は `ubnfLsp.server.backend=rust` と `ubnfLsp.server.rustPath`（実行ファイルの絶対パス）で選択する。
-既定は Java。変更後は Reload Window。native executable の配布/同梱方針は後述。実際の同梱とクロスプラットフォーム検証は未完了 #902。
+既定は Java。変更後は Reload Window。native executable は VSIX に同梱しない（[方針](#native-artifact-の方針配布公開は行わない)）。
 Playground の生成は従来どおり Java/Node/Rust toolchain を使う。
 
 import は既存 `modules::resolve` / `packages::Resolver` を通す。package の lock/hash/依存/境界を検証し、
@@ -110,8 +110,7 @@ completion は順序・snippet・documentation・textEdit を含む全 JSON、�
 `Character.isLetterOrDigit`（UTF-16 単位なので補助文字は単語に含めない）に合わせ、修飾子は Java の
 `([A-Za-z_]\w*\.)\w*$` と同じく最後の `alias.` だけを使う（先頭が `.` なら修飾なし）。共通 fixture の
 `past-line-end`・`non-ascii-prefix`・`leading-dot`・`nested-qualifier`・`supplementary-letter-hover` で固定した。
-残差: サロゲートペアの内側を指す位置は Rust が `-32602` で拒否し、Java は UTF-16 の途中 offset のまま処理する。
-BMP 内の Unicode 分類は `char::is_alphanumeric` による近似で、結合文字（Mn/Mc）と Nl/No は未照合（#902、親 #886）。
+サロゲートペアの内側の位置と、BMP の文字分類は[入力の境界](#入力の境界902)で揃えた。
 同じ version 以下の `didChange` も Java と同じく適用する（#885 の診断76文法で検証）。
 
 構文エラーと module error も、診断の全 JSON を両 server で比べる（#1024）。第一段では、構文エラーは両方が拒否することだけを、
@@ -122,7 +121,7 @@ module error は一部のキーだけを見ていた。構文エラーの各欄�
 package の固定 hash/由来、hash 不一致・lock 欠落・package 境界逸脱の拒否を検証する。
 virtual package path に開いた偽 buffer が検証済み source を置換できないこと、
 server が manifest/lock/cache を書き換えないことも両版で検証する。
-現時点の native file URI は Linux のローカル絶対パスを検証対象とし、UNC/Windows 等は #902（親 #886）に残す。
+file URI の読み方は[文書 URI](#文書-uri902) にまとめた。
 
 CI は `ubnf-authoring` 必須契約の12メソッドと、基準135件・navigation39件・local import 17件・package metadata 27件・artifact 39件・artifact UTF-8 29件・JSON-RPC 558件の実行件数を別々に検査する。
 packaged VSIX は従来 Java smoke を保持し、別の隔離 profile で Java executable を不存在に設定して
@@ -313,10 +312,8 @@ Java/Rust の同じ stdio fixture を、`UbnfAuthoringProtocolConformanceTest#na
   references の重複は Java と同じく保持する。COMMIT / LABEL / CATCH / CAPTURE / CAPTURE_SCOPE と
   `@autoCommit` が挿入する COMMIT の中の参照は、group と同じく両版で use に含める。
   以前は Java も辿らず、rename が中の参照を残して文法を壊していたため、PR #903 のレビューで両版を直した。
-- native frontend は `a .N` / `a. b.N` を受理するが Java の namespace prefix は連続した文字列を要求する。
-  authoring 側で AST の元位置を検査し、この形を回復索引へ落として編集を拒否する。`a. N` は受理する。
-  frontend 自体と parser ホットパスは変えない。消去済みの未使用 parameterized 宣言を含む元入力全体や
-  他の frontend 制約は #902 に残す。構文診断全文/expected/data の parity は既存 #894。
+- `a .N` / `a. b.N` は両版とも構文エラーになる（#986）。Java の namespace prefix は連続した文字列だからである。
+  `a. N` は受理する。未使用の parameterized rule の中でも同じ（`input-boundaries.json` の `spellings`）。
 - documentSymbol は grammar に token/rule を入れ子にし、各宣言名を selectionRange にする。
   不完全入力は masked source の非重複検索で回復し、その grammar range は文書全体になる。
   folding は Java の行単位 heuristic を維持する。comment 中の `::=`/`;` も対象になり、
@@ -335,10 +332,9 @@ snapshot の検索だけを行い、URI を resolver に渡さず、ファイル
 
 VSIX は既存の file-only selector と `ubnf-package` content provider を保持する。両 backend で
 実際に定義先を開き、readonly provider の元 source・hash・range を確認する。
-特殊な `ubnf-package:` 文書を wire で直接 didOpen した場合、Java は reader の `Path.of(URI)` で
-`Provider "ubnf-package" not installed` となり importer に E-MODULE を返す一方、Rust は非file bufferを
-除外して検証済み source を保持する。この入力域の差は #902 に明示し、通常の packaged IDE 成功を
-全 URI の同等性と扱わない。completion/hover のサロゲート内部位置・BMP分類等も #902 の残件である。
+特殊な `ubnf-package:` 文書を wire で直接 didOpen しても、importer の検証済み source は置き換わらない。
+以前の Java は、開いている文書の URI を順に path へ変える途中で `Provider "ubnf-package" not installed` となり、
+importer が E-MODULE になっていた。今は両版とも、file でない文書を読取りの候補から外す（#902）。
 
 ## native artifact の方針（配布・公開は行わない）
 
@@ -348,27 +344,91 @@ Java 既定、Rust は明示選択のままとする。Rust 選択時に Java �
 
 | platform / target triple | artifact 名を採用する場合の規約 | 現段階 |
 |---|---|---|
-| Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | 自環境でbuild、外部path、packaged IDE検証 |
-| Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約でtarget tripleを置換 | 未提供・未検証 #902 |
-| macOS arm64/x64 / `aarch64-apple-darwin`, `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証 #902 |
-| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | 未提供・未検証、drive/UNC URIも #902 |
+| Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | **検証済み**: build、実 stdio、外部 path での packaged IDE、起動失敗 |
+| Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約で target triple を置換 | 未提供・未検証（#1116）。URI の規則は同じ |
+| macOS arm64/x64 / `aarch64-apple-darwin`, `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証（#1116）。URI の規則は同じ Unix だが、大文字小文字と NFD の扱いは未確認 |
+| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | 非対応（#1116）。file URI を path に変えず、import を E-MODULE で断る。Java server を使う |
 
-将来同梱する場合も target ごとに隔離し、revision/target/SHA-256 と実行可能bitを検査し、
-対応する OS 上の JVM 不在・全広告 capability・URI・起動失敗・終了処理の検証を受け入れ条件にする。
-未対応platformは外部pathを明示するかJava既定を使い、自動downloadを導入しない。
-これは方針であり artifact 配布の完了ではない。公開済み3.3.0、Central、GitHub Releaseは変更しない。
+確定した扱いは次のとおり。
 
-Linux の再現は `cd rust && RUSTUP_TOOLCHAIN=1.85.0 cargo build --locked -p unlaxer-ubnf-lsp --release`、
-生成した実行ファイルの絶対パスを `ubnfLsp.server.rustPath` に設定する。
-protocol fixture では Rust process の PATH を空、JAVA_HOME を不存在にして起動する。
-packaged IDE では `server.javaPath=/nonexistent-java` で起動する。
-配布方針を全 platform で検証したとはせず、#902 と親 #886/#864 を open のまま維持する。
+| 項目 | 決めたこと |
+|---|---|
+| 配布物 | 作らない。名前の規約だけを上の表で決める。公開済み 3.3.0・Central・GitHub Release は変えない |
+| VSIX | native binary を同梱しない。どの platform でも同じ VSIX で、Java が既定 |
+| 選択 | `ubnfLsp.server.backend=rust` と `ubnfLsp.server.rustPath`。絶対パスを勧める。既定値の `ubnf-language-server` は PATH から探す |
+| hash の確認 | 自分で build したものは、下の再現コマンドで作り、`sha256sum` で記録する。将来配布するときは、`<artifact 名>.sha256` を並べ、展開の前に照合する |
+| 実行 bit | 拡張は付けない。`cargo build` の出力には付いている。ない場合は起動失敗になる |
+| 起動失敗 | `UBNF language server failed to start (rust). Check ubnfLsp.server.rustPath. …` を表示し、原因を出力 `UBNF LSP` に残す。子 process は残らず、Java へ自動で切り替えない。文書は編集できる |
+| 非対応 platform | Java の既定を使う。自動で取得・更新しない |
+
+```sh
+cd rust
+RUSTUP_TOOLCHAIN=1.85.0 cargo build --locked -p unlaxer-ubnf-lsp --release
+sha256sum target/release/ubnf-language-server
+```
+
+できた実行ファイルの絶対パスを `ubnfLsp.server.rustPath` に設定する。将来同梱するときは、target ごとに隔離し、
+その OS の上で、JVM のない設定の全 capability・URI・起動失敗・終了処理を検証することを受け入れ条件にする。
+
+packaged IDE の検査は、ほかに起動できない 3 つの設定を別々の profile で開く（`vsix-launch-failure.cjs`）。
+存在しない `rustPath`、実行 bit のない `rustPath`、存在しない `javaPath` について、上の表示・子 process がないこと・
+文書を編集できること・終了処理が失敗しないことを確かめる。起動しなかった client を止めようとして終了処理が
+失敗していたので、拡張を直した。
 
 #886 第一単位の mutation は、公開tokenの編集許可、AST安全条件の除去、UTF-16→CP誤変換、
 package snapshotの欠落、namespace回復の除去、CRLF foldingの変更、rename固有の拒否除去、
 任意file URIの読み取り追加という8変異を、共通実stdioがすべて検出することを確認した。
 navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven成功後にopt-in契約が失敗する。
 復元後、4必須メソッドと両suiteを再実行する。これらは既存parserの性能作業ではない。
+
+## 入力の境界（#902）
+
+手書きの149件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
+両版の JSON の一致を確かめる。期待値は Java のソースと Unicode 15 の文字分類から書き、応答から作らない。
+
+### 位置と文字
+
+| 入力 | 両版の扱い |
+|---|---|
+| サロゲートペアの内側の位置 | 拒否しない。completion は、その位置に幅 0 で挿入する。hover は文書の状態を返す |
+| 負の行・character、必須引数の欠落 | [#1005](#gson--dto-受理域の追補1005) の表のとおり。共通 fixture は `jsonrpc.json` |
+| 単語の範囲（completion の置換、hover） | Java `Character.isLetterOrDigit(char)` = Lu・Ll・Lt・Lm・Lo・Nd の BMP 文字。Mn・Mc・Me・Nl・No と補助文字は単語に入らない |
+| 回復索引の語の境界（`\b`） | ASCII の単語文字に加え、文字か数字に付いた Mn を単語の続きと見る（JDK の正規表現と同じ） |
+| 行の中の CR・U+0085・U+2028・U+2029 | 正規表現の `.` と `$` に合わせる。annotation の補完は区切りの後では出ず、修飾子は行末の 1 文字の前でも認める |
+| ASCII でない空白（U+00A0・U+3000 など） | 空白と見なさない |
+| `@ typeof(…)`・`@ import …` | `@` と語の間が空くと、ふつうの capture・annotation として読む（CLI も同じ。native の frontend を直した） |
+
+文字分類は JDK 21（Unicode 15.0）の表を `rust/unlaxer-ubnf-lsp/src/java-unicode.txt` に置く。必須の Java テスト
+`nativeCharacterCategoriesMatchReferenceJdk` が、実際の JDK から作り直して照合する。Rust の標準ライブラリの
+新しい Unicode 版には従わない。
+
+### 文書 URI（#902）
+
+`URI.create` と `Path.of(URI)`（Unix）の規則を native に移した。エラーは、規則の中で最初に見つかるものを、
+UTF-16 の位置つきで E-MODULE として出す。import のない文書では、URI は読まない。
+
+| URI | 両版の扱い |
+|---|---|
+| `file:///a/%E3%81%82.ubnf` | percent を復号した byte 列を path にする。UTF-8 でない `%e9` も byte のまま使う |
+| `file:///a/あ.ubnf`（復号前の非 ASCII） | `Bad escape`。VS Code は percent-encode して送る |
+| `file:/a/あ.ubnf`・`FILE:///…` | Java は `java.io.File` を通すので、UTF-8 の文字として読む。native も同じ |
+| 予約文字 `#` `?` `%` `[` | path に入れるときは percent-encode が要る。`;=&$+,!'()*~@:` はそのままでよい |
+| 空白・制御文字・ASCII でない空白 | `Illegal character in <部品> at index <位置>` |
+| `%00` | `Nul character not allowed` |
+| `file://host/…`（UNC を含む）・query・fragment・相対・scheme なし | それぞれの理由で拒否する |
+| `file:///C:/…` | Unix では、ふつうの `/C:/…` という path |
+| `file:///`（directory がない） | `URI does not name a file`。以前は、Java は NPE の文面、native は異常終了だった |
+| file 以外の scheme（`ubnf-package:`・`untitled:`・`http:`・`jar:`・`jrt:` など） | `Provider "<scheme>" not installed`。以前の Java は、JDK が持つ `jar:`・`jrt:` の中を開こうとした |
+
+file 以外の URI の文書を開いても、ほかの文書の import は変わらない。`ubnf/packageSource` は、索引作成で検証済みの
+source だけを返し、URI を開かない。
+
+**残る差**: `file://[/…`・`file://a]/…` のように、authority に壊れた角括弧がある URI は、両版とも拒否するが文面が違う。
+native は IPv6 の表記を解析せず、`URI has an authority component` と答える。
+
+探索として、位置・文字を散らした文書 400 件（要求 35,200 件）と URI 1,500 件を両 server へ送り、上の残る差だけで
+あることを確かめた（独立 oracle の代わりにはしない）。19種の変異（位置・文字分類・語の境界・行の区切り・
+URI の各規則・`@` の後の空白）を、この suite がすべて検出する。
 
 ## #890: local import の有限読取り
 
@@ -653,7 +713,7 @@ module の書換え・削除・復旧、package cache の hash 不一致と復�
 lock と cache を書き換えないことを `disk-module-and-package-refresh` で固定する。
 
 深い構文の最遠位置は #1048、import 先の本文は #1049、構文認識の一般化は #1050 で接続した。
-URIの任意Unicode/percent-decoding/platformと特殊非file bufferの既存差は#902、DTO受理域は#1005。
+URIの任意Unicode/percent-decodingと特殊非file bufferは[入力の境界](#入力の境界902)、DTO受理域は#1005。
 #893のvalidator意味解析・#901のcapabilityには手を入れていない。
 
 ### grammar ヘッダーの失敗 provenance（#1024 の段階実装）
@@ -959,4 +1019,4 @@ release build、20周の warmup 後 200周、master `ce26e979` と同じ入力�
 recognizer を必要としない文書で増えるのは、字句の走査だけである。parameterized の文書は、base LSP の parse を
 別に行うため、この処理の分だけ時間が増える。通常の parser（`unlaxer_ubnf::parse`）に処理は加えていない。
 
-ここで扱わない差は、`@ typeof` のような綴りと URI の全域（#902）である。
+`@ typeof` のような綴りと URI の全域は[入力の境界](#入力の境界902)で扱う。

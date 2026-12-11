@@ -1,5 +1,6 @@
 use crate::failure;
 use crate::text::{self, Lexeme};
+use crate::uri;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -86,7 +87,9 @@ impl Index {
                     let first = &lex[cursor];
                     let next = &lex[cursor + 1];
                     let gap = &code[first.end..next.start];
-                    let (t, kind) = if !gap.chars().all(text::regex_space) {
+                    let (t, kind) = if !gap.chars().all(text::regex_space)
+                        || !text::java_boundary(&code, first.start)
+                    {
                         cursor += 1;
                         continue;
                     } else if matches!(first.text, "grammar" | "token")
@@ -125,14 +128,14 @@ impl Index {
                 result.scopes.push(scope);
                 // Recover complete import declarations only; the real frontend validates each.
                 let imports = recovered_imports(source, &code);
-                if let Some(error) = text::file_path(uri)
+                if let Some(error) = uri::file_path(uri)
                     .err()
                     .filter(|_| code.contains("@import"))
                 {
                     result.module_failure(source, error);
                     return result;
                 }
-                let mut resolver = text::file_path(uri)
+                let mut resolver = uri::file_path(uri)
                     .ok()
                     .map(|p| Resolver::with_sources(&p, sources.clone()));
                 for import in imports {
@@ -216,7 +219,7 @@ impl Index {
             }
             result.scopes.push(scope);
         }
-        let path = text::file_path(uri);
+        let path = uri::file_path(uri);
         if let Some(error) = path.as_ref().err().filter(|_| code.contains("@import")) {
             result.module_failure(source, error.clone());
             return result;
@@ -310,7 +313,7 @@ impl Index {
         recovered: bool,
     ) {
         let loaded = (|| -> Result<Vec<(String, Symbol)>, String> {
-            let path = text::file_path(uri)?;
+            let path = uri::file_path(uri)?;
             let resolver = resolver.ok_or("file URI required")?;
             let probe = GrammarDecl {
                 name: "Editor".into(),
@@ -753,16 +756,10 @@ fn token_detail(declaration: &str) -> String {
             continue;
         };
         return declaration[skip(rest, &space)..]
-            .trim_matches(java_whitespace)
+            .trim_matches(text::java_whitespace)
             .to_owned();
     }
     String::new()
-}
-
-/// `Character.isWhitespace`, which `String.strip()` uses.
-fn java_whitespace(c: char) -> bool {
-    matches!(c, '\t'..='\r' | '\u{1c}'..='\u{1f}')
-        || c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
 }
 
 fn validation_diagnostic(

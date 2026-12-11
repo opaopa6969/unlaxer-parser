@@ -195,7 +195,7 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
             @Override public String read(java.nio.file.Path path) throws java.io.IOException {
                 for (var state : documents.values()) {
                     try {
-                        if (java.nio.file.Path.of(java.net.URI.create(state.uri())).toAbsolutePath().normalize().equals(path)) return state.content();
+                        if (UbnfEditorIndex.localPath(state.uri()).equals(path)) return state.content();
                     } catch (IllegalArgumentException ignored) { /* Non-file editor. */ }
                 }
                 return org.unlaxer.dsl.bootstrap.UBNFPackageResolver.readLocalSource(path);

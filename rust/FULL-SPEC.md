@@ -308,6 +308,12 @@ Java の受理に合わせる。Java の keyword は語の境界を要求しな�
 recognizer を先に動かし、受理なら原文の位置を保って識別子を区切り、拒否なら Java の文面を返す。
 共通34件を既存 syntax-status suite に追加した（全187件）。
 
+### UBNF authoring の入力の境界（#902）
+
+UTF-16 の位置・JDK 21 の文字分類・文書 URI・`@` の後の空白を Java と揃え、手書き149件を両実 stdio で照合する。
+配布物は作らない。Linux x64 以外は未検証で、Unix でない target は file URI を path に変えない（#1116）。
+[入力の境界](../docs/ubnf-authoring-lsp.md#入力の境界902)、[native artifact の方針](../docs/ubnf-authoring-lsp.md#native-artifact-の方針配布公開は行わない)。
+
 ### UBNF authoring の意味診断（#893）
 
 Java `GrammarValidator.validate` の全検査を `validation::collect` に接続した。順序・文面・hint・rule の所属を Java に合わせ、
