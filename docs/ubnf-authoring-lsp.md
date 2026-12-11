@@ -218,7 +218,7 @@ range 付きの `didChange` は両版とも先頭の text を全文として適�
 
 ### 意味解析の共通ケース（#893）
 
-`spec-corpus/ubnf-authoring-lsp/validator.json` の手書き126件を、LF・CRLF・非BMP を含むコメント付きの3通りで
+`spec-corpus/ubnf-authoring-lsp/validator.json` の手書き134件を、LF・CRLF・非BMP を含むコメント付きの3通りで
 両実 stdio へ送り、診断の全 JSON を期待値と比べる。期待値は Java のソースの文面と順序から書き、応答から作らない。
 runner が補うのは位置だけで、規則名の綴りから UTF-16 の範囲を計算する。各ケースで open → 修正 → 元の誤り → save →
 close を行う。ほかに次の5件を同じ suite で検査する。

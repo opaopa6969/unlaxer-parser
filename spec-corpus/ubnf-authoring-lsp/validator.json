@@ -794,6 +794,147 @@
    "expected": []
   },
   {
+   "id": "nested-sum-nested-value",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Sum) @commonField(v)",
+    "Sum ::= @typeof(value) ( A | B ) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "@mapping(NestedValue, params=[v]) C ::= 'c' @v;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-mixed-helper-optional",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= H @value;",
+    "H ::= [A | B];",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: nested capture through mixed-choice helper H is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-with-plain-fold",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right } Other;",
+    "@leftAssoc @precedence(level=2) @mapping(Pair, params=[left, op, right])",
+    "Other ::= 'b' @left { '*' @op 'b' @right };",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: shared nested mapping requires identical opt-in and parameters: Other",
+     "rule": "Root",
+     "hint": "Use identical recursive field schemas."
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-with-plain-record",
+   "source": [
+    "grammar G {",
+    "@root @leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "Root ::= ['a'] @left { '+' @op ['a'] @right } Other;",
+    "@mapping(Pair, params=[left, op, right])",
+    "Other ::= 'b' @left '*' @op 'b' @right;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: Root: shared nested mapping requires identical opt-in and parameters: Other",
+     "rule": "Root",
+     "hint": "Use identical recursive field schemas."
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-family",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(left)",
+    "S ::= F | Other;",
+    "@leftAssoc @precedence(level=1) @nestedCaptures @mapping(F, params=[left, op, right])",
+    "F ::= ['a'] @left { '+' @op ['a'] @right };",
+    "@mapping(Other, params=[left]) Other ::= 'b' ['c'] @left;",
+    "}"
+   ],
+   "expected": []
+  },
+  {
+   "id": "nested-fold-family-plain",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(left)",
+    "S ::= F | Other;",
+    "@leftAssoc @precedence(level=1) @nestedCaptures @mapping(F, params=[left, op, right])",
+    "F ::= ['a'] @left { '+' @op ['a'] @right };",
+    "@mapping(Other, params=[left]) Other ::= 'b' 'c' @left;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-COMMONFIELD-MISMATCH",
+     "message": "E-COMMONFIELD-MISMATCH: S: incompatible field left on Other",
+     "rule": "S"
+    }
+   ]
+  },
+  {
+   "id": "nested-fold-in-shared-family",
+   "source": [
+    "grammar G {",
+    "@root @mapping(S) @commonField(left)",
+    "S ::= F | Other;",
+    "@leftAssoc @precedence(level=1) @nestedCaptures @mapping(Pair, params=[left, op, right])",
+    "F ::= ['a'] @left { '+' @op ['a'] @right };",
+    "@mapping(Pair, params=[left, op, right]) Other ::= 'b' @left '*' @op 'b' @right;",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: F: shared nested mapping requires identical opt-in and parameters: Other",
+     "rule": "F",
+     "hint": "Use identical recursive field schemas."
+    }
+   ]
+  },
+  {
+   "id": "nested-mixed-choice-helper-separator",
+   "source": [
+    "grammar G {",
+    "@root @nestedCaptures @mapping(Root, params=[value])",
+    "Root ::= ((A | B) % H) @value;",
+    "@mapping(A, params=[v]) A ::= 'a' 'x' @v;",
+    "@mapping(B, params=[v]) B ::= 'b' 'y' @v;",
+    "H ::= ',';",
+    "}"
+   ],
+   "expected": [
+    {
+     "code": "E-NESTED-SHAPE",
+     "message": "E-NESTED-SHAPE: mixed choice alternative through helper H is not supported",
+     "rule": "Root"
+    }
+   ]
+  },
+  {
    "id": "nested-mixed-choice-helper-container",
    "source": [
     "grammar G {",
