@@ -5,8 +5,8 @@ use super::text;
 use std::collections::BTreeSet;
 use std::path::Path;
 use unlaxer_ubnf::{
-    parse_source_with_breaks, source::SourcePoint, Diagnostic, DiagnosticKind,
-    LosslessSourceSnapshot, SourceText,
+    parse_authoring, parse_source_with_breaks, source::SourcePoint, AuthoringParse, Diagnostic,
+    DiagnosticKind, LosslessSourceSnapshot, SourceText, Span,
 };
 
 /// A `grammar Name { ... }` block and its `Name(params) ::=` rules, in bytes.
@@ -49,6 +49,66 @@ pub fn parse_module(source: SourceText, path: &Path) -> Result<LosslessSourceSna
     })
 }
 
+/// One editor buffer as Java sees it: the base LSP parse and the editor's mapper
+/// parse are separate, and only the mapper parse authorizes an AST.
+pub struct Document {
+    /// The base parse, or `None` when it certainly consumes the whole source.
+    pub base: Option<super::Replay>,
+    pub parsed: Result<AuthoringParse, Diagnostic>,
+}
+
+/// Call only when [`exceeds_frames`] is false: Java drops any other buffer.
+pub fn document(source: &str) -> Document {
+    let regions = prescan(source);
+    let mut breaks = vec![];
+    let suspicious = needs_recognition(source);
+    let recognition = suspicious.then(|| graph::recognize(source, &regions));
+    let accepted = match recognition {
+        Some(Ok(found)) => {
+            let point = |at: &usize| source[..*at].chars().count();
+            breaks = found.breaks.iter().map(point).collect();
+            found.success && found.consumed == source.len()
+        }
+        Some(Err(_)) => false,
+        None => true,
+    };
+    let parsed = parse_authoring(source, &breaks).and_then(|parsed| {
+        // The frontend may accept a spelling that Java's keywords cut short.
+        accepted.then_some(parsed).ok_or_else(|| Diagnostic {
+            kind: DiagnosticKind::Syntax,
+            message: String::new(),
+            span: Span::default(),
+            line: 1,
+            column: 1,
+        })
+    });
+    // The base parse has no PARAMETERIZED_SYNTAX, so a call can fail there alone.
+    let parameterized = regions.iter().any(|region| !region.names.is_empty());
+    let base = (suspicious || parameterized || parsed.is_err())
+        .then(|| graph::replay(source).ok())
+        .flatten();
+    Document { base, parsed }
+}
+
+/// Java raises for this buffer before it stores the document or publishes anything.
+pub fn exceeds_frames(source: &str) -> bool {
+    deep(&text::scan(source)) && graph::replay(source).is_err()
+}
+
+/// Nesting that could reach Java's parser-frame limit. Even a whole rule body
+/// directly inside a bracket takes far fewer frames per level.
+fn deep(lexemes: &[text::Lexeme]) -> bool {
+    let mut depth = 0usize;
+    lexemes.iter().any(|lexeme| {
+        match lexeme.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth > graph::MAX_FRAMES / 32
+    })
+}
+
 /// Same code points and units, for a recognizer that only tests ASCII syntax.
 fn scalar(source: &SourceText) -> String {
     source
@@ -65,15 +125,9 @@ fn scalar(source: &SourceText) -> String {
 /// that could reach Java's parser-frame limit.
 fn needs_recognition(source: &str) -> bool {
     let lexemes = text::scan(source);
-    let mut depth = 0usize;
-    lexemes.iter().enumerate().any(|(i, lexeme)| {
-        match lexeme.text.as_str() {
-            "(" | "[" | "{" => depth += 1,
-            ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            _ => {}
-        }
+    deep(&lexemes) || lexemes.iter().enumerate().any(|(i, lexeme)| {
         let at = i > 0 && lexemes[i - 1].text == "@" && lexemes[i - 1].end == lexeme.start;
-        let keyword_run = text::identifier(&lexeme.text)
+        text::identifier(&lexeme.text)
             && graph::keywords().any(|word| {
                 let word = match word.strip_prefix('@') {
                     Some(word) if at => word,
@@ -81,9 +135,7 @@ fn needs_recognition(source: &str) -> bool {
                     _ => return false,
                 };
                 lexeme.text.len() > word.len() && lexeme.text.starts_with(word)
-            });
-        // Even a whole body nested directly takes far fewer frames per bracket.
-        keyword_run || depth > graph::MAX_FRAMES / 32
+            })
     })
 }
 

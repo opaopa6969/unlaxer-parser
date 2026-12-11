@@ -50,23 +50,28 @@ impl Index {
         let lex = text::scan(source);
         // Every binding owns its source lifetime, but shares the immutable text.
         let shared_source: Arc<str> = source.into();
-        let parsed = authoring_parse(source);
+        let failure::Document { base, parsed } = failure::document(source);
         let mut result = Self {
             scopes: Vec::new(),
             diagnostics: Vec::new(),
-            valid: parsed.is_ok(),
-            consumed_length: 0,
+            valid: base.as_ref().is_none_or(|base| base.complete),
+            consumed_length: base.as_ref().map_or(0, |base| base.consumed),
             declarations: Vec::new(),
             safe: parsed.is_ok(),
             virtual_sources: BTreeMap::new(),
         };
-        let mut file = match parsed {
-            Ok(file) => file,
+        // The base parse and the editor AST are independent: a parameterized call may
+        // fail only here, and a mapper value failure only there.
+        let syntax = base.and_then(|base| base.root_diagnostic);
+        let syntax_failed = syntax.is_some();
+        result.diagnostics.extend(syntax);
+        let parsed = match parsed {
+            Ok(parsed) => parsed,
             Err(error) => {
-                let replay = failure::replay(source);
-                result.consumed_length = replay.consumed;
-                result.valid = replay.complete;
-                result.diagnostics.push(replay.root_diagnostic.unwrap_or_else(|| json!({"range":text::range(source,error.span.byte_start,error.span.byte_end),"severity":1,"code":"ULX-PARSE-001","source":"unlaxer","message":error.message})));
+                // Java has no such limit; keep telling why the AST is unavailable.
+                if error.kind == DiagnosticKind::NestingLimit && !syntax_failed {
+                    result.diagnostics.push(json!({"range":text::range(source,error.span.byte_start,error.span.byte_end),"severity":1,"code":"ULX-PARSE-001","source":"unlaxer","message":error.message}));
+                }
                 let mut scope = Scope {
                     start: 0,
                     end: source.len(),
@@ -152,6 +157,7 @@ impl Index {
                 return result;
             }
         };
+        let AuthoringParse { written, mut file } = parsed;
         // Before linking replaces the file: Java ranges use this document's declarations.
         let declarations = declarations(&file, source, &lex);
         for grammar in &file.grammars {
@@ -245,7 +251,7 @@ impl Index {
                 result.import(i, uri, source, import, resolver.as_mut(), false);
             }
         }
-        if file.grammars.iter().any(|g| !g.imports.is_empty()) && result.diagnostics.is_empty() {
+        if file.grammars.iter().any(|g| !g.imports.is_empty()) && !result.module_failed() {
             if let (Ok(path), Some(resolver)) = (path, resolver.as_mut()) {
                 // Like Java's editor, link the AST: no root grammar location is added.
                 match modules::resolve_ast(file.clone(), &path, resolver, &parse_module) {
@@ -254,8 +260,9 @@ impl Index {
                 }
             }
         }
-        if result.diagnostics.is_empty() {
-            for warning in unlaxer_generator::warnings::collect(source) {
+        // Java suppresses warnings and validation after a module failure.
+        if !result.module_failed() {
+            for warning in unlaxer_generator::warnings::collect_written(&written) {
                 let (start, end) = warning
                     .span
                     .map_or((0, source.chars().next().map_or(0, char::len_utf8)), |s| {
@@ -263,9 +270,6 @@ impl Index {
                     });
                 result.diagnostics.push(json!({"range":text::range(source,start,end),"severity":2,"code":warning.code,"source":"ubnf-generator","message":warning.line()}));
             }
-        }
-        // Java suppresses validation after a module failure.
-        if !result.diagnostics.iter().any(|d| d["code"] == "E-MODULE") {
             for grammar in &file.grammars {
                 for issue in unlaxer_generator::validation::collect(grammar) {
                     result
@@ -275,6 +279,9 @@ impl Index {
             }
         }
         result
+    }
+    fn module_failed(&self) -> bool {
+        self.diagnostics.iter().any(|d| d["code"] == "E-MODULE")
     }
     fn module_error(&mut self, source: &str, start: usize, end: usize, message: String) {
         let mut range = text::range(source, start, end);
@@ -394,72 +401,6 @@ impl Index {
 fn parse_module(source: SourceText, path: &Path) -> Result<UbnfFile, String> {
     failure::parse_module(source, path).map(LosslessSourceSnapshot::into_ast)
 }
-/// Java's namespace prefix is contiguous; only the final identifier permits
-/// leading trivia. Check the source spelling of AST references (including those
-/// produced by expansion) before granting AST edit authority.
-fn authoring_parse(source: &str) -> Result<UbnfFile, Diagnostic> {
-    fn body(source: &str, value: &RuleBody) -> Option<Span> {
-        value
-            .alternatives
-            .iter()
-            .flat_map(|s| &s.elements)
-            .find_map(|e| atom(source, &e.element))
-    }
-    fn atom(source: &str, value: &AtomicElement) -> Option<Span> {
-        match &value.kind {
-            ElementKind::RuleRef {
-                namespace: Some(namespace),
-                ..
-            } => {
-                let raw = &source[value.span.byte_start..value.span.byte_end];
-                let prefix = format!("{namespace}.");
-                // A synthetic reference with an unrelated source span is handled
-                // by the binding guard, not reclassified as a syntax error here.
-                let normalized: String = raw.chars().filter(|c| !text::regex_space(*c)).collect();
-                (normalized.starts_with(&prefix) && !raw.starts_with(&prefix)).then_some(value.span)
-            }
-            ElementKind::Group(b)
-            | ElementKind::Optional(b)
-            | ElementKind::Repeat(b)
-            | ElementKind::OwnedCapture { body: b, .. }
-            | ElementKind::CaptureScope(b)
-            | ElementKind::Commit { body: b, .. }
-            | ElementKind::Label { body: b, .. }
-            | ElementKind::Catch { choice: b, .. } => body(source, b),
-            ElementKind::OneOrMore(a) | ElementKind::BoundedRepeat { element: a, .. } => {
-                atom(source, a)
-            }
-            ElementKind::Separated { element, separator } => {
-                atom(source, element).or_else(|| atom(source, separator))
-            }
-            _ => None,
-        }
-    }
-    let file = parse(source)?;
-    if let Some(span) = file
-        .grammars
-        .iter()
-        .flat_map(|g| &g.rules)
-        .find_map(|r| body(source, &r.body))
-    {
-        let position = text::position(source, span.byte_start);
-        return Err(Diagnostic {
-            kind: DiagnosticKind::Syntax,
-            message: "namespace prefix must be contiguous".into(),
-            span,
-            line: position["line"].as_u64().unwrap() as usize + 1,
-            column: source[..span.byte_start]
-                .rsplit('\n')
-                .next()
-                .unwrap()
-                .chars()
-                .count()
-                + 1,
-        });
-    }
-    Ok(file)
-}
-
 fn symbol(
     source: &Arc<str>,
     lex: &[Lexeme],

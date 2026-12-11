@@ -298,6 +298,10 @@ impl<'a> Replay<'a> {
             limit: None,
         }
     }
+
+    fn abandoned(&self) -> usize {
+        self.limit.expect("the graph has only known parser kinds")
+    }
 }
 
 /// The root parse of UBNFMapper, which must consume the whole input.
@@ -316,9 +320,7 @@ pub(super) fn recognize(
     parameterized: &[super::mapper::Region],
 ) -> Result<Recognition, usize> {
     let mut r = Replay::new(source, parameterized);
-    let Some(success) = r.run(0, false) else {
-        return Err(r.limit.expect("the graph has only known parser kinds"));
-    };
+    let success = r.run(0, false).ok_or_else(|| r.abandoned())?;
     let mut result = Recognition {
         success,
         consumed: if success { r.at } else { 0 },
@@ -342,9 +344,10 @@ pub(super) fn keywords() -> impl Iterator<Item = &'static str> {
         .filter(|word| word.ends_with(text::word))
 }
 
-pub(super) fn replay(source: &str) -> Option<super::Replay> {
+/// The base LSP parse. The error is the frame limit of [`recognize`].
+pub(super) fn replay(source: &str) -> Result<super::Replay, usize> {
     let mut r = Replay::new(source, &[]);
-    let success = r.run(0, false)?;
+    let success = r.run(0, false).ok_or_else(|| r.abandoned())?;
     let consumed = if success { r.at } else { 0 };
     let complete = success && consumed == source.len();
     let expected = r
@@ -363,7 +366,7 @@ pub(super) fn replay(source: &str) -> Option<super::Replay> {
             &nodes()[r.failure.deepest].name,
         )
     });
-    Some(super::Replay {
+    Ok(super::Replay {
         consumed: source[..consumed].encode_utf16().count(),
         complete,
         root_diagnostic,
@@ -380,7 +383,7 @@ mod tests {
             .stack_size(2 * 1024 * 1024)
             .spawn(|| {
                 let source = format!("grammar Deep {{ @root Start ::= {}", "(".repeat(200));
-                assert!(replay(&source).is_none());
+                assert!(replay(&source).is_err());
             })
             .unwrap()
             .join()
@@ -397,7 +400,7 @@ mod tests {
             for case in fixture[section].as_array().unwrap() {
                 let source = case["source"].as_str().unwrap();
                 {
-                    let actual = replay(source).expect("complete replay");
+                    let actual = replay(source).unwrap_or_else(|at| panic!("frame limit at {at}"));
                     assert_eq!(
                         actual.root_diagnostic.as_ref(),
                         case["diagnostics"].as_array().unwrap().first(),
