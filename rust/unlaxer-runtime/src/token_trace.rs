@@ -550,6 +550,37 @@ mod tests {
     use super::*;
     use crate::ParseOptions;
 
+    #[test]
+    fn editor_trace_skips_unsupported_terminals_and_labels_lexical_literals() {
+        let rules = vec![crate::Rule {
+            name: "Root",
+            expression: Expr::Sequence(vec![
+                Expr::JavaUntil("b"),
+                Expr::JavaLiteral("b"),
+                Expr::Literal("c"),
+            ]),
+        }];
+        let trace = |options| {
+            let tree = crate::parse_with_options(&rules, 0, false, "abc", options).unwrap();
+            tree.token_trace().unwrap().map(|leaves| {
+                leaves
+                    .iter()
+                    .map(|leaf| leaf.label)
+                    .filter(|label| label.ends_with("Parser"))
+                    .collect::<Vec<_>>()
+            })
+        };
+        let limits = Limits::default();
+        assert!(matches!(
+            trace(ParseOptions::default().with_token_trace(limits)),
+            Err(Error::Unsupported(_))
+        ));
+        assert_eq!(
+            trace(ParseOptions::default().with_editor_token_trace(limits)),
+            Ok(vec!["LiteralParser", "WordParser"])
+        );
+    }
+
     // No public token-mode path records a node-less leaf below a value node today,
     // so the guard that keeps such a Limit is checked directly.
     #[test]
