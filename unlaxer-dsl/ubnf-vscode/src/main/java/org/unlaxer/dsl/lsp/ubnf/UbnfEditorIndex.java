@@ -171,7 +171,9 @@ final class UbnfEditorIndex {
 
     private void lexicalUses(Scope scope, TokenDecl.Declarative token) {
         int[] b = bounds(snapshot, token);
-        int begin = code.indexOf("::=", b[0]) + 3;
+        // A builtin such as XID_IDENTIFIER is a declarative token without its own expression.
+        int declaration = code.indexOf("::=", b[0]);
+        int begin = declaration < 0 || declaration >= b[1] ? b[1] : declaration + 3;
         var expected = new ArrayList<String>(); lexicalRefs(token.expression(), expected);
         var actual = new ArrayList<Use>();
         var matcher = WORD.matcher(code).region(begin, b[1]);

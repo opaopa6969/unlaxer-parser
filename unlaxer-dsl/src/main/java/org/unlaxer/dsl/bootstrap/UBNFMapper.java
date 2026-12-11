@@ -796,7 +796,9 @@ public class UBNFMapper {
         List<Token> identifiers = findDescendants(token, UBNFParsers.DottedIdentifierParser.class);
         Optional<String> style = identifiers.isEmpty()
             ? Optional.empty()
-            : Optional.of(identifiers.get(0).source.toString().trim());
+            // Spaces and comments around the dot are not part of the token name.
+            : Optional.of(findDescendants(identifiers.get(0), UBNFParsers.IdentifierParser.class).stream()
+                .map(name -> name.source.toString().trim()).collect(java.util.stream.Collectors.joining(".")));
         return new WhitespaceAnnotation(style);
     }
 
