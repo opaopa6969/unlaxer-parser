@@ -218,7 +218,7 @@ range 付きの `didChange` は両版とも先頭の text を全文として適�
 
 ### 意味解析の共通ケース（#893）
 
-`spec-corpus/ubnf-authoring-lsp/validator.json` の手書き91件を、LF・CRLF・非BMP を含むコメント付きの3通りで
+`spec-corpus/ubnf-authoring-lsp/validator.json` の手書き134件を、LF・CRLF・非BMP を含むコメント付きの3通りで
 両実 stdio へ送り、診断の全 JSON を期待値と比べる。期待値は Java のソースの文面と順序から書き、応答から作らない。
 runner が補うのは位置だけで、規則名の綴りから UTF-16 の範囲を計算する。各ケースで open → 修正 → 元の誤り → save →
 close を行う。ほかに次の5件を同じ suite で検査する。
@@ -235,6 +235,10 @@ close を行う。ほかに次の5件を同じ suite で検査する。
   `Mapped semantic separator is unsupported` など）、Java の `GrammarValidator.validate` は例外を投げ、
   Java server は診断を何も出せなかった。editor だけが使う `validateForEditor` で、同じ文面を
   `E-COMMONFIELD-MISMATCH`（rule なし）として報告する。CLI と生成の挙動は変えていない。
+- **nested の受理（#694〜#697）**: `NestedCaptures.problems` と同じ順に調べる。結合規則の `{ op right }` は
+  List のくり返しとして shape に足し、`@mapping(Sum)` で捕まえた1つの group は sum の node として扱う。
+  生成側の解析（`nested_captures.rs`）とは検査の順序と文面が違うため、`validation/nested.rs` に分けてある。
+  `check --target java` もこの検査だけを使う。
 - **`@whitespace(lib . GAP)`**: Java の mapper が区切りの空白・コメントごと名前にして、正しい指定を拒否していた。
   `@whitespace: lib . GAP` と同じく識別子だけをつなぐ。
 - **`token NAME = XID_IDENTIFIER`**: 宣言的な式を持たない組込み token で Java の索引作りが例外になり、

@@ -1,0 +1,4 @@
+grammar ImportAnnotation {
+  // `@import` needs an alias and a path; before a rule it is an ordinary annotation (#893).
+  @import T ::= 'x';
+}
