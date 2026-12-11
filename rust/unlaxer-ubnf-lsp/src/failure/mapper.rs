@@ -31,7 +31,7 @@ pub fn parse_module(source: SourceText, path: &Path) -> Result<LosslessSourceSna
     };
     let point = |at: &usize| scalar[..*at].chars().count();
     let breaks = |found: &Recognition| found.breaks.iter().map(point).collect::<Vec<_>>();
-    if !needs_recognition(&scalar) {
+    if !needs_recognition(&text::scan(&scalar)) {
         if let Ok(parsed) = parse_source_with_breaks(source.clone(), &[]) {
             return Ok(parsed);
         }
@@ -54,10 +54,11 @@ pub struct Document {
 }
 
 /// Call only when [`exceeds_frames`] is false: Java drops any other buffer.
-pub fn document(source: &str) -> Document {
+/// `lexemes` is the caller's scan of `source`.
+pub fn document(source: &str, lexemes: &[text::Lexeme]) -> Document {
     let regions = prescan(source);
     let parameterized = regions.iter().any(|region| !region.names.is_empty());
-    let suspicious = needs_recognition(source);
+    let suspicious = needs_recognition(lexemes);
     let mut parsed = parse_authoring(source, &[]);
     if suspicious || parsed.is_err() {
         // `None` when Java's mapper does not accept the syntax.
@@ -97,7 +98,7 @@ pub fn exceeds_frames(source: &str) -> bool {
 fn deep(lexemes: &[text::Lexeme]) -> bool {
     let mut depth = 0usize;
     lexemes.iter().any(|lexeme| {
-        match lexeme.text.as_str() {
+        match lexeme.text {
             "(" | "[" | "{" => depth += 1,
             ")" | "]" | "}" => depth = depth.saturating_sub(1),
             _ => {}
@@ -122,16 +123,15 @@ fn scalar(source: &SourceText) -> String {
 /// Java requires no boundary, so `tokenA = B` is `token A = B` and `= ANYthing` ends
 /// at `ANY`. Every other keyword is followed by punctuation, has its own boundary
 /// check, or is one that the frontend rejects unless it is cut.
-fn needs_recognition(source: &str) -> bool {
-    let lexemes = text::scan(source);
+fn needs_recognition(lexemes: &[text::Lexeme]) -> bool {
     let runs = |text: &str, words: &[&str]| {
         words
             .iter()
             .any(|word| text.len() > word.len() && text.starts_with(word))
     };
-    deep(&lexemes)
+    deep(lexemes)
         || lexemes.windows(2).any(|pair| {
-            let (text, next) = (pair[0].text.as_str(), pair[1].text.as_str());
+            let (text, next) = (pair[0].text, pair[1].text);
             match text {
                 "=" => runs(next, &["ANY", "EOF", "EMPTY"]),
                 "@" => runs(next, &["predicate", "namePredicate"]),
@@ -245,7 +245,7 @@ fn char_range(scalar: &str, error: &Diagnostic) -> String {
     };
     let name = &before[equals - 1].text;
     // `tokenA` is one native word when Java ends the keyword inside it.
-    let name = match equals.checked_sub(2).map(|i| before[i].text.as_str()) {
+    let name = match equals.checked_sub(2).map(|i| before[i].text) {
         Some("token") => name,
         _ => name.strip_prefix("token").unwrap_or(name),
     };
