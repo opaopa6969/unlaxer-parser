@@ -791,6 +791,10 @@
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
     },
+    "1061": {
+      "state": "OPEN",
+      "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
+    },
     "1060": {
       "state": "OPEN",
       "title": "生成 mapper: 回復 CST から型付き partial/error AST を得る"
@@ -2128,19 +2132,21 @@
     },
     {
       "id": "lsp-edit-transports",
-      "category": "unsupported",
-      "title": "LSP rename/format/codeAction・incremental sync",
+      "category": "contract",
+      "title": "Classic LSP の増分同期と rename/formatting/codeAction",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
         384,
-        451
+        451,
+        1061
       ],
-      "observation": "runtime/Playgroundの編集基盤とcapabilityはあるが、共通LSP transportへは未接続。部分syncも未対応。closed #384/#451の完了範囲から切り離し親 #111 で継続。",
+      "observation": "Java/Rust の生成 stdio は範囲つき didChange を順に適用し、不正な範囲では通知全体を拒否して全文置換か再openまで範囲つき変更を受けない。受理後は全文を再解析し、部分CSTは再接合しない（runtime の部分再解析は #1062）。登録済みかつprofileが許可した provider の編集だけを広告し、UTF-16範囲・URI・版付きWorkspaceEditで返す。単一文書の編集に限り、複数文書rename・prepareRename・range formatting・resolve は両版とも提供しない。UBNF authoring server は別契約。",
       "evidence": [
+        "docs/classic-rust-lsp.md",
         "docs/source-preserving-edits.md",
-        "docs/language-profiles.md",
-        "docs/classic-rust-lsp.md"
+        "docs/fixtures/classic-lsp/edits.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ClassicLspEditConformanceTest.java"
       ]
     },
     {

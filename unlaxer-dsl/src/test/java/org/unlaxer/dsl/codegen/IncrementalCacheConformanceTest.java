@@ -120,7 +120,7 @@ public class IncrementalCacheConformanceTest {
                     case "open" -> service.didOpen(new org.eclipse.lsp4j.DidOpenTextDocumentParams(new org.eclipse.lsp4j.TextDocumentItem(uri,"fixture",version,f[2])));
                     case "change","stale","invalid-range" -> {
                         var change=new org.eclipse.lsp4j.TextDocumentContentChangeEvent(f[2]);
-                        if(f[0].equals("invalid-range"))change.setRange(new org.eclipse.lsp4j.Range(new org.eclipse.lsp4j.Position(0,0),new org.eclipse.lsp4j.Position(0,0)));
+                        if(f[0].equals("invalid-range"))change.setRange(new org.eclipse.lsp4j.Range(new org.eclipse.lsp4j.Position(9,0),new org.eclipse.lsp4j.Position(9,0)));
                         service.didChange(new org.eclipse.lsp4j.DidChangeTextDocumentParams(new org.eclipse.lsp4j.VersionedTextDocumentIdentifier(uri,version),List.of(change)));
                     }
                     case "save" -> service.didSave(new org.eclipse.lsp4j.DidSaveTextDocumentParams(new org.eclipse.lsp4j.TextDocumentIdentifier(uri)));

@@ -2,6 +2,7 @@
 //! Backend calls execute serially on immutable snapshots; stdio receives cancellation concurrently.
 mod cancellation;
 mod catalog;
+mod edits;
 mod semantic_tokens;
 pub use catalog::{CatalogEntry, CatalogParser, CatalogResolver, CatalogTarget};
 pub use semantic_tokens::SemanticTokensLegend;
@@ -11,9 +12,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{self, BufRead, Write};
 use unlaxer_runtime::incremental::{Revisions, SnapshotParseCache, Stats};
 pub use unlaxer_runtime::language_profile::{LanguageProfile, Selection};
-use unlaxer_runtime::language_queries::{LanguageQueries, QueryView};
-use unlaxer_runtime::source::{Operation, State};
-use unlaxer_runtime::source::{Position, Snapshot};
+use unlaxer_runtime::language_queries::{LanguageQueries, QueryResult, QueryView};
+use unlaxer_runtime::source::{validate_edits, Edit, Operation, Position, Snapshot, State};
 use unlaxer_runtime::{SharedGrammar, Span};
 
 /// Snapshot-bound application hooks. Spans use Unicode code points unless explicitly LSP encoded.
@@ -198,12 +198,15 @@ pub struct Server<B> {
     validation_cache: SnapshotParseCache<Vec<Diagnostic>>,
     validation_identity: Option<ValidationCacheKey>,
     documents: HashMap<String, Snapshot>,
+    /// Documents whose rejected change left later ranged edits without a known base.
+    unsynchronized: HashSet<String>,
     diagnostic_contributions: BTreeMap<String, BTreeMap<String, DiagnosticDocument>>,
     profile: Option<Selection>,
     initialized: bool,
     semantic_tokens_legend: SemanticTokensLegend,
     semantic_multiline: bool,
     semantic_overlapping: bool,
+    versioned_workspace_edits: bool,
     shutdown: bool,
     exited: bool,
 }
@@ -215,12 +218,14 @@ impl<B: Backend> Server<B> {
             validation_cache: SnapshotParseCache::new(128, 1_048_576),
             validation_identity: None,
             documents: HashMap::new(),
+            unsynchronized: HashSet::new(),
             diagnostic_contributions: BTreeMap::new(),
             profile: None,
             initialized: false,
             semantic_tokens_legend: SemanticTokensLegend::default(),
             semantic_multiline: false,
             semantic_overlapping: false,
+            versioned_workspace_edits: false,
             shutdown: false,
             exited: false,
         }
@@ -323,6 +328,9 @@ impl<B: Backend> Server<B> {
                         | "textDocument/completion"
                         | "textDocument/hover"
                         | "textDocument/definition"
+                        | "textDocument/rename"
+                        | "textDocument/formatting"
+                        | "textDocument/codeAction"
                 )
             {
                 return Ok(Value::Null);
@@ -390,6 +398,7 @@ impl<B: Backend> Server<B> {
                         return Ok(Value::Null);
                     }
                     self.validation_cache.invalidate(uri);
+                    self.unsynchronized.remove(uri);
                     self.documents.insert(uri.into(), snapshot.clone());
                     self.diagnostics(&snapshot, &mut notifications);
                     Ok(Value::Null)
@@ -408,14 +417,14 @@ impl<B: Backend> Server<B> {
                         .as_array()
                         .filter(|a| !a.is_empty())
                         .ok_or_else(|| invalid("empty changes"))?;
-                    // Full sync only: reject every ranged edit, never mistake it for the full source.
-                    if changes
-                        .iter()
-                        .any(|c| !c.is_object() || !c["range"].is_null() || !c["text"].is_string())
-                    {
-                        return Err(invalid("full sync required"));
-                    }
-                    let text = string(changes.last().unwrap(), "text")?;
+                    // An invalid change rejects the whole notification. The client has moved
+                    // on, so only a full replacement may follow the retained old text.
+                    let base = (!self.unsynchronized.contains(uri)).then_some(old.text.as_str());
+                    let Some(text) = edits::apply_changes(base, changes) else {
+                        self.unsynchronized.insert(uri.into());
+                        return Err(invalid("invalid content change"));
+                    };
+                    self.unsynchronized.remove(uri);
                     let snapshot = Snapshot::new(uri, version, text).map_err(invalid)?;
                     self.validation_cache.invalidate(uri);
                     self.documents.insert(uri.into(), snapshot.clone());
@@ -425,6 +434,7 @@ impl<B: Backend> Server<B> {
                 "textDocument/didClose" => {
                     let uri = string(&params["textDocument"], "uri")?;
                     self.documents.remove(uri);
+                    self.unsynchronized.remove(uri);
                     self.validation_cache.invalidate(uri);
                     let mut affected = std::collections::BTreeSet::from([uri.to_owned()]);
                     if let Some(previous) = self.diagnostic_contributions.remove(uri) {
@@ -478,7 +488,9 @@ impl<B: Backend> Server<B> {
                         return Ok(json!([]));
                     }
                     if let (Some(host), Some(Ok(point))) = (&snapshot, &cursor) {
-                        if let Some(view) = self.query(host, *point, Operation::Completion) {
+                        if let Some(view) =
+                            self.query(host, *point, Operation::Completion, BTreeMap::new())
+                        {
                             return Ok(query_completions(host, view));
                         }
                     } else if !self.backend.query_capabilities().is_empty() {
@@ -529,6 +541,9 @@ impl<B: Backend> Server<B> {
                     }
                     Ok(json!(items))
                 }
+                "textDocument/rename" => self.rename(&params),
+                "textDocument/formatting" => self.formatting(&params),
+                "textDocument/codeAction" => self.code_actions(&params),
                 "textDocument/hover" | "textDocument/definition" => {
                     let op = if method.ends_with("hover") {
                         Operation::Hover
@@ -555,7 +570,7 @@ impl<B: Backend> Server<B> {
                     }) else {
                         return Ok(empty);
                     };
-                    if let Some(view) = self.query(&snapshot, cursor, op) {
+                    if let Some(view) = self.query(&snapshot, cursor, op, BTreeMap::new()) {
                         let Some(view) = view else {
                             return Ok(empty);
                         };
@@ -640,7 +655,9 @@ impl<B: Backend> Server<B> {
         let semantic = &params["capabilities"]["textDocument"]["semanticTokens"];
         self.semantic_multiline = semantic["multilineTokenSupport"] == true;
         self.semantic_overlapping = semantic["overlappingTokenSupport"] == true;
-        let mut caps = json!({"positionEncoding":"utf-16","textDocumentSync":1,
+        self.versioned_workspace_edits =
+            params["capabilities"]["workspace"]["workspaceEdit"]["documentChanges"] == true;
+        let mut caps = json!({"positionEncoding":"utf-16","textDocumentSync":2,
         "semanticTokensProvider":{"legend":{
             "tokenTypes":self.semantic_tokens_legend.token_types,
             "tokenModifiers":self.semantic_tokens_legend.token_modifiers},"full":true}});
@@ -658,6 +675,15 @@ impl<B: Backend> Server<B> {
         {
             caps["definitionProvider"] = json!(true);
         }
+        for (name, operation, field) in [
+            ("RENAME", Operation::Rename, "renameProvider"),
+            ("FORMAT", Operation::Format, "documentFormattingProvider"),
+            ("CODE_ACTION", Operation::CodeAction, "codeActionProvider"),
+        ] {
+            if self.allows(name) && self.backend.query_capabilities().contains(&operation) {
+                caps[field] = json!(true);
+            }
+        }
         let mut operations = serde_json::Map::new();
         for name in [
             "VALIDATE",
@@ -668,11 +694,10 @@ impl<B: Backend> Server<B> {
             "FORMAT",
             "CODE_ACTION",
         ] {
-            let transport = matches!(name, "VALIDATE" | "COMPLETION" | "HOVER" | "DEFINITION");
             let registered =
                 operation(name).is_some_and(|op| self.backend.query_capabilities().contains(&op));
             let allowed = self.allows(name);
-            operations.insert(name.into(), json!({"transport":transport,"providerRegistered":registered,"profileAllowed":allowed,"available":transport && registered && allowed}));
+            operations.insert(name.into(), json!({"transport":true,"providerRegistered":registered,"profileAllowed":allowed,"available":registered && allowed}));
         }
         caps["experimental"] =
             json!({"languageQueryConsumer":{"schemaVersion":1,"operations":operations}});
@@ -689,6 +714,7 @@ impl<B: Backend> Server<B> {
         snapshot: &Snapshot,
         cursor: usize,
         operation: Operation,
+        transport: BTreeMap<String, String>,
     ) -> Option<Option<QueryView>> {
         let queries = self.backend.language_queries(snapshot);
         let Some(queries) = queries else {
@@ -698,7 +724,8 @@ impl<B: Backend> Server<B> {
                 Some(None)
             };
         };
-        let parameters = self.backend.query_parameters(snapshot, cursor, operation);
+        let mut parameters = self.backend.query_parameters(snapshot, cursor, operation);
+        parameters.extend(transport);
         Some(
             queries
                 .view(snapshot, queries.project(), cursor, operation, &parameters)
