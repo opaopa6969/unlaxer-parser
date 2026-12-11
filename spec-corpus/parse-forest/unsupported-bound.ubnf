@@ -1,0 +1,7 @@
+grammar UnsupportedBound {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  @root
+  Start ::= 'a'{1,65} ;
+}

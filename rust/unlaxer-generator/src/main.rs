@@ -27,6 +27,8 @@ fn main() -> ExitCode {
         run_check(args)
     } else if args.first().and_then(|s| s.to_str()) == Some("impact") {
         run_impact(args)
+    } else if args.first().and_then(|s| s.to_str()) == Some("forest") {
+        run_forest(args)
     } else {
         run(args).map(|message| (0, message))
     };
@@ -114,6 +116,75 @@ fn run_impact(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
     let after_source = fs::read_to_string(after).map_err(io_error)?;
     let report = unlaxer_generator::impact::compare(&before_source, &after_source);
     Ok((if report.ok { 0 } else { 3 }, report.to_json()))
+}
+
+fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
+    use unlaxer_generator::forest::{self, Outcome};
+    const USAGE: &str = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>] [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>]";
+    if args == [OsString::from("forest"), OsString::from("--help")] {
+        return Ok((0, USAGE.into()));
+    }
+    let mut options = std::collections::HashMap::new();
+    for pair in args[1..].chunks(2) {
+        let [name, value] = pair else {
+            return Err((2, USAGE.into()));
+        };
+        let known = [
+            "--grammar",
+            "--input",
+            "--entry",
+            "--max-steps",
+            "--max-nodes",
+            "--max-alternatives",
+        ];
+        let name = known
+            .into_iter()
+            .find(|known| name == known)
+            .ok_or((2, USAGE.into()))?;
+        if value.is_empty()
+            || value.to_string_lossy().starts_with("--")
+            || options.insert(name, value).is_some()
+        {
+            return Err((2, USAGE.into()));
+        }
+    }
+    let text = |name: &str| options.get(name).map(|value| value.to_string_lossy());
+    let limit = |name: &str, default: usize| match text(name) {
+        None => Ok(default),
+        Some(value) => value
+            .parse()
+            .ok()
+            .filter(|limit| (1..=i32::MAX as usize).contains(limit))
+            .filter(|_| value.bytes().all(|byte| byte.is_ascii_digit()))
+            .ok_or((2, USAGE.to_owned())),
+    };
+    let default = forest::Limits::default();
+    let limits = forest::Limits {
+        steps: limit("--max-steps", default.steps)?,
+        nodes: limit("--max-nodes", default.nodes)?,
+        alternatives: limit("--max-alternatives", default.alternatives)?,
+    };
+    let (Some(grammar), Some(input)) = (options.get("--grammar"), options.get("--input")) else {
+        return Err((2, USAGE.into()));
+    };
+    let grammar =
+        unlaxer_generator::modules::normalize(Path::new(grammar)).map_err(|error| (4, error))?;
+    let read = unlaxer_generator::input::read_string;
+    read(&grammar).map_err(|error| (4, format!("I/O error: {error}")))?;
+    let input = read(Path::new(input)).map_err(|error| (4, format!("I/O error: {error}")))?;
+    let outcome = match unlaxer_generator::modules::load(&grammar) {
+        Ok(file) => forest::parse(&file, text("--entry").as_deref(), &input, limits),
+        Err(error) => {
+            eprintln!("{error}");
+            Outcome::InvalidGrammar
+        }
+    };
+    let code = if matches!(outcome, Outcome::Accepted(_)) {
+        0
+    } else {
+        3
+    };
+    Ok((code, outcome.to_json()))
 }
 
 fn run_check(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {

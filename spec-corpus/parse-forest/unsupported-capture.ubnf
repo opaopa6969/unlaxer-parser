@@ -1,0 +1,7 @@
+grammar UnsupportedCapture {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  @root
+  Start ::= CAPTURE_SCOPE(CAPTURE(x, 'a') SAME_AS(x)) ;
+}

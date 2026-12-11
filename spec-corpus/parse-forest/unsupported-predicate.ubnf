@@ -1,0 +1,8 @@
+grammar UnsupportedPredicate {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  @root
+  @predicate('check')
+  Start ::= 'a' ;
+}

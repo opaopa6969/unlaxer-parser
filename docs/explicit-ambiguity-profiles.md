@@ -18,7 +18,7 @@ grammar Dispatch {
 | rollback / memo OFF・ON | cursor、選択、capture を復元 | cursor、CST、capture、scope、state を復元 |
 | 2〜64 候補 / profile 混在拒否 | 生成前検証と runtime 上限 | lowering と runtime 上限 |
 | 型名で宣言・式を判別 | 明示version snapshot / `@namePredicate` (#425) | 同じ分類 / rollback / 診断 (#425) |
-| 一般の左再帰を評価 | 非対応を明示拒否 | 非対応を明示拒否 |
+| 一般の左再帰を評価 | 非対応を明示拒否（[`unlaxer forest`](parse-forest.md) では調べられる） | 同じ |
 
 full-input diagnostics は失敗候補の最遠地点を code-point offset で報告する。この地点で profile の期待値が残っている場合、同率は `ambiguity` / `unique longest alternative`、空一致は `empty_choice` / `nonempty unique longest alternative`、runtime の候補数違反は `choice_limit` / `2 to 64 unique longest alternatives` になる。より先まで進んだ別の失敗候補があれば、その最遠 syntax failure を優先する。prefix parse は拒否後 cursor を元の位置へ戻す。外側の ordered choice が別の候補で成功することは許す。成功した AST/CST に捨てた候補の選択や capture は残さない。
 

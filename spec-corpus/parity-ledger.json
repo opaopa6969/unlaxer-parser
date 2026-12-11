@@ -791,22 +791,6 @@
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
     },
-    "1065": {
-      "state": "OPEN",
-      "title": "UBNF: 複数ソース provenance と一般 grammar import を扱う"
-    },
-    "1069": {
-      "state": "OPEN",
-      "title": "UBNF frontend: 部分 AST 回復・block comment・完全自己ホスト"
-    },
-    "1062": {
-      "state": "OPEN",
-      "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
-    },
-    "1061": {
-      "state": "OPEN",
-      "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
-    },
     "1060": {
       "state": "OPEN",
       "title": "生成 mapper: 回復 CST から型付き partial/error AST を得る"
@@ -822,6 +806,42 @@
     "1068": {
       "state": "OPEN",
       "title": "両 CLI の check に --target java を追加する"
+    },
+    "1066": {
+      "state": "OPEN",
+      "title": "言語 profile: 残る意味規則・一般化構文解析・動的字句規則を段階化する"
+    },
+    "1112": {
+      "state": "OPEN",
+      "title": "候補 forest を型付き AST へ写し、優先順位と結合で絞る"
+    },
+    "1113": {
+      "state": "OPEN",
+      "title": "動的字句規則: 字下げ・ASI・TSX の文脈を UBNF で書けるようにする"
+    },
+    "1114": {
+      "state": "OPEN",
+      "title": "高階の parameterized rule: 引数付き規則を規則の引数に渡す"
+    },
+    "1115": {
+      "state": "OPEN",
+      "title": "言語 profile の意味規則: Java・TypeScript・Rust の名前と型、C++ の template"
+    },
+    "1065": {
+      "state": "OPEN",
+      "title": "UBNF: 複数ソース provenance と一般 grammar import を扱う"
+    },
+    "1069": {
+      "state": "OPEN",
+      "title": "UBNF frontend: 部分 AST 回復・block comment・完全自己ホスト"
+    },
+    "1062": {
+      "state": "OPEN",
+      "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
+    },
+    "1061": {
+      "state": "OPEN",
+      "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
     },
     "1063": {
       "state": "OPEN",
@@ -2274,10 +2294,19 @@
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         111,
-        379
+        379,
+        1066,
+        1112,
+        1113,
+        1114,
+        1115
       ],
-      "observation": "Java/TS/Rust profileは固定版の部分文法。完全な意味規則、一般左再帰、GLR/Earley/全候補forest、完全C++ template/type inference、動的indent/ASI/完全TSXは未対応。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。 引数付き規則の高階規則・ラムダも両版の対応範囲外。",
+      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。残りは段に分けた: 候補の絞り込みと型付きAST（#1112）、動的indent/ASI/完全TSX（#1113）、引数付き規則の高階規則・ラムダ（#1114）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
       "evidence": [
+        "docs/language-stages.md",
+        "docs/parse-forest.md",
+        "spec-corpus/parse-forest/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/ParseForestConformanceTest.java",
         "docs/language-profiles.md",
         "docs/semantic-model.md",
         "docs/explicit-ambiguity-profiles.md",

@@ -1,0 +1,10 @@
+grammar UnsupportedLongest {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  @root
+  Start ::= Pair ;
+
+  @longestChoice
+  Pair ::= 'a' | 'a' 'b' ;
+}

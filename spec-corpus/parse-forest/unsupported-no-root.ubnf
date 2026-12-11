@@ -1,0 +1,6 @@
+grammar UnsupportedNoRoot {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  Start ::= 'a' ;
+}

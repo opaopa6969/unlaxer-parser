@@ -5,6 +5,7 @@ mod bounded;
 mod common_fields;
 mod embedded;
 mod evaluation;
+pub mod forest;
 pub mod global_comment;
 mod grammar_files;
 pub mod impact;

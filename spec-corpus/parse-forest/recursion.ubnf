@@ -1,0 +1,20 @@
+grammar Recursion {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= CHAR_RANGE('a','z') ;
+
+  @root
+  Start ::= Mutual ;
+
+  Mutual ::= Other '.' | ID ;
+  Other ::= Mutual '!' ;
+
+  Hidden ::= [ '-' ] Hidden '+' | ID ;
+
+  Cycle ::= Cycle | '(' Cycle ')' | ID ;
+
+  Nothing ::= [ Nothing ] ;
+
+  Palindrome ::= 'a' Palindrome 'a' | 'b' Palindrome 'b' | 'c' ;
+}

@@ -1,0 +1,9 @@
+grammar UnsupportedComment {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  @comment: { line: '//' }
+
+  @root
+  Start ::= 'a' ;
+}

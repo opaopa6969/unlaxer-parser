@@ -1,0 +1,23 @@
+grammar Trivia {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token SP ::= ' ' ;
+  token TRAILING ::= 'a' ' ' ;
+  token WORD ::= CHAR_RANGE('a','z')+ ;
+  token DIGIT ::= CHAR_RANGE('0','9') ;
+  token ANYTHING ::= ANY ;
+  token NOT_QUOTE ::= NEGATION('"') ;
+  token END ::= EOF ;
+
+  @root
+  Start ::= 'a' | TRAILING ;
+
+  Ends ::= WORD END ;
+  Emoji ::= '"' { NOT_QUOTE } '"' ANYTHING ;
+
+  @whitespace(none)
+  Tight ::= WORD Inner ;
+  @whitespace(SP)
+  Inner ::= DIGIT DIGIT ;
+}
