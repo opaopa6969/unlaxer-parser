@@ -1448,7 +1448,7 @@ trivia として読み、source に保持する。引用値の AST は import pa
 
 `spec-corpus/package-source-utf16/positions.tsv` で units、CP、元位置、AST の引用値を両 frontend に
 照合する。`trivia.tsv` で名前空間の空白と annotation の境界を検査する。`block-comment.tsv` は
-strict frontend の現行の拒否を確認する。構文としての block comment は #1069 で扱う。
+block comment（#1069）の後の宣言の位置を確かめる。
 package JSON の本文18件は共通の CLI と実 stdio の期待値で検証する。使用 literal の途中出力のパスと
 内容、`deps inspect` の stdout、`packageSource` の実フレーム、後続 request、既存 snapshot 有無での
 cache と lock の内容を比較する。

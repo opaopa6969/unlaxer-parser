@@ -426,13 +426,11 @@ See [docs/architecture.md](./docs/architecture.md) for the full pipeline, combin
 
 ## Bootstrap and Self-Hosting
 
-The UBNF grammar file `unlaxer-dsl/grammar/ubnf.ubnf` is itself written in UBNF, and unlaxer-dsl can run its own code generator over it. This self-application is **partial today**; here is exactly what is and isn't guaranteed:
+The UBNF grammar file `unlaxer-dsl/grammar/ubnf.ubnf` is itself written in UBNF, and unlaxer-dsl can run its own code generator over it. The result is **self-hosting**, with the hand-written frontend in production:
 
-- The **live implementation is the hand-written bootstrap** in `org.unlaxer.dsl.bootstrap` (`UBNFParsers`, `UBNFAST`, `UBNFMapper`). Production codegen (`CodegenMain` / `CodegenRunner`) imports these hand-written classes.
-- The generator can regenerate a `UBNFParsers` from `ubnf.ubnf`, and the self-hosting tests confirm the generated source compiles and is structurally sound. The generated `UBNFParsers` currently checked in (under `bootstrap/generated/`) is a thin shim that **delegates back to the hand-written parser**; there is **no** generated `UBNFAST` or `UBNFMapper`.
-- Because no generated `UBNFMapper` exists yet, the fixpoint tests (`SelfHostingTest`, `SelfHostingRoundTripTest`) reuse the hand-written `UBNFMapper` in both stages. As their own comments note, this is **not a true fixpoint** — what they guarantee is that generation is **deterministic** (stage-1 output == stage-2 output), not that a generated toolchain reproduces itself end to end.
-
-UBNF describing UBNF and deterministic self-application of the parser generator are in place; a fully self-hosted pipeline (generated parser *and* generated mapper regenerating themselves) is not yet complete.
+- The **live implementation is the hand-written bootstrap** in `org.unlaxer.dsl.bootstrap` (`UBNFParsers`, `UBNFAST`, `UBNFMapper`) and, in Rust, `unlaxer-ubnf`.
+- The parser and mapper generated from `ubnf.ubnf` read `ubnf.ubnf` themselves, and the generators write the same parser and mapper from what they read: a **true fixpoint**, checked for Java (`UbnfSelfHostingTest`) and for native Rust (`ubnf_self_hosting.rs`).
+- The generated frontend is not checked in; the `UBNFParsers` under `bootstrap/generated/` is a thin shim that **delegates to the hand-written parser**.
 
 See [docs/architecture.md — Bootstrap](./docs/architecture.md#bootstrap-and-self-hosting) for details.
 
@@ -501,7 +499,7 @@ Public API removals and renames go through at least **one minor version with an 
 | Grammar annotations | No | No | No | **Yes** (`@mapping`, `@leftAssoc`, `@eval`, ...) |
 | Operator associativity | In grammar | In grammar | Manual | **`@leftAssoc` / `@rightAssoc`** |
 | Zero dependencies | No | No | No | **Yes** (unlaxer-common) |
-| Bootstrap / self-hosting | No | Yes | No | **Partial** (see bootstrap section) |
+| Bootstrap / self-hosting | No | Yes | No | Yes (see bootstrap section) |
 
 unlaxer is designed for Java / Rust teams who want to go from grammar to working IDE support with minimal boilerplate.
 

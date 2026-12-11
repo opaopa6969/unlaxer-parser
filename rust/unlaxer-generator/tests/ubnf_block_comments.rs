@@ -19,7 +19,7 @@ fn a_block_comment_is_trivia_wherever_spaces_are() {
         assert!(positions.len() > 30);
         for comment in ["/**/", "/*/ */", "/*'};*/", "/*\r\n* */"] {
             let spaces = SPACES.len();
-            let at_all = source.replace(SPACES, &comment[..]);
+            let at_all = source.replace(SPACES, comment);
             let parsed = unlaxer_ubnf::parse(&at_all);
             assert!(parsed.is_ok(), "{comment}: {parsed:?}");
             if comment.len() != spaces {
