@@ -17,7 +17,8 @@ grammar Statements {
 `ok;bad;ok;`では、正常な前後のstatementに加えて、`bad;`の範囲`[3,7)`を回復CSTに残し、
 構文解析を継続する。回復は不正なソースを正しい意味へ変換する処理ではない。
 通常のtyped mapperは、回復領域を含む木を`cannot map recovered syntax`で拒否する。
-エディタ等はCSTと回復診断を扱えるが、欠損した評価値を黙って作ってevaluatorへ渡さない。
+エディタ等はCSTと回復診断、または明示的な[部分AST](#部分ast回復した木を型付きで読む)を扱えるが、
+欠損した評価値を黙って作ってevaluatorへ渡さない。
 
 必ず失敗する[`ERROR(...)`](error-elements.md)とは別機能である。
 `ERROR`が報告した失敗を外側の回復combinatorが回復することはできる。
@@ -95,9 +96,51 @@ RustではIRのRecoveryまたはCustomTokenが検査を必要とする。custom 
 通常ASTへ黙って渡さない。任意の動的なparser書換えや、利用者が偽造したTreeの正しさまで保証しない。
 Javaで必要になるCST走査の費用は本機能の性能改善を意味せず、ここでは速度向上を主張しない。
 
+## 部分AST: 回復した木を型付きで読む
+
+`@recovery`を使う文法の生成mapperには、通常のmapperとは別の入口がある（#1060）。
+
+- Java: `XxxMapper.mapRecoveredToken(Token)` → `org.unlaxer.mapper.RecoveredAst<XxxAST>`
+- Rust: `mapper::map_recovered(&Tree)` → `unlaxer_runtime::mapping::recovered::RecoveredAst<Ast>`
+
+どちらも、構文解析が受理したcommitted rootを受け取る。全入力を消費したかは呼出し側が確かめる。
+通常のmapper（`parse` / `mapParsedToken` / `map` など）は、これまでどおり回復を含む木を拒否する。
+回復のない木に使うと、通常のmapperと同じASTが1つの`Complete`として返る。
+
+冒頭の`Statements`で`ok;bad;ok;`を読むと、次の形になる。
+
+```text
+Partial Program [0,10)
+  items: Complete Statement [0,3)        ← 通常のmapperと同じ型付きAST
+         Error    Statement [3,7) 診断0  ← 飛ばした範囲。値は作らない
+         Complete Statement [7,10)
+```
+
+`RecoveredAst`は、rootの値の並び`roots`と、原文順の診断`diagnostics`（位置とmessage）を持つ。
+`@mapping`のあるrootなら値は1つで、ない場合は複数になりうる。値は次の4種類である。
+
+| 値 | 意味 |
+|---|---|
+| `Complete` | 回復を含まない規則。通常のmapperが作る型付きAST、規則名、型名、CP span |
+| `Partial` | 回復を含む`@mapping`規則。宣言順の全fieldと、どのfieldにも入らない`errors` |
+| `Error` | 飛ばした範囲。診断番号、規則名、置き換わった型名（`@mapping`規則自身が回復したとき）、CP span |
+| `Text` | ASTのnodeを含まないcapture。両端のU+0000〜U+0020を除いた原文とCP span |
+
+`Partial`の各fieldは、captureした値を完了順に並べたlistである。空のlistは、その候補でcaptureが
+なかったことを表す。値が`Error`だけのfieldが「欠落」で、正常な値と`Error`が並ぶこともある。
+
+- `@leftAssoc`等の畳み込み、`@nestedCaptures`のcontainer、数値・enum・引用符の値変換は、
+  `Complete`の中だけで行う。`Partial`に同じ形を作ると、欠けた値を推測することになるためである。
+- `@mapping`のない規則は通り抜ける。`@skip`規則の中の正常な値は捨てるが、回復した範囲は`errors`に残す。
+- `Complete`の中の値変換が失敗した場合（i32に入らない数値など）は、通常のmapperと同じ失敗で全体を拒否する。
+  走査の上限も通常のmapperと共有する。
+- 回復できずに構文解析が失敗した入力には、木がないので部分ASTもない。
+- `@recovery`のない文法には出さない。custom parserだけが回復しうる文法は、拒否の検査だけを持つ。
+- evaluatorや生成LSP/DAPは、この値を自動では使わない。
+
 ## 検証と互換性
 
-[共通corpus](../spec-corpus/recovery/README.md)は18文法43入力 × 6設定。
+[共通corpus](../spec-corpus/recovery/README.md)は18文法43入力 × 6設定と、部分ASTの5文法24入力 × 6設定。
 両hostの全5生成file一致、javac/rustc実行、JVM-free生成・実行、両cursor・全回復span/message、
 scope状態、正常AST/span、回復時mapping拒否を比較する。
 runtime単体では利用者状態、capture、lookahead、外側rollback、longest choice、snapshotも検証する。
@@ -114,6 +157,6 @@ CIは`unlaxer-dsl/target/rust-recovery.tsv`を必須artifactとする。
 root annotationの有効化、全幅marker、AUTOのdelimiter保持、回復時の明示診断とmapping拒否である。
 旧来の「回復したなら通常ASTも必ず作れる」という扱いには依存しないこと。
 
-部分/error ASTの型と編集後の部分CST再接合は #111 の未完了範囲。
+編集後の部分CST再接合は #1062 の範囲。部分/error ASTは #1060 で実装した。
 汎用consume/invert伝播は #571、snapshot/chunk cache は #546、Rust LSP/DAP の基本transportは
 #451 / #462 / #463 で対応済み。残る範囲は [既知差台帳](parity-ledger.md) で分けて追跡する。

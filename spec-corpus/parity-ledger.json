@@ -790,6 +790,10 @@
     "930": {
       "state": "OPEN",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
+    },
+    "1060": {
+      "state": "OPEN",
+      "title": "生成 mapper: 回復 CST から型付き partial/error AST を得る"
     }
   },
   "entries": [
@@ -2072,17 +2076,21 @@
     },
     {
       "id": "partial-recovery-ast",
-      "category": "unsupported",
+      "category": "contract",
       "title": "回復後のpartial/error AST",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
-        111,
-        331
+        331,
+        1060
       ],
-      "observation": "回復CST/markerはあるが通常mapperはcannot map recovered syntaxで拒否する。型付きpartial/error ASTは未対応。旧文書にあった汎用mode伝播とRust LSP/DAPの未対応は後続で実装済みのため訂正する。",
+      "observation": "通常mapperは回復を含む木をcannot map recovered syntaxで拒否する（不変）。#1060で、@recoveryを使う文法にだけmapRecoveredToken / map_recoveredを足し、正常な規則は通常mapperと同じ型付きAST、回復を含む規則はfieldごとのpartial node、飛ばした範囲は診断番号付きのerror nodeとして両版で同じ形に返す。結合の畳み込み・入れ子container・数値等の値変換は完全な規則の中だけで行い、欠けた値は合成しない。custom parserだけが回復しうる文法には出さない。evaluator・LSP/DAPはこのviewを自動では使わない。",
       "evidence": [
         "docs/error-recovery.md",
-        "spec-corpus/recovery/README.md"
+        "spec-corpus/recovery/README.md",
+        "spec-corpus/recovery/partial.json",
+        "unlaxer-common/src/main/java/org/unlaxer/mapper/RecoveredAst.java",
+        "rust/unlaxer-runtime/src/mapping/recovered.rs",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java"
       ]
     },
     {

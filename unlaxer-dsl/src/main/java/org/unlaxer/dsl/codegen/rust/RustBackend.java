@@ -787,6 +787,7 @@ public final class RustBackend {
             }
             out.append("    }])\n}\n");
         }
+        out.append(RecoveredEmitter.mapper(ir));
         return out.toString();
     }
 
