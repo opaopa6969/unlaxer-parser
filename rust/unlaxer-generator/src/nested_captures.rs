@@ -606,9 +606,6 @@ pub(crate) fn mixed(grammar: &GrammarDecl, choice: &RuleBody, captured: bool) ->
         Ok(Kind::Value)
     )
 }
-pub fn body_shape(grammar: &GrammarDecl, body: &RuleBody, depth: usize) -> Result<Kind, String> {
-    body_shape_in(grammar, body, depth, &mut Expansion::default())
-}
 fn body_shape_in(
     grammar: &GrammarDecl,
     body: &RuleBody,

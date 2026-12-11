@@ -50,10 +50,10 @@
   },
   {
     "name": "container-choice-catch",
-    "grammar": "grammar Invalid { @package: invalid @whitespace: none @root @nestedCaptures @mapping(Root,params=[values]) Root ::= { CATCH([Leaf], Mode) } @values; @enum Mode ::= 'sync' | 'auto'; @mapping(Leaf,params=[text]) Leaf ::= 'a' @text; }",
+    "grammar": "grammar Invalid { @package: invalid @whitespace: none @root @nestedCaptures @mapping(Root,params=[values]) Root ::= { CATCH([LABEL(L, Leaf)], Mode, L) } @values; @enum Mode ::= 'sync' | 'auto'; @mapping(Leaf,params=[text]) Leaf ::= 'a' @text; }",
     "rule": "Root",
     "startCP": 54,
-    "endCP": 148
+    "endCP": 161
   },
   {
     "name": "container-choice-sequence",

@@ -1401,7 +1401,7 @@
       "issues": [
         583
       ],
-      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。拡張予定の5組合せは #693〜#697 に分離し、閉じた #583 に残課題を隠さない。",
+      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693は実装済み。残る拡張予定の4組合せは #694〜#697 に分離し、閉じた #583 に残課題を隠さない。",
       "evidence": [
         "docs/typed-nested-captures.md",
         "spec-corpus/typed-nested-captures/invalid.json",
@@ -2007,17 +2007,20 @@
     },
     {
       "id": "nested-container-choice",
-      "category": "unsupported",
+      "category": "contract",
       "title": "containerを選択肢に持つnested choice",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         693,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#693で両版に実装した。Optional/Listの選択肢を含むchoiceはNestedValueのOptional / List variantになり、要素もNestedValueで持つ。CATCHの選択肢・多要素groupの中・helper経由のcontainer choiceは両版で同じcodeと位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "docs/nested-mixed-values.md",
+        "spec-corpus/nested-mixed-values/cases.json",
+        "spec-corpus/nested-mixed-values/invalid.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedMixedValueConformanceTest.java"
       ]
     },
     {
@@ -3365,8 +3368,8 @@
     {
       "path": "spec-corpus/nested-mixed-values/cases.json",
       "fields": {
-        "javaType": 20,
-        "rustType": 20
+        "javaType": 27,
+        "rustType": 27
       },
       "entries": [
         "host-types"
@@ -3415,8 +3418,8 @@
     {
       "path": "spec-corpus/nested-typeof/generated-cases.json",
       "fields": {
-        "javaMethods": 23,
-        "rustMethods": 23
+        "javaMethods": 24,
+        "rustMethods": 24
       },
       "entries": [
         "host-types"
