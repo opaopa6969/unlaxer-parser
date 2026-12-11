@@ -401,6 +401,15 @@ public class TerminatedRepeatParityTest {
                     new ZeroOrMore(w("a"), new ParserWrapper(new MatchOnly(w(";")))));
             case "wrapper-matchonly-chain" -> List.of(new ZeroOrMore(w("a"), new ParserWrapper(semiX(), TokenKind.matchOnly, false)));
             case "wrapper-matchonly-invert" -> List.of(new ZeroOrMore(w("a"), new ParserWrapper(w(";"), TokenKind.matchOnly, true)));
+            // The tokenKind / invertMatch of the wrapper is fixed whatever the caller passes.
+            case "wrapper-consumed-invert" -> List.of(new ZeroOrMore(w("a"), new ParserWrapper(w(";"), TokenKind.consumed, true)),
+                    new ZeroOrMore(w("a"), new ParserWrapper(n(), w(";"), TokenKind.consumed, true)));
+            case "wrapper-virtual-consumed" -> List.of(new ZeroOrMore(w("a"), new ParserWrapper(w(";"), TokenKind.virtualTokenConsumed, false)));
+            case "wrapper-virtual-matchonly" -> List.of(new ZeroOrMore(w("a"), new ParserWrapper(w(";"), TokenKind.virtualTokenMatchOnly, false)));
+            case "wrapper-consumed-invert-body" -> List.of(new ZeroOrMore(new ParserWrapper(w("b"), TokenKind.consumed, true), w(";")));
+            case "wrapper-virtual-consumed-body" -> List.of(new ZeroOrMore(new ParserWrapper(w("a"), TokenKind.virtualTokenConsumed, false), w(";")));
+            case "wrapper-virtual-matchonly-body" -> List.of(new ZeroOrMore(new ParserWrapper(w("a"), TokenKind.virtualTokenMatchOnly, false), w(";")));
+            case "wrapper-consumed-invert-chain" -> List.of(new ZeroOrMore(w("a"), new Chain(new ParserWrapper(w(";"), TokenKind.consumed, true), w("x"))));
             case "holder-of-matchonly" -> List.of(new ZeroOrMore(w("a"), new ParserHolder(new MatchOnly(w(";")))));
             case "holder-of-matchonly-body" -> List.of(new ZeroOrMore(new ParserHolder(new MatchOnly(w("a"))), w(";")));
             default -> throw new AssertionError(scenario);
@@ -409,7 +418,7 @@ public class TerminatedRepeatParityTest {
 
     @Test public void sharedParserWrapperAndHolderTerminatorOracleInEveryMode() throws Exception {
         List<String[]> rows = rows(HOLDERS);
-        assertEquals(900, rows.size());
+        assertEquals(1592, rows.size());
         Map<String, List<Parser>> parsers = new HashMap<>();
         var failures = new ArrayList<String>();
         for (Memoization memo : Memoization.values()) for (ParseOptions.Diagnostics mode : ParseOptions.Diagnostics.values()) {
@@ -426,7 +435,7 @@ public class TerminatedRepeatParityTest {
             }
         }
         assertTrue(String.join("\n", failures), failures.isEmpty());
-        assertEquals(9, parsers.size());
+        assertEquals(16, parsers.size());
     }
 
     @Test public void sharedRaisedTerminatorStateAndRollbackOracle() throws Exception {

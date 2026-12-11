@@ -1,5 +1,14 @@
 {
   "legend": {"tokenTypes": ["word", "emoji"], "tokenModifiers": ["declaration"]},
+  "grammarLegend": {"tokenTypes": ["valid", "invalid", "keyword", "operator", "number", "string", "variable"], "tokenModifiers": []},
+  "grammarTokens": {
+    "<>!": [0, 0, 1, 3, 0, 0, 1, 1, 3, 0, 0, 1, 1, 3, 0],
+    "<a>!": [0, 0, 1, 3, 0, 0, 2, 1, 3, 0, 0, 1, 1, 3, 0],
+    "<😀>!": [0, 0, 1, 3, 0, 0, 3, 1, 3, 0, 0, 1, 1, 3, 0],
+    "<foo>!": [0, 0, 1, 3, 0, 0, 4, 1, 3, 0, 0, 1, 1, 3, 0],
+    "<😀x>!": [0, 0, 1, 3, 0, 0, 4, 1, 3, 0, 0, 1, 1, 3, 0],
+    "<abcd>!": [0, 0, 1, 3, 0, 0, 5, 1, 3, 0, 0, 1, 1, 3, 0]
+  },
   "cases": [
     {"id": "empty", "text": "", "tokens": [], "expected": []},
     {"id": "ascii", "text": "<foo>!", "tokens": [0, 1, 3, 0, 0], "expected": [0, 1, 3, 0, 0]},

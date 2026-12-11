@@ -71,7 +71,7 @@ fn shared_lsp_reuse_edit_version_and_invalid_notification_oracle() {
             ),
             "invalid-range" => (
                 "textDocument/didChange",
-                json!({"textDocument":doc,"contentChanges":[{"text":f[2],"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}}}]}),
+                json!({"textDocument":doc,"contentChanges":[{"text":f[2],"range":{"start":{"line":9,"character":0},"end":{"line":9,"character":0}}}]}),
             ),
             "save" => ("textDocument/didSave", json!({"textDocument":{"uri":uri}})),
             "close" => ("textDocument/didClose", json!({"textDocument":{"uri":uri}})),
