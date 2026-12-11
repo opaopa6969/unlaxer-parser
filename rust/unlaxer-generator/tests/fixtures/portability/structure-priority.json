@@ -976,5 +976,32 @@
       "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 14, "end": 62}, "subject": "commonField schema"}]},
       "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 15, "end": 64}, "subject": "commonField schema"}]}
     }
+  },
+  {
+    "name": "issue-1146-token-keyword-without-boundary",
+    "why": "Java の keyword は語の境界を要らない。tokenA は token A と読み、@ubnf: v2 のない宣言的 token として E-LEXICAL になる",
+    "source": "grammar T { tokenA ::= 'a'; }",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 29}, "subject": "Rust structural constraints"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 29}, "subject": "Rust structural constraints"}]}
+    }
+  },
+  {
+    "name": "issue-1146-token-keyword-without-boundary-v2",
+    "why": "@ubnf: v2 があれば tokenA は宣言的 token A になり、規則 R の参照 A が解決する",
+    "source": "grammar T { @ubnf: v2\n  tokenA ::= 'a';\n  @root R ::= A;\n}\n",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 58}, "subject": "Rust structural constraints"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 61}, "subject": "Rust structural constraints"}]}
+    }
+  },
+  {
+    "name": "issue-1146-retired-class-with-comment",
+    "why": "E-REGEX-RETIRED の範囲は、Java と同じく class 名の始まりから trivia を除いた綴りの長さで終える（RegexTokenParser の途中まで）",
+    "source": "grammar T { token A = org . unlaxer. dsl .runtime // x\n . RegexTokenParser }",
+    "expected": {
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "E-REGEX-RETIRED", "severity": "error", "span": {"start": 22, "end": 62}, "subject": "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "E-REGEX-RETIRED", "severity": "error", "span": {"start": 22, "end": 62}, "subject": "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)"}]}
+    }
   }
 ]

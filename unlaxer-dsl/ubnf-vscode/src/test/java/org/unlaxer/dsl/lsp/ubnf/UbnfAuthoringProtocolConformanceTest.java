@@ -16,7 +16,7 @@ public class UbnfAuthoringProtocolConformanceTest {
         var gson = new Gson();
         assertEquals("failure replay graph must follow the Java parser structure",
             new BootstrapFailureGraph().export(),
-            JsonParser.parseString(Files.readString(root().resolve("rust/unlaxer-ubnf-lsp/src/failure/bootstrap-graph.json"))));
+            JsonParser.parseString(Files.readString(root().resolve("rust/unlaxer-generator/src/authoring/failure/bootstrap-graph.json"))));
         assertEquals(gson.toJsonTree(UBNFLanguageServerExt.ANNOTATIONS), data.get("annotations"));
         assertEquals(gson.toJsonTree(UBNFLanguageServerExt.BLOCK_SNIPPETS), data.get("snippets"));
         assertEquals(gson.toJsonTree(UBNFLanguageServerExt.KNOWN_PARSER_CLASSES), data.get("parsers"));
@@ -157,7 +157,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     @Test public void nativeCharacterCategoriesMatchReferenceJdk() throws Exception {
         String expected = "letter-or-digit " + ranges(0xFFFF, c -> Character.isLetterOrDigit((char) c))
             + "\nnonspacing-mark " + ranges(0x10FFFF, c -> Character.getType(c) == Character.NON_SPACING_MARK) + "\n";
-        assertEquals(expected, Files.readString(root().resolve("rust/unlaxer-ubnf-lsp/src/java-unicode.txt")));
+        assertEquals(expected, Files.readString(root().resolve("rust/unlaxer-generator/src/authoring/java-unicode.txt")));
     }
 
     private static String ranges(int last, java.util.function.IntPredicate category) {
