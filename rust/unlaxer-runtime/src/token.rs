@@ -860,8 +860,13 @@ impl ParseContext<'_> {
                         break;
                     }
                 }
+                let label = if *name == super::matched_tokens::MATCHED_WORD {
+                    "WordParser"
+                } else {
+                    "ReplayParser"
+                };
                 (
-                    "ReplayParser",
+                    label,
                     end,
                     full && (text.is_some_and(|text| raw.starts_with(text)) != mode.invert),
                 )
@@ -892,7 +897,8 @@ impl ParseContext<'_> {
         if !accepted {
             let at = start.max(self.position).max(self.matched_position);
             if let Expr::Replay(name) = expression {
-                self.fail_at(at, &format!("SAME_AS({name})"));
+                let expected = self.replay_expected(name);
+                self.fail_at(at, &expected);
             } else {
                 self.fail_at(
                     at,
@@ -1847,7 +1853,8 @@ impl ParseContext<'_> {
         fragment
     }
     /// Whether a Classic result returned no token, as a Java Parsed that is neither collected nor
-    /// has original tokens: a node-less success, or a Choice that selected one (its `original`),
+    /// has original tokens: a node-less success, or a Choice that selected one (no `original`, nor
+    /// the child token of a collector that itself collected nothing, such as an `@f` site),
     /// also through the rule node of such a Choice (a Java LazyChoice returns that Parsed).
     pub(crate) fn classic_returned_no_token(&self, nodes: &[usize]) -> bool {
         let selected_no_token = |index: usize| {
@@ -1856,6 +1863,7 @@ impl ParseContext<'_> {
                     info.parser,
                     Some("Choice" | "LongestChoice" | "UniqueLongestChoice")
                 ) && info.original.as_deref() == Some(&[][..])
+                    && self.nodes[index].children.is_empty()
             })
         };
         self.token_mode.is_some()
@@ -1900,10 +1908,7 @@ fn returned_input(source: &FragmentSource, consumed: Span) -> bool {
 /// Whether `source` is a Classic child of another kind (a low-level MatchOnly) that returned no
 /// projection: a non-Classic consumed collector collects nothing from it.
 pub(crate) fn other_kind_classic(source: &FragmentSource) -> bool {
-    source.classic
-        && source.kind != TokenKind::Consumed
-        && source.text.is_none()
-        && !source.generated
+    source.classic && source.kind != TokenKind::Consumed
 }
 
 /// Whether a successful non-Classic `expression` returns a token of the consumed kind in Java,

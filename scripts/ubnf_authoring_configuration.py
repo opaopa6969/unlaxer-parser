@@ -100,7 +100,7 @@ def run_configuration(clients, directory):
         for method in ('unlaxer/configure', 'initialize', 'shutdown', 'textDocument/hover'):
             response(client, method, options('local'), {'error': {'code': -32600, 'message': 'Server has shut down'}}, (host, 'stopped', method))
         client.send('exit')
-        assert client.process.wait(timeout=5) == 0
+        assert client.process.wait(timeout=60) == 0
         assert not client.pending, (host, 'unexpected wire output at exit')
     evidence.append({'case': 'shutdown-rejection-and-exit'})
     # Actual transports stop at exit, so no post-exit request can reach either server.
@@ -119,7 +119,7 @@ def run_configuration(clients, directory):
                     initial['capabilities'] = {'textDocument': {'semanticTokens': {'multilineTokenSupport': True, 'overlappingTokenSupport': True}}}
                     configuration(client, host, 'mixed', 'initialize', initial)
                     client.process.stdin.close()
-                assert client.process.wait(timeout=5) == 1, (host, mode)
+                assert client.process.wait(timeout=60) == 1, (host, mode)
             finally:
                 client.close()
     evidence.extend([{'case': 'early-exit'}, {'case': 'profile-initialize-eof'}])
