@@ -1,7 +1,9 @@
 //! Classic LSP stdio transport. Parsing remains in unlaxer-runtime.
 //! Backend calls execute serially on immutable snapshots; stdio receives cancellation concurrently.
 mod cancellation;
+mod catalog;
 mod semantic_tokens;
+pub use catalog::{CatalogEntry, CatalogParser, CatalogResolver, CatalogTarget};
 pub use semantic_tokens::SemanticTokensLegend;
 
 use serde_json::{json, Value};
@@ -192,6 +194,7 @@ struct DiagnosticDocument {
 
 pub struct Server<B> {
     backend: B,
+    catalog: Option<catalog::Catalog>,
     validation_cache: SnapshotParseCache<Vec<Diagnostic>>,
     validation_identity: Option<ValidationCacheKey>,
     documents: HashMap<String, Snapshot>,
@@ -208,6 +211,7 @@ impl<B: Backend> Server<B> {
     pub fn new(backend: B) -> Self {
         Self {
             backend,
+            catalog: None,
             validation_cache: SnapshotParseCache::new(128, 1_048_576),
             validation_identity: None,
             documents: HashMap::new(),
@@ -219,6 +223,22 @@ impl<B: Backend> Server<B> {
             semantic_overlapping: false,
             shutdown: false,
             exited: false,
+        }
+    }
+    /// Enable grammar-directed catalog fallback behind explicit language query providers.
+    pub fn with_catalog(mut self, targets: &'static [CatalogTarget], parse: CatalogParser) -> Self {
+        self.catalog = Some(catalog::Catalog {
+            targets,
+            parse,
+            resolver: None,
+            files: None,
+        });
+        self
+    }
+
+    pub fn set_catalog_resolver(&mut self, resolver: CatalogResolver) {
+        if let Some(catalog) = &mut self.catalog {
+            catalog.resolver = Some(resolver);
         }
     }
     pub fn validation_cache_stats(&self) -> Stats {
@@ -484,6 +504,28 @@ impl<B: Backend> Server<B> {
                             }
                             items.push(value);
                         }
+                        if let Some(catalog) = &self.catalog {
+                            if let Some(hit) = catalog.hit(&snapshot.text, cursor, true) {
+                                let prefix = snapshot
+                                    .slice(Span {
+                                        start: hit.span.start,
+                                        end: cursor,
+                                    })
+                                    .map_err(invalid)?;
+                                for entry in catalog.entries(hit.context)? {
+                                    if entry.name.starts_with(prefix)
+                                        && !items.iter().any(|item| item["label"] == entry.name)
+                                    {
+                                        let mut item = json!({"label":entry.name,"kind":6,"textEdit":{
+                                            "range":range(&snapshot, hit.span).map_err(invalid)?,"newText":entry.name}});
+                                        if !entry.description.is_empty() {
+                                            item["detail"] = json!(entry.description);
+                                        }
+                                        items.push(item);
+                                    }
+                                }
+                            }
+                        }
                     }
                     Ok(json!(items))
                 }
@@ -551,6 +593,23 @@ impl<B: Backend> Server<B> {
                     if op == Operation::Definition {
                         return Ok(empty);
                     }
+                    if let Some(catalog) = &self.catalog {
+                        if let Some(hit) = catalog.hit(&snapshot.text, cursor, false) {
+                            if let Some(entry) = catalog
+                                .entries(hit.context)?
+                                .into_iter()
+                                .find(|e| e.name == hit.text)
+                            {
+                                let value = if entry.description.is_empty() {
+                                    entry.name
+                                } else {
+                                    entry.description
+                                };
+                                return Ok(json!({"contents":{"kind":"plaintext","value":value},
+                                    "range":range(&snapshot, hit.span).map_err(invalid)?}));
+                            }
+                        }
+                    }
                     let diagnostics = self.validate(&snapshot);
                     let text = diagnostics.first().map_or_else(
                         || format!("Valid {}", self.backend.grammar()),
@@ -573,6 +632,9 @@ impl<B: Backend> Server<B> {
     /// Explicit application extension for profile/client configuration after initialize.
     fn configure(&mut self, params: &Value) -> Result<Value, (i64, String)> {
         let selection = self.select_profile(params).map_err(invalid)?;
+        if let Some(catalog) = &mut self.catalog {
+            catalog.configure(&params["initializationOptions"], self.backend.grammar());
+        }
         self.profile = selection;
         self.semantic_tokens_legend = self.backend.semantic_tokens_legend();
         let semantic = &params["capabilities"]["textDocument"]["semanticTokens"];

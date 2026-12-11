@@ -78,9 +78,10 @@ custom / state` に対する保守的検査であり、UBNF frontend ではな�
 未知の foreign custom parser を翻訳したことにも扱わない。capability 表は移行方針の検証であり、
 全 rich 機能の実行試験を新たに完了したという証拠ではない。
 
-## Rust の隔離 driver と失敗診断
+## Java / Rust の隔離 driver と失敗診断
 
-[driver.rs](../examples/engine-reuse/driver.rs) は固定 engine probe を別 process として呼ぶ。
+[driver.rs](../examples/engine-reuse/driver.rs) と [Driver.java](../examples/engine-reuse/Driver.java)（#1059）は、固定 engine probe を別 process として呼ぶ。
+両者は引数・engine の選び方・明示 fallback・binding の検査・上限・出力行が同じで、`run.py` は同じ fixture で両方を実行し、全行の一致を求める。
 元入力 bytes、文法 SHA、snapshot ID を束ね、各応答の binding と前後の元入力を検査する。
 固定した生成コマンドと source pin が probe の出所を決める。自己申告の header が
 任意の実行ファイルの真正性を保証する仕組みではない。
@@ -125,13 +126,23 @@ parser 実行回数と同一ではない。直接起動して制御できる既�
 |---|---|---|
 | Classic Java / Rust | 固定文法の生成・AST/source/拒否参照 | 任意文法全体の同値性 |
 | ubnfc Java / Rust | 同じ文法の生成物と明示adapterを再利用 | 他profile、stateful/外部callbackの証明 |
-| Rust 隔離driver | oracle・binding・期限・再試行制御を検証 | production API、汎用IR分析、資源測定 |
-| Java | 同じoracleとcapability/proofの参照を実行 | **lean facade / 共通API は未実装** |
-| 公開CI | 現在の Classic 両言語、共通fixture、Rust driver | ubnfc の2経路は公開CIでは実行しない（別 repo の checkout が要るため） |
+| Java / Rust 隔離driver | 同じ capability/proof 規則と engine 選択・明示 fallback で、oracle・binding・期限・再試行制御を検証（Java は #1059） | production API、汎用IR分析、資源測定 |
+| 公開CI | 現在の Classic 両言語、共通fixture、Java / Rust driver | ubnfc の2経路は公開CIでは実行しない（別 repo の checkout が要るため） |
 
 したがって判断は「固定 fixture の再利用は成立」「production 採用には証拠不足」。
 既存 ubnfc を使えばこの検証に足り、新 engine を実装する必要は無かった。
 一般的な facade の採用を提案するときは、上記の残条件と両言語の受入条件を持つ別issueで扱う。
+
+### 製品入口への導入判断（#1059、2026-12-07）
+
+Java / Rust の隔離 driver を、既存の製品入口（生成 parser・`ParseContext`・CLI・LSP/DAP）には導入しない。
+理由は次のとおり。
+
+- 認定は固定文法1つの profile に限られ、生成 IR からの proof の抽出も、revision と認定の結合もない。
+- 速度・heap・allocation は未測定で、性能作業は #197 の方針で凍結している。
+- engine probe は別 process の実験用 adapter で、製品の API・配布物ではない。
+
+導入を提案するときは、上の残条件を受け入れ条件にした別 issue で扱う。
 
 ## 再現
 

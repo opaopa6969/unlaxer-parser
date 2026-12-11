@@ -101,14 +101,14 @@ fn owned_values_and_all_token_kinds_are_preserved() {
     assert_eq!(ast.grammars.len(), 2);
     let g = &ast.grammars[0];
     assert_eq!(g.imports[0].alias, "json");
-    assert_eq!(g.imports[0].path, "json.ubnf");
+    assert_eq!(g.imports[0].path.as_str(), Some("json.ubnf"));
     assert_eq!(g.tokens.len(), 11);
     assert!(
         matches!(&g.tokens[2].kind,TokenKind::Negation{excluded_chars} if excluded_chars=="😀\n\t")
     );
     assert!(matches!(&g.tokens[10].kind, TokenKind::Declarative { .. }));
     let e = &ast.grammars[1].rules[0].body.alternatives[0].elements[0].element;
-    assert_eq!(e.kind, ElementKind::Terminal("😀\n\t\r'\\\\q".to_owned()));
+    assert_eq!(e.kind, ElementKind::Terminal("😀\n\t\r'\\\\q".into()));
 }
 
 #[test]
@@ -187,7 +187,10 @@ fn annotation_names_named_eval_arguments_and_trivia_keep_values_and_spans() {
         };
         assert_eq!(kind, "variable_ref");
         assert_eq!(strategy, "default");
-        assert_eq!((&*params[0].key, &*params[0].value), ("strip_prefix", "$"));
+        assert_eq!(
+            (&*params[0].key, params[0].value.as_str()),
+            ("strip_prefix", Some("$"))
+        );
         let AnnotationKind::Eval {
             kind,
             strategy,
@@ -199,8 +202,14 @@ fn annotation_names_named_eval_arguments_and_trivia_keep_values_and_spans() {
         assert_eq!(kind, "literal");
         assert_eq!(strategy, "manual");
         assert_eq!(params.len(), 2);
-        assert_eq!((&*params[0].key, &*params[0].value), ("prefix", "😀\n"));
-        assert_eq!((&*params[1].key, &*params[1].value), ("suffix", "'"));
+        assert_eq!(
+            (&*params[0].key, params[0].value.as_str()),
+            ("prefix", Some("😀\n"))
+        );
+        assert_eq!(
+            (&*params[1].key, params[1].value.as_str()),
+            ("suffix", Some("'"))
+        );
         assert_eq!(
             rules[3].annotations[0].kind,
             AnnotationKind::CommonField {

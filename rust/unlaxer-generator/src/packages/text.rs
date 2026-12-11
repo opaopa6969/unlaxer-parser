@@ -17,6 +17,13 @@ impl From<&str> for Text {
     }
 }
 impl Text {
+    pub(super) fn source_text(&self) -> unlaxer_ubnf::source::SourceText {
+        match self {
+            Self::Scalar(text) => unlaxer_ubnf::source::SourceText::Scalar(text.clone()),
+            Self::Units(units) => unlaxer_ubnf::source::SourceText::Units(units.clone()),
+        }
+    }
+
     pub(super) fn as_str(&self) -> Option<&str> {
         match self {
             Self::Scalar(text) => Some(text),

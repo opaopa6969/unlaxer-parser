@@ -46,7 +46,8 @@ public class MatchedNonOrderedParser extends NoneChildParser{
 						throw new IllegalArgumentException("you must specify reference to Choice instance");
 					}
 					Parsers ordered = parseContext.getOrdered((NonOrdered) parser);
-					if(ordered.isEmpty()){
+					// No order is recorded until the NonOrdered commits; that is a failure, not an error (#847).
+					if(ordered == null || ordered.isEmpty()){
 						return Parsed.FAILED;
 					}
 					Ordered orderedParser = new Ordered(ordered);

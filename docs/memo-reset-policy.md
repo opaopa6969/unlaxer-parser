@@ -25,4 +25,4 @@ kind/invertも区別して実failure/success hitを提供します。この14ケ
 通常/Classic双方でreset切替時のmissと同policyへ戻したときの実hitを独立検証します。
 
 [共通の14ケースと再現手順](../conformance/memo-reset-policy/)を参照してください。
-Java/Rustのpure success/stateful failure全体は引き続き#184/#197で追跡します。
+Java/Rustのpure success/stateful failureの性能は#197で追跡します（#184 の監査は packrat-memoization.md）。

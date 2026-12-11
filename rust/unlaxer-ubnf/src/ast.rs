@@ -1,6 +1,8 @@
 //! Owned syntax model. Parsing does not resolve imports or validate backend support.
 
-/// Half-open source ranges. Codepoints are Unicode scalar values, not UTF-16 units.
+/// Half-open source ranges. CP offsets count a valid surrogate pair once and an
+/// unpaired UTF-16 unit once, matching Java. Byte bounds are UTF-8 offsets for
+/// scalar input; the lossless frontend uses `usize::MAX` when no UTF-8 view exists.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Span {
     pub byte_start: usize,
@@ -89,7 +91,7 @@ pub struct GrammarDecl {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportDecl {
     pub alias: String,
-    pub path: String,
+    pub path: crate::source::SourceText,
     pub span: Span,
 }
 
@@ -110,13 +112,14 @@ pub enum SettingValue {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyValuePair {
     pub key: String,
-    pub value: String,
+    pub value: crate::source::SourceText,
     pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenDecl {
     pub name: String,
+    pub name_span: Span,
     pub kind: TokenKind,
     pub span: Span,
 }
@@ -179,8 +182,8 @@ pub enum AnnotationKind {
         params: Vec<String>,
     },
     Eval {
-        kind: String,
-        strategy: String,
+        kind: crate::source::SourceText,
+        strategy: crate::source::SourceText,
         params: Vec<KeyValuePair>,
     },
     Whitespace {
@@ -204,7 +207,7 @@ pub enum AnnotationKind {
         description: Option<String>,
     },
     Catalog {
-        context: String,
+        context: crate::source::SourceText,
     },
     LeftAssoc,
     RightAssoc,
@@ -224,7 +227,7 @@ pub enum AnnotationKind {
         level: i32,
     },
     Doc {
-        text: String,
+        text: crate::source::SourceText,
     },
     Recovery {
         mode: RecoveryMode,
@@ -317,7 +320,7 @@ pub enum ElementKind {
         element: Box<AtomicElement>,
         separator: Box<AtomicElement>,
     },
-    Terminal(String),
+    Terminal(crate::source::SourceText),
     RuleRef {
         namespace: Option<String>,
         name: String,

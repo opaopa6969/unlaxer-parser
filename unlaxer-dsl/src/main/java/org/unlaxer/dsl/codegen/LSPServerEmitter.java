@@ -662,8 +662,8 @@ class LSPServerEmitter {
 
     /** @catalog アノテーション関連のインフラメソッドを出力する。 */
     static void emitCatalogMethods(IndentedWriter w, String grammarName) {
-        String lowerName = grammarName.toLowerCase();
-        String upperName = grammarName.toUpperCase();
+        String lowerName = grammarName.toLowerCase(java.util.Locale.ROOT);
+        String upperName = grammarName.toUpperCase(java.util.Locale.ROOT);
         w.line("protected void initCatalogResolver(InitializeParams params) {");
         w.indent();
         w.line("if (catalogResolver != null) return;");
@@ -675,6 +675,9 @@ class LSPServerEmitter {
         w.line("if (v instanceof String s && !s.isBlank()) path = s;");
         w.dedent();
         w.line("}");
+        w.line("if (initOptions instanceof com.google.gson.JsonObject object"
+            + " && object.get(\"catalogPath\") instanceof com.google.gson.JsonPrimitive value && value.isString()"
+            + " && !value.getAsString().isBlank()) path = value.getAsString();");
         w.line("if (path == null) path = System.getProperty(\"" + lowerName + ".catalog.path\");");
         w.line("if (path == null) path = System.getenv(\"" + upperName + "_CATALOG_PATH\");");
         w.line("if (path != null && !path.isBlank()) catalogResolver = new FileCatalogResolver(path);");
@@ -780,7 +783,7 @@ class LSPServerEmitter {
     }
 
     /** TextDocumentService 内部クラスを出力する。 */
-    static void emitTextDocumentService(IndentedWriter w, String serverClass, String grammarName) {
+    static void emitTextDocumentService(IndentedWriter w, String serverClass, String grammarName, boolean hasCatalog) {
         w.line("static class " + serverClass + "TextDocumentService implements TextDocumentService {");
         w.blankLine();
         w.indent();
@@ -877,6 +880,7 @@ class LSPServerEmitter {
         w.line("items.addAll(additional);");
         w.dedent();
         w.line("}");
+        if (hasCatalog) w.line("server.appendCatalogItems(items, state, params.getPosition());");
         w.line("return CompletableFuture.completedFuture(Either.forLeft(items));");
         w.dedent();
         w.line("}");
@@ -898,6 +902,10 @@ class LSPServerEmitter {
         w.line("return CompletableFuture.completedFuture(null);");
         w.dedent();
         w.line("}");
+        if (hasCatalog) {
+            w.line("Hover catalogHover = server.automaticCatalogHover(state, params.getPosition());");
+            w.line("if (catalogHover != null) return CompletableFuture.completedFuture(catalogHover);");
+        }
         w.line("String text;");
         w.line("if (state.parseResult().succeeded() &&");
         w.line("        state.parseResult().consumedLength() == state.parseResult().totalLength()) {");
@@ -992,7 +1000,7 @@ class LSPServerEmitter {
         w.line("if (f.isDirectory()) {");
         w.indent();
         w.line("java.io.File[] files = f.listFiles(ff -> ff.getName().endsWith(\".tecatalog\"));");
-        w.line("if (files != null) for (java.io.File cf : files) loadFile(cf);");
+        w.line("if (files != null) { Arrays.sort(files); for (java.io.File cf : files) loadFile(cf); }");
         w.dedent();
         w.line("} else {");
         w.indent();

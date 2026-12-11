@@ -101,7 +101,7 @@ Java 公開 parser の宣言単位の棚卸しは [全API対応表](../docs/java
 | lexical scope store・宣言/参照/semantic diagnostics | Java rollback修正とRust公開ParseContextへのtransactional store接続（#174）、owned Treeへのsnapshot | scope depth/lookup/shadowing/イベント履歴/失敗時復元を共通operation corpusで比較。AST/IDEへのmetadata搬送は未完了 |
 | scopeTree/declares/スコープ参照 | 両frontendから生成、Java capture-site選択も修正（#176）。mode/description metadata保持、CP位置、nested/repeated captureとrollbackを比較 | 両modeは解析時stack。評価時dynamic環境やclosure、LSP/DAP利用は未対応 |
 | skip | Java の存在しない AST 型参照を修正し、両hostの Rust 生成に AST subtree 投影境界を実装（#323） | [契約・移行・共通corpus](../docs/skip-ast-projection.md)。構文・capture・scope/rollback は保持し、明示captureはtext。rootのsyntax成功とASTなしのmapping失敗を区別 |
-| catalog/doc/simple等 | `@catalog` は両frontendから静的 `CatalogSpec` を生成（#180）。`@doc` も両Rust emitterが順序付き `RULE_DOCS` を保持。parser/AST/evaluatorには作用しない。Simple annotation（`@nestedCaptures`・`@autoCommit` 以外）はJavaと同じく両生成経路で受理して名前を使わず、`W-ANNOTATION-IGNORED` を同じcode・spanで報告（#715）。`@autoCommit` の解析はその rule を opaque として外す | [metadata契約](../docs/catalog-metadata.md)。catalog metadataからresolver・context別LSP利用への自動接続と、残るannotationのJava実動作を検証。Simple annotationは[共通corpus](../docs/simple-annotations.md)16文法で警告・生成物・CLIのstrictを3経路比較。一般のtyped/provider query対応とは区別 |
+| catalog/doc/simple等 | `@catalog` は両frontendから静的 `CatalogSpec` を生成（#180）。`@doc` も両Rust emitterが順序付き `RULE_DOCS` を保持。parser/AST/evaluatorには作用しない。Simple annotation（`@nestedCaptures`・`@autoCommit` 以外）はJavaと同じく両生成経路で受理して名前を使わず、`W-ANNOTATION-IGNORED` を同じcode・spanで報告（#715）。`@autoCommit` の解析はその rule を opaque として外す | [metadata契約](../docs/catalog-metadata.md)。catalog は #1058 の共通 stdio fixture で context/capture による自動選択を検証。残る annotation の Java 実動作は別途検証。Simple annotationは[共通corpus](../docs/simple-annotations.md)16文法で警告・生成物・CLIのstrictを3経路比較。一般のtyped/provider query対応とは区別 |
 | recovery | Java/Rust runtimeと両hostの`@recovery(sync/auto/skip)`生成、CP span/message付きCST marker（#331） | [契約・共通corpus・再現手順](../docs/error-recovery.md)。18文法43入力×6設定で回復情報、両cursor、rollback、正常ASTと回復時mapping拒否を比較。部分/error AST型と汎用伝播は未対応 |
 | incremental cache | 両版に上限付きsnapshot/chunk cacheと生成LSP無効化（#546）。未監査Exprは自動cache対象外（#613） | [契約](../docs/incremental-cache.md)。27編集/revision・21 LSP操作・11chunk分割で全再解析・位置・診断・回復・状態を比較。編集後は全文解析。部分CST再配置/接合は両版未実装 |
 | SafeFailures memoの保持窓 | Javaの保持窓に対応するRustのbucket解放と、両言語の遠距離backtrack後の再保存を実装（#290） | 共通6入力で受理・consumed/farthest位置を照合、各言語で窓OFF/ONの診断・hit数一致、32,000 CP人工負荷の追加heap peak約95.5%削減。任意文法のhit不変・時間計算量保証・stateful memo parityの完了は含まない |
@@ -200,10 +200,10 @@ transactional scope store（#174）の[rollback契約とruntime API](../docs/tra
 同名nested/並列captureのAST型・全出現収集の修正（#177）は
 [cardinality契約とJava API移行](../docs/nested-capture-migration.md)を参照。
 共存するcaptureはlist、排他的choiceはscalar、欠損枝はoptionalとして両言語で比較する。
-`@catalog`（#180）の[静的metadata契約と既存Java LSPの限界](../docs/catalog-metadata.md)も参照。
+`@catalog`（#180）の[metadata と生成 LSP の契約](../docs/catalog-metadata.md)も参照。
 Rustのtyped/provider completion・provider hoverは[Classic LSP](../docs/classic-rust-lsp.md)で対応済み。
-`CATALOGS` の `(context, name)` からresolverを自動選択する接続は未対応であり、
-静的metadataの生成と、明示provider登録によるquery対応を区別する。
+開発版では対象 capture と `(context, name)` による resolver 自動選択も両版で対応する（#1058）。
+明示 provider を優先し、元 UTF-16 range と失敗時の文書維持を共通 stdio で検証する。
 
 Classicのparser生成は`Expr`combinator定義を生成し、共通runtimeで実行する。直接コードを出す別engineの存在は、この状態付きruntimeを移植し終えた証拠ではない。Rustでビルドされた実行ファイルであることは、入力式を機械語にコンパイルしていることを意味しない。
 

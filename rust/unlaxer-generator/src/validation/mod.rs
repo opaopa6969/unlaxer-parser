@@ -7,6 +7,14 @@ mod rules;
 use crate::adapters::AdapterRegistry;
 use unlaxer_ubnf::*;
 
+/// Bounded source analysis shared by generation and authoring diagnostics.
+pub(crate) fn require_no_left_recursion(grammar: &unlaxer_ubnf::GrammarDecl) -> Result<(), String> {
+    if let Some(cycle) = recursion::cycles(grammar)?.first() {
+        return Err(format!("E-LEFT-RECURSION: left recursion at {cycle}; rewrite using repetition or input-consuming right recursion"));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Issue {
     pub code: String,

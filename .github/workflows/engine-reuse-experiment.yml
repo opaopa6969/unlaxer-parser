@@ -31,7 +31,7 @@ jobs:
       - uses: ./.github/actions/maven-job-repository
       - name: Rust toolchain を既定を変更せずに準備
         run: bash "$GITHUB_WORKSPACE/scripts/ci/retry-network.sh" rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy --no-self-update
-      - name: Classic Java and Rust, shared proof/capability fixtures, bounded Rust driver
+      - name: Classic Java and Rust, shared proof/capability fixtures, bounded Java and Rust drivers
         run: python3 examples/engine-reuse/run.py
       - name: Require both languages and the real experiment evidence
         run: |
@@ -41,6 +41,7 @@ jobs:
           test -s target/engine-reuse/capability-java.tsv
           test -s target/engine-reuse/capability-rust.tsv
           test -s target/engine-reuse/driver.tsv
+          test -s target/engine-reuse/driver-java.tsv
       # The private ubnfc generator is deliberately absent from public CI.
       # Only newly authored fixture outputs are uploaded, never generated sources.
       - uses: actions/upload-artifact@v4
@@ -53,4 +54,5 @@ jobs:
             target/engine-reuse/proof-*.tsv
             target/engine-reuse/capability-*.tsv
             target/engine-reuse/driver.tsv
+            target/engine-reuse/driver-java.tsv
           if-no-files-found: error

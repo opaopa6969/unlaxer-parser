@@ -22,7 +22,7 @@ pub struct Server {
     documents: BTreeMap<String, Document>,
     // Only snapshots verified during prior indexing. packageSource must never
     // build an index, resolve a URI, read a file, or mutate this cache.
-    package_indexes: BTreeMap<String, BTreeMap<String, String>>,
+    package_indexes: BTreeMap<String, BTreeMap<String, unlaxer_ubnf::SourceText>>,
     configuration: configuration::Configuration,
     initialized: bool,
     shutdown: bool,
@@ -240,7 +240,7 @@ impl Server {
                         self.package_indexes
                             .values()
                             .find_map(|sources| sources.get(uri))
-                            .map_or(Value::Null, |source| json!(source))
+                            .map_or(Value::Null, |source| json!(source.java_utf8_stream()))
                     } else {
                         Value::Null
                     })
@@ -345,14 +345,25 @@ impl Server {
             let Some(bytes) = unlaxer_lsp::read_frame(input)? else {
                 break;
             };
-            let messages = match rpc::read_message(&bytes) {
-                Ok((value, error, stream)) => self.handle_checked(value, error, stream),
-                Err(_) => vec![
-                    json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}),
-                ],
+            let (messages, package_source) = match rpc::read_message(&bytes) {
+                Ok((value, error, stream)) => {
+                    let package_source = value["method"] == "ubnf/packageSource";
+                    (self.handle_checked(value, error, stream), package_source)
+                }
+                Err(_) => (
+                    vec![
+                        json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}),
+                    ],
+                    false,
+                ),
             };
             for message in messages {
-                unlaxer_lsp::write_frame(output, &message)?;
+                if package_source && message.get("result").is_some() {
+                    let wire = rpc::package_source_response(&message);
+                    unlaxer_protocol::write_frame(output, wire.as_bytes())?;
+                } else {
+                    unlaxer_lsp::write_frame(output, &message)?;
+                }
             }
         }
         Ok(if self.exited && self.shutdown { 0 } else { 1 })

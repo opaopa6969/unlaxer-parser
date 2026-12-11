@@ -10,10 +10,10 @@ use unlaxer_ubnf::*;
 pub struct Symbol {
     pub name: String,
     pub kind: &'static str,
-    pub detail: String,
+    pub detail: SourceText,
     pub origin: String,
     pub uri: String,
-    pub source: Arc<str>,
+    pub range: Value,
     pub start: usize,
     pub end: usize,
     pub exported: bool,
@@ -31,7 +31,7 @@ pub struct Index {
     pub consumed_length: usize,
     pub declarations: Vec<Symbol>,
     pub safe: bool,
-    pub virtual_sources: BTreeMap<String, String>,
+    pub virtual_sources: BTreeMap<String, SourceText>,
 }
 impl Scope {
     pub fn unique(&self, name: &str) -> Option<&Symbol> {
@@ -105,10 +105,10 @@ impl Index {
                     let symbol = Symbol {
                         name: t.text.clone(),
                         kind,
-                        detail: String::new(),
+                        detail: "".into(),
                         origin: uri.into(),
                         uri: uri.into(),
-                        source: shared_source.clone(),
+                        range: text::range(source, t.start, t.end),
                         start: t.start,
                         end: t.end,
                         exported: false,
@@ -336,7 +336,9 @@ impl Index {
                 format!(
                     "@import {} from '{}'",
                     import.alias,
-                    import.path.replace('\\', "\\\\").replace('\'', "\\'")
+                    modules::import_specifier(&import.path)?
+                        .replace('\\', "\\\\")
+                        .replace('\'', "\\'")
                 )
             } else {
                 source[import.span.byte_start..import.span.byte_end].to_owned()
@@ -346,8 +348,8 @@ impl Index {
                 &path,
                 resolver,
             )?;
-            let module = resolver.import_path(&path, &import.path)?;
-            let text = resolver.read(&module)?;
+            let module = resolver.import_path(&path, modules::import_specifier(&import.path)?)?;
+            let text = resolver.read_source(&module)?;
             let identity = resolver.identity(&module)?;
             let module_uri = identity.as_ref().map_or_else(
                 || text::file_uri(&module),
@@ -369,24 +371,24 @@ impl Index {
                 }
                 None => module_uri.clone(),
             };
-            let parsed = parse(&text).map_err(|e| e.to_string())?;
-            let module_lex = text::scan(&text);
-            let text: Arc<str> = text.into();
-            Ok(parsed.grammars[0]
+            let parsed = parse_source(text).map_err(|e| e.to_string())?;
+            Ok(parsed.ast().grammars[0]
                 .tokens
                 .iter()
-                .filter_map(|t| {
-                    let mut s = symbol(
-                        &text,
-                        &module_lex,
-                        &module_uri,
-                        &t.name,
-                        "token",
-                        t.span,
-                        true,
-                    )?;
-                    s.origin = origin.clone();
-                    Some((format!("{}.{}", import.alias, t.name), s))
+                .map(|t| {
+                    let detail = parsed.slice(t.span).expect("parser returned token span");
+                    let symbol = Symbol {
+                        name: t.name.clone(),
+                        kind: "token",
+                        detail,
+                        origin: origin.clone(),
+                        uri: module_uri.clone(),
+                        range: text::source_range(parsed.source(), t.name_span),
+                        start: t.name_span.codepoint_start,
+                        end: t.name_span.codepoint_end,
+                        exported: true,
+                    };
+                    (format!("{}.{}", import.alias, t.name), symbol)
                 })
                 .collect())
         })();
@@ -504,7 +506,7 @@ fn symbol(
         detail: source[span.byte_start..span.byte_end].into(),
         origin: uri.into(),
         uri: uri.into(),
-        source: source.clone(),
+        range: text::range(source, t.start, t.end),
         start: t.start,
         end: t.end,
         exported,
@@ -591,8 +593,12 @@ fn policy(lex: &[Lexeme], scope: &mut Scope, span: Span, name: &str) {
     }
 }
 fn lexical_refs(expression: &unlaxer_ubnf::lexical::LexicalExpression, out: &mut Vec<String>) {
-    if expression.op == unlaxer_ubnf::lexical::Op::REF {
-        out.push(expression.text.clone());
+    if let Some(name) = expression
+        .text
+        .as_str()
+        .filter(|_| expression.op == unlaxer_ubnf::lexical::Op::REF)
+    {
+        out.push(name.to_owned());
     }
     for child in &expression.children {
         lexical_refs(child, out);

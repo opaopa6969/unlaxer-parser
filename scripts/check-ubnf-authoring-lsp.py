@@ -38,6 +38,8 @@ class Client:
         self.stderr_lock = threading.Lock()
         self.messages = queue.Queue()
         self.serial = 0
+        self.capture_id = None
+        self.captured_response = None
         self.pending = []
         self.timeout = 20
         self.stderr_reader = threading.Thread(target=self.read_stderr, daemon=True)
@@ -101,7 +103,10 @@ class Client:
                     headers[key.lower()] = value.strip()
                 count = int(headers['content-length'])
                 data = self.process.stdout.read(count)
-                self.messages.put(json.loads(data))
+                message = json.loads(data)
+                if self.capture_id is not None and message.get('id') == self.capture_id:
+                    self.captured_response = data
+                self.messages.put(message)
         except Exception as error:
             self.messages.put(error)
 
@@ -172,6 +177,16 @@ class Client:
         params = message['params']
         assert message == {'jsonrpc': '2.0', 'method': 'textDocument/publishDiagnostics', 'params': params}, message
         return params
+
+    def result_wire(self, method, params):
+        self.capture_id = self.serial + 1
+        try:
+            result = self.result(method, params)
+            assert self.captured_response is not None, method
+            return result, self.captured_response
+        finally:
+            self.capture_id = None
+            self.captured_response = None
 
     def diagnostics(self, uri):
         params = self.diagnostics_params(uri)

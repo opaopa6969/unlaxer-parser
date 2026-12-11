@@ -22,9 +22,37 @@ pub enum Op {
     SCOPE,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Text {
+    Scalar(String),
+    Utf16(Box<[u16]>),
+}
+
+impl From<&str> for Text {
+    fn from(value: &str) -> Self {
+        Self::Scalar(value.to_owned())
+    }
+}
+
+impl Text {
+    fn as_str(&self) -> Result<&str, String> {
+        match self {
+            Self::Scalar(text) => Ok(text),
+            Self::Utf16(_) => Err("lexical name must be scalar".into()),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Scalar(text) => text.is_empty(),
+            Self::Utf16(units) => units.is_empty(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LexicalExpression {
     pub op: Op,
-    pub text: String,
+    pub text: Text,
     pub min: i32,
     pub max: i32,
     pub children: Vec<LexicalExpression>,
@@ -69,7 +97,7 @@ impl LexicalExpression {
                 }
             }
             Op::BACKREF => {
-                if !bound.contains(&self.text) {
+                if !bound.contains(self.text.as_str()?) {
                     return Err("unbound lexical backreference".into());
                 }
             }
@@ -111,7 +139,7 @@ impl LexicalExpression {
             }
             Op::CAPTURE => {
                 self.children[0].validate_inner(bound, depth + 1, nodes)?;
-                bound.insert(self.text.clone());
+                bound.insert(self.text.as_str()?.to_owned());
             }
             Op::SEQUENCE => {
                 for child in &self.children {
@@ -125,7 +153,7 @@ impl LexicalExpression {
     pub fn leaf(op: Op, text: String) -> Self {
         Self {
             op,
-            text,
+            text: Text::Scalar(text),
             min: 0,
             max: 0,
             children: vec![],

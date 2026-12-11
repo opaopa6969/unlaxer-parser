@@ -24,16 +24,16 @@ pub enum Op {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LexicalExpression {
     pub op: Op,
-    pub text: String,
+    pub text: crate::source::SourceText,
     pub min: i32,
     pub max: i32,
     pub children: Vec<LexicalExpression>,
 }
 impl LexicalExpression {
-    pub fn leaf(op: Op, text: String) -> Self {
+    pub fn leaf(op: Op, text: impl Into<crate::source::SourceText>) -> Self {
         Self {
             op,
-            text,
+            text: text.into(),
             min: 0,
             max: 0,
             children: vec![],

@@ -43,11 +43,11 @@ fn declarations(grammar: &GrammarDecl) -> Result<Vec<Declaration>, String> {
         };
         let mut values = HashMap::new();
         for pair in block {
-            if pair.value.is_empty()
-                || values
-                    .insert(pair.key.as_str(), pair.value.as_str())
-                    .is_some()
-            {
+            let value = pair
+                .value
+                .as_str()
+                .ok_or_else(|| invalid("invalid embedding field"))?;
+            if value.is_empty() || values.insert(pair.key.as_str(), value).is_some() {
                 return Err(invalid("empty or duplicate embedding field"));
             }
         }

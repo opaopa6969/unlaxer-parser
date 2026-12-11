@@ -69,7 +69,20 @@ public final class RustBackend {
         files.set(0, new GeneratedFile(first.relativePath(), first.content() + "pub mod lsp;\n"));
         var keywords = new java.util.LinkedHashSet<String>(List.of("grammar token @root @mapping @whitespace @interleave @backref @typeof @scopeTree @leftAssoc @rightAssoc @longestChoice @predictiveChoice @precedence @declares @catalog params level profile name mode symbol context description".split(" ")));
         for (var rule : ir.rules()) collectLspKeywords(rule.body(), keywords);
-        files.add(new GeneratedFile("lsp.rs", HEADER + "\n/// Intrinsic Classic grammar adapter; implement Backend for additional typed/provider queries.\npub fn backend() -> unlaxer_lsp::GrammarBackend {\n    unlaxer_lsp::GrammarBackend {\n        name: " + quote(grammar.name()) + ".into(), entry: " + quote(ir.rules().get(ir.root()).name()) + ".into(),\n        grammar: std::sync::Arc::clone(super::parser::grammar()),\n        root: " + ir.root() + ", whitespace: " + ir.javaWhitespace() + ",\n        keywords: vec![" + keywords.stream().map(k -> quote(k) + ".into()").collect(Collectors.joining(", ")) + "],\n    }\n}\n\npub fn serve_stdio() -> std::io::Result<()> {\n    unlaxer_lsp::Server::new(backend()).serve_stdio()\n}\n\n/// Stdio mains apply this status; this function never exits the host process.\npub fn serve_stdio_status() -> std::io::Result<i32> {\n    let mut server = unlaxer_lsp::Server::new(backend());\n    server.serve_stdio()?;\n    Ok(server.exit_code())\n}\n"));
+        String server = "unlaxer_lsp::Server::new(backend())";
+        StringBuilder catalog = new StringBuilder();
+        if (ir.rules().stream().anyMatch(rule -> rule.catalog() != null)) {
+            catalog.append("\npub fn server() -> unlaxer_lsp::Server<unlaxer_lsp::GrammarBackend> {\n    with_catalog(unlaxer_lsp::Server::new(backend()))\n}\n\npub fn with_catalog<B: unlaxer_lsp::Backend>(server: unlaxer_lsp::Server<B>) -> unlaxer_lsp::Server<B> {\n    const TARGETS: &[unlaxer_lsp::CatalogTarget] = &[\n");
+            for (var rule : ir.rules()) {
+                if (rule.catalog() == null) continue;
+                String captures = rule.catalog().captures().stream().map(RustBackend::quote).collect(Collectors.joining(", "));
+                catalog.append("        unlaxer_lsp::CatalogTarget { rule: ").append(quote(rule.name()))
+                    .append(", context: ").append(quote(rule.catalog().context())).append(", captures: &[").append(captures).append("] },\n");
+            }
+            catalog.append("    ];\n    server.with_catalog(TARGETS, |source| {\n        super::parser::parse_editor_cst(source, &[], unlaxer_runtime::editor_cst::Options { max_fragments: 0, max_attempts: 0 })\n    })\n}\n");
+            server = "server()";
+        }
+        files.add(new GeneratedFile("lsp.rs", HEADER + "\n/// Intrinsic Classic grammar adapter; implement Backend for additional typed/provider queries.\npub fn backend() -> unlaxer_lsp::GrammarBackend {\n    unlaxer_lsp::GrammarBackend {\n        name: " + quote(grammar.name()) + ".into(), entry: " + quote(ir.rules().get(ir.root()).name()) + ".into(),\n        grammar: std::sync::Arc::clone(super::parser::grammar()),\n        root: " + ir.root() + ", whitespace: " + ir.javaWhitespace() + ",\n        keywords: vec![" + keywords.stream().map(k -> quote(k) + ".into()").collect(Collectors.joining(", ")) + "],\n    }\n}\n" + catalog + "\npub fn serve_stdio() -> std::io::Result<()> {\n    " + server + ".serve_stdio()\n}\n\n/// Stdio mains apply this status; this function never exits the host process.\npub fn serve_stdio_status() -> std::io::Result<i32> {\n    let mut server = " + server + ";\n    server.serve_stdio()?;\n    Ok(server.exit_code())\n}\n"));
         return List.copyOf(files);
     }
 

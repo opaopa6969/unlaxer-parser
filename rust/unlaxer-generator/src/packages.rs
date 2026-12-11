@@ -723,7 +723,7 @@ impl Resolver {
             .map_err(|_| error("package boundary"))?
             .to_string_lossy()
             .replace('\\', "/");
-        self.read(path)?;
+        self.read_source(path)?;
         Ok(Some(
             json!({"file":file,"id":name,"sha256":string(&pinned,"sha256")?,"version":string(&pinned,"version")?}),
         ))
@@ -766,11 +766,32 @@ impl Resolver {
         &mut self,
         path: &Path,
     ) -> Result<String, crate::input::FileError> {
+        match self.read_source_with_errors(path)? {
+            unlaxer_ubnf::source::SourceText::Scalar(text) => Ok(text.into_string()),
+            unlaxer_ubnf::source::SourceText::Units(_) => {
+                Err(error("package source contains unpaired UTF-16 surrogate").into())
+            }
+        }
+    }
+
+    /// Lossless package body. Callers must preserve non-scalar UTF-16 through
+    /// parsing and snapshots; `read` remains the scalar-only compatibility API.
+    pub fn read_source(&mut self, path: &Path) -> Result<unlaxer_ubnf::source::SourceText, String> {
+        self.read_source_with_errors(path)
+            .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn read_source_with_errors(
+        &mut self,
+        path: &Path,
+    ) -> Result<unlaxer_ubnf::source::SourceText, crate::input::FileError> {
         let Some(owner) = self.owner(path)? else {
             if let Some(source) = self.sources.get(&normalize(path)) {
-                return Ok(source.clone());
+                return Ok(source.clone().into());
             }
-            return read_local_source(path).map_err(crate::input::FileError::Io);
+            return read_local_source(path)
+                .map(Into::into)
+                .map_err(crate::input::FileError::Io);
         };
         let value = self.loaded(&owner)?;
         let pinned = self.pinned(&owner)?;
@@ -780,15 +801,9 @@ impl Resolver {
             .map_err(|_| error("package boundary"))?
             .to_string_lossy()
             .replace('\\', "/");
-        if value["files"][&relative]
-            .as_text()
-            .is_some_and(|text| text.as_str().is_none())
-        {
-            return Err(error("package source contains unpaired UTF-16 surrogate").into());
-        }
         value["files"][&relative]
-            .as_str()
-            .map(str::to_owned)
+            .as_text()
+            .map(|text| text.source_text())
             .ok_or_else(|| error(format!("missing package file: {relative}")).into())
     }
 }
@@ -797,6 +812,58 @@ impl Resolver {
 mod tests {
     use super::*;
     use serde_json::Value;
+
+    #[test]
+    fn package_source_reader_preserves_shared_utf16_units_and_raw_artifacts() {
+        for row in include_str!("../../../spec-corpus/package-source-utf16/positions.tsv").lines() {
+            if row.starts_with('#') {
+                continue;
+            }
+            let fields: Vec<_> = row.split('\t').collect();
+            let units: Vec<u16> = if fields[1] == "-" {
+                vec![]
+            } else {
+                fields[1]
+                    .split_whitespace()
+                    .map(|v| u16::from_str_radix(v, 16).unwrap())
+                    .collect()
+            };
+            use std::fmt::Write as _;
+            let mut encoded = String::with_capacity(units.len() * 6);
+            for unit in &units {
+                write!(encoded, "\\u{unit:04x}").unwrap();
+            }
+            let fixture = LocalFixture::new();
+            let manifest = fixture.0.join("ubnf.json");
+            std::fs::write(&manifest, r#"{"schemaVersion":1,"dependencies":{"std/layout":{"version":"1.0.0","source":"local:artifact.json"}}}"#).unwrap();
+            let artifact = format!(
+                r#"{{"schemaVersion":1,"id":"std/layout","version":"1.0.0","entry":"layout.ubnf","dependencies":{{}},"files":{{"layout.ubnf":"{encoded}"}}}}"#
+            );
+            std::fs::write(fixture.0.join("artifact.json"), &artifact).unwrap();
+            resolve(&manifest).unwrap();
+            let lock_path = fixture.0.join("ubnf.lock.json");
+            let lock = std::fs::read(&lock_path).unwrap();
+            let cache = fixture.0.join(format!(
+                ".ubnf-cache/packages/{}.json",
+                hash(artifact.as_bytes())
+            ));
+            assert_eq!(std::fs::read(&cache).unwrap(), artifact.as_bytes());
+            let root = fixture.0.join("root.ubnf");
+            let mut resolver = Resolver::new(&root);
+            let entry = resolver.import_path(&root, "pkg:std/layout").unwrap();
+            let source = resolver.read_source(&entry).unwrap();
+            assert_eq!(source.utf16(), units, "{}", fields[0]);
+            match String::from_utf16(&units) {
+                Ok(text) => assert_eq!(resolver.read(&entry).unwrap(), text),
+                Err(_) => assert_eq!(
+                    resolver.read(&entry).unwrap_err(),
+                    error("package source contains unpaired UTF-16 surrogate")
+                ),
+            }
+            assert_eq!(std::fs::read(&lock_path).unwrap(), lock);
+            assert_eq!(std::fs::read(&cache).unwrap(), artifact.as_bytes());
+        }
+    }
 
     #[test]
     fn artifact_utf8_fixtures_preserve_hash_and_json_order() {
