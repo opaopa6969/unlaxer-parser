@@ -97,6 +97,11 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 fn prefix(id: &str) -> String {
     format!("ubnf.name.{id}.")
 }
+/// Java `NameSnapshot.bindingPrefix`: the binding key prefix of a valid snapshot id.
+pub fn binding_prefix(id: &str) -> Result<String, String> {
+    validate_id(id)?;
+    Ok(prefix(id))
+}
 pub fn bindings_of(snapshots: &[Snapshot]) -> Result<BTreeMap<String, Vec<String>>, String> {
     if snapshots.len() > 64 {
         return Err("name snapshot count exceeds 64".into());
@@ -128,10 +133,9 @@ pub fn bindings_of(snapshots: &[Snapshot]) -> Result<BTreeMap<String, Vec<String
     }
     Ok(bindings)
 }
-pub(crate) fn from_context(
-    context: &ParseContext<'_>,
-    id: &str,
-) -> Result<Option<Snapshot>, String> {
+/// Java `NameSnapshot.fromContext`: rebuild and validate the snapshot `id` from the
+/// context's read-only bindings; `None` when none of its keys is bound.
+pub fn from_context(context: &ParseContext<'_>, id: &str) -> Result<Option<Snapshot>, String> {
     validate_id(id)?;
     let prefix = prefix(id);
     let version = context.binding_values(&format!("{prefix}version"));

@@ -195,6 +195,7 @@ fn first_out_of_range(expression: &Expr, rules: usize) -> Option<usize> {
             | Expr::ZeroMatch(child)
             | Expr::JavaRepeat { child, .. }
             | Expr::Lookahead { child, .. }
+            | Expr::JavaNot(child)
             | Expr::Recovery { child, .. }
             | Expr::Commit { child, .. }
             | Expr::Label { child, .. } => pending.push(child),

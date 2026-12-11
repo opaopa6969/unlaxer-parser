@@ -1,0 +1,31 @@
+# kind	shape	input	outcome	position	selection
+choice	replay	abab	ok	4	0
+choice	replay	aa	ok	2	1
+choice	replay	aab	ok	2	1
+choice	replay	😀😀	ok	2	2
+choice	replay	\r\n\r\n	ok	4	3
+choice	replay	😀a	fail	0	-
+choice	replay	aba	fail	0	-
+choice	replay		fail	0	-
+choice	replay	x	fail	0	-
+choice	twice	a😀😀	ok	3	2
+choice	twice	a😀a	fail	0	-
+choice	loser	a	fail	0	-
+choice	loser	a!	ok	2	1
+choice	ahead	aa	fail	0	-
+choice	none	a	fail	0	-
+choice	retry	aa	fail	0	-
+order	replay	ab😀ab😀	ok	6	0,1,2
+order	replay	ba😀ba😀	ok	6	1,0,2
+order	replay	😀ab😀ab	ok	6	2,0,1
+order	replay	ab😀ba😀	fail	0	-
+order	replay	ab	fail	0	-
+order	replay		fail	0	-
+order	replay	\r\nab😀	fail	0	-
+order	twice	ab😀ba😀ba😀	ok	9	1,0,2
+order	twice	ab😀ba😀ab😀	fail	0	-
+order	loser	ab😀	fail	0	-
+order	loser	ab😀!	ok	4	0,1,2
+order	ahead	ab😀ab😀	fail	0	-
+order	none	ab😀	fail	0	-
+order	retry	ab😀ab😀	fail	0	-

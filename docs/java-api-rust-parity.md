@@ -13,7 +13,7 @@
 - 初期機能群表は `79975781` 時点の `rust/FULL-SPEC.md`。これは機能単位の記録であり、この全宣言表による個別監査へ接続する。
 - [機能群表](../rust/FULL-SPEC.md)・[既知差台帳](parity-ledger.md)の既存契約と未解決差も併読する。言語固有は検証不要という意味ではない。
 - #848: 行境界4型の共通検証に続き、#846 の任意 terminator 付き反復で EmptyLine / WildCardLine の2型を検証。詳細は conformance/line-boundary/README.md。
-- #853 first-predictors: `c8495067` を基準に公開 FIRST 照会を共通 corpus（conformance/first-sets）で検証。同 issue の legacy-not / core-combinators / empty-eof / graph-utilities は未完了。宣言の棚卸し基準revisionは据え置く。
+- #853 first-predictors: `c8495067` を基準に公開 FIRST 照会を共通 corpus（conformance/first-sets）で検証。同 issue の legacy-not / core-combinators / empty-eof / graph-utilities は共通 corpus（conformance/core-combinators）で検証し、Java Not の写しとして `Expr::JavaNot` を追加。宣言の棚卸し基準revisionは据え置く。
 
 ```sh
 python3 scripts/check-java-api-parity.py --list
@@ -33,10 +33,10 @@ line は現行ソースから表示し、宣言の移動だけでは API 変更�
 
 | 状態 | API 行数 |
 |---|---:|
-| 対応済み（記載した共通契約） | 147 |
-| 対応あり・全API共通検証なし | 225 |
-| 未対応（記載した動作） | 40 |
-| 言語固有（移植境界あり） | 43 |
+| 対応済み（記載した共通契約） | 335 |
+| 対応あり・全API共通検証なし | 10 |
+| 未対応（記載した動作） | 32 |
+| 言語固有（移植境界あり） | 78 |
 
 対応済みは記載した契約・fixture の範囲を指す。言語固有も免除ではなく、実用上同等な構築・移植境界の検証を子 issue で追跡する。
 memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/issues/184) に集約し、重複 issue は作らない。
@@ -62,17 +62,17 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | Java API | 個別判定・根拠 |
 |---|---|
 | `ChildOccursWithTerminator` | [対応済み（記載した共通契約）](#terminated-repeat) |
-| `MatchedChoiceParser` | [未対応（記載した動作）](#selected-choice) |
+| `MatchedChoiceParser` | [対応済み（記載した共通契約）](#selected-choice) |
 | `StartOfLineParser` | [対応済み（記載した共通契約）](#start-of-line) |
-| `SuggestableParser / Suggest` | [未対応（記載した動作）](#suggest) |
+| `SuggestableParser / Suggest` | [対応済み（記載した共通契約）](#suggest) |
 | `TagWrapper` | [未対応（記載した動作）](#tag-wrapper) |
 | `MetaFunctionParser` | [言語固有（移植境界あり）](#meta-function) |
 | `ReferenceByNameParser` | [対応済み（記載した共通契約）](#reference-by-name) |
 | `NotASTNode` | [未対応（記載した動作）](#not-ast-node) |
 | `PredicateAnyMatchForParsedParser` | [未対応（記載した動作）](#parsed-predicate) |
-| `EscapeInQuotedParser` | [対応あり・全API共通検証なし](#escape-in-quoted) |
-| `ParenthesesParser` | [対応あり・全API共通検証なし](#parentheses) |
-| `MatchedNonOrderedParser` | [未対応（記載した動作）](#selected-order) |
+| `EscapeInQuotedParser` | [対応済み（記載した共通契約）](#escape-in-quoted) |
+| `ParenthesesParser` | [対応済み（記載した共通契約）](#parentheses) |
+| `MatchedNonOrderedParser` | [対応済み（記載した共通契約）](#selected-order) |
 
 ## 判定の根拠と利用経路
 
@@ -82,7 +82,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `RuleNames::new([...])` で名前を宣言して `reference(name)` から `Expr::Rule(id)` を作り `share(rules)` で共有、または `static G: OnceLock<SharedGrammar>` + `get_or_init`。失敗し得る factory は成功後だけ cell を set し、kind 付き key は key ごとの共有値。identity は `Arc::ptr_eq`、token の生成元は `Node.rule == id`。 RootParserIndicator の scope は、scope 用の `RuleNames` と別の `SharedGrammar` を作り、外側の rule から `Expr::Custom` で `context.parse_shared_grammar(scope, 0, false)` を呼ぶ。Rule ID は発行した table で共有した grammar にだけ有効なので、rules を作り直すときは table と参照も作り直す。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L365](../rust/unlaxer-runtime/src/lib.rs#L365)、[rust/unlaxer-runtime/src/lib.rs#L600](../rust/unlaxer-runtime/src/lib.rs#L600)、[unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryByClass.java#L14](../unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryByClass.java#L14)、[unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryBySupplier.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryBySupplier.java#L11)
+実装: [rust/unlaxer-runtime/src/lib.rs#L372](../rust/unlaxer-runtime/src/lib.rs#L372)、[rust/unlaxer-runtime/src/lib.rs#L611](../rust/unlaxer-runtime/src/lib.rs#L611)、[unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryByClass.java#L14](../unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryByClass.java#L14)、[unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryBySupplier.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/ParserFactoryBySupplier.java#L11)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java)、[rust/unlaxer-runtime/tests/parser_construction.rs](../rust/unlaxer-runtime/tests/parser_construction.rs)、[rust/unlaxer-runtime/tests/shared_grammar.rs](../rust/unlaxer-runtime/tests/shared_grammar.rs)
 
@@ -96,7 +96,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `let names = RuleNames::new(["Root", "Item"])?; names.reference("Item")?` → `Expr::Rule(1)`、`names.share(rules)?`。Java 互換の寛容な未登録は `names.reference_or_never("Missing")`。UBNF の `Root ::= Item;` は既存の生成経路。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceByNameParser.java#L29](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceByNameParser.java#L29)、[unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L209](../unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L209)、[unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L163](../unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L163)、[unlaxer-common/src/main/java/org/unlaxer/ParserNameContext.java#L13](../unlaxer-common/src/main/java/org/unlaxer/ParserNameContext.java#L13)、[rust/unlaxer-runtime/src/rule_names.rs#L90](../rust/unlaxer-runtime/src/rule_names.rs#L90)、[rust/unlaxer-runtime/src/rule_names.rs#L120](../rust/unlaxer-runtime/src/rule_names.rs#L120)、[rust/unlaxer-runtime/src/rule_names.rs#L153](../rust/unlaxer-runtime/src/rule_names.rs#L153)、[rust/unlaxer-runtime/src/lib.rs#L126](../rust/unlaxer-runtime/src/lib.rs#L126)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceByNameParser.java#L29](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceByNameParser.java#L29)、[unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L209](../unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L209)、[unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L163](../unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L163)、[unlaxer-common/src/main/java/org/unlaxer/ParserNameContext.java#L13](../unlaxer-common/src/main/java/org/unlaxer/ParserNameContext.java#L13)、[rust/unlaxer-runtime/src/rule_names.rs#L90](../rust/unlaxer-runtime/src/rule_names.rs#L90)、[rust/unlaxer-runtime/src/rule_names.rs#L120](../rust/unlaxer-runtime/src/rule_names.rs#L120)、[rust/unlaxer-runtime/src/rule_names.rs#L153](../rust/unlaxer-runtime/src/rule_names.rs#L153)、[rust/unlaxer-runtime/src/lib.rs#L130](../rust/unlaxer-runtime/src/lib.rs#L130)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java)、[rust/unlaxer-runtime/tests/parser_construction.rs](../rust/unlaxer-runtime/tests/parser_construction.rs)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
 
@@ -110,7 +110,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `NAMES.iter().position(|name| predicate(name)).map_or(Expr::JavaEmptyWord, Expr::Rule)` を構築時に一度だけ評価する。毎回の探索（Referencer）は現在の rule vector への lookup 関数。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceParser.java#L72](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceParser.java#L72)、[unlaxer-common/src/main/java/org/unlaxer/parser/referencer/Referencer.java#L27](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/Referencer.java#L27)、[rust/unlaxer-runtime/src/lib.rs#L126](../rust/unlaxer-runtime/src/lib.rs#L126)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceParser.java#L72](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/ReferenceParser.java#L72)、[unlaxer-common/src/main/java/org/unlaxer/parser/referencer/Referencer.java#L27](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/Referencer.java#L27)、[rust/unlaxer-runtime/src/lib.rs#L130](../rust/unlaxer-runtime/src/lib.rs#L130)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java)、[rust/unlaxer-runtime/tests/parser_construction.rs](../rust/unlaxer-runtime/tests/parser_construction.rs)
 
@@ -124,7 +124,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: 通常は `Expr::Sequence/Choice` の Fragment、所有する CST が必要なら `Rule` node と明示 mapper へ移す。原 CST と reduced CST の違い、LazyInstance と createMetaToken の全設定を比較する。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/MetaFunctionParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/MetaFunctionParser.java#L3)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L125](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L125)、[unlaxer-common/src/main/java/org/unlaxer/reducer/MetaFunctionTokenReducer.java#L8](../unlaxer-common/src/main/java/org/unlaxer/reducer/MetaFunctionTokenReducer.java#L8)、[rust/unlaxer-runtime/src/lib.rs#L4214](../rust/unlaxer-runtime/src/lib.rs#L4214)、[unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L3](../unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L3)、[unlaxer-common/src/main/java/org/unlaxer/reducer/CommittedReducer.java#L6](../unlaxer-common/src/main/java/org/unlaxer/reducer/CommittedReducer.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/Committed.java#L15](../unlaxer-common/src/main/java/org/unlaxer/Committed.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L127](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L127)、[unlaxer-common/src/main/java/org/unlaxer/parser/LazyInstance.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/LazyInstance.java#L3)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/MetaFunctionParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/MetaFunctionParser.java#L3)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L125](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L125)、[unlaxer-common/src/main/java/org/unlaxer/reducer/MetaFunctionTokenReducer.java#L8](../unlaxer-common/src/main/java/org/unlaxer/reducer/MetaFunctionTokenReducer.java#L8)、[rust/unlaxer-runtime/src/lib.rs#L4263](../rust/unlaxer-runtime/src/lib.rs#L4263)、[unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L3](../unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L3)、[unlaxer-common/src/main/java/org/unlaxer/reducer/CommittedReducer.java#L6](../unlaxer-common/src/main/java/org/unlaxer/reducer/CommittedReducer.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/Committed.java#L15](../unlaxer-common/src/main/java/org/unlaxer/Committed.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L127](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L127)、[unlaxer-common/src/main/java/org/unlaxer/parser/LazyInstance.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/LazyInstance.java#L3)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java)
 
@@ -138,7 +138,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::literal("a").repeat_java_until(Expr::literal(";"), 0, None)`（ZeroOrMore(inner, terminator)）。min/max は OneOrMore=(1, None)、Optional/ZeroOrOne=(0, Some(1))、Repeat#newWithTerminator=(min, Some(max))。Java の Class/Supplier/Lazy 指定・Name・ASTNodeKind は Rust の Expr 値と Rule 名へ移し（#845 の構築境界）、反射 identity は持ち込まない。UBNF 構文は追加しない。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChildOccursWithTerminator.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChildOccursWithTerminator.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67)、[rust/unlaxer-runtime/src/lib.rs#L240](../rust/unlaxer-runtime/src/lib.rs#L240)、[rust/unlaxer-runtime/src/lib.rs#L447](../rust/unlaxer-runtime/src/lib.rs#L447)、[rust/unlaxer-runtime/src/lib.rs#L5208](../rust/unlaxer-runtime/src/lib.rs#L5208)、[rust/unlaxer-runtime/src/lib.rs#L5267](../rust/unlaxer-runtime/src/lib.rs#L5267)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L131](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L131)、[rust/unlaxer-runtime/src/lib.rs#L8372](../rust/unlaxer-runtime/src/lib.rs#L8372)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChildOccursWithTerminator.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChildOccursWithTerminator.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67)、[rust/unlaxer-runtime/src/lib.rs#L244](../rust/unlaxer-runtime/src/lib.rs#L244)、[rust/unlaxer-runtime/src/lib.rs#L454](../rust/unlaxer-runtime/src/lib.rs#L454)、[rust/unlaxer-runtime/src/lib.rs#L5259](../rust/unlaxer-runtime/src/lib.rs#L5259)、[rust/unlaxer-runtime/src/lib.rs#L5318](../rust/unlaxer-runtime/src/lib.rs#L5318)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L131](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L131)、[rust/unlaxer-runtime/src/lib.rs#L8440](../rust/unlaxer-runtime/src/lib.rs#L8440)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java)、[rust/unlaxer-runtime/tests/terminated_repeat.rs](../rust/unlaxer-runtime/tests/terminated_repeat.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java)、[rust/unlaxer-runtime/tests/resource_publication.rs](../rust/unlaxer-runtime/tests/resource_publication.rs)
 
@@ -152,7 +152,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `WildCardStringTerminatorParser(";", "\r\n")` ⇔ `Expr::Any.repeat_java_until(Expr::choice([Expr::literal(";").match_only(), Expr::literal("\r\n").match_only()]), 0, None)`。`(false, ...)` は match_only を外し、`(Parser)` は `t.match_only()`、`(false, Parser)` は `t`。固定1文字列は従来どおり `Expr::JavaUntil(";")` / UBNF `UNTIL(';')`。直接の `parse(context)` 呼出しは `set_reset_matched_with_consumed(false)` の後に Consumed で parse する。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L63](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L63)、[rust/unlaxer-runtime/src/lib.rs#L447](../rust/unlaxer-runtime/src/lib.rs#L447)、[rust/unlaxer-runtime/src/token.rs#L1147](../rust/unlaxer-runtime/src/token.rs#L1147)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L63](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L63)、[rust/unlaxer-runtime/src/lib.rs#L454](../rust/unlaxer-runtime/src/lib.rs#L454)、[rust/unlaxer-runtime/src/token.rs#L1175](../rust/unlaxer-runtime/src/token.rs#L1175)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java)、[rust/unlaxer-runtime/tests/terminated_repeat.rs](../rust/unlaxer-runtime/tests/terminated_repeat.rs)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
 
@@ -162,29 +162,29 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### selected-choice
 
-**未対応（記載した動作）**。MatchedChoiceParser は以前選ばれた Choice の child parser を再実行する。Rust ordered_choice は最初の成功 Fragment を返すが、Choice identity ごとの選択 child を保存・再適用する公開 API を持たない。Backreference/Replay の文字列一致とは異なる。
+**対応済み（記載した共通契約）**。MatchedChoiceParser は ChoiceCommitAction が commit 時に記録した Choice の子を再実行する。Rust は Java の parser identity の代わりに明示 ID を使い、`ParseContext::parse_recorded_choice(id, alternatives)` が最初に成功した候補の番号を transactional な parse state に記録し、`parse_matched_choice(id, alternatives)` が同じ候補を現在の cursor・継承した Classic 引数で再解析する（#847）。記録は記録した transaction とともに rollback され（choice 敗者・先読み・外側失敗後の再試行）、同じ ID の後の記録が置き換える。記録がなければ入力を消費せず失敗する。共通 corpus conformance/selected-choice/cases.tsv（非BMP・CRLF・空入力・不完全入力を含む30行）を Java は consumed/matchOnly × memo × 診断3種、Rust は ParseContext::parse と明示 Classic consumed/matchOnly × memo × 診断2種で受理・両 cursor・記録した選択について照合する。
 
-利用経路: 明示 Choice ID と選択 branch ID の transaction 管理、および branch 再呼出しの API/例が必要。既存 `Expr::Choice` と `ParseContext::state` は部品であり完成した対応ではない。
+利用経路: custom parser から `context.parse_recorded_choice("kind", &alternatives)` と `context.parse_matched_choice("kind", &alternatives)`。記録は `selected_choice(id)` で読める。専用 UBNF 構文はない。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedChoiceParser.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedChoiceParser.java#L13)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceCommitAction.java#L7](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceCommitAction.java#L7)、[rust/unlaxer-runtime/src/lib.rs#L6021](../rust/unlaxer-runtime/src/lib.rs#L6021)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedChoiceParser.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedChoiceParser.java#L13)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceCommitAction.java#L7](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceCommitAction.java#L7)、[rust/unlaxer-runtime/src/selection.rs#L36](../rust/unlaxer-runtime/src/selection.rs#L36)、[rust/unlaxer-runtime/src/selection.rs#L59](../rust/unlaxer-runtime/src/selection.rs#L59)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedChoiceParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedChoiceParserTest.java)
+テスト: [unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedChoiceParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedChoiceParserTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java)、[rust/unlaxer-runtime/tests/selected_choice.rs](../rust/unlaxer-runtime/tests/selected_choice.rs)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/selected-choice/cases.tsv](../conformance/selected-choice/cases.tsv)
 
 追跡: [#847](https://github.com/opaopa6969/unlaxer-parser/issues/847)
 
 ### selected-order
 
-**未対応（記載した動作）**。MatchedNonOrderedParser は getOrdered に保存した parser 順を Ordered で再実行する。Rust non_ordered の selected Vec は呼出し内だけで、成功時は Fragment に変わり順序再適用用 handle を公開しない。既存 NonOrdered parity はこの機能を含まない。
+**対応済み（記載した共通契約）**。MatchedNonOrderedParser は NonOrderedCommitAction が記録した子の順序を Ordered（Chain）で再実行する。Rust は明示 ID で `ParseContext::parse_recorded_non_ordered(id, children)` が各子を一度ずつ、未使用の最初に一致した子から選んで順序を transactional な parse state に記録し、`parse_matched_order(id, children)` がその順序の列として再解析する（#847）。rollback・置き換え・記録なしの失敗は selected-choice と同じ。Java の MatchedNonOrderedParser は記録がないとき getOrdered の null で NullPointerException になっていたため、失敗として返すよう直した。共通 corpus は selected-choice と同じ。
 
-利用経路: NonOrdered ID ごとに選択 occurrence の順序を保存し、同じ順序で再実行する API と rollback の共通 oracle を追加する。
+利用経路: custom parser から `context.parse_recorded_non_ordered("set", &children)` と `context.parse_matched_order("set", &children)`。記録は `selected_order(id)` で読める。専用 UBNF 構文はない。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedNonOrderedParser.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedNonOrderedParser.java#L16)、[rust/unlaxer-runtime/src/lib.rs#L4243](../rust/unlaxer-runtime/src/lib.rs#L4243)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedNonOrderedParser.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedNonOrderedParser.java#L16)、[rust/unlaxer-runtime/src/selection.rs#L71](../rust/unlaxer-runtime/src/selection.rs#L71)、[rust/unlaxer-runtime/src/selection.rs#L111](../rust/unlaxer-runtime/src/selection.rs#L111)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedNonOrderedParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedNonOrderedParserTest.java)、[rust/unlaxer-runtime/tests/nonordered.rs](../rust/unlaxer-runtime/tests/nonordered.rs)
+テスト: [unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedNonOrderedParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/referencer/MatchedNonOrderedParserTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java)、[rust/unlaxer-runtime/tests/selected_choice.rs](../rust/unlaxer-runtime/tests/selected_choice.rs)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/selected-choice/cases.tsv](../conformance/selected-choice/cases.tsv)
 
 追跡: [#847](https://github.com/opaopa6969/unlaxer-parser/issues/847)
 
@@ -194,7 +194,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::non_ordered([Expr::literal("a"), Expr::literal("b")])`。専用 UBNF 構文はない。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22)、[rust/unlaxer-runtime/src/lib.rs#L4243](../rust/unlaxer-runtime/src/lib.rs#L4243)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22)、[rust/unlaxer-runtime/src/lib.rs#L4292](../rust/unlaxer-runtime/src/lib.rs#L4292)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NonOrderedStateTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NonOrderedStateTest.java)、[rust/unlaxer-runtime/tests/nonordered.rs](../rust/unlaxer-runtime/tests/nonordered.rs)
 
@@ -206,7 +206,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: 既存UBNF `token Boundary ::= BOL;` / `Expr::Lexical(.., LexicalExpression { op: Op::BOL, .. })`。Classicは `conformance/line-boundary/probe.rs` の `Expr::Custom` adapterがtoken_modeとposition/matched_positionを読み、同じLexicalExpression境界を検査する。語彙tokenとは零幅tokenの生成とinvertの契約を分ける。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfLineParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfLineParser.java#L15)、[rust/unlaxer-runtime/src/lexical.rs#L64](../rust/unlaxer-runtime/src/lexical.rs#L64)、[rust/unlaxer-runtime/src/lib.rs#L106](../rust/unlaxer-runtime/src/lib.rs#L106)、[conformance/line-boundary/probe.rs#L20](../conformance/line-boundary/probe.rs#L20)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfLineParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfLineParser.java#L15)、[rust/unlaxer-runtime/src/lexical.rs#L64](../rust/unlaxer-runtime/src/lexical.rs#L64)、[rust/unlaxer-runtime/src/lib.rs#L110](../rust/unlaxer-runtime/src/lib.rs#L110)、[conformance/line-boundary/probe.rs#L20](../conformance/line-boundary/probe.rs#L20)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/DeclarativeTokenConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/DeclarativeTokenConformanceTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ContextualLexingConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ContextualLexingConformanceTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java)、[rust/unlaxer-runtime/tests/line_boundary.rs](../rust/unlaxer-runtime/tests/line_boundary.rs)
 
@@ -230,15 +230,15 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### suggest
 
-**未対応（記載した動作）**。SuggestableParser は候補文字列の認識と、入力 prefix を短くして最初に候補が得られる集合を返す getSuggests を持つ。Suggest は候補と suggestedBy identity、Collector は siblings を走査し stopped を返す。Rust LSP の keyword/provider completion は snapshot と cursor に基づく別契約で、この候補算法・停止結果・identity の対応にはならない。
+**対応済み（記載した共通契約）**。SuggestableParser は対象語を宣言順に試して最初に一致した語を読む終端で、ignoreCase は equalsIgnoreCase、反転は無視する。getSuggests は試験文字列を末尾から UTF-16 単位で短くし、最初に対象語が得られた接頭辞の語集合（TreeSet 順、接頭辞比較は ignoreCase でも大文字小文字を区別）を返す。SuggestsCollectorParser は Choice の候補として届くと入力を消費せず、兄弟の SuggestableParser すべてについて consumed cursor 以降の残りの候補を集め、stopped を返す（Chain はそこで止まって成功し、Occurs はその回を数えずに終わる）。Rust は `unlaxer_runtime::suggest`（#850）: `Suggestable { id, ignore_case, targets }` が Parser として同じ終端で読み（Expr::Choice ではないので Classic matchOnly の列の途中でも matched cursor を戻さない）、`suggests(test)` が同じ算法、`ParseContext::parse_suggesting_choice(&[Alternative])` が Choice と collector を合わせ、Java の stopped 状態を値 `Suggestion::Stopped { span, suggests }` として返す。suggestedBy の parser identity は明示 ID。共通 corpus conformance/suggest/ の recognize.tsv（5種×26入力×token kind 4種×反転、非BMP・CRLF・空入力・Kelvin記号・ſ・Deseret）、suggests.tsv（5種×27入力）、stops.tsv（Chain・後続付き Chain・根の Choice・OneOrMore・ZeroOrMore・繰り返し Chain・外側失敗後の再試行・非 suggestable の兄弟の8形×21入力×consumed/matchOnly、状態・両 cursor・最終木に残った collector の位置と候補）を両言語で照合する。Rust の Chain/Occurs の停止は移植例（tests/suggest.rs）が値を見て行う。孤立サロゲートは Rust の文字列で表せないので試験入力に含めない。getSuggestString は利用者が実装する抽象メソッドでライブラリからの呼び出しがなく、Rust では利用者の関数になる。Java の未接続 addSuggests は対象外。
 
-利用経路: 認識だけなら `Expr::Choice` / `CaseInsensitive`。補完候補集合、suggestedBy の安定 ID、stopped 相当の結果を parser/補完 adapter の共通例として用意する。Java の未接続 addSuggests や TODO を Rust 完了の根拠にしない。
+利用経路: custom parser から `context.parse_suggesting_choice(&[Alternative::Suggestable(&sin), Alternative::Collector])` を呼び、`Suggestion::Stopped` なら列を止める。候補だけなら `Suggestable::suggests(text)` か `suggest::collect(&suggestables, text)`。専用 UBNF 構文はない。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17)、[unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6](../unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16)、[rust/unlaxer-lsp/src/lib.rs#L981](../rust/unlaxer-lsp/src/lib.rs#L981)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17)、[unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6](../unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16)、[rust/unlaxer-runtime/src/suggest.rs#L23](../rust/unlaxer-runtime/src/suggest.rs#L23)、[rust/unlaxer-runtime/src/suggest.rs#L78](../rust/unlaxer-runtime/src/suggest.rs#L78)、[rust/unlaxer-runtime/src/suggest.rs#L158](../rust/unlaxer-runtime/src/suggest.rs#L158)
 
-テスト: 全API動作の共通根拠は未整備。
+テスト: [unlaxer-common/src/test/java/org/unlaxer/SuggestsCollectorParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/SuggestsCollectorParserTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/SuggestParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/SuggestParityTest.java)、[rust/unlaxer-runtime/tests/suggest.rs](../rust/unlaxer-runtime/tests/suggest.rs)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/suggest/recognize.tsv](../conformance/suggest/recognize.tsv)、[conformance/suggest/suggests.tsv](../conformance/suggest/suggests.tsv)、[conformance/suggest/stops.tsv](../conformance/suggest/stops.tsv)
 
 追跡: [#850](https://github.com/opaopa6969/unlaxer-parser/issues/850)
 
@@ -276,7 +276,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `ParseContext::parse/transaction` と返却 nodes/Tree の走査は部品。predicate 失敗時の consumed/matched・CST・state・failure位置を保つ公開 wrapper または adapter 例が必要。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredicateAnyMatchForParsedParser.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredicateAnyMatchForParsedParser.java#L13)、[rust/unlaxer-runtime/src/lib.rs#L2434](../rust/unlaxer-runtime/src/lib.rs#L2434)、[rust/unlaxer-runtime/src/lib.rs#L2656](../rust/unlaxer-runtime/src/lib.rs#L2656)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredicateAnyMatchForParsedParser.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredicateAnyMatchForParsedParser.java#L13)、[rust/unlaxer-runtime/src/lib.rs#L2472](../rust/unlaxer-runtime/src/lib.rs#L2472)、[rust/unlaxer-runtime/src/lib.rs#L2702](../rust/unlaxer-runtime/src/lib.rs#L2702)
 
 テスト: 全API動作の共通根拠は未整備。
 
@@ -286,57 +286,57 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### escape-in-quoted
 
-**対応あり・全API共通検証なし**。EscapeInQuotedParser は backslash と WildCardStringParser（1コードポイント）の LazyChain。Rust Quoted 内部にも backslash＋1scalar があり復号しないが、単独呼出し・trivia・Classic引数の独立 fixture はない。
+**対応済み（記載した共通契約）**。EscapeInQuotedParser（backslash と任意の1コードポイント、復号なし）を `recipes::composite::escape_in_quoted()` に対応付け、共通表 composites.tsv で consumed/matchOnly の受理・両 cursor を照合する（#849）。
 
-利用経路: 単独なら `Expr::sequence([Expr::literal("\\"), Expr::Any])`、引用全体なら `Expr::Quoted(quote)`。trivia policy と短い末尾 backslash の位置を確認して使い分ける。
+利用経路: `recipes::composite::escape_in_quoted()`。引用全体は `quoted(quote)` または `Expr::Quoted`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9)、[rust/unlaxer-runtime/src/lib.rs#L125](../rust/unlaxer-runtime/src/lib.rs#L125)、[rust/unlaxer-runtime/src/lib.rs#L4214](../rust/unlaxer-runtime/src/lib.rs#L4214)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9)、[rust/unlaxer-runtime/src/recipes.rs#L298](../rust/unlaxer-runtime/src/recipes.rs#L298)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
 
-共通 fixture: [unlaxer-dsl/src/test/resources/lexical/corpus.json](../unlaxer-dsl/src/test/resources/lexical/corpus.json)
+共通 fixture: [conformance/character-recipes/composites.tsv](../conformance/character-recipes/composites.tsv)、[unlaxer-dsl/src/test/resources/lexical/corpus.json](../unlaxer-dsl/src/test/resources/lexical/corpus.json)
 
 追跡: [#849](https://github.com/opaopa6969/unlaxer-parser/issues/849)
 
 ### parentheses
 
-**対応あり・全API共通検証なし**。ParenthesesParser は whitespace-delimited chain と inner parser identity による Token 抽出。Rust は sequence/trivia/capture で認識と inner 範囲を表せるが、Java の getParenthesesed/getInnerParserParsed の誤token拒否や named版の AST child選択を共通比較していない。
+**対応済み（記載した共通契約）**。ParenthesesParser / NamedParenthesesParser（SpaceDelimitor で区切った括弧）を `recipes::composite::parentheses(inner)` / `named_parentheses(name, inner)` に対応付けた（#849）。Java が parser identity で取り出す getParenthesesed / getInnerParserParsed は、Rust では明示 capture 名 `composite::INNER` で取り出す。共通表 composites.tsv で受理・両 cursor・取り出した原文を照合する。
 
-利用経路: `Expr::sequence([Literal("("), inner.capture("inner"), Literal(")")]).trivia_scope(true)`、または UBNF の括弧 literal と capture。Java identity による抽出は明示 capture 名/Rule ID へ移す。
+利用経路: `recipes::composite::parentheses(inner)` と `context.captured(recipes::composite::INNER)`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12)、[rust/unlaxer-runtime/src/lib.rs#L377](../rust/unlaxer-runtime/src/lib.rs#L377)、[rust/unlaxer-runtime/src/lib.rs#L492](../rust/unlaxer-runtime/src/lib.rs#L492)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12)、[rust/unlaxer-runtime/src/recipes.rs#L323](../rust/unlaxer-runtime/src/recipes.rs#L323)、[rust/unlaxer-runtime/src/recipes.rs#L332](../rust/unlaxer-runtime/src/recipes.rs#L332)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/character-recipes/composites.tsv](../conformance/character-recipes/composites.tsv)
 
 追跡: [#849](https://github.com/opaopa6969/unlaxer-parser/issues/849)
 
 ### character-recipes
 
-**対応あり・全API共通検証なし**。ASCII/POSIX と SingleCharacter/SingleString/MappedSingleCharacter は Java に記載された文字集合・char/int override で認識する。Rust Character/CharRange/Any/Choice で同じ集合を構成できるが、全公開クラス・newWithout・各 token kind/invert・expected文字列を共通 corpus が網羅していない。POSIX 名から Unicode 標準関数へ拡張しない。
+**対応済み（記載した共通契約）**。ASCII/POSIX と SingleCharacter/SingleString/MappedSingleCharacter の公開 parser 42 種（集合・doInvert・newWithout を含む）を、Rust `unlaxer_runtime::recipes::{posix,ascii,elementary}` の同じ文字集合の `Expr::character` に対応付けた（#849）。Java で実測した共通表 conformance/character-recipes/cases.tsv（40 入力。非BMP・CRLF・制御文字・空入力を含む）で、4 token kind × 反転あり/なしの受理と両 cursor を両言語で照合する。char で判定する Java の集合が補助平面の文字を拒否し反転で受理することも同じ。期待名の文字列は比べない。
 
-利用経路: `Expr::character("label", predicate)` に各 Java constructor の集合をそのまま移す。例: Blank は space/tab、Space は CP32,9..13、Word は ASCII英数と underscore、Ascii は0..127。単一記号は `Expr::literal`。Java char-only override の非BMP拒否も保存する。
+利用経路: `recipes::posix::alphabet()` など Java クラス名に対応する関数。任意の MappedSingleCharacterParser / newWithout は `Expr::character(label, predicate)` に同じ集合を書く。POSIX 名を Unicode 標準関数へ広げない。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L374](../rust/unlaxer-runtime/src/lib.rs#L374)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleCharacterParser.java#L14](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleCharacterParser.java#L14)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleCharacterParser.java#L14](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleCharacterParser.java#L14)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10)、[rust/unlaxer-runtime/src/recipes.rs#L32](../rust/unlaxer-runtime/src/recipes.rs#L32)、[rust/unlaxer-runtime/src/recipes.rs#L165](../rust/unlaxer-runtime/src/recipes.rs#L165)、[rust/unlaxer-runtime/src/recipes.rs#L243](../rust/unlaxer-runtime/src/recipes.rs#L243)
 
-テスト: [rust/unlaxer-runtime/tests/token_propagation.rs](../rust/unlaxer-runtime/tests/token_propagation.rs)
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[rust/unlaxer-runtime/tests/token_propagation.rs](../rust/unlaxer-runtime/tests/token_propagation.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/posix/CharacterRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/posix/CharacterRecipeParityTest.java)
 
-共通 fixture: [conformance/token-propagation/cases.tsv](../conformance/token-propagation/cases.tsv)
+共通 fixture: [conformance/character-recipes/cases.tsv](../conformance/character-recipes/cases.tsv)、[conformance/token-propagation/cases.tsv](../conformance/token-propagation/cases.tsv)
 
 追跡: [#849](https://github.com/opaopa6969/unlaxer-parser/issues/849)
 
 ### lexical-composites
 
-**対応あり・全API共通検証なし**。Number/Identifier/固定single-double quote は Rust の専用 atom に対応し既存 corpus がある。ただし任意 quote parser、Quoted.contents/Parts/QuotedContentsParser、補助数字parserの直接利用と全CST抽出まで同じ共通 corpus では未確認。
+**対応済み（記載した共通契約）**。Number / Exponent / Identifier / QuotedParser（Parts、contents、QuotedContentsParser）/ Double・SingleQuotedParser を `recipes::composite` の同じ構成の式に対応付けた（#849）。引用符は Java の ParserWrapper と同じく Consumed・反転なしで解析する。QuotedParser.contents は capture 名 `composite::CONTENTS` で取り出す。共通表 composites.tsv で consumed/matchOnly の受理・両 cursor・contents を照合する。専用 atom の `Expr::Number` / `Identifier` / `Quoted` は既存 corpus で別に検証済み。
 
-利用経路: `Expr::Number` / `Identifier` / `Quoted('"')`、UBNF token binding。汎用 QuotedParser は明示 sequence/quote/body の移植例を追加する。
+利用経路: `recipes::composite::{number, exponent, identifier, quoted, quoted_contents, double_quoted, single_quoted}`、または既存の `Expr::Number` / `Identifier` / `Quoted`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L113](../rust/unlaxer-runtime/src/lib.rs#L113)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19)、[rust/unlaxer-runtime/src/recipes.rs#L381](../rust/unlaxer-runtime/src/recipes.rs#L381)、[rust/unlaxer-runtime/src/recipes.rs#L348](../rust/unlaxer-runtime/src/recipes.rs#L348)、[rust/unlaxer-runtime/src/recipes.rs#L395](../rust/unlaxer-runtime/src/recipes.rs#L395)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)、[rust/unlaxer-runtime/tests/number_token.rs](../rust/unlaxer-runtime/tests/number_token.rs)
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[rust/unlaxer-runtime/tests/number_token.rs](../rust/unlaxer-runtime/tests/number_token.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RustConformanceTest.java)
 
-共通 fixture: [unlaxer-dsl/src/test/resources/lexical/corpus.json](../unlaxer-dsl/src/test/resources/lexical/corpus.json)、[conformance/number-token/cases.tsv](../conformance/number-token/cases.tsv)
+共通 fixture: [conformance/character-recipes/composites.tsv](../conformance/character-recipes/composites.tsv)、[conformance/number-token/cases.tsv](../conformance/number-token/cases.tsv)、[unlaxer-dsl/src/test/resources/lexical/corpus.json](../unlaxer-dsl/src/test/resources/lexical/corpus.json)
 
 追跡: [#849](https://github.com/opaopa6969/unlaxer-parser/issues/849)
 
@@ -346,7 +346,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::Literal`（空は JavaEmptyWord）、固定Unicode CIは CaseInsensitive。実行前にホストで値変換してから明示 parser を構成する境界を文書化する。JDK依存 IgnoreCaseWordParser と Unicode17 固定版を混同しない。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/IgnoreCaseWordParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/IgnoreCaseWordParser.java#L3)、[rust/unlaxer-runtime/src/lib.rs#L104](../rust/unlaxer-runtime/src/lib.rs#L104)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/IgnoreCaseWordParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/IgnoreCaseWordParser.java#L3)、[rust/unlaxer-runtime/src/lib.rs#L108](../rust/unlaxer-runtime/src/lib.rs#L108)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParserTest.java)、[rust/unlaxer-runtime/tests/case_insensitive.rs](../rust/unlaxer-runtime/tests/case_insensitive.rs)
 
@@ -360,7 +360,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: 新規コードは `capture_owned("name")` と `Expr::Replay("name")`、UBNF `CAPTURE/SAME_AS`。旧APIを移植する場合は token selector/変換/履歴寿命の明示 adapter を追加し共通 oracle で検証する。Usage003 の Palindrome 5 recipe は、最新 owned binding を選び Java Slicer と同じ CP 投影を照合して入力由来の消費 leaf を公開する `Expr::Custom` adapter と `capture_scope` で共通 fixture を実行する（#1017、移植例であり API 対応の完了ではない）。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L25](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L25)、[unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19)、[rust/unlaxer-runtime/src/lib.rs#L4365](../rust/unlaxer-runtime/src/lib.rs#L4365)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L25](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L25)、[unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19)、[rust/unlaxer-runtime/src/lib.rs#L4414](../rust/unlaxer-runtime/src/lib.rs#L4414)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/context/OwnedCaptureTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/OwnedCaptureTest.java)、[rust/unlaxer-runtime/tests/owned_capture.rs](../rust/unlaxer-runtime/tests/owned_capture.rs)、[unlaxer-common/src/test/java/sample/PalindromeSampleTest.java](../unlaxer-common/src/test/java/sample/PalindromeSampleTest.java)、[rust/unlaxer-runtime/tests/palindrome_sample.rs](../rust/unlaxer-runtime/tests/palindrome_sample.rs)
 
@@ -374,7 +374,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `expr.capture_owned("x").capture_scope()`、`Expr::Replay("x")`。UBNF `CAPTURE/CAPTURE_SCOPE/SAME_AS`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L462](../rust/unlaxer-runtime/src/lib.rs#L462)、[rust/unlaxer-runtime/src/lib.rs#L4365](../rust/unlaxer-runtime/src/lib.rs#L4365)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18)
+実装: [rust/unlaxer-runtime/src/lib.rs#L469](../rust/unlaxer-runtime/src/lib.rs#L469)、[rust/unlaxer-runtime/src/lib.rs#L4414](../rust/unlaxer-runtime/src/lib.rs#L4414)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/context/OwnedCaptureTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/OwnedCaptureTest.java)、[rust/unlaxer-runtime/tests/owned_capture.rs](../rust/unlaxer-runtime/tests/owned_capture.rs)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/OwnedCaptureConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/OwnedCaptureConformanceTest.java)
 
@@ -386,7 +386,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::CaptureBoundary(kind, child)` / `InputCaptureBoundary` と `capture_tree::snapshot`。UBNF nested capture 生成経路も既存。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L166](../rust/unlaxer-runtime/src/lib.rs#L166)、[rust/unlaxer-runtime/src/capture_tree.rs#L1](../rust/unlaxer-runtime/src/capture_tree.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureBoundaryParser.java#L7](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureBoundaryParser.java#L7)、[unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L10](../unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L10)、[rust/unlaxer-runtime/src/capture_tree.rs#L103](../rust/unlaxer-runtime/src/capture_tree.rs#L103)
+実装: [rust/unlaxer-runtime/src/lib.rs#L170](../rust/unlaxer-runtime/src/lib.rs#L170)、[rust/unlaxer-runtime/src/capture_tree.rs#L1](../rust/unlaxer-runtime/src/capture_tree.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureBoundaryParser.java#L7](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureBoundaryParser.java#L7)、[unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L10](../unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L10)、[rust/unlaxer-runtime/src/capture_tree.rs#L103](../rust/unlaxer-runtime/src/capture_tree.rs#L103)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/context/CaptureBoundaryTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/CaptureBoundaryTest.java)、[rust/unlaxer-runtime/tests/capture_boundaries.rs](../rust/unlaxer-runtime/tests/capture_boundaries.rs)
 
@@ -398,7 +398,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `expr.match_only()/invert_match()/stop_invert()/stop_consume()` と `ParseContext::parse_classic`。Java NotPropagatableSource は invert_match。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L540](../rust/unlaxer-runtime/src/lib.rs#L540)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MatchOnly.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MatchOnly.java#L10)
+実装: [rust/unlaxer-runtime/src/lib.rs#L547](../rust/unlaxer-runtime/src/lib.rs#L547)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MatchOnly.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MatchOnly.java#L10)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/context/GeneralTokenPropagationTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/GeneralTokenPropagationTest.java)、[rust/unlaxer-runtime/tests/token_propagation.rs](../rust/unlaxer-runtime/tests/token_propagation.rs)
 
@@ -410,7 +410,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `expr.invert_match()` / `expr.stop_invert()` / `stop_consume()`、利用者定義は `Expr::Custom(f)` で `let mode = context.token_mode(); context.parse_with_token_mode(&child, mode.kind, !mode.invert)`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/AbstractPropagatableSource.java#L36](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/AbstractPropagatableSource.java#L36)、[unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableDestination.java#L20](../unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableDestination.java#L20)、[rust/unlaxer-runtime/src/lib.rs#L156](../rust/unlaxer-runtime/src/lib.rs#L156)、[rust/unlaxer-runtime/src/token.rs#L234](../rust/unlaxer-runtime/src/token.rs#L234)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/AbstractPropagatableSource.java#L36](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/AbstractPropagatableSource.java#L36)、[unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableDestination.java#L20](../unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableDestination.java#L20)、[rust/unlaxer-runtime/src/lib.rs#L160](../rust/unlaxer-runtime/src/lib.rs#L160)、[rust/unlaxer-runtime/src/token.rs#L234](../rust/unlaxer-runtime/src/token.rs#L234)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ParserConstructionParityTest.java)、[rust/unlaxer-runtime/tests/parser_construction.rs](../rust/unlaxer-runtime/tests/parser_construction.rs)、[rust/unlaxer-runtime/tests/token_propagation.rs](../rust/unlaxer-runtime/tests/token_propagation.rs)
 
@@ -424,7 +424,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `expr.ahead()` / `expr.not_ahead()`。Java Not（match-only child）とは別契約。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PegLookahead.java#L17](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PegLookahead.java#L17)、[rust/unlaxer-runtime/src/lib.rs#L534](../rust/unlaxer-runtime/src/lib.rs#L534)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PegLookahead.java#L17](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PegLookahead.java#L17)、[rust/unlaxer-runtime/src/lib.rs#L541](../rust/unlaxer-runtime/src/lib.rs#L541)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/PegLookaheadTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/PegLookaheadTest.java)、[rust/unlaxer-runtime/tests/peg_assertion.rs](../rust/unlaxer-runtime/tests/peg_assertion.rs)
 
@@ -432,15 +432,15 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### legacy-not
 
-**対応あり・全API共通検証なし**。Java Not は child を matchOnly で呼んで結果を反転し、成功側の所有state/診断を戻す。Rust JavaLookahead(false) は固定pattern、not_ahead は純PEGであり任意childのClassic版と自動的には等価でない。固定pattern の Not(Word) を Occurs terminator にした場合の二重収集（空の consumed token）は terminated-repeat の wrappers.tsv で両言語を比較済みで、任意 child は未検証のまま。
+**対応済み（記載した共通契約）**。Java Not は子を matchOnly・受け継いだ反転で呼び、子が成功すれば失敗、失敗すれば幅0で成功して状態と診断を戻す（committed/labeled の失敗は伝える）。Rust は `Expr::JavaNot`（`child.java_not()`、#853）が同じ意味を持つ。`not_ahead()` は Java PegLookahead（子を consumed・反転なしで呼ぶ）の写しで、反転ありの列で Not と結果が違うので置き換えない。固定 pattern は従来どおり `Expr::JavaLookahead { positive: false }`。共通 corpus conformance/core-combinators/cases.tsv の not_word・not_chain・not_choice・not_repeat・not_not・not_then_any・word_then_not・named_not を、12入力（空・EOF・CRLF・非BMP を含む）× token kind 4種 × 反転で両言語の受理と両 cursor を照合する。旧写し `match_only().not_ahead()` に戻すと反転ありの行が失敗することを確かめた。Name 付き constructor は名前を付けるだけで、Rust では rule 名で表す。Occurs の terminator にした Not(Word) の二重収集は terminated-repeat の wrappers.tsv で比較済み。
 
-利用経路: 固定patternは `Expr::JavaLookahead { pattern, positive: false }`。任意childは Classic 引数・raised failure・cursorを保つ組合せの共通例を追加する。
+利用経路: 任意の子は `child.java_not()`、固定 pattern は `Expr::JavaLookahead { pattern, positive: false }`。PEG の否定先読みが欲しいときは `not_ahead()`（Java PegLookahead）。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Not.java#L9](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Not.java#L9)、[rust/unlaxer-runtime/src/lib.rs#L263](../rust/unlaxer-runtime/src/lib.rs#L263)、[rust/unlaxer-runtime/src/lib.rs#L552](../rust/unlaxer-runtime/src/lib.rs#L552)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Not.java#L9](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Not.java#L9)、[rust/unlaxer-runtime/src/lib.rs#L256](../rust/unlaxer-runtime/src/lib.rs#L256)、[rust/unlaxer-runtime/src/lib.rs#L566](../rust/unlaxer-runtime/src/lib.rs#L566)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/context/GeneralTokenPropagationTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/GeneralTokenPropagationTest.java)
+テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java)、[rust/unlaxer-runtime/tests/core_combinators.rs](../rust/unlaxer-runtime/tests/core_combinators.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/GeneralTokenPropagationTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/GeneralTokenPropagationTest.java)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/core-combinators/cases.tsv](../conformance/core-combinators/cases.tsv)、[conformance/core-combinators/README.md](../conformance/core-combinators/README.md)
 
 追跡: [#853](https://github.com/opaopa6969/unlaxer-parser/issues/853)
 
@@ -450,7 +450,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `expr.commit()/label("x")/catch_labels(other, ["x"])`。UBNF `COMMIT/LABEL/CATCH`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L4946](../rust/unlaxer-runtime/src/lib.rs#L4946)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28)
+実装: [rust/unlaxer-runtime/src/lib.rs#L4997](../rust/unlaxer-runtime/src/lib.rs#L4997)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CutLabeledFailureTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CutLabeledFailureTest.java)、[rust/unlaxer-runtime/tests/cut_labeled_failure.rs](../rust/unlaxer-runtime/tests/cut_labeled_failure.rs)
 
@@ -458,71 +458,71 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### core-combinators
 
-**対応あり・全API共通検証なし**。sequence/ordered/choice/longest/unique-longest/predictive/zero は Rust に専用経路があり個別テストもある。ただし全 constructed/lazy overload と collect/createMetaToken、chosen抽出、手書き graph の共通API行ごとの検証は未完了。
+**対応済み（記載した共通契約）**。Chain・Ordered・Choice・LongestChoice・UniqueLongestChoice・PredictiveChoice（ChoicePredictor の literal・number・identifier・quoted・anyOf・any の全 factory）・Zero と、それぞれの Lazy 版を、共通 corpus conformance/core-combinators/cases.tsv の12入力 × token kind 4種 × 反転で両言語の受理と両 cursor を照合する（unique_tie は同じ長さの候補が2つある場合）。Lazy 版は最初の parse で子を作るだけなので、Rust では作り終えた Expr を一度組み立てて使う。Ordered は Chain の別名。ChoiceInterface.choiced(token) は Choice の token の AST 子の先頭を返す helper で、子が AST node でないと例外になる（Java の既存の挙動）。Rust では Choice の CST node の子を `Node::children` で読む。collect/createMetaToken は Java の token 木を組み立てる設定で、受理と cursor は変えない。Rust の CST は独自の縮約を持つので、この行の対象外とする。min/max 反復の terminator は terminated-repeat の行で扱う。
 
-利用経路: `Expr::sequence/choice/longest_choice/unique_longest_choice/predictive_choice/zero_match`。Lazy版は構築済み Rule参照へ移す。min/max反復の terminator は別行。
+利用経路: `Expr::sequence/choice/longest_choice/unique_longest_choice/predictive_choice` と `Predictor`、`zero_match()`。Lazy 版は作り終えた Expr を rule にする。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L377](../rust/unlaxer-runtime/src/lib.rs#L377)、[rust/unlaxer-runtime/src/lib.rs#L6021](../rust/unlaxer-runtime/src/lib.rs#L6021)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14)
+実装: [rust/unlaxer-runtime/src/lib.rs#L384](../rust/unlaxer-runtime/src/lib.rs#L384)、[rust/unlaxer-runtime/src/lib.rs#L6086](../rust/unlaxer-runtime/src/lib.rs#L6086)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/LongestChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/LongestChoiceTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/UniqueLongestChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/UniqueLongestChoiceTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/PredictiveChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/PredictiveChoiceTest.java)、[rust/unlaxer-runtime/tests/longest_choice.rs](../rust/unlaxer-runtime/tests/longest_choice.rs)、[rust/unlaxer-runtime/tests/unique_longest.rs](../rust/unlaxer-runtime/tests/unique_longest.rs)、[rust/unlaxer-runtime/tests/zero_repeat.rs](../rust/unlaxer-runtime/tests/zero_repeat.rs)
+テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java)、[rust/unlaxer-runtime/tests/core_combinators.rs](../rust/unlaxer-runtime/tests/core_combinators.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/LongestChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/LongestChoiceTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/UniqueLongestChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/UniqueLongestChoiceTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/PredictiveChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/PredictiveChoiceTest.java)、[rust/unlaxer-runtime/tests/longest_choice.rs](../rust/unlaxer-runtime/tests/longest_choice.rs)、[rust/unlaxer-runtime/tests/unique_longest.rs](../rust/unlaxer-runtime/tests/unique_longest.rs)、[rust/unlaxer-runtime/tests/zero_repeat.rs](../rust/unlaxer-runtime/tests/zero_repeat.rs)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/core-combinators/cases.tsv](../conformance/core-combinators/cases.tsv)、[conformance/core-combinators/README.md](../conformance/core-combinators/README.md)
 
 追跡: [#853](https://github.com/opaopa6969/unlaxer-parser/issues/853)
 
 ### graph-utilities
 
-**対応あり・全API共通検証なし**。Flatten は child.getChildren を Chain化し、Reverse は一部 constructor だけ元の Parsers を反転する。ParserHolder/MappedSingleCharacterParserHolder は引数を捨て child.parse(context)、ParserWrapper は保存した kind/invert で呼ぶ。ParserWrapper/ParserHolder/MappedSingleCharacterParserHolder の既定形・matchOnly 固定・matchOnly+invert 固定・ParserHolder(MatchOnly) は、#846 の holders.tsv（900行・9 scenario、Java21 実測）で terminator・body・Chain 要素の位置を Java は全 constructor、Rust は既存公開 API の recipe で全列比較済み。残る未検証: Flatten/Reverse の各 overload、ParserWrapper(p, consumed, true)（Rust invert_match は自分の node を持ち CST が1段深い）、virtual kind 固定の ParserWrapper（Rust に kind を virtual に固定する式がない）、createMetaToken=false（meta-function の境界）、custom parser 経路。
+**対応済み（記載した共通契約）**。Flatten は子の子を Chain にし、Reverse は List と (Name, Parsers) の constructor だけ子を逆順にする（varargs の constructor は逆順にしない）。ParserHolder・MappedSingleCharacterParserHolder は受け取った引数を捨てて child.parse(context) を呼び、ParserWrapper は保存した kind・反転で子を呼ぶ。共通 corpus conformance/core-combinators/cases.tsv の flatten_chain・flatten_choice・reverse_list・reverse_named_parsers・reverse_varargs・reverse_named_varargs・wrapper_consumed_inverted・wrapper_virtual_consumed・wrapper_virtual_match_only_inverted・chain_wrapper_match_only を、12入力 × token kind 4種 × 反転で両言語の受理と両 cursor を照合する。kind を virtual に固定する ParserWrapper は、custom parser から `parse_with_token_mode(&p, kind, invert)` を呼べば、受け継いだ引数を無視して同じ値になる。holder の既定形・matchOnly 固定・matchOnly+反転固定・ParserHolder(MatchOnly) は、#846 の holders.tsv で比較済み。ParserWrapper(p, consumed, true) の Rust の写しでは、invert_match が自分の node を持つため、CST が Java より1段深い。受理と cursor は同じ。createMetaToken=false は Java の token 木の組み立て方を決める設定で、受理と cursor を変えない。
 
-利用経路: `ParserWrapper(p)` / `ParserHolder(p)` / `MappedSingleCharacterParserHolder(c)` ⇔ `p.stop_consume().stop_invert()`（Chain なら素の `p` も可）、`ParserWrapper(p, matchOnly, false)` / `ParserWrapper(MatchOnly(p))` ⇔ `p.match_only()`、`ParserWrapper(p, matchOnly, true)` ⇔ `p.invert_match().match_only()`、`ParserHolder(MatchOnly(p))` ⇔ `p.match_only().stop_consume().stop_invert()`。素の `p` と `Expr::sequence([p])` は CST の段数がずれるので写しにならない。Flatten は `Expr::sequence(children)`、Reverse は明示 `Vec::reverse`。Reverse の varargs は Java でも反転しないので、名前から全constructorを逆順扱いしない。
+利用経路: `ParserWrapper(p)` / `ParserHolder(p)` / `MappedSingleCharacterParserHolder(c)` ⇔ `p.stop_consume().stop_invert()`（Chain なら素の `p` も可）、`ParserWrapper(p, matchOnly, false)` / `ParserWrapper(MatchOnly(p))` ⇔ `p.match_only()`、`ParserWrapper(p, matchOnly, true)` ⇔ `p.invert_match().match_only()`、`ParserHolder(MatchOnly(p))` ⇔ `p.match_only().stop_consume().stop_invert()`。素の `p` と `Expr::sequence([p])` は CST の段数がずれるので写しにならない。Flatten は `Expr::sequence(children)`、Reverse は明示 `Vec::reverse`。Reverse の varargs は Java でも反転しないので、名前から全constructorを逆順扱いしない。 kind・反転を固定する一般形は、custom parser から `context.parse_with_token_mode(&p, kind, invert)` を呼ぶ。`ParserWrapper(p, consumed, true)` は `p.invert_match().stop_invert().stop_consume()`。
 
 実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Reverse.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Reverse.java#L10)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Flatten.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Flatten.java#L13)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserHolder.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserHolder.java#L10)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserWrapper.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserWrapper.java#L10)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java)、[rust/unlaxer-runtime/tests/terminated_repeat.rs](../rust/unlaxer-runtime/tests/terminated_repeat.rs)
+テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java)、[rust/unlaxer-runtime/tests/terminated_repeat.rs](../rust/unlaxer-runtime/tests/terminated_repeat.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java)、[rust/unlaxer-runtime/tests/core_combinators.rs](../rust/unlaxer-runtime/tests/core_combinators.rs)
 
-共通 fixture: [conformance/terminated-repeat/holders.tsv](../conformance/terminated-repeat/holders.tsv)、[conformance/terminated-repeat/README.md](../conformance/terminated-repeat/README.md)
+共通 fixture: [conformance/terminated-repeat/holders.tsv](../conformance/terminated-repeat/holders.tsv)、[conformance/terminated-repeat/README.md](../conformance/terminated-repeat/README.md)、[conformance/core-combinators/cases.tsv](../conformance/core-combinators/cases.tsv)、[conformance/core-combinators/README.md](../conformance/core-combinators/README.md)
 
 追跡: [#846](https://github.com/opaopa6969/unlaxer-parser/issues/846)、[#853](https://github.com/opaopa6969/unlaxer-parser/issues/853)
 
 ### trivia-recipes
 
-**対応あり・全API共通検証なし**。SpaceDelimitor/CStyleDelimitor と whitespace-delimited chain は既存 Rust trivia policyに対応する部分がある。独立comment parserのCST、全lazy overload、正確な空白集合と終端条件を共通 fixture で網羅していない。
+**対応済み（記載した共通契約）**。SpaceDelimitor / WhiteSpaceDelimitedChain・LazyChain / BlockComment / CPPComment / CStyleDelimitor / CStyleDelimitorElements / CStyleDelimitedLazyChain を `recipes::composite` の同じ構成（終端は match-only の任意 terminator 付き反復）に対応付けた（#849）。共通表 composites.tsv で consumed/matchOnly の受理・両 cursor（CPPComment の match-only 終端で matched が先に進む値を含む）を照合する。
 
-利用経路: `Expr::sequence(...).trivia_scope(true)`、`line_comment_scope()`、UBNF `@whitespace/@comment/@interleave`。コメントだけの CPPComment は line_comment_scope。直接 comment leafは専用 lexical式/adapterで抽出する。
+利用経路: `recipes::composite::{space_delimitor, white_space_delimited, block_comment, cpp_comment, cstyle_delimitor, cstyle_delimited}`。文法全体の trivia は既存の `trivia_scope` / `line_comment_scope` / UBNF `@whitespace` 等。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L4214](../rust/unlaxer-runtime/src/lib.rs#L4214)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16)、[unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10)、[unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16)、[unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10)、[unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15)、[rust/unlaxer-runtime/src/recipes.rs#L303](../rust/unlaxer-runtime/src/recipes.rs#L303)、[rust/unlaxer-runtime/src/recipes.rs#L318](../rust/unlaxer-runtime/src/recipes.rs#L318)、[rust/unlaxer-runtime/src/recipes.rs#L443](../rust/unlaxer-runtime/src/recipes.rs#L443)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RuleTriviaConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RuleTriviaConformanceTest.java)
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RuleTriviaConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RuleTriviaConformanceTest.java)
 
-共通 fixture: [conformance/token-propagation/sequence-trivia.tsv](../conformance/token-propagation/sequence-trivia.tsv)
+共通 fixture: [conformance/character-recipes/composites.tsv](../conformance/character-recipes/composites.tsv)、[conformance/token-propagation/sequence-trivia.tsv](../conformance/token-propagation/sequence-trivia.tsv)
 
 追跡: [#849](https://github.com/opaopa6969/unlaxer-parser/issues/849)
 
 ### wildcard-interleave
 
-**対応あり・全API共通検証なし**。WildCardInterleaveParser は指定 parser の choice＋wildcard を反復し、補助メソッドで連続文字 token を再結合する。Rust choice/repeatで認識できるが、getParsedWithConcattedCharcter の detached source と末尾処理まで同じ corpus では検証していない。
+**対応済み（記載した共通契約）**。WildCardInterleaveParser（指定 parser か任意の1コードポイントの反復）を `recipes::composite::wild_card_interleave(parsers)` に対応付けた（#849）。getParsedWithConcattedCharcter の文字の並びの再結合は、Rust では interleave parser の capture の間の原文として取り出す。Java は最後の interleave parser の後の並びを落としていたので、末尾も返すよう直した。共通表 composites.tsv で受理・両 cursor・再結合した並びを照合する。
 
-利用経路: `Expr::choice([... , Expr::Any]).repeat_java(0, None)` と明示 owned token projector。文字再結合は user mapper として原文位置を保つ契約を追加する。
+利用経路: `recipes::composite::wild_card_interleave([p.capture("part")])` と、capture の間の原文を並びとする mapper（tests/character_recipes.rs）。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20)、[rust/unlaxer-runtime/src/lib.rs#L437](../rust/unlaxer-runtime/src/lib.rs#L437)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20)、[rust/unlaxer-runtime/src/recipes.rs#L448](../rust/unlaxer-runtime/src/recipes.rs#L448)
 
-テスト: 全API動作の共通根拠は未整備。
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/CompositeRecipeParityTest.java)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/character-recipes/composites.tsv](../conformance/character-recipes/composites.tsv)
 
 追跡: [#849](https://github.com/opaopa6969/unlaxer-parser/issues/849)
 
 ### empty-eof
 
-**対応あり・全API共通検証なし**。EmptyParser は非EOFで matchedを1進める JavaEmpty、EOF は Eof。既存の境界検証はあるが直接公開parserと全kind/invert/初期cursorの行列はAPI単位で未整理。Empty を純PEG Empty と置換しない。
+**対応済み（記載した共通契約）**。EmptyParser は EOF でなければ matched cursor を1文字進め、consumed cursor は動かさない（反転では進めない）。EndOfSourceParser は入力の終わりでだけ成功する。Rust は `Expr::JavaEmpty` / `Expr::Eof` で、純 PEG の `Expr::Empty` とは置き換えない。共通 corpus conformance/core-combinators/cases.tsv の empty・eof・word_then_empty・word_then_eof・match_only_then_empty・empty_then_word を、12入力（空・非BMP・CRLF を含む）× token kind 4種 × 反転で両言語の受理と両 cursor を照合する。NonOrdered の中での境界は nonordered の表で比較済み。
 
-利用経路: `Expr::JavaEmpty` / `Expr::Eof`。UBNF `EMPTY/EOF`。
+利用経路: `Expr::JavaEmpty` / `Expr::Eof`。UBNF の `EMPTY` / `EOF`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11)、[rust/unlaxer-runtime/src/lib.rs#L268](../rust/unlaxer-runtime/src/lib.rs#L268)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11)、[rust/unlaxer-runtime/src/lib.rs#L275](../rust/unlaxer-runtime/src/lib.rs#L275)
 
-テスト: [rust/unlaxer-runtime/tests/nonordered.rs](../rust/unlaxer-runtime/tests/nonordered.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java)
+テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/CoreCombinatorParityTest.java)、[rust/unlaxer-runtime/tests/core_combinators.rs](../rust/unlaxer-runtime/tests/core_combinators.rs)、[rust/unlaxer-runtime/tests/nonordered.rs](../rust/unlaxer-runtime/tests/nonordered.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java)
 
-共通 fixture: [spec-corpus/nonordered/cases.tsv](../spec-corpus/nonordered/cases.tsv)
+共通 fixture: [conformance/core-combinators/cases.tsv](../conformance/core-combinators/cases.tsv)、[conformance/core-combinators/README.md](../conformance/core-combinators/README.md)、[spec-corpus/nonordered/cases.tsv](../spec-corpus/nonordered/cases.tsv)
 
 追跡: [#853](https://github.com/opaopa6969/unlaxer-parser/issues/853)
 
@@ -532,7 +532,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::case_insensitive("text")`、UBNF `CI(...)`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L367](../rust/unlaxer-runtime/src/lib.rs#L367)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParser.java#L15)
+実装: [rust/unlaxer-runtime/src/lib.rs#L374](../rust/unlaxer-runtime/src/lib.rs#L374)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParser.java#L15)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParserTest.java)、[rust/unlaxer-runtime/tests/case_insensitive.rs](../rust/unlaxer-runtime/tests/case_insensitive.rs)
 
@@ -556,7 +556,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::NamePredicate` / `NameResolutionScope`、`ParseContext::with_name_snapshots`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L176](../rust/unlaxer-runtime/src/lib.rs#L176)、[rust/unlaxer-runtime/src/names.rs#L1](../rust/unlaxer-runtime/src/names.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamePredicateParser.java#L9](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamePredicateParser.java#L9)
+実装: [rust/unlaxer-runtime/src/lib.rs#L180](../rust/unlaxer-runtime/src/lib.rs#L180)、[rust/unlaxer-runtime/src/names.rs#L1](../rust/unlaxer-runtime/src/names.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamePredicateParser.java#L9](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamePredicateParser.java#L9)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NamePredicateConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NamePredicateConformanceTest.java)、[rust/unlaxer-runtime/tests/name_scope_token_mode_reset.rs](../rust/unlaxer-runtime/tests/name_scope_token_mode_reset.rs)
 
@@ -564,29 +564,29 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### recovery
 
-**対応あり・全API共通検証なし**。SyncPointRecoveryParser と Rust Recovery は sync/auto/skip、CST marker・state rollbackに既存共通 corpus がある。RecoveryDiagnostic.from(Token/Context) の全公開抽出入口と任意手書きchildの設定網羅は残る。
+**対応済み（記載した共通契約）**。SyncPointRecoveryParser と Rust `Expr::recover(mode, tokens, message)` は sync/before-sync/skip の進み方、CST marker、state rollback が既存共通 corpus（spec-corpus/recovery/corpus.json、生成 parser 経由）で一致し、RecoveryConformanceTest は Java `RecoveryDiagnostic.from(ParseContext)` / `from(Token)` を Rust `ParseContext::recoveries()` / `Tree::recoveries()` と比べる。#854 で手書きの全公開 constructor（同期 token だけ・Name 付き・Mode 指定）と `withMessage`、3 Mode、空・重複 token の拒否、外側 Chain の失敗での rollback を conformance/recovery-handwritten/cases.tsv（7 構築×5 token 集合×9 入力、非BMP・CRLF・空入力を含む）で両版から照合し、Java では成功時に from(ParseContext) と from(Token) の一致も確かめる。Java の既定 message（syntax error: skipped to sync point）は Rust では明示の引数、Java が constructor で拒否する token 集合は Rust では回復なしの解析失敗になる。
 
-利用経路: `expr.recover(mode, [";"], "message")`、`Tree.recoveries` / `ParseContext::recoveries`、UBNF `@recovery`。
+利用経路: `expr.recover(RecoveryMode::Sync | BeforeSync | Skip, [";"], "message")`、`ParseContext::recoveries()` / `Tree::recoveries()`、UBNF `@recovery`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L521](../rust/unlaxer-runtime/src/lib.rs#L521)、[rust/unlaxer-runtime/src/lib.rs#L4858](../rust/unlaxer-runtime/src/lib.rs#L4858)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11)
+実装: [rust/unlaxer-runtime/src/lib.rs#L528](../rust/unlaxer-runtime/src/lib.rs#L528)、[rust/unlaxer-runtime/src/lib.rs#L4909](../rust/unlaxer-runtime/src/lib.rs#L4909)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java)、[rust/unlaxer-runtime/tests/recovery.rs](../rust/unlaxer-runtime/tests/recovery.rs)
+テスト: [rust/unlaxer-runtime/tests/recovery.rs](../rust/unlaxer-runtime/tests/recovery.rs)、[rust/unlaxer-runtime/tests/recovery_handwritten.rs](../rust/unlaxer-runtime/tests/recovery_handwritten.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/HandwrittenRecoveryParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/HandwrittenRecoveryParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/RecoveryConformanceTest.java)
 
-共通 fixture: [spec-corpus/recovery/corpus.json](../spec-corpus/recovery/corpus.json)
+共通 fixture: [conformance/recovery-handwritten/cases.tsv](../conformance/recovery-handwritten/cases.tsv)、[spec-corpus/recovery/corpus.json](../spec-corpus/recovery/corpus.json)
 
 追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
 
 ### context-results
 
-**対応あり・全API共通検証なし**。ParseContext/TransactionElement/Parsed/Token/TokenList/ParserCursor は Rust context/ParseResult/Fragment/Tree/Span として利用できる。既存の両cursor・所有state・portable metadataの共通 corpusはあるが、Java stopped/失敗結果、全static factory、抽出・走査・listener・raw Object metadataまで全API同値とは扱わない。 ParseContext が実装する Transaction/ParseContextBase/ParserContextScopeTree の default method、ParseContextEffector、TransactionMetrics、TypedToken/TokenEffecterWithMatcher も含む。chosen parser/ordered parsers の保存は selected-choice/selected-order 行で別に追跡する。
+**対応済み（記載した共通契約）**。Parsed（succeeded/stopped/failed）・ParserCursor・Token・Token.empty・TokenKind（4種と反転）・TokenList・TransactionElement・ParseContext と withOptions・ParseContextBase・ParserContextScopeTree・Transaction と追加 commit action・TransactionalState・MutationAwareTransactionalState は、Rust の `ParseContext`（parse/parse_classic/parse_with_token_mode/transaction、position/matched_position、state・scope）、`ParseResult`/`ParseMatch`、`Tree` と token metadata として使える。共通 corpus で次を両版から照合する: 4 token kind×反転の両 cursor（character-recipes）、stopped を含む状態と両 cursor（suggest/stops.tsv、Rust は Suggestion::Stopped）、幅0の token と container（error-container）、transaction と commit action による記録の rollback（selected-choice。Java ChoiceCommitAction は AdditionalPreCommitAction）、token の portable metadata と単語の CST（token-metadata）、scope の入れ子（scopes.rs）。Java の object graph の走査 helper・診断の内部 record・thread-local など Rust に同じ形のない入口は別評価 context-java-hooks（言語固有）に分ける。
 
 利用経路: `ParseContext::parse/parse_classic/transaction`、`position()/matched_position()`、`state/with_scope`、`Tree` と token metadata。任意外部副作用は登録state以外rollback対象にならない。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L2434](../rust/unlaxer-runtime/src/lib.rs#L2434)、[rust/unlaxer-runtime/src/lib.rs#L2529](../rust/unlaxer-runtime/src/lib.rs#L2529)、[rust/unlaxer-runtime/src/lib.rs#L2656](../rust/unlaxer-runtime/src/lib.rs#L2656)、[unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31)
+実装: [rust/unlaxer-runtime/src/lib.rs#L2472](../rust/unlaxer-runtime/src/lib.rs#L2472)、[rust/unlaxer-runtime/src/lib.rs#L2567](../rust/unlaxer-runtime/src/lib.rs#L2567)、[rust/unlaxer-runtime/src/lib.rs#L2702](../rust/unlaxer-runtime/src/lib.rs#L2702)、[unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java)、[rust/unlaxer-runtime/tests/token_metadata.rs](../rust/unlaxer-runtime/tests/token_metadata.rs)、[rust/unlaxer-runtime/tests/scopes.rs](../rust/unlaxer-runtime/tests/scopes.rs)
+テスト: [rust/unlaxer-runtime/tests/character_recipes.rs](../rust/unlaxer-runtime/tests/character_recipes.rs)、[rust/unlaxer-runtime/tests/error_container.rs](../rust/unlaxer-runtime/tests/error_container.rs)、[rust/unlaxer-runtime/tests/scopes.rs](../rust/unlaxer-runtime/tests/scopes.rs)、[rust/unlaxer-runtime/tests/selected_choice.rs](../rust/unlaxer-runtime/tests/selected_choice.rs)、[rust/unlaxer-runtime/tests/suggest.rs](../rust/unlaxer-runtime/tests/suggest.rs)、[rust/unlaxer-runtime/tests/token_metadata.rs](../rust/unlaxer-runtime/tests/token_metadata.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/ErrorContainerParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ErrorContainerParityTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/SuggestParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/SuggestParityTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SelectedChoiceParityTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/posix/CharacterRecipeParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/posix/CharacterRecipeParityTest.java)
 
-共通 fixture: [conformance/token-metadata/metadata.tsv](../conformance/token-metadata/metadata.tsv)、[conformance/token-metadata/words.tsv](../conformance/token-metadata/words.tsv)
+共通 fixture: [conformance/character-recipes/cases.tsv](../conformance/character-recipes/cases.tsv)、[conformance/error-container/cases.tsv](../conformance/error-container/cases.tsv)、[conformance/selected-choice/cases.tsv](../conformance/selected-choice/cases.tsv)、[conformance/suggest/stops.tsv](../conformance/suggest/stops.tsv)、[conformance/token-metadata/metadata.tsv](../conformance/token-metadata/metadata.tsv)、[conformance/token-metadata/words.tsv](../conformance/token-metadata/words.tsv)
 
 追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
 
@@ -596,7 +596,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `ParseContext::with_bindings(source, map, options)`。
 
-実装: [rust/unlaxer-runtime/src/lib.rs#L2254](../rust/unlaxer-runtime/src/lib.rs#L2254)、[unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39)
+実装: [rust/unlaxer-runtime/src/lib.rs#L2291](../rust/unlaxer-runtime/src/lib.rs#L2291)、[unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ParseBindingsConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ParseBindingsConformanceTest.java)
 
@@ -604,15 +604,15 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### error-container
 
-**対応あり・全API共通検証なし**。ErrorMessageParser.expected は失敗hint、通常constructorは成功する空token Container（token source は入力上の幅0 view、#1006）。Rust Error は失敗であり通常constructorの代替ではない。Container.getRangedContents は Java classでtokenを探す。
+**対応済み（記載した共通契約）**。ErrorMessageParser.expected(message[, name]) は入力を読まずに失敗し、その位置の期待候補に message を出す。Rust は `Expr::Error(message)`。通常 constructor は入力を消費せずに成功し、consumed cursor に幅0の token を置く container で、ContainerParser.getRangedContents が parser class で木から集める。Rust は幅0の名前付き capture を返す parser に移し、最終 capture を名前で絞る（parser class の代わりに明示名）。共通 corpus conformance/error-container/cases.tsv（6形×10入力×consumed/matchOnly）で受理、両 cursor、最終木に残る container の範囲と message（matchOnly でも consumed 位置、choice 敗者・外側失敗では残らない）、失敗時の最遠位置と期待候補を両版で照合する。Java の DETAILED 診断は先頭要素の失敗位置にも後続要素の期待候補を並べるが、これは診断表示の既知差（diagnostic-display）で、表はヒントの parser に到達する形に限る。
 
-利用経路: 失敗hintは `Expr::Error("expected")`。成功containerは `add_token_node` と portable metadata/owned値、typed抽出は明示 Rule ID に移す。
+利用経路: 失敗 hint は `Expr::Error("expected")`。成功 container は幅0の `Capture { name, span }` を返す custom parser（rust/unlaxer-runtime/tests/error_container.rs）と、名前による capture の抽出。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16)、[rust/unlaxer-runtime/src/lib.rs#L277](../rust/unlaxer-runtime/src/lib.rs#L277)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16)、[rust/unlaxer-runtime/src/lib.rs#L284](../rust/unlaxer-runtime/src/lib.rs#L284)、[rust/unlaxer-runtime/src/token.rs#L1](../rust/unlaxer-runtime/src/token.rs#L1)
 
-テスト: 全API動作の共通根拠は未整備。
+テスト: [unlaxer-common/src/test/java/org/unlaxer/ErrorMessageParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/ErrorMessageParserTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/ErrorContainerParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/ErrorContainerParityTest.java)、[rust/unlaxer-runtime/tests/error_container.rs](../rust/unlaxer-runtime/tests/error_container.rs)
 
-共通 fixture: 全API動作の共通根拠は未整備。
+共通 fixture: [conformance/error-container/cases.tsv](../conformance/error-container/cases.tsv)
 
 追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
 
@@ -622,7 +622,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `FirstSets::of(&grammar).rule(id)`（Java `FirstSets.of(parser)` の rule 単位）、inline 式は `FirstSets::expression(&expr)`、集合は `FirstSet::of_code_points([..])` と `union`/`union_starts`。`may_start_with(Option<char>, whitespace)` の `whitespace` は parse の trivia 方針で、Java と同じ観測は `false`。新たな memo 安全宣言・性能施策は含めない（#184/#197）。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L19)、[unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java#L60](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java#L60)、[rust/unlaxer-runtime/src/first.rs#L55](../rust/unlaxer-runtime/src/first.rs#L55)、[rust/unlaxer-runtime/src/first.rs#L161](../rust/unlaxer-runtime/src/first.rs#L161)、[rust/unlaxer-runtime/src/first.rs#L244](../rust/unlaxer-runtime/src/first.rs#L244)、[rust/unlaxer-runtime/src/first.rs#L273](../rust/unlaxer-runtime/src/first.rs#L273)、[rust/unlaxer-runtime/src/first.rs#L286](../rust/unlaxer-runtime/src/first.rs#L286)、[rust/unlaxer-runtime/src/lib.rs#L51](../rust/unlaxer-runtime/src/lib.rs#L51)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L19)、[unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java#L60](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java#L60)、[rust/unlaxer-runtime/src/first.rs#L55](../rust/unlaxer-runtime/src/first.rs#L55)、[rust/unlaxer-runtime/src/first.rs#L161](../rust/unlaxer-runtime/src/first.rs#L161)、[rust/unlaxer-runtime/src/first.rs#L244](../rust/unlaxer-runtime/src/first.rs#L244)、[rust/unlaxer-runtime/src/first.rs#L273](../rust/unlaxer-runtime/src/first.rs#L273)、[rust/unlaxer-runtime/src/first.rs#L286](../rust/unlaxer-runtime/src/first.rs#L286)、[rust/unlaxer-runtime/src/lib.rs#L55](../rust/unlaxer-runtime/src/lib.rs#L55)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetParityTest.java)、[rust/unlaxer-runtime/tests/first_sets.rs](../rust/unlaxer-runtime/tests/first_sets.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetExclusionTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/FirstSetExclusionTest.java)、[rust/unlaxer-runtime/tests/candidate_exclusion.rs](../rust/unlaxer-runtime/tests/candidate_exclusion.rs)
 
@@ -646,15 +646,15 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### incremental
 
-**対応あり・全API共通検証なし**。SnapshotParseCache/IncrementalParseCache は Rust incremental の snapshot/chunk cacheへ対応する。既存編集corpusはあるが、Java公開 nested result/stat型の全consumer・cache identity条件をAPI単位で網羅した共通表はまだない。部分CSTの再配置を対応済みとしない。
+**対応済み（記載した共通契約）**。SnapshotParseCache（Revisions・Stats）と IncrementalParseCache（CachedChunk・CacheStats・splitIntoChunks）は Rust `incremental::SnapshotParseCache` / `IncrementalParseCache` に対応する。既存の編集 corpus（spec-corpus/incremental-cache）は生成 parser の再利用と全再解析の一致を比べる。#854 で公開操作（put・get・getOrCompute 相当・invalidate・invalidateAll・clear・getCached・isCached・size・stats）を操作列として共通 corpus conformance/incremental-api/cases.tsv で両版から実行し、各操作の hit/miss と統計（件数・UTF-16 単位数・hits・misses）、LRU の追い出し、件数・単位数の上限、上限0、同じ鍵の置き換え、非BMP・CRLF を照合する。splitIntoChunks は区切り・引用符と escape・非BMP の区切り（一致しない）・区切りなしを含む12例で照合する。CachedChunk.hash（SHA-256）は Java の内部鍵で取得経路がなく、CacheStats.hitRate は hits/misses からの派生値。部分 CST の再配置は #1062 で扱い、この行の対象外。
 
-利用経路: `incremental::SnapshotParseCache` と chunk cache、UBNF生成consumer。全再解析との一致を既存cache契約に沿って追加する。
+利用経路: `incremental::SnapshotParseCache::new(max_entries, max_utf16_units)` と `IncrementalParseCache`、`stats()`、`IncrementalParseCache::split_into_chunks(source, &[";"])`。
 
-実装: [rust/unlaxer-runtime/src/incremental.rs#L1](../rust/unlaxer-runtime/src/incremental.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21)
+実装: [rust/unlaxer-runtime/src/incremental.rs#L1](../rust/unlaxer-runtime/src/incremental.rs#L1)、[unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21)、[rust/unlaxer-runtime/src/incremental.rs#L14](../rust/unlaxer-runtime/src/incremental.rs#L14)、[rust/unlaxer-runtime/src/incremental.rs#L190](../rust/unlaxer-runtime/src/incremental.rs#L190)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java)、[rust/unlaxer-runtime/tests/incremental.rs](../rust/unlaxer-runtime/tests/incremental.rs)
+テスト: [rust/unlaxer-runtime/tests/incremental.rs](../rust/unlaxer-runtime/tests/incremental.rs)、[rust/unlaxer-runtime/tests/incremental_api.rs](../rust/unlaxer-runtime/tests/incremental_api.rs)、[unlaxer-common/src/test/java/org/unlaxer/parser/incremental/IncrementalApiParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/incremental/IncrementalApiParityTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IncrementalCacheConformanceTest.java)
 
-共通 fixture: [spec-corpus/incremental-cache/edits.json](../spec-corpus/incremental-cache/edits.json)、[spec-corpus/incremental-cache/chunks.tsv](../spec-corpus/incremental-cache/chunks.tsv)
+共通 fixture: [conformance/incremental-api/cases.tsv](../conformance/incremental-api/cases.tsv)、[spec-corpus/incremental-cache/chunks.tsv](../spec-corpus/incremental-cache/chunks.tsv)、[spec-corpus/incremental-cache/edits.json](../spec-corpus/incremental-cache/edits.json)
 
 追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
 
@@ -678,7 +678,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: 既存UBNF `token Boundary ::= BOF;` / `Expr::Lexical(.., LexicalExpression { op: Op::BOF, .. })`。Classicは `conformance/line-boundary/probe.rs` の `Expr::Custom` adapterがtoken_modeとposition/matched_positionを読み、同じLexicalExpression境界を検査する。語彙tokenとは零幅tokenの生成とinvertの契約を分ける。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfSourceParser.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfSourceParser.java#L13)、[rust/unlaxer-runtime/src/lexical.rs#L63](../rust/unlaxer-runtime/src/lexical.rs#L63)、[rust/unlaxer-runtime/src/lib.rs#L106](../rust/unlaxer-runtime/src/lib.rs#L106)、[conformance/line-boundary/probe.rs#L20](../conformance/line-boundary/probe.rs#L20)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfSourceParser.java#L13](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfSourceParser.java#L13)、[rust/unlaxer-runtime/src/lexical.rs#L63](../rust/unlaxer-runtime/src/lexical.rs#L63)、[rust/unlaxer-runtime/src/lib.rs#L110](../rust/unlaxer-runtime/src/lib.rs#L110)、[conformance/line-boundary/probe.rs#L20](../conformance/line-boundary/probe.rs#L20)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/DeclarativeTokenConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/DeclarativeTokenConformanceTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ContextualLexingConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ContextualLexingConformanceTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java)、[rust/unlaxer-runtime/tests/line_boundary.rs](../rust/unlaxer-runtime/tests/line_boundary.rs)
 
@@ -700,45 +700,45 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 ### name-snapshot-api
 
-**対応あり・全API共通検証なし**。NameSnapshot/Requirement と NameResolution の begin/end/matches/reject/failure は、withBindings 経由の解決・未解決・snapshot 欠落を memo/diagnostics 設定ごとに共通 name-snapshots corpus で両 host が比較する。validateId/Version/Name・bindingPrefix・bindingsOf の形式検証・上限・重複と fromContext の直接呼出しは Java 単体テストだけで、Rust names.rs との共通 oracle はない。
+**対応済み（記載した共通契約）**。NameSnapshot/Requirement と NameResolution の begin/end/matches/reject/failure は、withBindings 経由の解決・未解決・snapshot 欠落を memo/diagnostics 設定ごとに共通 name-snapshots corpus で両 host が比較する（生成 parser から呼ばれる static は Rust runtime 内部の解決処理）。#854 で validateId・validateVersion・validateName・bindingPrefix・bindingsOf・fromContext を Rust `names::validate_id` / `validate_version` / `validate_name` / `binding_prefix` / `bindings_of` / `from_context`（`binding_prefix` と `from_context` を公開）と共通 corpus conformance/name-snapshot-api/cases.tsv で照合する。長さの上限（128・256 code point）、ASCII 外・制御文字、64件の上限、重複 id、束縛からの再構築（version の件数違い、type と value の重複名、不正な名前）の拒否 message まで一致する。孤立サロゲートの名前は Rust の文字列で表せない。
 
-利用経路: `ParseContext::with_name_snapshots` と `names::Snapshot`、`Expr::NamePredicate`/`NameResolutionScope`。生成 parser から呼ばれる static は Rust runtime 内部の解決処理に対応する。
+利用経路: `ParseContext::with_name_snapshots` と `names::Snapshot`、`names::{validate_id, validate_version, validate_name, binding_prefix, bindings_of, from_context}`、`Expr::NamePredicate`/`NameResolutionScope`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7)、[rust/unlaxer-runtime/src/names.rs#L27](../rust/unlaxer-runtime/src/names.rs#L27)、[rust/unlaxer-runtime/src/names.rs#L157](../rust/unlaxer-runtime/src/names.rs#L157)
+実装: [unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7)、[rust/unlaxer-runtime/src/names.rs#L27](../rust/unlaxer-runtime/src/names.rs#L27)、[rust/unlaxer-runtime/src/names.rs#L161](../rust/unlaxer-runtime/src/names.rs#L161)、[rust/unlaxer-runtime/src/names.rs#L101](../rust/unlaxer-runtime/src/names.rs#L101)、[rust/unlaxer-runtime/src/names.rs#L138](../rust/unlaxer-runtime/src/names.rs#L138)
 
-テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NameSnapshotConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NameSnapshotConformanceTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NameSnapshotTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NameSnapshotTest.java)
+テスト: [rust/unlaxer-runtime/tests/name_snapshot_api.rs](../rust/unlaxer-runtime/tests/name_snapshot_api.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/NameSnapshotApiParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/NameSnapshotApiParityTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NameSnapshotTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NameSnapshotTest.java)、[unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NameSnapshotConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NameSnapshotConformanceTest.java)
 
-共通 fixture: [spec-corpus/name-snapshots/runtime.json](../spec-corpus/name-snapshots/runtime.json)
+共通 fixture: [conformance/name-snapshot-api/cases.tsv](../conformance/name-snapshot-api/cases.tsv)、[spec-corpus/name-snapshots/runtime.json](../spec-corpus/name-snapshots/runtime.json)
 
 追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
 
 ### parse-options-diagnostics
 
-**対応あり・全API共通検証なし**。ParseOptions の Diagnostics 設定、DETAILED の最遠失敗・期待候補・rule stack、COMMIT/LABEL の RaisedFailure、深さ上限の ParseLimitException は、Rust の ParseOptions/Diagnostics・ParseError・RaisedFailure・RuleStack と既存共通 corpus（rule-stack、prior-matched-diagnostics、resource-abort）で部分的に比較される。ParseFailureDiagnostics の TrialRecord/ParseStackElement/ExpectedHintCandidate の全項目、DiagnosticFormatter の文字列、DiagnosticsSafety/DiagnosticsAgnostic の再実行可否判定は全API共通検証がない。
+**対応済み（記載した共通契約）**。ParseOptions の Diagnostics 設定、DETAILED の最遠失敗・期待名・rule stack、COMMIT/LABEL の RaisedFailure、深さ上限と LongestChoice の試行上限の ParseLimitException は、Rust の ParseOptions/Diagnostics・ParseDiagnostic・RaisedFailure・RuleStack・resource_limit と既存共通 corpus（rule-stack、prior-matched-diagnostics、resource-abort、nested-longest-choice）で比較する。#856 で、DiagnosticFormatter の offset 版・行桁版の出力（Java 実測 192 行、CRLF/CR/非BMP/tab/空/範囲外）、最遠失敗の行・桁（failure.tsv）、DiagnosticsSafety/DiagnosticsAgnostic と Rust grammar_allows_deferred_diagnostics/CustomWith 宣言の再実行可否（safety.tsv）を conformance/diagnostic-format で両言語照合した。Java の文字集合クラスは信頼され Rust の Expr::character は不透明な関数のため false になる差は、Auto の方式選択だけで診断結果は変わらないことを README に記す。Java の parser クラス名を返す試行履歴・スタック要素・期待ヒントは failure-introspection 行。 Java の LongestChoice の候補試行上限は ParseOptions で指定できる（#1029）。Rust の全入力入口は勝者を保持するため、同じ文法でも Java の上限に達する形を受理する。Rust の Classic 入口は Java と同じく勝者を再実行し、同じ上限を ParseOptions::with_longest_choice_attempt_limit で共有する（#1030）。
 
-利用経路: `ParseOptions { diagnostics: Diagnostics::Detailed, .. }`、`ParseResult` の失敗 `ParseError`、`RaisedFailure`、`rule_stack::RuleStack`。Java の型 graph を辿る DiagnosticsSafety は custom parser の明示宣言へ移す。
+利用経路: `ParseOptions::default().with_diagnostics(Diagnostics::Detailed)`、失敗時の `ParseDiagnostic`（`farthest`・`expected`）、`RaisedFailure`、`RuleStack`、整形は `diagnostic_format::{format, format_line_column, line_column}`、再実行可否は `grammar_allows_deferred_diagnostics` と `Expr::CustomWith { reads_diagnostics, replayable }`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L9](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L9)、[unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L21](../unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L21)、[unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19)、[rust/unlaxer-runtime/src/lib.rs#L626](../rust/unlaxer-runtime/src/lib.rs#L626)、[rust/unlaxer-runtime/src/lib.rs#L644](../rust/unlaxer-runtime/src/lib.rs#L644)、[rust/unlaxer-runtime/src/lib.rs#L764](../rust/unlaxer-runtime/src/lib.rs#L764)、[rust/unlaxer-runtime/src/lib.rs#L792](../rust/unlaxer-runtime/src/lib.rs#L792)、[rust/unlaxer-runtime/src/rule_stack.rs#L29](../rust/unlaxer-runtime/src/rule_stack.rs#L29)
+実装: [unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6)、[unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L9](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L9)、[unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L21](../unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L21)、[unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19)、[rust/unlaxer-runtime/src/lib.rs#L637](../rust/unlaxer-runtime/src/lib.rs#L637)、[rust/unlaxer-runtime/src/lib.rs#L659](../rust/unlaxer-runtime/src/lib.rs#L659)、[rust/unlaxer-runtime/src/lib.rs#L799](../rust/unlaxer-runtime/src/lib.rs#L799)、[rust/unlaxer-runtime/src/lib.rs#L827](../rust/unlaxer-runtime/src/lib.rs#L827)、[rust/unlaxer-runtime/src/diagnostic_format.rs#L30](../rust/unlaxer-runtime/src/diagnostic_format.rs#L30)、[rust/unlaxer-runtime/src/diagnostic_format.rs#L12](../rust/unlaxer-runtime/src/diagnostic_format.rs#L12)、[rust/unlaxer-runtime/src/lib.rs#L6616](../rust/unlaxer-runtime/src/lib.rs#L6616)
 
-テスト: [unlaxer-common/src/test/java/org/unlaxer/context/RuleStackTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/RuleStackTest.java)、[rust/unlaxer-runtime/tests/rule_stack.rs](../rust/unlaxer-runtime/tests/rule_stack.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/PriorMatchedDiagnosticsTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/PriorMatchedDiagnosticsTest.java)、[rust/unlaxer-runtime/tests/prior_matched_diagnostics.rs](../rust/unlaxer-runtime/tests/prior_matched_diagnostics.rs)、[rust/unlaxer-runtime/tests/diagnostics_policy.rs](../rust/unlaxer-runtime/tests/diagnostics_policy.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java)、[rust/unlaxer-runtime/tests/resource_publication.rs](../rust/unlaxer-runtime/tests/resource_publication.rs)
+テスト: [rust/unlaxer-runtime/tests/diagnostic_format.rs](../rust/unlaxer-runtime/tests/diagnostic_format.rs)、[rust/unlaxer-runtime/tests/diagnostics_policy.rs](../rust/unlaxer-runtime/tests/diagnostics_policy.rs)、[rust/unlaxer-runtime/tests/nested_longest_work.rs](../rust/unlaxer-runtime/tests/nested_longest_work.rs)、[rust/unlaxer-runtime/tests/prior_matched_diagnostics.rs](../rust/unlaxer-runtime/tests/prior_matched_diagnostics.rs)、[rust/unlaxer-runtime/tests/resource_publication.rs](../rust/unlaxer-runtime/tests/resource_publication.rs)、[rust/unlaxer-runtime/tests/rule_stack.rs](../rust/unlaxer-runtime/tests/rule_stack.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/DiagnosticFormatterParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/DiagnosticFormatterParityTest.java)、[unlaxer-common/src/test/java/org/unlaxer/context/PriorMatchedDiagnosticsTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/PriorMatchedDiagnosticsTest.java)、[unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/ResourcePublicationTest.java)、[unlaxer-common/src/test/java/org/unlaxer/context/RuleStackTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/RuleStackTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NestedLongestChoiceTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NestedLongestChoiceTest.java)
 
-共通 fixture: [conformance/rule-stack/cases.tsv](../conformance/rule-stack/cases.tsv)、[conformance/prior-matched-diagnostics/cases.tsv](../conformance/prior-matched-diagnostics/cases.tsv)、[conformance/resource-abort/cases.tsv](../conformance/resource-abort/cases.tsv)
+共通 fixture: [conformance/diagnostic-format/cases.tsv](../conformance/diagnostic-format/cases.tsv)、[conformance/diagnostic-format/failure.tsv](../conformance/diagnostic-format/failure.tsv)、[conformance/diagnostic-format/safety.tsv](../conformance/diagnostic-format/safety.tsv)、[conformance/nested-longest-choice/cases.tsv](../conformance/nested-longest-choice/cases.tsv)、[conformance/prior-matched-diagnostics/cases.tsv](../conformance/prior-matched-diagnostics/cases.tsv)、[conformance/resource-abort/cases.tsv](../conformance/resource-abort/cases.tsv)、[conformance/rule-stack/cases.tsv](../conformance/rule-stack/cases.tsv)
 
 追跡: [#856](https://github.com/opaopa6969/unlaxer-parser/issues/856)
 
 ### memo-policy
 
-**対応あり・全API共通検証なし**。Memoization の設定、SafeFailureMemoizable/SafeSuccessMemoizable marker、PackratMemoTable の lookup/replay/commit は、Rust の Memoization と memo 実装に既存共通 corpus（memo-reset-policy、classic-memo、pure-success-memo）で設定別の受理・cursor・状態を比較する。PackratMemoTable の公開 static を直接呼ぶ利用と、exact class 単位の marker の移植は全API共通検証がない。memo 安全宣言と context-aware memo 方針は #184 が正本で、#854 はこの API 行の利用経路と既存 corpus への接続だけを扱う。
+**対応済み（記載した共通契約）**。Memoization の設定と ParseOptions#withMemoization は Rust `ParseOptions { memoization: Memoization::.., .. }` に対応し、既存共通 corpus（conformance/memo-reset-policy、conformance/classic-memo）で設定別の受理・両 cursor・状態を両版で比べる。memo table の操作 hook と安全 marker は Java の combinator 実装の内部契約で、別評価 memo-table-hooks（言語固有）に分ける。context-aware memo の方針は #184 が正本。
 
-利用経路: `ParseOptions { memoization: Memoization::.., .. }`。Rust は生成 rule の安全性を generator/runtime が判定し、利用者が任意 custom parser を成功 cache へ登録する公開 API はない。
+利用経路: `ParseOptions { memoization: Memoization::.., .. }`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4](../unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4)、[unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37)、[rust/unlaxer-runtime/src/lib.rs#L614](../rust/unlaxer-runtime/src/lib.rs#L614)
+実装: [unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4](../unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4)、[rust/unlaxer-runtime/src/lib.rs#L625](../rust/unlaxer-runtime/src/lib.rs#L625)
 
 テスト: [unlaxer-common/src/test/java/org/unlaxer/context/MemoResetPolicyTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/MemoResetPolicyTest.java)、[rust/unlaxer-runtime/tests/memo_reset_policy.rs](../rust/unlaxer-runtime/tests/memo_reset_policy.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/ClassicMemoizationConformanceTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/ClassicMemoizationConformanceTest.java)、[rust/unlaxer-runtime/tests/classic_memo.rs](../rust/unlaxer-runtime/tests/classic_memo.rs)
 
 共通 fixture: [conformance/memo-reset-policy/cases.tsv](../conformance/memo-reset-policy/cases.tsv)、[conformance/classic-memo/cases.tsv](../conformance/classic-memo/cases.tsv)
 
-追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)、[#184](https://github.com/opaopa6969/unlaxer-parser/issues/184)
+追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
 
 ### debug-observers
 
@@ -760,7 +760,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: `Expr::choice([Literal("\r\n"), Literal("\r"), Literal("\n"), Eof])`。`probe.rs::line_end` をそのまま使い、診断モードで分岐するadapterは置かない。既存の語彙EOLは非消費の別契約としてlexical.tsvで比較する。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3)、[rust/unlaxer-runtime/src/lib.rs#L380](../rust/unlaxer-runtime/src/lib.rs#L380)、[conformance/line-boundary/probe.rs#L58](../conformance/line-boundary/probe.rs#L58)、[conformance/line-boundary/probe.rs#L79](../conformance/line-boundary/probe.rs#L79)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39)
+実装: [unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12)、[unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3)、[rust/unlaxer-runtime/src/lib.rs#L387](../rust/unlaxer-runtime/src/lib.rs#L387)、[conformance/line-boundary/probe.rs#L58](../conformance/line-boundary/probe.rs#L58)、[conformance/line-boundary/probe.rs#L79](../conformance/line-boundary/probe.rs#L79)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L39)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/LineBoundaryConformanceTest.java)、[rust/unlaxer-runtime/tests/line_boundary.rs](../rust/unlaxer-runtime/tests/line_boundary.rs)
 
@@ -774,7 +774,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 利用経路: UBNF `@predicate('name')` と生成 `parse_tree_detailed_with_semantic_predicates`、runtime の `semantic_predicates::Bindings` / `ParseContext::with_semantic_predicates` / `Expr::SemanticPredicate` / `Expr::SemanticPredicateScope` / `parse_detailed_shared_with_semantic_predicates`。
 
-実装: [unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L14](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L14)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateParser.java#L19)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateScope.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateScope.java#L16)、[rust/unlaxer-runtime/src/semantic_predicates.rs#L46](../rust/unlaxer-runtime/src/semantic_predicates.rs#L46)、[rust/unlaxer-runtime/src/lib.rs#L190](../rust/unlaxer-runtime/src/lib.rs#L190)、[rust/unlaxer-runtime/src/lib.rs#L2027](../rust/unlaxer-runtime/src/lib.rs#L2027)
+実装: [unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L14](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L14)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateParser.java#L19](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateParser.java#L19)、[unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateScope.java#L16](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateScope.java#L16)、[rust/unlaxer-runtime/src/semantic_predicates.rs#L46](../rust/unlaxer-runtime/src/semantic_predicates.rs#L46)、[rust/unlaxer-runtime/src/lib.rs#L194](../rust/unlaxer-runtime/src/lib.rs#L194)、[rust/unlaxer-runtime/src/lib.rs#L2064](../rust/unlaxer-runtime/src/lib.rs#L2064)
 
 テスト: [unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/SemanticPredicateConformanceTest.java](../unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/SemanticPredicateConformanceTest.java)、[unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SemanticPredicateParserTest.java](../unlaxer-common/src/test/java/org/unlaxer/parser/combinator/SemanticPredicateParserTest.java)、[rust/unlaxer-runtime/src/semantic_predicates.rs](../rust/unlaxer-runtime/src/semantic_predicates.rs)、[rust/unlaxer-generator/tests/semantic_predicate.rs](../rust/unlaxer-generator/tests/semantic_predicate.rs)、[rust/unlaxer-runtime/tests/semantic_predicate_source.rs](../rust/unlaxer-runtime/tests/semantic_predicate_source.rs)
 
@@ -794,6 +794,48 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 
 追跡: [#1057](https://github.com/opaopa6969/unlaxer-parser/issues/1057)
 
+### failure-introspection
+
+**言語固有（移植境界あり）**。ParseFailureDiagnostics の TrialRecord・ParseStackElement・ExpectedHintCandidate と DiagnosticFormatter.format(Source, ParseFailureDiagnostics) の文言は、Java の parser オブジェクトのクラス名（getDeepestMatchedRule は例えば WordParser）と Java の token 表示から作られる。Rust には parser クラスがないため、同じ情報を rule 名の RuleStack と期待名 ParseDiagnostic.expected で表す（#856）。整形の配置（行・桁・caret）は diagnostic_format で共通に照合済み。
+
+利用経路: `ParseDiagnostic.expected` を `display_expected` で連結した文言を `diagnostic_format::format(source, diagnostic.farthest.offset, &message)` に渡す。rule の文脈は `RuleStack` の rule 名。
+
+実装: [rust/unlaxer-runtime/src/diagnostic_format.rs#L30](../rust/unlaxer-runtime/src/diagnostic_format.rs#L30)
+
+テスト: [unlaxer-common/src/test/java/org/unlaxer/context/DiagnosticFormatterParityTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/DiagnosticFormatterParityTest.java)、[rust/unlaxer-runtime/tests/diagnostic_format.rs](../rust/unlaxer-runtime/tests/diagnostic_format.rs)
+
+共通 fixture: [conformance/diagnostic-format/README.md](../conformance/diagnostic-format/README.md)
+
+追跡: [#856](https://github.com/opaopa6969/unlaxer-parser/issues/856)
+
+### memo-table-hooks
+
+**言語固有（移植境界あり）**。PackratMemoTable の lookup/replay/commitSuccess/memoizeFailure/positionKeyOf/successKey/beginFailure/memoizeSuccess と Entry・PositionKey、SafeFailureMemoizable/SafeSuccessMemoizable marker は、Java の combinator が自分の parse の中で呼ぶ memo 表の hook と、parser class 単位で cache してよいと宣言する marker。Rust の memo は runtime の評価器の内部にあり、生成 rule の安全性は generator/runtime が判定し、custom parser は Parser trait の transaction で rollback されるので、利用者が memo 表を直接操作したり任意の custom parser を成功 cache へ登録したりする公開経路はない（#184 の方針で、安全性の判定なしに cache しない）。観測できる効果（memo の有無で受理・cursor・状態が変わらないこと）は memo-reset-policy・classic-memo・pure-success-memo の共通 corpus で両版を照合している。
+
+利用経路: `ParseOptions { memoization: Memoization::.., .. }` で memo を選び、custom parser は `Parser` の実装として transaction に任せる。
+
+実装: [unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37)、[rust/unlaxer-runtime/src/lib.rs#L625](../rust/unlaxer-runtime/src/lib.rs#L625)
+
+テスト: [unlaxer-common/src/test/java/org/unlaxer/context/MemoResetPolicyTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/MemoResetPolicyTest.java)、[rust/unlaxer-runtime/tests/memo_reset_policy.rs](../rust/unlaxer-runtime/tests/memo_reset_policy.rs)、[unlaxer-common/src/test/java/org/unlaxer/context/ClassicMemoizationConformanceTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/ClassicMemoizationConformanceTest.java)、[rust/unlaxer-runtime/tests/classic_memo.rs](../rust/unlaxer-runtime/tests/classic_memo.rs)
+
+共通 fixture: [conformance/memo-reset-policy/cases.tsv](../conformance/memo-reset-policy/cases.tsv)、[conformance/classic-memo/cases.tsv](../conformance/classic-memo/cases.tsv)
+
+追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)、[#184](https://github.com/opaopa6969/unlaxer-parser/issues/184)
+
+### context-java-hooks
+
+**言語固有（移植境界あり）**。Token.AbstractDescendantFinder・ChildrenKind・ScanDirection、TokenList の combinedCursorRange/toSource、TypedToken、TokenEffecterWithMatcher は Java の token object graph を走査・型付け・書き換える helper。Rust の CST は `Tree` の node 番号と `Span` で、子の走査は `Node::children`（node 番号の列）、位置は `Span`、原文は `Tree::text(span)`、型付けは rule ID と capture 名で表す。ParseContext#getParseContextWithCurrentThread は Java の thread-local、ParseContextEffector は Java の構築時 callback、memoize() は Java の packrat 表を有効にする入口（Rust は ParseOptions の memoization）、DiagnosticSpeculation/FailureDiagnostic/LocalDiagnostic は Java の診断の内部 record、TransactionMetrics は Java の transaction 計数。AfterParse・GlobalScopeTree・PositionedElements は Java の parser object に付く後処理・scope 木・位置付き要素の interface、ParseException は Java の例外型で、Rust は `Result<_, ParseError>` を返す。いずれも観測できる結果（受理・両 cursor・CST・状態・診断）は context-results・diagnostic 系の共通 corpus で比べ、この形そのものは移植しない。
+
+利用経路: `ParseContext`（`ParseOptions` で memo・診断を選ぶ）、`Tree` と `Span`、`ParseError`。
+
+実装: [unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39)、[rust/unlaxer-runtime/src/lib.rs#L2472](../rust/unlaxer-runtime/src/lib.rs#L2472)
+
+テスト: [unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java](../unlaxer-common/src/test/java/org/unlaxer/context/PortableTokenMetadataTest.java)、[rust/unlaxer-runtime/tests/token_metadata.rs](../rust/unlaxer-runtime/tests/token_metadata.rs)
+
+共通 fixture: [conformance/token-metadata/metadata.tsv](../conformance/token-metadata/metadata.tsv)
+
+追跡: [#854](https://github.com/opaopa6969/unlaxer-parser/issues/854)
+
 ## 全公開 API（機械列挙との一致を検査）
 
 各行は上の判定へ対応する。static は factory 以外の公開 utility も保守的に含める。
@@ -812,9 +854,9 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`Name#of(Class<?>,String)`](../unlaxer-common/src/main/java/org/unlaxer/Name.java#L45) | static | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`Name#of(Enum<?>)`](../unlaxer-common/src/main/java/org/unlaxer/Name.java#L33) | static | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`Name#of(String)`](../unlaxer-common/src/main/java/org/unlaxer/Name.java#L29) | static | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`Parsed`](../unlaxer-common/src/main/java/org/unlaxer/Parsed.java#L3) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`Parsed.Status`](../unlaxer-common/src/main/java/org/unlaxer/Parsed.java#L7) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`ParserCursor`](../unlaxer-common/src/main/java/org/unlaxer/ParserCursor.java#L6) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`Parsed`](../unlaxer-common/src/main/java/org/unlaxer/Parsed.java#L3) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`Parsed.Status`](../unlaxer-common/src/main/java/org/unlaxer/Parsed.java#L7) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`ParserCursor`](../unlaxer-common/src/main/java/org/unlaxer/ParserCursor.java#L6) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
 | [`ParserFinder`](../unlaxer-common/src/main/java/org/unlaxer/ParserFinder.java#L3) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`ParserFinderFromRoot`](../unlaxer-common/src/main/java/org/unlaxer/ParserFinderFromRoot.java#L10) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`ParserFinderToChild`](../unlaxer-common/src/main/java/org/unlaxer/ParserFinderToChild.java#L10) | type | 対応済み（記載した共通契約） | [construction](#construction) |
@@ -835,23 +877,23 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`Tag#of(Enum<?>)`](../unlaxer-common/src/main/java/org/unlaxer/Tag.java#L33) | static | 未対応（記載した動作） | [tag-wrapper](#tag-wrapper) |
 | [`Tag#of(String)`](../unlaxer-common/src/main/java/org/unlaxer/Tag.java#L29) | static | 未対応（記載した動作） | [tag-wrapper](#tag-wrapper) |
 | [`TaggableAccessor`](../unlaxer-common/src/main/java/org/unlaxer/TaggableAccessor.java#L3) | type | 未対応（記載した動作） | [tag-wrapper](#tag-wrapper) |
-| [`Token`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L23) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`Token#empty(TokenKind,EndExclusiveCursor,Parser)`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L441) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`Token`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L23) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`Token#empty(TokenKind,EndExclusiveCursor,Parser)`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L441) | static | 対応済み（記載した共通契約） | [context-results](#context-results) |
 | [`Token#prepareMemoSnapshot(TokenList,List<Token>,long)`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L159) | static | 言語固有（移植境界あり） | [token-memo](#token-memo) |
 | [`Token#prepareMemoSnapshot(TokenList,long)`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L148) | static | 言語固有（移植境界あり） | [token-memo](#token-memo) |
-| [`Token.AbstractDescendantFinder`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L721) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`Token.ChildrenKind`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L56) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`Token.AbstractDescendantFinder`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L721) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`Token.ChildrenKind`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L56) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`Token.MemoSnapshot`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L335) | type | 言語固有（移植境界あり） | [token-memo](#token-memo) |
 | [`Token.MemoSnapshot.Replay`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L374) | type | 言語固有（移植境界あり） | [token-memo](#token-memo) |
-| [`Token.ScanDirection`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L562) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenEffecterWithMatcher`](../unlaxer-common/src/main/java/org/unlaxer/TokenEffecterWithMatcher.java#L6) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenKind`](../unlaxer-common/src/main/java/org/unlaxer/TokenKind.java#L7) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenKind#of(boolean)`](../unlaxer-common/src/main/java/org/unlaxer/TokenKind.java#L14) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenList`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L19) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenList#combinedCursorRange(TokenList,PositionResolver)`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L259) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenList#of(List<Token>)`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L78) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenList#of(Token[])`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L82) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TokenList#toSource(TokenList,SourceKind)`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L305) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`Token.ScanDirection`](../unlaxer-common/src/main/java/org/unlaxer/Token.java#L562) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`TokenEffecterWithMatcher`](../unlaxer-common/src/main/java/org/unlaxer/TokenEffecterWithMatcher.java#L6) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`TokenKind`](../unlaxer-common/src/main/java/org/unlaxer/TokenKind.java#L7) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`TokenKind#of(boolean)`](../unlaxer-common/src/main/java/org/unlaxer/TokenKind.java#L14) | static | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`TokenList`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L19) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`TokenList#combinedCursorRange(TokenList,PositionResolver)`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L259) | static | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`TokenList#of(List<Token>)`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L78) | static | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`TokenList#of(Token[])`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L82) | static | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`TokenList#toSource(TokenList,SourceKind)`](../unlaxer-common/src/main/java/org/unlaxer/TokenList.java#L305) | static | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`TokenPredicators`](../unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L7) | type | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
 | [`TokenPredicators#afterToken(Token)`](../unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L54) | static | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
 | [`TokenPredicators#allMatch()`](../unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L50) | static | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
@@ -865,8 +907,8 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`TokenPredicators#parsersMatchWithClass(Parser[])`](../unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L34) | static | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
 | [`TokenPredicators#pathEndsWith(String)`](../unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L78) | static | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
 | [`TokenPredicators#relation(Token,RangesRelation)`](../unlaxer-common/src/main/java/org/unlaxer/TokenPredicators.java#L64) | static | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
-| [`TransactionElement`](../unlaxer-common/src/main/java/org/unlaxer/TransactionElement.java#L18) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`TypedToken`](../unlaxer-common/src/main/java/org/unlaxer/TypedToken.java#L10) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`TransactionElement`](../unlaxer-common/src/main/java/org/unlaxer/TransactionElement.java#L18) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`TypedToken`](../unlaxer-common/src/main/java/org/unlaxer/TypedToken.java#L10) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`capture.CaptureSnapshot`](../unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L10) | type | 対応済み（記載した共通契約） | [capture-boundaries](#capture-boundaries) |
 | [`capture.CaptureSnapshot#from(Token)`](../unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L31) | static | 対応済み（記載した共通契約） | [capture-boundaries](#capture-boundaries) |
 | [`capture.CaptureSnapshot.Element`](../unlaxer-common/src/main/java/org/unlaxer/capture/CaptureSnapshot.java#L12) | type | 対応済み（記載した共通契約） | [capture-boundaries](#capture-boundaries) |
@@ -879,81 +921,81 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`context.CreateMetaTokenSpecifier#of(boolean)`](../unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L19) | static | 言語固有（移植境界あり） | [meta-function](#meta-function) |
 | [`context.CreateMetaTokenSprcifier`](../unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSprcifier.java#L7) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
 | [`context.CreateMetaTokenSprcifier#of(boolean)`](../unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSprcifier.java#L25) | static | 言語固有（移植境界あり） | [meta-function](#meta-function) |
-| [`context.DiagnosticFormatter`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L22) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.DiagnosticFormatter#format(Source,ParseFailureDiagnostics)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L74) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.DiagnosticFormatter#format(Source,int,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L34) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.DiagnosticFormatter#format(Source,int,int,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L60) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.DiagnosticsAgnostic`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsAgnostic.java#L10) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.DiagnosticsSafety`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsSafety.java#L12) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.DiagnosticsSafety#isDeferredDiagnosticsSafe(Parser)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsSafety.java#L21) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.Memoization`](../unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4) | type | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.MutationAwareTransactionalState`](../unlaxer-common/src/main/java/org/unlaxer/context/MutationAwareTransactionalState.java#L12) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.NameResolution`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7) | type | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution#begin(ParseContext,List<NameSnapshot.Requirement>)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L23) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution#end(ParseContext,Frame)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L59) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution#failure(ParseContext)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L90) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution#matches(ParseContext,String,String,String,String,int,int)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L65) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution#reject(ParseContext,String,int,int,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L84) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution.Failure`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L10) | type | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameResolution.Frame`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L11) | type | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6) | type | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot#bindingPrefix(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L33) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot#bindingsOf(List<NameSnapshot>)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L35) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot#fromContext(ParseContext,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L53) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot#validateId(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L19) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot#validateName(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L28) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot#validateVersion(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L23) | static | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot.Kind`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L7) | type | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.NameSnapshot.Requirement`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L8) | type | 対応あり・全API共通検証なし | [name-snapshot-api](#name-snapshot-api) |
-| [`context.PackratMemoTable`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37) | type | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#beginFailure(ParseContext,Parser)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L314) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#commitSuccess(ParseContext,Parser,TokenKind,boolean,PositionKey,ParseContext.FailureDiagnostic,Parser,Parsed)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L210) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#lookup(ParseContext,Parser,TokenKind,boolean)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L117) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#memoizeFailure(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L296) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#memoizeSuccess(ParseContext,ParseContext.FailureDiagnostic)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L321) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#positionKeyOf(ParseContext,TokenKind,boolean)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L361) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#replay(ParseContext,Parser,TokenKind,boolean,Entry)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L154) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable#successKey(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L197) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable.Entry`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L51) | type | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.PackratMemoTable.PositionKey`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L40) | type | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
+| [`context.DiagnosticFormatter`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L22) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.DiagnosticFormatter#format(Source,ParseFailureDiagnostics)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L74) | static | 言語固有（移植境界あり） | [failure-introspection](#failure-introspection) |
+| [`context.DiagnosticFormatter#format(Source,int,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L34) | static | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.DiagnosticFormatter#format(Source,int,int,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticFormatter.java#L60) | static | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.DiagnosticsAgnostic`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsAgnostic.java#L10) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.DiagnosticsSafety`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsSafety.java#L12) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.DiagnosticsSafety#isDeferredDiagnosticsSafe(Parser)`](../unlaxer-common/src/main/java/org/unlaxer/context/DiagnosticsSafety.java#L21) | static | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.Memoization`](../unlaxer-common/src/main/java/org/unlaxer/context/Memoization.java#L4) | type | 対応済み（記載した共通契約） | [memo-policy](#memo-policy) |
+| [`context.MutationAwareTransactionalState`](../unlaxer-common/src/main/java/org/unlaxer/context/MutationAwareTransactionalState.java#L12) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.NameResolution`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L7) | type | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution#begin(ParseContext,List<NameSnapshot.Requirement>)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L23) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution#end(ParseContext,Frame)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L59) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution#failure(ParseContext)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L90) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution#matches(ParseContext,String,String,String,String,int,int)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L65) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution#reject(ParseContext,String,int,int,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L84) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution.Failure`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L10) | type | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameResolution.Frame`](../unlaxer-common/src/main/java/org/unlaxer/context/NameResolution.java#L11) | type | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L6) | type | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot#bindingPrefix(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L33) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot#bindingsOf(List<NameSnapshot>)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L35) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot#fromContext(ParseContext,String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L53) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot#validateId(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L19) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot#validateName(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L28) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot#validateVersion(String)`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L23) | static | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot.Kind`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L7) | type | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.NameSnapshot.Requirement`](../unlaxer-common/src/main/java/org/unlaxer/context/NameSnapshot.java#L8) | type | 対応済み（記載した共通契約） | [name-snapshot-api](#name-snapshot-api) |
+| [`context.PackratMemoTable`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L37) | type | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#beginFailure(ParseContext,Parser)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L314) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#commitSuccess(ParseContext,Parser,TokenKind,boolean,PositionKey,ParseContext.FailureDiagnostic,Parser,Parsed)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L210) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#lookup(ParseContext,Parser,TokenKind,boolean)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L117) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#memoizeFailure(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L296) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#memoizeSuccess(ParseContext,ParseContext.FailureDiagnostic)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L321) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#positionKeyOf(ParseContext,TokenKind,boolean)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L361) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#replay(ParseContext,Parser,TokenKind,boolean,Entry)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L154) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable#successKey(ParseContext,Parser,TokenKind,boolean,ParseContext.FailureDiagnostic)`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L197) | static | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable.Entry`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L51) | type | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.PackratMemoTable.PositionKey`](../unlaxer-common/src/main/java/org/unlaxer/context/PackratMemoTable.java#L40) | type | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
 | [`context.ParseCancellation`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseCancellation.java#L7) | type | 対応済み（記載した共通契約） | [request-cancellation](#request-cancellation) |
 | [`context.ParseCancellation#check()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseCancellation.java#L16) | static | 対応済み（記載した共通契約） | [request-cancellation](#request-cancellation) |
-| [`context.ParseContext`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContext#getParseContextWithCurrentThread()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L1944) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContext#memoize()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L805) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContext#withBindings(Source,Map<String, ? extends List<String>>,ParseOptions,ParseContextEffector[])`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L679) | static | 対応済み（記載した共通契約） | [parse-bindings](#parse-bindings) |
-| [`context.ParseContext#withNameSnapshots(Source,List<NameSnapshot>,ParseOptions,ParseContextEffector[])`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L685) | static | 対応済み（記載した共通契約） | [name-snapshots](#name-snapshots) |
-| [`context.ParseContext#withOptions(Source,ParseOptions,ParseContextEffector[])`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L670) | static | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContext.DiagnosticSpeculation`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L1159) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContext.FailureDiagnostic`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L909) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContext.LocalDiagnostic`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L1511) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContextBase`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContextBase.java#L13) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseContextEffector`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContextEffector.java#L3) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.ParseFailureDiagnostics`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L9) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseFailureDiagnostics.ExpectedHintCandidate`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L84) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseFailureDiagnostics.ParseStackElement`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L43) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseFailureDiagnostics.TrialRecord`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L15) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseLimitException`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseLimitException.java#L7) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseOptions`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseOptions#defaults()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L39) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.ParseOptions#withMemoization(Memoization)`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L43) | static | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.ParseOptions.Diagnostics`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L8) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.ParseContext`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.ParseContext#getParseContextWithCurrentThread()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L1947) | static | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.ParseContext#memoize()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L808) | static | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.ParseContext#withBindings(Source,Map<String, ? extends List<String>>,ParseOptions,ParseContextEffector[])`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L682) | static | 対応済み（記載した共通契約） | [parse-bindings](#parse-bindings) |
+| [`context.ParseContext#withNameSnapshots(Source,List<NameSnapshot>,ParseOptions,ParseContextEffector[])`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L688) | static | 対応済み（記載した共通契約） | [name-snapshots](#name-snapshots) |
+| [`context.ParseContext#withOptions(Source,ParseOptions,ParseContextEffector[])`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L673) | static | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.ParseContext.DiagnosticSpeculation`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L1162) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.ParseContext.FailureDiagnostic`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L912) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.ParseContext.LocalDiagnostic`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L1514) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.ParseContextBase`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContextBase.java#L13) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.ParseContextEffector`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseContextEffector.java#L3) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.ParseFailureDiagnostics`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L9) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.ParseFailureDiagnostics.ExpectedHintCandidate`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L84) | type | 言語固有（移植境界あり） | [failure-introspection](#failure-introspection) |
+| [`context.ParseFailureDiagnostics.ParseStackElement`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L43) | type | 言語固有（移植境界あり） | [failure-introspection](#failure-introspection) |
+| [`context.ParseFailureDiagnostics.TrialRecord`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseFailureDiagnostics.java#L15) | type | 言語固有（移植境界あり） | [failure-introspection](#failure-introspection) |
+| [`context.ParseLimitException`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseLimitException.java#L7) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.ParseOptions`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L6) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.ParseOptions#defaults()`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L47) | static | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.ParseOptions#withMemoization(Memoization)`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L51) | static | 対応済み（記載した共通契約） | [memo-policy](#memo-policy) |
+| [`context.ParseOptions.Diagnostics`](../unlaxer-common/src/main/java/org/unlaxer/context/ParseOptions.java#L8) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
 | [`context.ParserContextPrinter`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserContextPrinter.java#L11) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`context.ParserContextPrinter#get(ParseContext,OutputLevel)`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserContextPrinter.java#L13) | static | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
-| [`context.ParserContextScopeTree`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserContextScopeTree.java#L12) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`context.ParserContextScopeTree`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserContextScopeTree.java#L12) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
 | [`context.ParserDebugSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/context/ParserDebugSpecifier.java#L6) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`context.PortableTokenMetadata`](../unlaxer-common/src/main/java/org/unlaxer/context/PortableTokenMetadata.java#L15) | type | 対応済み（記載した共通契約） | [portable-metadata](#portable-metadata) |
 | [`context.PortableTokenMetadata.Info`](../unlaxer-common/src/main/java/org/unlaxer/context/PortableTokenMetadata.java#L26) | type | 対応済み（記載した共通契約） | [portable-metadata](#portable-metadata) |
 | [`context.PortableTokenMetadata.NodeId`](../unlaxer-common/src/main/java/org/unlaxer/context/PortableTokenMetadata.java#L16) | type | 対応済み（記載した共通契約） | [portable-metadata](#portable-metadata) |
 | [`context.PortableTokenMetadata.Snapshot`](../unlaxer-common/src/main/java/org/unlaxer/context/PortableTokenMetadata.java#L34) | type | 対応済み（記載した共通契約） | [portable-metadata](#portable-metadata) |
-| [`context.RaisedFailure`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.RaisedFailure#commit(String,int)`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L44) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.RaisedFailure#label(String,int)`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L48) | static | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.RaisedFailure.Kind`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L22) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.RuleStack`](../unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L21) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.RuleStack.Frame`](../unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L32) | type | 対応あり・全API共通検証なし | [parse-options-diagnostics](#parse-options-diagnostics) |
-| [`context.SafeFailureMemoizable`](../unlaxer-common/src/main/java/org/unlaxer/context/SafeFailureMemoizable.java#L8) | type | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
-| [`context.SafeSuccessMemoizable`](../unlaxer-common/src/main/java/org/unlaxer/context/SafeSuccessMemoizable.java#L9) | type | 対応あり・全API共通検証なし | [memo-policy](#memo-policy) |
+| [`context.RaisedFailure`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L19) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.RaisedFailure#commit(String,int)`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L44) | static | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.RaisedFailure#label(String,int)`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L48) | static | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.RaisedFailure.Kind`](../unlaxer-common/src/main/java/org/unlaxer/context/RaisedFailure.java#L22) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.RuleStack`](../unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L21) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.RuleStack.Frame`](../unlaxer-common/src/main/java/org/unlaxer/context/RuleStack.java#L32) | type | 対応済み（記載した共通契約） | [parse-options-diagnostics](#parse-options-diagnostics) |
+| [`context.SafeFailureMemoizable`](../unlaxer-common/src/main/java/org/unlaxer/context/SafeFailureMemoizable.java#L8) | type | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
+| [`context.SafeSuccessMemoizable`](../unlaxer-common/src/main/java/org/unlaxer/context/SafeSuccessMemoizable.java#L9) | type | 言語固有（移植境界あり） | [memo-table-hooks](#memo-table-hooks) |
 | [`context.SemanticPredicateBindings`](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L14) | type | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
 | [`context.SemanticPredicateBindings#begin(ParseContext,List<String>)`](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L58) | static | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
 | [`context.SemanticPredicateBindings#end(ParseContext,Frame)`](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L121) | static | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
@@ -964,14 +1006,14 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`context.SemanticPredicateBindings.Candidate`](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L19) | type | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
 | [`context.SemanticPredicateBindings.Failure`](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L20) | type | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
 | [`context.SemanticPredicateBindings.Frame`](../unlaxer-common/src/main/java/org/unlaxer/context/SemanticPredicateBindings.java#L21) | type | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
-| [`context.Transaction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.Transaction.AdditionalCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L224) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.Transaction.AdditionalPostCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L230) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.Transaction.AdditionalPreCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L226) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`context.Transaction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.Transaction.AdditionalCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L224) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.Transaction.AdditionalPostCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L230) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
+| [`context.Transaction.AdditionalPreCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L226) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
 | [`context.TransactionDebugSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/context/TransactionDebugSpecifier.java#L6) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`context.TransactionListenerContainer`](../unlaxer-common/src/main/java/org/unlaxer/context/TransactionListenerContainer.java#L12) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
-| [`context.TransactionMetrics`](../unlaxer-common/src/main/java/org/unlaxer/context/TransactionMetrics.java#L4) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
-| [`context.TransactionalState`](../unlaxer-common/src/main/java/org/unlaxer/context/TransactionalState.java#L7) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`context.TransactionMetrics`](../unlaxer-common/src/main/java/org/unlaxer/context/TransactionMetrics.java#L4) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
+| [`context.TransactionalState`](../unlaxer-common/src/main/java/org/unlaxer/context/TransactionalState.java#L7) | type | 対応済み（記載した共通契約） | [context-results](#context-results) |
 | [`listener.BreakPointHolder`](../unlaxer-common/src/main/java/org/unlaxer/listener/BreakPointHolder.java#L8) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`listener.BreakPointHolder.BreakPointMethod`](../unlaxer-common/src/main/java/org/unlaxer/listener/BreakPointHolder.java#L11) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`listener.CombinedDebugListener`](../unlaxer-common/src/main/java/org/unlaxer/listener/CombinedDebugListener.java#L16) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
@@ -988,20 +1030,20 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`listener.ParserListenerSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/listener/ParserListenerSpecifier.java#L10) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`listener.TransactionListener`](../unlaxer-common/src/main/java/org/unlaxer/listener/TransactionListener.java#L12) | type | 言語固有（移植境界あり） | [debug-observers](#debug-observers) |
 | [`parser.AbstractParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/AbstractParser.java#L20) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.AfterParse`](../unlaxer-common/src/main/java/org/unlaxer/parser/AfterParse.java#L7) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`parser.AfterParse`](../unlaxer-common/src/main/java/org/unlaxer/parser/AfterParse.java#L7) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`parser.ChainParsers`](../unlaxer-common/src/main/java/org/unlaxer/parser/ChainParsers.java#L5) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.ChildOccurs`](../unlaxer-common/src/main/java/org/unlaxer/parser/ChildOccurs.java#L3) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.ChoiceParsers`](../unlaxer-common/src/main/java/org/unlaxer/parser/ChoiceParsers.java#L5) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.CollectingParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/CollectingParser.java#L12) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
 | [`parser.ConstructedAbstractParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ConstructedAbstractParser.java#L5) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.ErrorMessageParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15) | type | 対応あり・全API共通検証なし | [error-container](#error-container) |
-| [`parser.ErrorMessageParser#expected(String)`](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L47) | static | 対応あり・全API共通検証なし | [error-container](#error-container) |
-| [`parser.ErrorMessageParser#expected(String,Name)`](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L51) | static | 対応あり・全API共通検証なし | [error-container](#error-container) |
+| [`parser.ErrorMessageParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L15) | type | 対応済み（記載した共通契約） | [error-container](#error-container) |
+| [`parser.ErrorMessageParser#expected(String)`](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L47) | static | 対応済み（記載した共通契約） | [error-container](#error-container) |
+| [`parser.ErrorMessageParser#expected(String,Name)`](../unlaxer-common/src/main/java/org/unlaxer/parser/ErrorMessageParser.java#L51) | static | 対応済み（記載した共通契約） | [error-container](#error-container) |
 | [`parser.FirstSet`](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L19) | type | 対応済み（記載した共通契約） | [first-predictors](#first-predictors) |
 | [`parser.FirstSet#ofCodePoints(int[])`](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSet.java#L48) | static | 対応済み（記載した共通契約） | [first-predictors](#first-predictors) |
 | [`parser.FirstSets`](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java#L33) | type | 対応済み（記載した共通契約） | [first-predictors](#first-predictors) |
 | [`parser.FirstSets#of(Parser)`](../unlaxer-common/src/main/java/org/unlaxer/parser/FirstSets.java#L60) | static | 対応済み（記載した共通契約） | [first-predictors](#first-predictors) |
-| [`parser.GlobalScopeTree`](../unlaxer-common/src/main/java/org/unlaxer/parser/GlobalScopeTree.java#L8) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`parser.GlobalScopeTree`](../unlaxer-common/src/main/java/org/unlaxer/parser/GlobalScopeTree.java#L8) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`parser.GrammarRule`](../unlaxer-common/src/main/java/org/unlaxer/parser/GrammarRule.java#L12) | type | 対応済み（記載した共通契約） | [rule-diagnostics](#rule-diagnostics) |
 | [`parser.GrammarRule#nameOf(Object)`](../unlaxer-common/src/main/java/org/unlaxer/parser/GrammarRule.java#L26) | static | 対応済み（記載した共通契約） | [rule-diagnostics](#rule-diagnostics) |
 | [`parser.HasChildParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/HasChildParser.java#L3) | type | 対応済み（記載した共通契約） | [construction](#construction) |
@@ -1016,7 +1058,7 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`parser.NodeReduceMarker`](../unlaxer-common/src/main/java/org/unlaxer/parser/NodeReduceMarker.java#L7) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
 | [`parser.NonTerminalSymbol`](../unlaxer-common/src/main/java/org/unlaxer/parser/NonTerminalSymbol.java#L6) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
 | [`parser.NonTerminallSymbol`](../unlaxer-common/src/main/java/org/unlaxer/parser/NonTerminallSymbol.java#L7) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
-| [`parser.ParseException`](../unlaxer-common/src/main/java/org/unlaxer/parser/ParseException.java#L3) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`parser.ParseException`](../unlaxer-common/src/main/java/org/unlaxer/parser/ParseException.java#L3) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`parser.Parser`](../unlaxer-common/src/main/java/org/unlaxer/parser/Parser.java#L13) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.Parser#checkTokenParsedBySpecifiedParser(Token,Class<? extends Parser>)`](../unlaxer-common/src/main/java/org/unlaxer/parser/Parser.java#L89) | static | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.Parser#get(Class<T>)`](../unlaxer-common/src/main/java/org/unlaxer/parser/Parser.java#L54) | static | 対応済み（記載した共通契約） | [construction](#construction) |
@@ -1038,35 +1080,35 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`parser.Parsers#of(List<Parser>)`](../unlaxer-common/src/main/java/org/unlaxer/parser/Parsers.java#L110) | static | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.Parsers#of(Parser[])`](../unlaxer-common/src/main/java/org/unlaxer/parser/Parsers.java#L116) | static | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.ParsersSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/parser/ParsersSpecifier.java#L8) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.PositionedElements`](../unlaxer-common/src/main/java/org/unlaxer/parser/PositionedElements.java#L7) | type | 対応あり・全API共通検証なし | [context-results](#context-results) |
+| [`parser.PositionedElements`](../unlaxer-common/src/main/java/org/unlaxer/parser/PositionedElements.java#L7) | type | 言語固有（移植境界あり） | [context-java-hooks](#context-java-hooks) |
 | [`parser.PropagatableDestination`](../unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableDestination.java#L9) | type | 対応済み（記載した共通契約） | [propagation-markers](#propagation-markers) |
 | [`parser.PropagatableSource`](../unlaxer-common/src/main/java/org/unlaxer/parser/PropagatableSource.java#L3) | type | 対応済み（記載した共通契約） | [propagation-markers](#propagation-markers) |
 | [`parser.PseudoRootParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/PseudoRootParser.java#L10) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.RootParserIndicator`](../unlaxer-common/src/main/java/org/unlaxer/parser/RootParserIndicator.java#L3) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.StaticParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/StaticParser.java#L3) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.Suggest`](../unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6) | type | 未対応（記載した動作） | [suggest](#suggest) |
-| [`parser.SuggestableParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17) | type | 未対応（記載した動作） | [suggest](#suggest) |
-| [`parser.Suggests`](../unlaxer-common/src/main/java/org/unlaxer/parser/Suggests.java#L8) | type | 未対応（記載した動作） | [suggest](#suggest) |
-| [`parser.SuggestsCollectorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16) | type | 未対応（記載した動作） | [suggest](#suggest) |
+| [`parser.Suggest`](../unlaxer-common/src/main/java/org/unlaxer/parser/Suggest.java#L6) | type | 対応済み（記載した共通契約） | [suggest](#suggest) |
+| [`parser.SuggestableParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestableParser.java#L17) | type | 対応済み（記載した共通契約） | [suggest](#suggest) |
+| [`parser.Suggests`](../unlaxer-common/src/main/java/org/unlaxer/parser/Suggests.java#L8) | type | 対応済み（記載した共通契約） | [suggest](#suggest) |
+| [`parser.SuggestsCollectorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/SuggestsCollectorParser.java#L16) | type | 対応済み（記載した共通契約） | [suggest](#suggest) |
 | [`parser.TerminalSymbol`](../unlaxer-common/src/main/java/org/unlaxer/parser/TerminalSymbol.java#L8) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
-| [`parser.ascii.BackSlashParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/BackSlashParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.DivisionParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/DivisionParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.DoubleQuoteParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/DoubleQuoteParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.EqualParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/EqualParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.GreaterThanParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/GreaterThanParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.LeftParenthesisParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/LeftParenthesisParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.LessThanParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/LessThanParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.MinusParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/MinusParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.PlusParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/PlusParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.PointParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/PointParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.RightParenthesisParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/RightParenthesisParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.ascii.SlashParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/SlashParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.clang.BlockComment`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.clang.CPPComment`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.clang.CStyleDelimitedLazyChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CStyleDelimitedLazyChain.java#L16) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.clang.CStyleDelimitor`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CStyleDelimitor.java#L9) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.clang.CStyleDelimitorElements`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CStyleDelimitorElements.java#L7) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.clang.IdentifierParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/IdentifierParser.java#L11) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
+| [`parser.ascii.BackSlashParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/BackSlashParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.DivisionParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/DivisionParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.DoubleQuoteParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/DoubleQuoteParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.EqualParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/EqualParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.GreaterThanParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/GreaterThanParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.LeftParenthesisParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/LeftParenthesisParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.LessThanParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/LessThanParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.MinusParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/MinusParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.PlusParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/PlusParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.PointParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/PointParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.RightParenthesisParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/RightParenthesisParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.ascii.SlashParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/ascii/SlashParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.clang.BlockComment`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.clang.CPPComment`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.clang.CStyleDelimitedLazyChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CStyleDelimitedLazyChain.java#L16) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.clang.CStyleDelimitor`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CStyleDelimitor.java#L9) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.clang.CStyleDelimitorElements`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/CStyleDelimitorElements.java#L7) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.clang.IdentifierParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/clang/IdentifierParser.java#L11) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
 | [`parser.combinator.ASTNode`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ASTNode.java#L8) | type | 未対応（記載した動作） | [not-ast-node](#not-ast-node) |
 | [`parser.combinator.AbstractPropagatableSource`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/AbstractPropagatableSource.java#L12) | type | 対応済み（記載した共通契約） | [propagation-markers](#propagation-markers) |
 | [`parser.combinator.CaptureBoundaryParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureBoundaryParser.java#L7) | type | 対応済み（記載した共通契約） | [capture-boundaries](#capture-boundaries) |
@@ -1081,166 +1123,166 @@ memo 安全宣言は既存 [#184](https://github.com/opaopa6969/unlaxer-parser/i
 | [`parser.combinator.CaptureBoundaryParser.Origin`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureBoundaryParser.java#L14) | type | 対応済み（記載した共通契約） | [capture-boundaries](#capture-boundaries) |
 | [`parser.combinator.CaptureScope`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15) | type | 対応済み（記載した共通契約） | [owned-capture](#owned-capture) |
 | [`parser.combinator.CatchLabels`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28) | type | 対応済み（記載した共通契約） | [cut-labels](#cut-labels) |
-| [`parser.combinator.Chain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Chain.java#L15) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChainInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.Chain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Chain.java#L15) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChainInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.ChildOccursWithTerminator`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChildOccursWithTerminator.java#L12) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
-| [`parser.combinator.Choice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Choice.java#L12) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoiceCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceCommitAction.java#L7) | type | 未対応（記載した動作） | [selected-choice](#selected-choice) |
-| [`parser.combinator.ChoiceInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoiceInterface#choiced(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L71) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L9) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor#any()`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L15) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor#anyOf(ChoicePredictor[])`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L25) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor#identifier()`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L21) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor#literal(String)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L17) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor#number()`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L19) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor#quoted(char)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L23) | static | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor.Any`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L30) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor.AnyOf`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L104) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor.Identifier`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L82) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor.Literal`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L50) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor.Number`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L69) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ChoicePredictor.Quoted`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L95) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.Choice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Choice.java#L12) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoiceCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceCommitAction.java#L7) | type | 対応済み（記載した共通契約） | [selected-choice](#selected-choice) |
+| [`parser.combinator.ChoiceInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoiceInterface#choiced(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L71) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L9) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor#any()`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L15) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor#anyOf(ChoicePredictor[])`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L25) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor#identifier()`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L21) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor#literal(String)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L17) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor#number()`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L19) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor#quoted(char)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L23) | static | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor.Any`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L30) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor.AnyOf`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L104) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor.Identifier`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L82) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor.Literal`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L50) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor.Number`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L69) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ChoicePredictor.Quoted`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoicePredictor.java#L95) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.Commit`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22) | type | 対応済み（記載した共通契約） | [cut-labels](#cut-labels) |
 | [`parser.combinator.ConstructedCombinatorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ConstructedCombinatorParser.java#L13) | type | 対応済み（記載した共通契約） | [construction](#construction) |
 | [`parser.combinator.ConstructedOccurs`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ConstructedOccurs.java#L11) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.ConstructedSingleChildParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ConstructedSingleChildParser.java#L10) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.combinator.ContainerParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16) | type | 対応あり・全API共通検証なし | [error-container](#error-container) |
-| [`parser.combinator.ContainerParser#getRangedContents(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L45) | static | 対応あり・全API共通検証なし | [error-container](#error-container) |
-| [`parser.combinator.ContainerParser#getRangedContents(Token,Class<? extends ContainerParser<T>>)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L52) | static | 対応あり・全API共通検証なし | [error-container](#error-container) |
+| [`parser.combinator.ContainerParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L16) | type | 対応済み（記載した共通契約） | [error-container](#error-container) |
+| [`parser.combinator.ContainerParser#getRangedContents(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L45) | static | 対応済み（記載した共通契約） | [error-container](#error-container) |
+| [`parser.combinator.ContainerParser#getRangedContents(Token,Class<? extends ContainerParser<T>>)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ContainerParser.java#L52) | static | 対応済み（記載した共通契約） | [error-container](#error-container) |
 | [`parser.combinator.DoConsumePropagationStopper`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/DoConsumePropagationStopper.java#L18) | type | 対応済み（記載した共通契約） | [classic-propagation](#classic-propagation) |
-| [`parser.combinator.Flatten`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Flatten.java#L13) | type | 対応あり・全API共通検証なし | [graph-utilities](#graph-utilities) |
+| [`parser.combinator.Flatten`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Flatten.java#L13) | type | 対応済み（記載した共通契約） | [graph-utilities](#graph-utilities) |
 | [`parser.combinator.InvertMatchPropagationStopper`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/InvertMatchPropagationStopper.java#L9) | type | 対応済み（記載した共通契約） | [classic-propagation](#classic-propagation) |
 | [`parser.combinator.Label`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22) | type | 対応済み（記載した共通契約） | [cut-labels](#cut-labels) |
-| [`parser.combinator.LazyChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyChain.java#L14) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.LazyChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyChoice.java#L14) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.LazyChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyChain.java#L14) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.LazyChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyChoice.java#L14) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.LazyCombinatorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyCombinatorParser.java#L11) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.combinator.LazyLongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyLongestChoice.java#L15) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.LazyLongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyLongestChoice.java#L15) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.LazyOccurs`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyOccurs.java#L15) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.LazyOneOrMore`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyOneOrMore.java#L6) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.LazyOptional`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyOptional.java#L5) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
-| [`parser.combinator.LazyPredictiveChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyPredictiveChoice.java#L16) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.LazyPredictiveChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyPredictiveChoice.java#L16) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.LazyRepeat`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyRepeat.java#L5) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
-| [`parser.combinator.LazyUniqueLongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyUniqueLongestChoice.java#L15) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.LazyZero`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyZero.java#L5) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.LazyUniqueLongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyUniqueLongestChoice.java#L15) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.LazyZero`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyZero.java#L5) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.LazyZeroOrMore`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyZeroOrMore.java#L5) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.LazyZeroOrOne`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LazyZeroOrOne.java#L5) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
-| [`parser.combinator.LongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LongestChoice.java#L13) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.LongestChoiceInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LongestChoiceInterface.java#L19) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.MappedSingleCharacterParserHolder`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MappedSingleCharacterParserHolder.java#L10) | type | 対応あり・全API共通検証なし | [graph-utilities](#graph-utilities) |
+| [`parser.combinator.LongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LongestChoice.java#L13) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.LongestChoiceInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/LongestChoiceInterface.java#L21) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.MappedSingleCharacterParserHolder`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MappedSingleCharacterParserHolder.java#L10) | type | 対応済み（記載した共通契約） | [graph-utilities](#graph-utilities) |
 | [`parser.combinator.MatchOnly`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/MatchOnly.java#L10) | type | 対応済み（記載した共通契約） | [classic-propagation](#classic-propagation) |
 | [`parser.combinator.NamePredicateParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamePredicateParser.java#L9) | type | 対応済み（記載した共通契約） | [name-snapshots](#name-snapshots) |
 | [`parser.combinator.NameResolutionScope`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NameResolutionScope.java#L9) | type | 対応済み（記載した共通契約） | [name-snapshots](#name-snapshots) |
 | [`parser.combinator.NamedCapture`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15) | type | 対応済み（記載した共通契約） | [owned-capture](#owned-capture) |
 | [`parser.combinator.NonOrdered`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22) | type | 対応済み（記載した共通契約） | [nonordered](#nonordered) |
-| [`parser.combinator.NonOrdered.NonOrderedCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L135) | type | 未対応（記載した動作） | [selected-order](#selected-order) |
+| [`parser.combinator.NonOrdered.NonOrderedCommitAction`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L135) | type | 対応済み（記載した共通契約） | [selected-order](#selected-order) |
 | [`parser.combinator.NoneChildParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NoneChildParser.java#L9) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.combinator.Not`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Not.java#L9) | type | 対応あり・全API共通検証なし | [legacy-not](#legacy-not) |
+| [`parser.combinator.Not`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Not.java#L9) | type | 対応済み（記載した共通契約） | [legacy-not](#legacy-not) |
 | [`parser.combinator.NotASTNode`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NotASTNode.java#L8) | type | 未対応（記載した動作） | [not-ast-node](#not-ast-node) |
 | [`parser.combinator.NotPropagatableSource`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NotPropagatableSource.java#L10) | type | 対応済み（記載した共通契約） | [classic-propagation](#classic-propagation) |
 | [`parser.combinator.Occurs`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L16) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.OneOrMore`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/OneOrMore.java#L7) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.Optional`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Optional.java#L7) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
-| [`parser.combinator.Ordered`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Ordered.java#L11) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.ParserHolder`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserHolder.java#L10) | type | 対応あり・全API共通検証なし | [graph-utilities](#graph-utilities) |
-| [`parser.combinator.ParserWrapper`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserWrapper.java#L10) | type | 対応あり・全API共通検証なし | [graph-utilities](#graph-utilities) |
+| [`parser.combinator.Ordered`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Ordered.java#L11) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.ParserHolder`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserHolder.java#L10) | type | 対応済み（記載した共通契約） | [graph-utilities](#graph-utilities) |
+| [`parser.combinator.ParserWrapper`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ParserWrapper.java#L10) | type | 対応済み（記載した共通契約） | [graph-utilities](#graph-utilities) |
 | [`parser.combinator.PegLookahead`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PegLookahead.java#L17) | type | 対応済み（記載した共通契約） | [peg-assertion](#peg-assertion) |
 | [`parser.combinator.PredicateAnyMatchForParsedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredicateAnyMatchForParsedParser.java#L13) | type | 未対応（記載した動作） | [parsed-predicate](#parsed-predicate) |
-| [`parser.combinator.PredictiveChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredictiveChoice.java#L15) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.PredictiveChoiceInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredictiveChoiceInterface.java#L12) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.PredictiveChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredictiveChoice.java#L15) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.PredictiveChoiceInterface`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PredictiveChoiceInterface.java#L12) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.PropagationStopper`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/PropagationStopper.java#L3) | type | 対応済み（記載した共通契約） | [propagation-markers](#propagation-markers) |
-| [`parser.combinator.RecoveryDiagnostic`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11) | type | 対応あり・全API共通検証なし | [recovery](#recovery) |
-| [`parser.combinator.RecoveryDiagnostic#from(ParseContext)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L13) | static | 対応あり・全API共通検証なし | [recovery](#recovery) |
-| [`parser.combinator.RecoveryDiagnostic#from(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L20) | static | 対応あり・全API共通検証なし | [recovery](#recovery) |
-| [`parser.combinator.RecoveryDiagnostic.Marker`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L36) | type | 対応あり・全API共通検証なし | [recovery](#recovery) |
+| [`parser.combinator.RecoveryDiagnostic`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11) | type | 対応済み（記載した共通契約） | [recovery](#recovery) |
+| [`parser.combinator.RecoveryDiagnostic#from(ParseContext)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L13) | static | 対応済み（記載した共通契約） | [recovery](#recovery) |
+| [`parser.combinator.RecoveryDiagnostic#from(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L20) | static | 対応済み（記載した共通契約） | [recovery](#recovery) |
+| [`parser.combinator.RecoveryDiagnostic.Marker`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L36) | type | 対応済み（記載した共通契約） | [recovery](#recovery) |
 | [`parser.combinator.Repeat`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Repeat.java#L7) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
-| [`parser.combinator.Reverse`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Reverse.java#L10) | type | 対応あり・全API共通検証なし | [graph-utilities](#graph-utilities) |
+| [`parser.combinator.Reverse`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Reverse.java#L10) | type | 対応済み（記載した共通契約） | [graph-utilities](#graph-utilities) |
 | [`parser.combinator.SemanticPredicateParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateParser.java#L19) | type | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
 | [`parser.combinator.SemanticPredicateScope`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SemanticPredicateScope.java#L16) | type | 対応済み（記載した共通契約） | [semantic-predicates](#semantic-predicates) |
 | [`parser.combinator.SingleChildCollectingParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SingleChildCollectingParser.java#L7) | type | 言語固有（移植境界あり） | [meta-function](#meta-function) |
-| [`parser.combinator.SyncPointRecoveryParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SyncPointRecoveryParser.java#L34) | type | 対応あり・全API共通検証なし | [recovery](#recovery) |
-| [`parser.combinator.SyncPointRecoveryParser#withMessage(Parser,String,String[])`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SyncPointRecoveryParser.java#L95) | static | 対応あり・全API共通検証なし | [recovery](#recovery) |
-| [`parser.combinator.SyncPointRecoveryParser.Mode`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SyncPointRecoveryParser.java#L36) | type | 対応あり・全API共通検証なし | [recovery](#recovery) |
+| [`parser.combinator.SyncPointRecoveryParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SyncPointRecoveryParser.java#L34) | type | 対応済み（記載した共通契約） | [recovery](#recovery) |
+| [`parser.combinator.SyncPointRecoveryParser#withMessage(Parser,String,String[])`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SyncPointRecoveryParser.java#L95) | static | 対応済み（記載した共通契約） | [recovery](#recovery) |
+| [`parser.combinator.SyncPointRecoveryParser.Mode`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/SyncPointRecoveryParser.java#L36) | type | 対応済み（記載した共通契約） | [recovery](#recovery) |
 | [`parser.combinator.TagWrapper`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/TagWrapper.java#L10) | type | 未対応（記載した動作） | [tag-wrapper](#tag-wrapper) |
 | [`parser.combinator.TagWrapper.TagWrapperAction`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/TagWrapper.java#L26) | type | 未対応（記載した動作） | [tag-wrapper](#tag-wrapper) |
-| [`parser.combinator.UniqueLongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/UniqueLongestChoice.java#L13) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
-| [`parser.combinator.WhiteSpaceDelimitedChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedChain.java#L17) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.combinator.WhiteSpaceDelimitedLazyChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
-| [`parser.combinator.Zero`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Zero.java#L7) | type | 対応あり・全API共通検証なし | [core-combinators](#core-combinators) |
+| [`parser.combinator.UniqueLongestChoice`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/UniqueLongestChoice.java#L13) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
+| [`parser.combinator.WhiteSpaceDelimitedChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedChain.java#L17) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.combinator.WhiteSpaceDelimitedLazyChain`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
+| [`parser.combinator.Zero`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Zero.java#L7) | type | 対応済み（記載した共通契約） | [core-combinators](#core-combinators) |
 | [`parser.combinator.ZeroOrMore`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ZeroOrMore.java#L7) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.combinator.ZeroOrOne`](../unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ZeroOrOne.java#L7) | type | 対応済み（記載した共通契約） | [terminated-repeat](#terminated-repeat) |
 | [`parser.elementary.AbstractTokenParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/AbstractTokenParser.java#L15) | type | 対応済み（記載した共通契約） | [construction](#construction) |
-| [`parser.elementary.DoubleQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/DoubleQuotedParser.java#L6) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
-| [`parser.elementary.EParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
+| [`parser.elementary.DoubleQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/DoubleQuotedParser.java#L6) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.EParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
 | [`parser.elementary.EmptyLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyLineParser.java#L12) | type | 対応済み（記載した共通契約） | [line-composition](#line-composition) |
-| [`parser.elementary.EmptyParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12) | type | 対応あり・全API共通検証なし | [empty-eof](#empty-eof) |
+| [`parser.elementary.EmptyParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EmptyParser.java#L12) | type | 対応済み（記載した共通契約） | [empty-eof](#empty-eof) |
 | [`parser.elementary.EndOfLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfLineParser.java#L3) | type | 対応済み（記載した共通契約） | [line-terminator](#line-terminator) |
-| [`parser.elementary.EndOfSourceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11) | type | 対応あり・全API共通検証なし | [empty-eof](#empty-eof) |
-| [`parser.elementary.EscapeInQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9) | type | 対応あり・全API共通検証なし | [escape-in-quoted](#escape-in-quoted) |
-| [`parser.elementary.ExponentParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ExponentParser.java#L12) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.EndOfSourceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EndOfSourceParser.java#L11) | type | 対応済み（記載した共通契約） | [empty-eof](#empty-eof) |
+| [`parser.elementary.EscapeInQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9) | type | 対応済み（記載した共通契約） | [escape-in-quoted](#escape-in-quoted) |
+| [`parser.elementary.ExponentParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ExponentParser.java#L12) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
 | [`parser.elementary.GraphemeParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/GraphemeParser.java#L12) | type | 対応済み（記載した共通契約） | [grapheme](#grapheme) |
 | [`parser.elementary.IgnoreCaseWordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/IgnoreCaseWordParser.java#L3) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |
 | [`parser.elementary.LineTerminatorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/LineTerminatorParser.java#L12) | type | 対応済み（記載した共通契約） | [line-terminator](#line-terminator) |
-| [`parser.elementary.MappedSingleCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.MultipleParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MultipleParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.NamedParenthesesParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12) | type | 対応あり・全API共通検証なし | [parentheses](#parentheses) |
-| [`parser.elementary.NamedParenthesesParser#getInnerParserParsed(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L29) | static | 対応あり・全API共通検証なし | [parentheses](#parentheses) |
-| [`parser.elementary.NumberParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NumberParser.java#L15) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
-| [`parser.elementary.ParenthesesParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12) | type | 対応あり・全API共通検証なし | [parentheses](#parentheses) |
-| [`parser.elementary.ParenthesesParser#getParenthesesed(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L38) | static | 対応あり・全API共通検証なし | [parentheses](#parentheses) |
-| [`parser.elementary.QuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
-| [`parser.elementary.QuotedParser#contents(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L101) | static | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
-| [`parser.elementary.QuotedParser.Parts`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L21) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
-| [`parser.elementary.QuotedParser.QuotedContentsParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L75) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.MappedSingleCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.MultipleParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MultipleParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.NamedParenthesesParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12) | type | 対応済み（記載した共通契約） | [parentheses](#parentheses) |
+| [`parser.elementary.NamedParenthesesParser#getInnerParserParsed(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L29) | static | 対応済み（記載した共通契約） | [parentheses](#parentheses) |
+| [`parser.elementary.NumberParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NumberParser.java#L15) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.ParenthesesParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12) | type | 対応済み（記載した共通契約） | [parentheses](#parentheses) |
+| [`parser.elementary.ParenthesesParser#getParenthesesed(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L38) | static | 対応済み（記載した共通契約） | [parentheses](#parentheses) |
+| [`parser.elementary.QuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.QuotedParser#contents(Token)`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L101) | static | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.QuotedParser.Parts`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L21) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.QuotedParser.QuotedContentsParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L75) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
 | [`parser.elementary.ReplayParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18) | type | 対応済み（記載した共通契約） | [owned-capture](#owned-capture) |
-| [`parser.elementary.SignParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SignParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.SingleCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleCharacterParser.java#L14) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.SingleQuoteParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleQuoteParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.SingleQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleQuotedParser.java#L3) | type | 対応あり・全API共通検証なし | [lexical-composites](#lexical-composites) |
-| [`parser.elementary.SingleStringParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.SpaceDelimitor`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SpaceDelimitor.java#L12) | type | 対応あり・全API共通検証なし | [trivia-recipes](#trivia-recipes) |
+| [`parser.elementary.SignParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SignParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.SingleCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleCharacterParser.java#L14) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.SingleQuoteParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleQuoteParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.SingleQuotedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleQuotedParser.java#L3) | type | 対応済み（記載した共通契約） | [lexical-composites](#lexical-composites) |
+| [`parser.elementary.SingleStringParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.SpaceDelimitor`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SpaceDelimitor.java#L12) | type | 対応済み（記載した共通契約） | [trivia-recipes](#trivia-recipes) |
 | [`parser.elementary.StartOfLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfLineParser.java#L15) | type | 対応済み（記載した共通契約） | [start-of-line](#start-of-line) |
 | [`parser.elementary.StartOfSourceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfSourceParser.java#L13) | type | 対応済み（記載した共通契約） | [start-of-source](#start-of-source) |
 | [`parser.elementary.UnicodeIgnoreCaseWordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/UnicodeIgnoreCaseWordParser.java#L15) | type | 対応済み（記載した共通契約） | [unicode-ci](#unicode-ci) |
-| [`parser.elementary.WildCardCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardCharacterParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.elementary.WildCardInterleaveParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20) | type | 対応あり・全API共通検証なし | [wildcard-interleave](#wildcard-interleave) |
+| [`parser.elementary.WildCardCharacterParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardCharacterParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.elementary.WildCardInterleaveParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20) | type | 対応済み（記載した共通契約） | [wildcard-interleave](#wildcard-interleave) |
 | [`parser.elementary.WildCardLineParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardLineParser.java#L7) | type | 対応済み（記載した共通契約） | [line-composition](#line-composition) |
-| [`parser.elementary.WildCardStringParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
+| [`parser.elementary.WildCardStringParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
 | [`parser.elementary.WildCardStringTerminatorParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardStringTerminatorParser.java#L17) | type | 対応済み（記載した共通契約） | [until-variants](#until-variants) |
 | [`parser.elementary.WordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L21) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |
 | [`parser.elementary.WordParser.BeginSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L130) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |
 | [`parser.elementary.WordParser.EndSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L131) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |
 | [`parser.elementary.WordParser.RangeSpecifier`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L132) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |
 | [`parser.elementary.WordParser.WordEffector`](../unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WordParser.java#L133) | type | 対応あり・全API共通検証なし | [word-transforms](#word-transforms) |
-| [`parser.incremental.IncrementalParseCache`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21) | type | 対応あり・全API共通検証なし | [incremental](#incremental) |
-| [`parser.incremental.IncrementalParseCache.CacheStats`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L170) | type | 対応あり・全API共通検証なし | [incremental](#incremental) |
-| [`parser.incremental.IncrementalParseCache.CachedChunk`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L40) | type | 対応あり・全API共通検証なし | [incremental](#incremental) |
-| [`parser.incremental.SnapshotParseCache`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java#L14) | type | 対応あり・全API共通検証なし | [incremental](#incremental) |
-| [`parser.incremental.SnapshotParseCache.Revisions`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java#L15) | type | 対応あり・全API共通検証なし | [incremental](#incremental) |
-| [`parser.incremental.SnapshotParseCache.Stats`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java#L18) | type | 対応あり・全API共通検証なし | [incremental](#incremental) |
-| [`parser.posix.AlphabetNumericParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetNumericParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.AlphabetNumericUnderScoreParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetNumericUnderScoreParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.AlphabetParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.AlphabetUnderScoreParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetUnderScoreParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.AsciiParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AsciiParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.BlankParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/BlankParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.ColonParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/ColonParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.CommaParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/CommaParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.ControlParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/ControlParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.DigitParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/DigitParser.java#L10) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.DotParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/DotParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.GraphParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/GraphParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.HashParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/HashParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.LowerParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/LowerParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.PrintParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/PrintParser.java#L6) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.PunctuationParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/PunctuationParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.SemiColonParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/SemiColonParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.SpaceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/SpaceParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.UpperParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/UpperParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.WordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/WordParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.posix.XDigitParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/XDigitParser.java#L5) | type | 対応あり・全API共通検証なし | [character-recipes](#character-recipes) |
-| [`parser.referencer.MatchedChoiceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedChoiceParser.java#L13) | type | 未対応（記載した動作） | [selected-choice](#selected-choice) |
-| [`parser.referencer.MatchedNonOrderedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedNonOrderedParser.java#L16) | type | 未対応（記載した動作） | [selected-order](#selected-order) |
+| [`parser.incremental.IncrementalParseCache`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L21) | type | 対応済み（記載した共通契約） | [incremental](#incremental) |
+| [`parser.incremental.IncrementalParseCache.CacheStats`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L170) | type | 対応済み（記載した共通契約） | [incremental](#incremental) |
+| [`parser.incremental.IncrementalParseCache.CachedChunk`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/IncrementalParseCache.java#L40) | type | 対応済み（記載した共通契約） | [incremental](#incremental) |
+| [`parser.incremental.SnapshotParseCache`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java#L14) | type | 対応済み（記載した共通契約） | [incremental](#incremental) |
+| [`parser.incremental.SnapshotParseCache.Revisions`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java#L15) | type | 対応済み（記載した共通契約） | [incremental](#incremental) |
+| [`parser.incremental.SnapshotParseCache.Stats`](../unlaxer-common/src/main/java/org/unlaxer/parser/incremental/SnapshotParseCache.java#L18) | type | 対応済み（記載した共通契約） | [incremental](#incremental) |
+| [`parser.posix.AlphabetNumericParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetNumericParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.AlphabetNumericUnderScoreParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetNumericUnderScoreParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.AlphabetParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.AlphabetUnderScoreParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AlphabetUnderScoreParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.AsciiParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/AsciiParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.BlankParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/BlankParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.ColonParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/ColonParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.CommaParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/CommaParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.ControlParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/ControlParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.DigitParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/DigitParser.java#L10) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.DotParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/DotParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.GraphParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/GraphParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.HashParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/HashParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.LowerParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/LowerParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.PrintParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/PrintParser.java#L6) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.PunctuationParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/PunctuationParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.SemiColonParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/SemiColonParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.SpaceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/SpaceParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.UpperParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/UpperParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.WordParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/WordParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.posix.XDigitParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/posix/XDigitParser.java#L5) | type | 対応済み（記載した共通契約） | [character-recipes](#character-recipes) |
+| [`parser.referencer.MatchedChoiceParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedChoiceParser.java#L13) | type | 対応済み（記載した共通契約） | [selected-choice](#selected-choice) |
+| [`parser.referencer.MatchedNonOrderedParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedNonOrderedParser.java#L16) | type | 対応済み（記載した共通契約） | [selected-order](#selected-order) |
 | [`parser.referencer.MatchedTokenParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L25) | type | 対応あり・全API共通検証なし | [historical-replay](#historical-replay) |
 | [`parser.referencer.MatchedTokenParser.ScopeVariable`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/MatchedTokenParser.java#L95) | type | 対応あり・全API共通検証なし | [historical-replay](#historical-replay) |
 | [`parser.referencer.OldMatchedTokenParser`](../unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19) | type | 対応あり・全API共通検証なし | [historical-replay](#historical-replay) |

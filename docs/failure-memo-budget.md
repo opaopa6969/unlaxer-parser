@@ -79,7 +79,7 @@ raw timing・CPU/割当の単位と再現手順は [profile契約](../benchmarks
 [#629 の測定](../conformance/stateful-failure-memo/benchmark-results.tsv) の no-retry 約62% overhead や、
 [#624 の約41%](../conformance/pure-success-memo/benchmark-results.tsv) を撤回する変更ではありません。
 今回の同位置 epoch stress の測定は保持予算の確認用で、production workload の性能保証ではありません。
-trace付き成功、任意 stateful success、production workload は親 #184/#197 の別条件として残ります。
+trace付き成功、任意 stateful success、production workload は #197 の別条件として残ります。
 
 保持件数の `entryCount` / `maxEntryCount` は実際の異なる cache key の件数を数える。
 同じ key の置換を新しい entry として重複加算していた旧カウンタを修正したため、

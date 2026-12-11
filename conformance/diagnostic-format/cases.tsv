@@ -1,0 +1,193 @@
+# form	source	a	b	output
+offset		-1	-	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+offset		0	-	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+offset		1	-	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+line		1	1	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+line		1	3	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+line		2	2	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+line		0	0	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+line		9	9	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+line		10	2	error: m\n  --> source:0:0\n   |\n   | (empty source)\n   |
+offset	abc	-1	-	error: m\n  --> source:1:1\n  |\n1 | abc\n  | ^ m
+offset	abc	0	-	error: m\n  --> source:1:1\n  |\n1 | abc\n  | ^ m
+offset	abc	1	-	error: m\n  --> source:1:2\n  |\n1 | abc\n  |  ^ m
+offset	abc	2	-	error: m\n  --> source:1:3\n  |\n1 | abc\n  |   ^ m
+offset	abc	3	-	error: m\n  --> source:1:4\n  |\n1 | abc\n  |    ^ m
+offset	abc	4	-	error: m\n  --> source:1:4\n  |\n1 | abc\n  |    ^ m
+line	abc	1	1	error: m\n  --> source:1:1\n  |\n1 | abc\n  | ^ m
+line	abc	1	3	error: m\n  --> source:1:3\n  |\n1 | abc\n  |   ^ m
+line	abc	2	2	error: m\n  --> source:1:2\n  |\n1 | abc\n  |  ^ m
+line	abc	0	0	error: m\n  --> source:1:1\n  |\n1 | abc\n  | ^ m
+line	abc	9	9	error: m\n  --> source:1:9\n  |\n1 | abc\n  |    ^ m
+line	abc	10	2	error: m\n  --> source:1:2\n  |\n1 | abc\n  |  ^ m
+offset	ab\ncd	-1	-	error: m\n  --> source:1:1\n  |\n1 | ab\n  | ^ m
+offset	ab\ncd	0	-	error: m\n  --> source:1:1\n  |\n1 | ab\n  | ^ m
+offset	ab\ncd	1	-	error: m\n  --> source:1:2\n  |\n1 | ab\n  |  ^ m
+offset	ab\ncd	2	-	error: m\n  --> source:1:3\n  |\n1 | ab\n  |   ^ m
+offset	ab\ncd	3	-	error: m\n  --> source:2:1\n  |\n2 | cd\n  | ^ m
+offset	ab\ncd	4	-	error: m\n  --> source:2:2\n  |\n2 | cd\n  |  ^ m
+offset	ab\ncd	5	-	error: m\n  --> source:2:3\n  |\n2 | cd\n  |   ^ m
+offset	ab\ncd	6	-	error: m\n  --> source:2:3\n  |\n2 | cd\n  |   ^ m
+line	ab\ncd	1	1	error: m\n  --> source:1:1\n  |\n1 | ab\n  | ^ m
+line	ab\ncd	1	3	error: m\n  --> source:1:3\n  |\n1 | ab\n  |   ^ m
+line	ab\ncd	2	2	error: m\n  --> source:2:2\n  |\n2 | cd\n  |  ^ m
+line	ab\ncd	0	0	error: m\n  --> source:1:1\n  |\n1 | ab\n  | ^ m
+line	ab\ncd	9	9	error: m\n  --> source:2:9\n  |\n2 | cd\n  |   ^ m
+line	ab\ncd	10	2	error: m\n  --> source:2:2\n  |\n2 | cd\n  |  ^ m
+offset	a\tb\tc	-1	-	error: m\n  --> source:1:1\n  |\n1 | a\tb\tc\n  | ^ m
+offset	a\tb\tc	0	-	error: m\n  --> source:1:1\n  |\n1 | a\tb\tc\n  | ^ m
+offset	a\tb\tc	1	-	error: m\n  --> source:1:2\n  |\n1 | a\tb\tc\n  |  ^ m
+offset	a\tb\tc	2	-	error: m\n  --> source:1:3\n  |\n1 | a\tb\tc\n  |  \t^ m
+offset	a\tb\tc	3	-	error: m\n  --> source:1:4\n  |\n1 | a\tb\tc\n  |  \t ^ m
+offset	a\tb\tc	4	-	error: m\n  --> source:1:5\n  |\n1 | a\tb\tc\n  |  \t \t^ m
+offset	a\tb\tc	5	-	error: m\n  --> source:1:6\n  |\n1 | a\tb\tc\n  |  \t \t ^ m
+offset	a\tb\tc	6	-	error: m\n  --> source:1:6\n  |\n1 | a\tb\tc\n  |  \t \t ^ m
+line	a\tb\tc	1	1	error: m\n  --> source:1:1\n  |\n1 | a\tb\tc\n  | ^ m
+line	a\tb\tc	1	3	error: m\n  --> source:1:3\n  |\n1 | a\tb\tc\n  |  \t^ m
+line	a\tb\tc	2	2	error: m\n  --> source:1:2\n  |\n1 | a\tb\tc\n  |  ^ m
+line	a\tb\tc	0	0	error: m\n  --> source:1:1\n  |\n1 | a\tb\tc\n  | ^ m
+line	a\tb\tc	9	9	error: m\n  --> source:1:9\n  |\n1 | a\tb\tc\n  |  \t \t ^ m
+line	a\tb\tc	10	2	error: m\n  --> source:1:2\n  |\n1 | a\tb\tc\n  |  ^ m
+offset	a\r\nb	-1	-	error: m\n  --> source:1:1\n  |\n1 | a\r\n  | ^ m
+offset	a\r\nb	0	-	error: m\n  --> source:1:1\n  |\n1 | a\r\n  | ^ m
+offset	a\r\nb	1	-	error: m\n  --> source:1:2\n  |\n1 | a\r\n  |  ^ m
+offset	a\r\nb	2	-	error: m\n  --> source:1:3\n  |\n1 | a\r\n  |   ^ m
+offset	a\r\nb	3	-	error: m\n  --> source:2:1\n  |\n2 | b\n  | ^ m
+offset	a\r\nb	4	-	error: m\n  --> source:2:2\n  |\n2 | b\n  |  ^ m
+offset	a\r\nb	5	-	error: m\n  --> source:2:2\n  |\n2 | b\n  |  ^ m
+line	a\r\nb	1	1	error: m\n  --> source:1:1\n  |\n1 | a\r\n  | ^ m
+line	a\r\nb	1	3	error: m\n  --> source:1:3\n  |\n1 | a\r\n  |   ^ m
+line	a\r\nb	2	2	error: m\n  --> source:2:2\n  |\n2 | b\n  |  ^ m
+line	a\r\nb	0	0	error: m\n  --> source:1:1\n  |\n1 | a\r\n  | ^ m
+line	a\r\nb	9	9	error: m\n  --> source:2:9\n  |\n2 | b\n  |  ^ m
+line	a\r\nb	10	2	error: m\n  --> source:2:2\n  |\n2 | b\n  |  ^ m
+offset	a\rb	-1	-	error: m\n  --> source:1:1\n  |\n1 | a\rb\n  | ^ m
+offset	a\rb	0	-	error: m\n  --> source:1:1\n  |\n1 | a\rb\n  | ^ m
+offset	a\rb	1	-	error: m\n  --> source:1:2\n  |\n1 | a\rb\n  |  ^ m
+offset	a\rb	2	-	error: m\n  --> source:1:1\n  |\n1 | a\rb\n  | ^ m
+offset	a\rb	3	-	error: m\n  --> source:1:2\n  |\n1 | a\rb\n  |  ^ m
+offset	a\rb	4	-	error: m\n  --> source:1:2\n  |\n1 | a\rb\n  |  ^ m
+line	a\rb	1	1	error: m\n  --> source:1:1\n  |\n1 | a\rb\n  | ^ m
+line	a\rb	1	3	error: m\n  --> source:1:3\n  |\n1 | a\rb\n  |   ^ m
+line	a\rb	2	2	error: m\n  --> source:1:2\n  |\n1 | a\rb\n  |  ^ m
+line	a\rb	0	0	error: m\n  --> source:1:1\n  |\n1 | a\rb\n  | ^ m
+line	a\rb	9	9	error: m\n  --> source:1:9\n  |\n1 | a\rb\n  |    ^ m
+line	a\rb	10	2	error: m\n  --> source:1:2\n  |\n1 | a\rb\n  |  ^ m
+offset	😀x\ty	-1	-	error: m\n  --> source:1:1\n  |\n1 | 😀x\ty\n  | ^ m
+offset	😀x\ty	0	-	error: m\n  --> source:1:1\n  |\n1 | 😀x\ty\n  | ^ m
+offset	😀x\ty	1	-	error: m\n  --> source:1:2\n  |\n1 | 😀x\ty\n  |  ^ m
+offset	😀x\ty	2	-	error: m\n  --> source:1:3\n  |\n1 | 😀x\ty\n  |   ^ m
+offset	😀x\ty	3	-	error: m\n  --> source:1:4\n  |\n1 | 😀x\ty\n  |    ^ m
+offset	😀x\ty	4	-	error: m\n  --> source:1:5\n  |\n1 | 😀x\ty\n  |    \t^ m
+offset	😀x\ty	5	-	error: m\n  --> source:1:5\n  |\n1 | 😀x\ty\n  |    \t^ m
+line	😀x\ty	1	1	error: m\n  --> source:1:1\n  |\n1 | 😀x\ty\n  | ^ m
+line	😀x\ty	1	3	error: m\n  --> source:1:3\n  |\n1 | 😀x\ty\n  |   ^ m
+line	😀x\ty	2	2	error: m\n  --> source:1:2\n  |\n1 | 😀x\ty\n  |  ^ m
+line	😀x\ty	0	0	error: m\n  --> source:1:1\n  |\n1 | 😀x\ty\n  | ^ m
+line	😀x\ty	9	9	error: m\n  --> source:1:9\n  |\n1 | 😀x\ty\n  |    \t ^ m
+line	😀x\ty	10	2	error: m\n  --> source:1:2\n  |\n1 | 😀x\ty\n  |  ^ m
+offset	\n	-1	-	error: m\n  --> source:1:1\n  |\n1 | \n  | ^ m
+offset	\n	0	-	error: m\n  --> source:1:1\n  |\n1 | \n  | ^ m
+offset	\n	1	-	error: m\n  --> source:2:1\n  |\n2 | \n  | ^ m
+offset	\n	2	-	error: m\n  --> source:2:1\n  |\n2 | \n  | ^ m
+line	\n	1	1	error: m\n  --> source:1:1\n  |\n1 | \n  | ^ m
+line	\n	1	3	error: m\n  --> source:1:3\n  |\n1 | \n  | ^ m
+line	\n	2	2	error: m\n  --> source:2:2\n  |\n2 | \n  | ^ m
+line	\n	0	0	error: m\n  --> source:1:1\n  |\n1 | \n  | ^ m
+line	\n	9	9	error: m\n  --> source:2:9\n  |\n2 | \n  | ^ m
+line	\n	10	2	error: m\n  --> source:2:2\n  |\n2 | \n  | ^ m
+offset	x\n	-1	-	error: m\n  --> source:1:1\n  |\n1 | x\n  | ^ m
+offset	x\n	0	-	error: m\n  --> source:1:1\n  |\n1 | x\n  | ^ m
+offset	x\n	1	-	error: m\n  --> source:1:2\n  |\n1 | x\n  |  ^ m
+offset	x\n	2	-	error: m\n  --> source:2:1\n  |\n2 | \n  | ^ m
+offset	x\n	3	-	error: m\n  --> source:2:1\n  |\n2 | \n  | ^ m
+line	x\n	1	1	error: m\n  --> source:1:1\n  |\n1 | x\n  | ^ m
+line	x\n	1	3	error: m\n  --> source:1:3\n  |\n1 | x\n  |  ^ m
+line	x\n	2	2	error: m\n  --> source:2:2\n  |\n2 | \n  | ^ m
+line	x\n	0	0	error: m\n  --> source:1:1\n  |\n1 | x\n  | ^ m
+line	x\n	9	9	error: m\n  --> source:2:9\n  |\n2 | \n  | ^ m
+line	x\n	10	2	error: m\n  --> source:2:2\n  |\n2 | \n  | ^ m
+offset	\t😀\tz\nq	-1	-	error: m\n  --> source:1:1\n  |\n1 | \t😀\tz\n  | ^ m
+offset	\t😀\tz\nq	0	-	error: m\n  --> source:1:1\n  |\n1 | \t😀\tz\n  | ^ m
+offset	\t😀\tz\nq	1	-	error: m\n  --> source:1:2\n  |\n1 | \t😀\tz\n  | \t^ m
+offset	\t😀\tz\nq	2	-	error: m\n  --> source:1:3\n  |\n1 | \t😀\tz\n  | \t ^ m
+offset	\t😀\tz\nq	3	-	error: m\n  --> source:1:4\n  |\n1 | \t😀\tz\n  | \t  ^ m
+offset	\t😀\tz\nq	4	-	error: m\n  --> source:1:5\n  |\n1 | \t😀\tz\n  | \t  \t^ m
+offset	\t😀\tz\nq	5	-	error: m\n  --> source:2:1\n  |\n2 | q\n  | ^ m
+offset	\t😀\tz\nq	6	-	error: m\n  --> source:2:2\n  |\n2 | q\n  |  ^ m
+offset	\t😀\tz\nq	7	-	error: m\n  --> source:2:2\n  |\n2 | q\n  |  ^ m
+line	\t😀\tz\nq	1	1	error: m\n  --> source:1:1\n  |\n1 | \t😀\tz\n  | ^ m
+line	\t😀\tz\nq	1	3	error: m\n  --> source:1:3\n  |\n1 | \t😀\tz\n  | \t ^ m
+line	\t😀\tz\nq	2	2	error: m\n  --> source:2:2\n  |\n2 | q\n  |  ^ m
+line	\t😀\tz\nq	0	0	error: m\n  --> source:1:1\n  |\n1 | \t😀\tz\n  | ^ m
+line	\t😀\tz\nq	9	9	error: m\n  --> source:2:9\n  |\n2 | q\n  |  ^ m
+line	\t😀\tz\nq	10	2	error: m\n  --> source:2:2\n  |\n2 | q\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	-1	-	error: m\n  --> source:1:1\n  |\n1 | line1\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	0	-	error: m\n  --> source:1:1\n  |\n1 | line1\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	1	-	error: m\n  --> source:1:2\n  |\n1 | line1\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	2	-	error: m\n  --> source:1:3\n  |\n1 | line1\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	3	-	error: m\n  --> source:1:4\n  |\n1 | line1\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	4	-	error: m\n  --> source:1:5\n  |\n1 | line1\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	5	-	error: m\n  --> source:1:6\n  |\n1 | line1\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	6	-	error: m\n  --> source:2:1\n  |\n2 | line2\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	7	-	error: m\n  --> source:2:2\n  |\n2 | line2\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	8	-	error: m\n  --> source:2:3\n  |\n2 | line2\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	9	-	error: m\n  --> source:2:4\n  |\n2 | line2\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	10	-	error: m\n  --> source:2:5\n  |\n2 | line2\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	11	-	error: m\n  --> source:2:6\n  |\n2 | line2\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	12	-	error: m\n  --> source:3:1\n  |\n3 | line3\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	13	-	error: m\n  --> source:3:2\n  |\n3 | line3\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	14	-	error: m\n  --> source:3:3\n  |\n3 | line3\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	15	-	error: m\n  --> source:3:4\n  |\n3 | line3\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	16	-	error: m\n  --> source:3:5\n  |\n3 | line3\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	17	-	error: m\n  --> source:3:6\n  |\n3 | line3\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	18	-	error: m\n  --> source:4:1\n  |\n4 | line4\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	19	-	error: m\n  --> source:4:2\n  |\n4 | line4\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	20	-	error: m\n  --> source:4:3\n  |\n4 | line4\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	21	-	error: m\n  --> source:4:4\n  |\n4 | line4\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	22	-	error: m\n  --> source:4:5\n  |\n4 | line4\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	23	-	error: m\n  --> source:4:6\n  |\n4 | line4\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	24	-	error: m\n  --> source:5:1\n  |\n5 | line5\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	25	-	error: m\n  --> source:5:2\n  |\n5 | line5\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	26	-	error: m\n  --> source:5:3\n  |\n5 | line5\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	27	-	error: m\n  --> source:5:4\n  |\n5 | line5\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	28	-	error: m\n  --> source:5:5\n  |\n5 | line5\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	29	-	error: m\n  --> source:5:6\n  |\n5 | line5\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	30	-	error: m\n  --> source:6:1\n  |\n6 | line6\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	31	-	error: m\n  --> source:6:2\n  |\n6 | line6\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	32	-	error: m\n  --> source:6:3\n  |\n6 | line6\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	33	-	error: m\n  --> source:6:4\n  |\n6 | line6\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	34	-	error: m\n  --> source:6:5\n  |\n6 | line6\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	35	-	error: m\n  --> source:6:6\n  |\n6 | line6\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	36	-	error: m\n  --> source:7:1\n  |\n7 | line7\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	37	-	error: m\n  --> source:7:2\n  |\n7 | line7\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	38	-	error: m\n  --> source:7:3\n  |\n7 | line7\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	39	-	error: m\n  --> source:7:4\n  |\n7 | line7\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	40	-	error: m\n  --> source:7:5\n  |\n7 | line7\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	41	-	error: m\n  --> source:7:6\n  |\n7 | line7\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	42	-	error: m\n  --> source:8:1\n  |\n8 | line8\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	43	-	error: m\n  --> source:8:2\n  |\n8 | line8\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	44	-	error: m\n  --> source:8:3\n  |\n8 | line8\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	45	-	error: m\n  --> source:8:4\n  |\n8 | line8\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	46	-	error: m\n  --> source:8:5\n  |\n8 | line8\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	47	-	error: m\n  --> source:8:6\n  |\n8 | line8\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	48	-	error: m\n  --> source:9:1\n  |\n9 | line9\n  | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	49	-	error: m\n  --> source:9:2\n  |\n9 | line9\n  |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	50	-	error: m\n  --> source:9:3\n  |\n9 | line9\n  |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	51	-	error: m\n  --> source:9:4\n  |\n9 | line9\n  |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	52	-	error: m\n  --> source:9:5\n  |\n9 | line9\n  |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	53	-	error: m\n  --> source:9:6\n  |\n9 | line9\n  |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	54	-	error: m\n  --> source:10:1\n   |\n10 | line10\n   | ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	55	-	error: m\n  --> source:10:2\n   |\n10 | line10\n   |  ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	56	-	error: m\n  --> source:10:3\n   |\n10 | line10\n   |   ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	57	-	error: m\n  --> source:10:4\n   |\n10 | line10\n   |    ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	58	-	error: m\n  --> source:10:5\n   |\n10 | line10\n   |     ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	59	-	error: m\n  --> source:10:6\n   |\n10 | line10\n   |      ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	60	-	error: m\n  --> source:10:7\n   |\n10 | line10\n   |       ^ m
+offset	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	61	-	error: m\n  --> source:10:7\n   |\n10 | line10\n   |       ^ m
+line	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	1	1	error: m\n  --> source:1:1\n  |\n1 | line1\n  | ^ m
+line	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	1	3	error: m\n  --> source:1:3\n  |\n1 | line1\n  |   ^ m
+line	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	2	2	error: m\n  --> source:2:2\n  |\n2 | line2\n  |  ^ m
+line	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	0	0	error: m\n  --> source:1:1\n  |\n1 | line1\n  | ^ m
+line	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	9	9	error: m\n  --> source:9:9\n  |\n9 | line9\n  |      ^ m
+line	line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10	10	2	error: m\n  --> source:10:2\n   |\n10 | line10\n   |  ^ m
