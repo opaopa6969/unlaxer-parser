@@ -475,5 +475,110 @@
         "stage": "parse"
       }
     ]
+  },
+  {
+    "name": "Mixed",
+    "grammar": "grammar Mixed { @package: preferredprobe @whitespace: none @root @nestedCaptures @mapping(Doc,params=[items,last]) Root ::= { ( Value | '=' ) } @items ';' [ ( Value | Other ) ] @last; @nestedCaptures @mapping(Family) @commonField(text) Value ::= @typeof(value) ( A | B ) @value; @mapping(Family.A,params=[text]) A ::= '😀' @text; @mapping(Family.B,params=[text]) B ::= 'b' @text; @mapping(Other,params=[text]) Other ::= 'o' @text; }",
+    "java": "private String v(MixedAST.NestedValue v){return v instanceof MixedAST.NestedValue.Text t?\"t:\"+t.value():\"n:\"+((MixedAST.Family)((MixedAST.NestedValue.Node)v).value()).text()+eval(((MixedAST.NestedValue.Node)v).value());} protected String evalDoc(MixedAST.Doc n){return String.join(\"|\",n.items().stream().map(this::v).toList())+\";\"+n.last().map(x->eval(((MixedAST.NestedValue.Node)x).value())).orElse(\"none\");} protected String evalFamilyA(MixedAST.Family.A n){return \"A\";} protected String evalFamilyB(MixedAST.Family.B n){return \"B\";} protected String evalOther(MixedAST.Other n){return \"O\";}",
+    "rust": "fn eval_doc(&mut self,items:&Vec<generated::ast::NestedValue>,last:&Option<generated::ast::NestedValue>,_:unlaxer_runtime::Span)->String{let items=items.iter().map(|x|match x{generated::ast::NestedValue::Text{text,..}=>format!(\"t:{text}\"),generated::ast::NestedValue::Node(n)=>format!(\"n:{}{}\",n.common_family().unwrap().r#text,evaluate(n,self)),other=>panic!(\"{other:?}\")}).collect::<Vec<_>>().join(\"|\");format!(\"{items};{}\",match last{Some(generated::ast::NestedValue::Node(n))=>evaluate(n,self),None=>\"none\".to_owned(),other=>panic!(\"{other:?}\")})} fn eval_family__a(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"A\".to_owned()} fn eval_family__b(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"B\".to_owned()} fn eval_other(&mut self,_:&str,_:unlaxer_runtime::Span)->String{\"O\".to_owned()}",
+    "ordinary": true,
+    "cases": [
+      {
+        "input": ";",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            1,
+            ";none"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "b=😀;o",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            5,
+            "n:bB|t:=|n:😀A;O"
+          ],
+          [
+            "B",
+            6,
+            0,
+            1,
+            "B"
+          ],
+          [
+            "B",
+            10,
+            0,
+            1,
+            "B"
+          ],
+          [
+            "A",
+            6,
+            2,
+            3,
+            "A"
+          ],
+          [
+            "A",
+            10,
+            2,
+            3,
+            "A"
+          ],
+          [
+            "Other",
+            6,
+            4,
+            5,
+            "O"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": ";😀",
+        "candidates": [
+          [
+            "Doc",
+            0,
+            0,
+            2,
+            ";A"
+          ],
+          [
+            "A",
+            6,
+            1,
+            2,
+            "A"
+          ],
+          [
+            "A",
+            10,
+            1,
+            2,
+            "A"
+          ]
+        ],
+        "select": 0
+      },
+      {
+        "input": "o;",
+        "stage": "parse"
+      },
+      {
+        "input": ";=",
+        "stage": "parse"
+      }
+    ]
   }
 ]

@@ -198,6 +198,7 @@
         "org.unlaxer.dsl.codegen.NestedAssociativeConformanceTest",
         "org.unlaxer.dsl.codegen.NestedTokenStreamConformanceTest",
         "org.unlaxer.dsl.codegen.NestedTriviaConformanceTest",
+        "org.unlaxer.dsl.codegen.NestedGroupedSumConformanceTest",
         "org.unlaxer.dsl.codegen.propertybased.PropertyBasedParityTest",
         "org.unlaxer.dsl.codegen.EmptyLiteralConformanceTest",
         "org.unlaxer.dsl.codegen.GlobalCommentConformanceTest"
@@ -359,6 +360,7 @@
       "org.unlaxer.dsl.codegen.NestedAssociativeConformanceTest": ["javaDapWalksTheFold", "rustDapWalksTheFold", "schemasDescribeTheFold", "javaSnapshots", "bothHostsSnapshots"],
       "org.unlaxer.dsl.codegen.NestedTokenStreamConformanceTest": ["corpusSeparatesDirectAndTokenBoundaries", "javaModesKeepNestedValues", "rustModesKeepNestedValues", "javaSnapshots", "bothHostsSnapshots"],
       "org.unlaxer.dsl.codegen.NestedTriviaConformanceTest": ["javaSnapshots", "bothHostsSnapshots"],
+      "org.unlaxer.dsl.codegen.NestedGroupedSumConformanceTest": ["publicTypesMatchThePlainSum", "javaSnapshots", "bothHostsSnapshots"],
       "org.unlaxer.dsl.codegen.NestedAutoEvalConformanceTest": ["javaEvaluationAndRetainedPreferredSnapshotsMatchIndependentOracle", "bothRustHostsEvaluateTheSameNestedAndRetainedSnapshots"],
       "org.unlaxer.dsl.codegen.NestedAliasCaptureConformanceTest": ["nestedCapturesKeepCompletionOrderAndSemanticCardinality", "aliasExpansionSharesTheSchemaDepthLimit", "apiImpactReportsActualRecursiveTypesOnBothHosts", "choicesOutsideCapturesKeepTheirExistingLowering", "mappingFailuresAndParseRollbackKeepLaterConsumersUsable", "sharedMultiElementHelpersValidateInLinearTime", "unsupportedShapesFailBeforeEmissionWithSourceOrigins"],
       "org.unlaxer.context.FailureMemoConfigurationTest": ["sharedConfigurationFixtureUsesFreshProcesses"],

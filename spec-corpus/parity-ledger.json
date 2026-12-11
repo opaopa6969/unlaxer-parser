@@ -1401,7 +1401,7 @@
       "issues": [
         583
       ],
-      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693〜#696は実装済み。残る拡張予定の組合せは #697 に分離し、閉じた #583 に残課題を隠さない。",
+      "observation": "循環helper、@skip/注釈付きhelper、captureを含むhelper、mixed-choice helper、rule-local trivia下のalias、nested owner自体の@skip/@enumは位置付き拒否の契約。非再帰の透過aliasは対応済み。#693〜#697の拡張は実装済みで、#583 から切り出した残課題はない。",
       "evidence": [
         "docs/typed-nested-captures.md",
         "spec-corpus/typed-nested-captures/invalid.json",
@@ -2083,17 +2083,20 @@
     },
     {
       "id": "nested-grouped-common",
-      "category": "unsupported",
+      "category": "contract",
       "title": "nested grouped sum ownerのcommonField",
       "hosts": "Java / Rust（Java-host・native）",
       "issues": [
         697,
         583
       ],
-      "observation": "両版で位置付きE-NESTED-SHAPE拒否。閉じた #583 の実装範囲に含めず、OPENの子issueで両言語の拡張と共通corpusを追跡する。",
+      "observation": "#697で両版に実装した。名前付きのgroup 1つだけをbodyに持ち、選択肢が全部mapped規則の単一参照のnested ownerは、flatに書いたsumと同じ型・値になる。@commonFieldも同じ。sumにならない形への@commonFieldはE-COMMONFIELD-MISMATCH、paramsのあるownerへの@commonFieldはE-NESTED-SHAPEで、両版で同じ位置で拒否する契約。",
       "evidence": [
         "docs/typed-nested-captures.md",
-        "spec-corpus/typed-nested-captures/invalid.json"
+        "spec-corpus/typed-nested-captures/invalid.json",
+        "docs/nested-shared-fields.md",
+        "spec-corpus/nested-grouped-sum/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedGroupedSumConformanceTest.java"
       ]
     },
     {
@@ -3441,8 +3444,8 @@
     {
       "path": "spec-corpus/nested-typeof/generated-cases.json",
       "fields": {
-        "javaMethods": 24,
-        "rustMethods": 24
+        "javaMethods": 25,
+        "rustMethods": 25
       },
       "entries": [
         "host-types"
@@ -3791,6 +3794,16 @@
       "fields": {
         "java": 5,
         "rust": 5
+      },
+      "entries": [
+        "host-types"
+      ]
+    },
+    {
+      "path": "spec-corpus/nested-grouped-sum/cases.json",
+      "fields": {
+        "java": 6,
+        "rust": 6
       },
       "entries": [
         "host-types"

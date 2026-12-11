@@ -11,6 +11,8 @@ import org.unlaxer.dsl.impact.ApiImpact;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Independent values, CP spans and preferred candidates of nested owners that are a mapped sum (#697). */
 public class NestedGroupedSumConformanceTest extends PreferredAstConformanceTest {
@@ -21,6 +23,13 @@ public class NestedGroupedSumConformanceTest extends PreferredAstConformanceTest
         return JsonParser.parseString(
                         Files.readString(repo.resolve("spec-corpus/nested-grouped-sum/cases.json")))
                 .getAsJsonArray();
+    }
+
+    @Override
+    protected List<CodeGenerator> generators() {
+        var all = new ArrayList<>(super.generators());
+        all.add(new DAPGenerator());
+        return all;
     }
 
     /** Public types are those of the same sum written as a plain rule body. */
@@ -41,7 +50,7 @@ public class NestedGroupedSumConformanceTest extends PreferredAstConformanceTest
                     new ASTGenerator().generate(plainGrammar).source(),
                     new ASTGenerator().generate(groupedGrammar).source());
             assertEquals(rustAst(plainGrammar), rustAst(groupedGrammar));
-            for (String target : java.util.List.of("java", "rust")) {
+            for (String target : List.of("java", "rust")) {
                 var report = ApiImpact.compare(target, plain, grouped);
                 assertTrue(report.toJson(), report.ok() && report.changes().isEmpty());
             }
