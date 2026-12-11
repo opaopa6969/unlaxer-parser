@@ -440,20 +440,15 @@ mod tests {
 
     #[test]
     fn native_successes_do_not_pay_for_the_recognizer() {
-        assert!(!needs_recognition(
+        let needs = |source| needs_recognition(&text::scan(source));
+        assert!(!needs(
             "grammar T { @root R ::= ( 'tokenA' ) ; // grammarX\n}"
         ));
-        assert!(!needs_recognition(
-            "grammar T { @predicate('a') R ::= 'a'; }"
-        ));
-        assert!(!needs_recognition(
-            "grammar tokens { @root R ::= tokens @kindB; }"
-        ));
-        assert!(needs_recognition("grammar T { tokenA ::= 'a'; }"));
-        assert!(needs_recognition("grammar T { tokenA = B }"));
-        assert!(needs_recognition(
-            "grammar T { token A = ANYoot R ::= 'a'; }"
-        ));
-        assert!(needs_recognition("grammar T { @predicateR ::= 'a'; }"));
+        assert!(!needs("grammar T { @predicate('a') R ::= 'a'; }"));
+        assert!(!needs("grammar tokens { @root R ::= tokens @kindB; }"));
+        assert!(needs("grammar T { tokenA ::= 'a'; }"));
+        assert!(needs("grammar T { tokenA = B }"));
+        assert!(needs("grammar T { token A = ANYoot R ::= 'a'; }"));
+        assert!(needs("grammar T { @predicateR ::= 'a'; }"));
     }
 }
