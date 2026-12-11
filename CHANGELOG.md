@@ -71,6 +71,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `unlaxer serve` は、文法の検査（`check`）と構文木の列挙（`forest`）を MCP で使えるようにする（#1070）。stdio と loopback の HTTP（`/mcp`・`/healthz`）で動き、Java / Rust の CLI は同じ応答を返す。ファイルを読み書きせず、プロセスを起動しない。[使い方と、AOT を含む範囲](docs/aot-and-services.md)。
 - `unlaxer forest` は、UBNF の文法を文脈自由文法として読み、入力のすべての構文木を JSON で出す（#1066）。左再帰と曖昧な文法を扱える。Java / Rust の CLI は同じ JSON を出す。生成する parser は変わらない。[使い方](docs/parse-forest.md)、[言語を扱う機能の段階](docs/language-stages.md)。
 - sum を持つ規則自身に `@nestedCaptures` を付けられるようにした (#697)。`@mapping(Family) Value ::= @typeof(value) ( A | B ) @value;` は、`A | B` と書いた sum と同じ型・値になり、`@commonField` も付けられる。この形は、これまで `@commonField` がないと子を失った field のない node になっていた。再生成すると具体 node を返す。[意味](docs/nested-shared-fields.md#grouped-sum-owner697)。
 - `@nestedCaptures` を `@tokenStream: enabled` の文法でも使えるようにした (#696)。4 つの字句 mode と型・値・位置は変わらない。[意味](docs/token-stream.md#nested-capture-との併用696)。
@@ -127,6 +128,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- `@tokenStream: enabled` と `@lexicalContext` の文法で、`token E = EMPTY` が Rust だけ次の 1 文字を matched cursor で先読みしていた (#1111)。Java と同じく何も読まない空一致にした。どちらも使わない文法の `EMPTY` は変わらない。[意味](docs/token-stream.md#対応する-profile)。
 - Java の `PredicateAnyMatchForParsedParser` が条件に合わないときに位置と token を戻さない欠陥、parser の配下の探索（`addTagRecurciveChildrenOnly` など）と token の縮約が再帰する文法で `StackOverflowError` になる欠陥、`TokenPredicators` の前後・包含の判定が部分 source の中の位置を比べる欠陥を直した (#851)。
 - Java の `Slicer` が負の添字を UTF-16 の長さで数え、非BMP の文字を含む word で位置がずれる欠陥、token の predicate で作った `MatchedTokenParser` の `slice` / `effect` が `NullPointerException` になる欠陥、`OldMatchedTokenParser` が rollback 済みの token を使い続ける欠陥を直した。再照合する token がない失敗も、Java / Rust とも cursor の位置で報告する (#852)。
 - Rust で、種別を直接指定する入口（`parse_with_token_mode` / `parse_token`）が成功した後も `rule_stack()` が途中の失敗を返す欠陥を直した (#716)。

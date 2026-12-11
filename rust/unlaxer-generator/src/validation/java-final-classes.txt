@@ -596,6 +596,7 @@ org.unlaxer.dsl.codegen.rust.GrammarIR.CustomToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.Declaration
 org.unlaxer.dsl.codegen.rust.GrammarIR.Delimited
 org.unlaxer.dsl.codegen.rust.GrammarIR.Effects
+org.unlaxer.dsl.codegen.rust.GrammarIR.EmptyLiteralToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.EmptyToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.EmptyWordToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.EofToken

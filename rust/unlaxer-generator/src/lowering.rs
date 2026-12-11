@@ -986,6 +986,8 @@ impl Lowering<'_> {
                     name: token.name.clone(),
                     expression,
                 }
+            } else if token.kind == TokenKind::Empty && lexical_literals(self.grammar) {
+                Expression::EmptyLiteralToken
             } else {
                 token_expression_with_registry(&token.kind, &adapter_registry)?
             };
@@ -1873,8 +1875,7 @@ impl Lowering<'_> {
     fn atomic_inner(&self, atom: &ast::AtomicElement) -> Result<Expression> {
         Ok(match &atom.kind {
             ElementKind::Terminal(text) => {
-                let lexical = crate::token_stream::enabled(self.grammar)
-                    || crate::lexical_contexts::enabled(self.grammar);
+                let lexical = lexical_literals(self.grammar);
                 match text {
                     unlaxer_ubnf::SourceText::Scalar(text) if text.is_empty() && !lexical => {
                         // Java WordParser("") never matches; lexical empty literals do.
@@ -2011,6 +2012,7 @@ impl Lowering<'_> {
             Expression::Literal(text) => text.is_empty(),
             Expression::Replay(_)
             | Expression::EmptyToken
+            | Expression::EmptyLiteralToken
             | Expression::EofToken
             | Expression::LookaheadToken { .. }
             | Expression::UntilToken(_)
@@ -3055,6 +3057,11 @@ fn parser_class_name(name: &str) -> String {
     }
     result.push_str("Parser");
     result
+}
+
+/// Java generates `Lexing.LiteralParser` for literals and `EMPTY` in these grammars.
+fn lexical_literals(grammar: &ast::GrammarDecl) -> bool {
+    crate::token_stream::enabled(grammar) || crate::lexical_contexts::enabled(grammar)
 }
 
 pub(crate) fn token_expression(token: &TokenKind) -> Result<Expression> {

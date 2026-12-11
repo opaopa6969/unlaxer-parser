@@ -29,6 +29,8 @@ fn main() -> ExitCode {
         run_impact(args)
     } else if args.first().and_then(|s| s.to_str()) == Some("forest") {
         run_forest(args)
+    } else if args.first().and_then(|s| s.to_str()) == Some("serve") {
+        run_serve(args)
     } else {
         run(args).map(|message| (0, message))
     };
@@ -185,6 +187,23 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
         3
     };
     Ok((code, outcome.to_json()))
+}
+
+fn run_serve(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
+    const USAGE: &str = "Usage: unlaxer serve (--stdio | --http <port>)";
+    let args: Vec<_> = args[1..].iter().map(|arg| arg.to_string_lossy()).collect();
+    let args: Vec<_> = args.iter().map(|arg| arg.as_ref()).collect();
+    let served = match args[..] {
+        ["--help"] => return Ok((0, USAGE.into())),
+        ["--stdio"] => unlaxer_generator::service::stdio(),
+        ["--http", port] if !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()) => {
+            let port = port.parse().map_err(|_| (2, USAGE.to_owned()))?;
+            unlaxer_generator::service::http(port)
+        }
+        _ => return Err((2, USAGE.into())),
+    };
+    served.map_err(|error| (4, format!("I/O error: {error}")))?;
+    std::process::exit(0)
 }
 
 fn run_check(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {

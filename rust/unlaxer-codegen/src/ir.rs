@@ -214,6 +214,9 @@ pub enum Expression {
     AnyToken,
     EofToken,
     EmptyToken,
+    /// `EMPTY` where Java generates `Lexing.LiteralParser("")` (token-stream or lexical-context
+    /// grammars): zero width without `EmptyToken`'s lookahead.
+    EmptyLiteralToken,
     /// A nonempty word matched using the pinned Unicode simple case mapping.
     CaseInsensitiveToken(String),
     CharRangeToken {
