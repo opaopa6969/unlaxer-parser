@@ -1,11 +1,11 @@
-# custom trace の予算境界 DAP fixture（#1076）
+# custom trace の予算境界 DAP fixture（#1076・#1135）
 
 #866 の修正後の token trace の予算を、生成文法の custom callback と実 stdio DAP で検証する。
 対象は、生成 Java・Java-host で生成した Rust・native で生成した Rust の3つ。
 
 | ファイル | 内容 |
 |---|---|
-| `grammar.ubnf` | 5種の custom token（`ADAPTER`）を1つの文法から呼ぶ |
+| `grammar.ubnf` | 6種の custom token（`ADAPTER`）を1つの文法から呼ぶ |
 | `cases.json` | 共通の入力と独立した期待値 |
 | `JavaMain.java.txt` | Java の callback と DAP の入口 |
 | `Main.rs.txt` | Rust の callback と DAP の入口。両 host の生成物に共通 |
@@ -13,6 +13,7 @@
 ## 期待値
 
 `steps` の1行は `[label, 本文, 開始 CP, 終了 CP, line, column, endLine, endColumn, "consumed:matched"]`。
+label の `A|B` は、Java が A（生成 class 名）、Rust が B（基底の class 名）を表示することを示す。
 行と列は 1-based、列は UTF-16。`consumed` / `matched` は解析の終わりの両 cursor。
 
 `retained` は最終 trace に残る `[件数, UTF-8 bytes]`、`required` は `Limit` にならない最小の予算。
@@ -27,6 +28,8 @@
 | `choice-loser` | 敗者の callback の leaf・`Limit`・`Unsupported` は残らない |
 | `rejected` | どの予算でも同じ構文エラー |
 | `undeclared` | 宣言のない callback は `Unsupported` |
+| `*-removed` / `optional-match-only` / `optional-lookahead` / `optional-in-repeat` | 子がすべて除かれた collector が leaf になる（#1135） |
+| `*-absent` | 中身が一致しない Optional / 反復も leaf になる |
 
 ## Java との差
 

@@ -22,7 +22,8 @@ let leaves = tree.token_trace().expect("explicitly enabled")?;
 | `TokenExpr::Word/Sequence/Choice/Invert/StopInvert/StopConsume` | 4種と consume/invert の既存伝播を保持 |
 | ordered / longest / unique-longest / predictive choice | 敗者の leaf・上限エラーを rollback。選択した勝者の metadata を保持 |
 | PEG lookahead / UBNF lookahead | 投機的 leaf を外側 consumed trace へ残さない。明示 TokenExpr の match-only token とは区別 |
-| Java-compatible optional/repeat | 実際に空で成功した Optional / ZeroOrMore の leaf を保持 |
+| Java-compatible optional/repeat | 実際に空で成功した Optional / ZeroOrMore / Repeat の leaf を保持 |
+| 子がすべて除かれた Optional・反復・選択・グループ・規則・`@f` | 内側の1つを leaf にする（[#1135](#子がすべて除かれた-collector1135)） |
 | CHAR_RANGE / NEGATION / declarative lexical / token stream・lexical context の literal（`''` を含む） | 原子的認識の span/text を保持（`''` は Java `LiteralParser("")` と同じ幅0 leaf、[#713](empty-literal.md)。非空 literal も Java `Lexing.LiteralParser`、[#768](empty-literal.md)）。Rust の表示labelは `SingleCharacterParser` / `LexicalTokenParser`。Java の生成 subclass 名との表示差を残す |
 | code fence / UNTIL / EMPTY / backreference / recovery | この trace では `Unsupported`。通常parseとAST利用は従来どおり |
 
@@ -50,6 +51,24 @@ node を作らない認識（token mode の外の `Expr::Literal` など）に�
 `Expr::Custom` / `CustomWith` は成功時に `declare_complete_token_trace()` を明示しない限り `Unsupported` となる。一部の通常 Expr を呼んだだけでは対応と見なさない。宣言は「この callback の全認識が trace 対応 Expr / TokenExpr / 明示 terminal・generated token 登録で記録され、raw cursor 移動を隠さない」という実装者の契約である。返す node は、その callback 自身の認識で得たものに限る。入れ子 callback は個別に宣言する。誤った宣言を自動証明するAPIではない。未知 adapter を黙って trace 対応と見なさない。
 
 既存 failure memo は trace の成功結果をキャッシュしない。失敗時の trace rollback 後に memo を保存し、hit で失敗候補の leaf を復活させない。共通fixtureで OFF の hit=0 / ON の実 hit=1 を確認する。Java の leaf cursor 観測は observer を付けると memo が無効になるため、memoを使う2回の実行と、独立 callback で各 leaf cursor を測る3回目を分ける。Rust の観測 accessor はその context の failure memo hit 数のみを返す。
+
+### 子がすべて除かれた collector（#1135）
+
+Java の leaf は `Token.filteredChildren` が空の Token なので、子がすべて除かれた collector も leaf になる。生成 parser の Rust の trace もこれに揃える。例は次のとおり。
+
+- virtual や match-only の Token だけを読んだ `[ X ]`・`{ X }`・`X+`・`X{n,m}`
+- 先読みだけの `[ AHEAD ]`（custom callback がなくても起きる）
+- 同じ中身のグループ・選択・規則・`@f`
+
+| 項目 | 決まり |
+|---|---|
+| どの collector か | 最も内側の1つ。外側は子の leaf を持つので leaf にならない |
+| 位置 | collector の終わりの consumed cursor、幅0 |
+| 空白を読み飛ばすグループ・規則 | 読み飛ばした空白を本文とする。空白がなければ、始まりの位置で幅0 |
+| 予算 | ほかの leaf と同じく、1件と本文の bytes を数える |
+| label | `Optional`・`ZeroOrMore`・`OneOrMore`・`Repeat`・`__CaptureSite`・`CaptureBoundaryParser` は Java と同じ。グループ・規則・選択は、Java が生成 class 名（`FooParser`・`RootOpt0Parser` など）、Rust が `Chain`・`Choice` などになる |
+
+collector の中で読んだだけの Token（`'v' VIRTUAL` のように、ほかの子が残る列）は、両言語とも leaf にならない。エディタの色付け用の trace は、未対応の終端を載せないだけで中身が空とは限らないので、この leaf を足さない。受理・cursor・CST は変わらない。
 
 ## DAP
 
@@ -100,7 +119,7 @@ continue が空の breakpoint 集合でも失敗するのは Java の既存挙�
 - [`leaves.tsv`](../conformance/token-trace/leaves.tsv): 40入力。Java実Token / Rust実traceで source・kind・CP span・text・最終両cursor・各leaf両cursorを照合する。再実行、4種、consume/invert、sequence/choice/longest/predictive/lookahead、Number/Identifier/quoted、空要素、失敗rollback、memo hit を含む。
 - [`generated.tsv`](../conformance/token-trace/generated.tsv): generated virtual の anchor/text/kind/cursor を3入力で独立比較。
 - [`budget.tsv`](../conformance/token-trace/budget.tsv)（#866）: 23入力。Java 実 Token の leaf・両 cursor・各 leaf の cursor を基準に、Rust の十分な予算の trace を照合する。4種・invert・reset、CRLF・非BMP、MatchOnly・stopper・choice 敗者・`Not`/先読み・外側失敗・複合 Number、異なる kind の collector の入れ子、root の MatchOnly を含む。Rust はさらに保持件数・UTF-8 bytes の n-1/n/n+1、Rule・`TextValue`・`ValueBoundary` 経由、memo Off/SafeFailures で、受理・cursor・CST が予算に依存しないことを確かめる。Rust 単体テストは custom callback・generated text・context の再利用、DAP protocol テストは真の Limit/Unsupported で step を表示しないことを確かめる。
-- [`trace-budget-dap`](fixtures/trace-budget-dap/README.md)（#1076）: 生成文法の custom callback の8入力。生成 Java の実 leaf・両 cursor・原文位置を基準に、Java-host / native の生成 Rust の完全な trace を照合し、Rust の件数・UTF-8 bytes の n-1/n/n+1 と未宣言 callback を実 stdio DAP で検証する。
+- [`trace-budget-dap`](fixtures/trace-budget-dap/README.md)（#1076）: 生成文法の custom callback の8入力と、子がすべて除かれる collector の14入力（#1135）。生成 Java の実 leaf・両 cursor・原文位置を基準に、Java-host / native の生成 Rust の完全な trace を照合し、Rust の件数・UTF-8 bytes の n-1/n/n+1 と未宣言 callback を実 stdio DAP で検証する。
 - [`classic-token-dap`](fixtures/classic-token-dap/): 8入力、0/1基底、source offset 0/7、実Java/Rust stdio DAP。UTF-16、CRLF、EOF、breakpoint/next/continue、variables、無効request、失敗relaunchを確認。両host生成6ファイルのbyte一致も検証。
 - [`generated-token-dap/cases.json`](fixtures/generated-token-dap/cases.json): 6入力、計20 leaf × 0/1基底 × source offset 0/7 = 各版80停止点。各 step は `[label, raw text, start CP, end CP, line, column, endLine, endColumn]` の独立期待値。空文字・ASCII・非BMP/結合文字・CRLF・同anchorの複数leaf・通常入力との混在・anchorの逆順を含む。実 initialize/launch/configurationDone/stackTrace/scopes/variables/next/continue/disconnect、終了後の状態と breakpoint を照合する。[`rollback.json`](fixtures/generated-token-dap/rollback.json) の5ケースは Java 実 Token と Rust 実 trace で committed / choice 敗者 / 正負先読み / 外側失敗を比較する。
 
