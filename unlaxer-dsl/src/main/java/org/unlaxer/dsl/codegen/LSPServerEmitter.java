@@ -70,7 +70,7 @@ class LSPServerEmitter {
         w.line("private volatile boolean initialized;");
         w.line("private boolean initializedNotificationReceived;");
         w.line("private boolean semanticMultiline, semanticOverlapping, versionedWorkspaceEdits;");
-        w.line("private volatile SemanticTokensLegend semanticTokenLegend = new SemanticTokensLegend(List.of(\"valid\", \"invalid\"), List.of());");
+        w.line("private volatile SemanticTokensLegend semanticTokenLegend = new SemanticTokensLegend(org.unlaxer.dsl.runtime.GrammarSemanticTokens.TYPES, List.of());");
         w.line("private final CompletableFuture<Integer> exitStatus = new CompletableFuture<>();");
         w.blankLine();
 
@@ -123,7 +123,7 @@ class LSPServerEmitter {
         w.line("        selectedLanguageProfile = previousProfile; semanticTokenLegend = previousLegend;");
         w.line("        semanticMultiline = previousMultiline; semanticOverlapping = previousOverlapping; versionedWorkspaceEdits = previousVersionedEdits;");
         if (hasCatalog) w.line("        catalogResolver = previousCatalog;");
-        w.line("    } else { invalidateParseCache(); }");
+        w.line("    } else { invalidateParseCache(); semanticTokenResults.clear(); }");
         w.line("});");
         w.dedent();
         w.line("} catch (RuntimeException failure) {");
@@ -156,9 +156,10 @@ class LSPServerEmitter {
         w.line("capabilities.setHoverProvider(true);");
         w.line("SemanticTokensWithRegistrationOptions semanticTokensOptions =");
         w.line("    new SemanticTokensWithRegistrationOptions();");
-        w.line("semanticTokensOptions.setFull(true);");
+        w.line("semanticTokensOptions.setFull(new SemanticTokensServerFull(true));");
+        w.line("semanticTokensOptions.setRange(true);");
         w.line("semanticTokensOptions.setLegend(new SemanticTokensLegend(");
-        w.line("    List.of(\"valid\", \"invalid\"), List.of()));");
+        w.line("    org.unlaxer.dsl.runtime.GrammarSemanticTokens.TYPES, List.of()));");
         w.line("capabilities.setSemanticTokensProvider(semanticTokensOptions);");
         w.line("configureAdditionalCapabilities(capabilities);");
         w.line("configureLanguageQueryCapabilities(capabilities);");
@@ -521,7 +522,7 @@ class LSPServerEmitter {
     }
 
     /** GGP フックメソッドを出力する。 */
-    static void emitHookMethods(IndentedWriter w) {
+    static void emitHookMethods(IndentedWriter w, String parsersClass, boolean hasScopeStore) {
         for (String line : """
                 /** Opt-in immutable editor result. Exact URI, version and source must match this request. */
                 protected org.unlaxer.dsl.semantic.EditorParseResult<?> editorParseResult(String uri, long version, String source) {
@@ -585,16 +586,7 @@ class LSPServerEmitter {
         w.line("}");
         w.blankLine();
 
-        LSPSemanticTokenEmitter.emitValidation(w);
-        w.line("// Hook: full UTF-16 LSP data indexed by the advertised legend and negotiated client support.");
-        w.line("// Invalid data fails the request with InternalError; null preserves the legacy empty result.");
-        w.line("protected int[] additionalSemanticTokenData(String uri, String documentContent) {");
-        w.indent();
-        w.line("return new int[0];");
-        w.dedent();
-        w.line("}");
-        w.blankLine();
-
+        LSPSemanticTokenEmitter.emit(w, parsersClass, hasScopeStore);
         w.line("// Hook: configure additional server capabilities");
         w.line("protected void configureAdditionalCapabilities(");
         w.line("        ServerCapabilities capabilities) {");
@@ -839,6 +831,7 @@ class LSPServerEmitter {
         w.line("server.parseCache.invalidate(params.getTextDocument().getUri());");
         w.line("server.documentVersions.remove(params.getTextDocument().getUri());");
         w.line("server.synchronizedTexts.remove(params.getTextDocument().getUri());");
+        w.line("server.semanticTokenResults.remove(params.getTextDocument().getUri());");
         w.line("server.clearLanguageDiagnostics(params.getTextDocument().getUri());");
         w.dedent();
         w.line("}");
@@ -931,32 +924,8 @@ class LSPServerEmitter {
         LSPQueryEmitter.emitDefinition(w);
         LSPEditEmitter.emitTransports(w);
 
-        // semanticTokensFull()
-        w.line("@Override");
-        w.line("public CompletableFuture<SemanticTokens> semanticTokensFull(SemanticTokensParams params) {");
-        w.indent();
-        w.line("if (server.hasStopped()) return server.stoppedRequest();");
-        w.line("if (!server.initialized) return lifecycleError(-32002, \"Server not initialized\");");
-        w.line("String uri = params.getTextDocument().getUri();");
-        w.line("DocumentState state = server.documents.get(uri);");
-        w.line("if (state == null) {");
-        w.indent();
-        w.line("return CompletableFuture.completedFuture(new SemanticTokens(Collections.emptyList()));");
-        w.dedent();
-        w.line("}");
-        w.line("try {");
-        w.indent();
-        w.line("int[] tokenData = server.additionalSemanticTokenData(uri, state.content());");
-        w.line("return CompletableFuture.completedFuture(new SemanticTokens(validateSemanticTokenData(state.content(), tokenData, server.semanticTokenLegend, server.semanticMultiline, server.semanticOverlapping)));");
-        w.dedent();
-        w.line("} catch (RuntimeException invalid) {");
-        w.indent();
-        w.line("return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(");
-        w.line("    new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InternalError, \"Invalid semantic token provider result\", null)));");
-        w.dedent();
-        w.line("}");
-        w.dedent();
-        w.line("}");
+        LSPSemanticTokenEmitter.emitRequests(w);
+
         w.dedent();
         w.line("}");
         w.blankLine();

@@ -162,9 +162,10 @@ pub(crate) struct Trace {
     /// discarded Unsupported cannot keep a Limit caused only by later-removed nodes.
     /// It means nothing without a Limit.
     suppressed: bool,
+    editor: bool,
 }
 impl Trace {
-    pub(crate) fn new(limits: Limits) -> Self {
+    pub(crate) fn new(limits: Limits, editor: bool) -> Self {
         let hard = Limits::default();
         Self {
             limits: Limits {
@@ -177,6 +178,7 @@ impl Trace {
             scope: Scope::OPEN,
             error: None,
             suppressed: false,
+            editor,
         }
     }
     fn result(&self) -> Result<&[Leaf], Error> {
@@ -461,7 +463,9 @@ impl ParseContext<'_> {
     }
     pub(crate) fn unsupported_trace(&mut self, label: &'static str) {
         if let Some(trace) = self.token_trace.as_mut() {
-            if trace.error.is_none() {
+            if trace.editor {
+                // The terminal stays out of the trace; later ones are still recorded.
+            } else if trace.error.is_none() {
                 trace.error = Some(Error::Unsupported(label));
             } else {
                 trace.suppressed = true;
@@ -494,6 +498,10 @@ impl ParseContext<'_> {
                 start,
                 self.position,
             ),
+            // Coloring tells a grammar literal from a declared token; the Java trace does not.
+            Expr::JavaLiteral(_) if self.token_trace.as_ref().is_some_and(|t| t.editor) => {
+                ("LiteralParser", TokenKind::Consumed, start, self.position)
+            }
             // Java's Lexing.LiteralParser("") is a LexicalTokenParser that adds a zero-width token.
             Expr::Lexical(_, _) | Expr::JavaLiteral(_) | Expr::JavaEmptyLiteral => (
                 "LexicalTokenParser",

@@ -666,6 +666,10 @@ pub struct ParseOptions {
     /// `None` uses [`DEFAULT_LONGEST_CHOICE_ATTEMPT_LIMIT`]. Full-input entries keep the
     /// winner's state instead of re-running it and are not charged (#1030).
     pub longest_choice_attempt_limit: Option<std::num::NonZeroU32>,
+    /// Records `token_trace` for editor coloring instead of Java trace parity: terminals
+    /// without a trace contract are left out rather than failing the trace, and a lexical
+    /// literal has its own label, `LiteralParser` (#1063).
+    pub editor_token_trace: bool,
 }
 
 impl ParseOptions {
@@ -675,6 +679,7 @@ impl ParseOptions {
             diagnostics: Diagnostics::Auto,
             token_trace: None,
             longest_choice_attempt_limit: None,
+            editor_token_trace: false,
         }
     }
 
@@ -695,6 +700,13 @@ impl ParseOptions {
     /// Opts into bounded committed terminal metadata without changing the CST.
     pub const fn with_token_trace(mut self, limits: token_trace::Limits) -> Self {
         self.token_trace = Some(limits);
+        self
+    }
+
+    /// Opts into the terminal trace used for editor coloring; see [`Self::editor_token_trace`].
+    pub const fn with_editor_token_trace(mut self, limits: token_trace::Limits) -> Self {
+        self.token_trace = Some(limits);
+        self.editor_token_trace = true;
         self
     }
 
@@ -2367,7 +2379,9 @@ impl<'a> ParseContext<'a> {
             next_token_generation: 1,
             unique_choice_failure_seen: false,
             names_state: names::State::default(),
-            token_trace: options.token_trace.map(token_trace::Trace::new),
+            token_trace: options
+                .token_trace
+                .map(|limits| token_trace::Trace::new(limits, options.editor_token_trace)),
             trace_custom_contracts: Vec::new(),
             raised: None,
             rule_stacks: rule_stack::RuleStacks::default(),
@@ -8768,8 +8782,10 @@ mod pure_success_memo_tests {
                     context.token_mode = Some(token::ParseMode::default());
                 }
                 if traced {
-                    context.token_trace =
-                        Some(token_trace::Trace::new(token_trace::Limits::default()));
+                    context.token_trace = Some(token_trace::Trace::new(
+                        token_trace::Limits::default(),
+                        false,
+                    ));
                 }
                 warm(&mut context);
                 let root = context.rule(0, 0).unwrap();

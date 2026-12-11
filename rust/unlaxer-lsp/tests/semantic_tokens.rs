@@ -69,8 +69,8 @@ fn full_tokens_use_shared_utf16_legend_and_reject_invalid_provider_data() {
     let initialized = server.handle(request("initialize", json!({})));
     let provider = &initialized[0]["result"]["capabilities"]["semanticTokensProvider"];
     assert_eq!(fixture["legend"], provider["legend"]);
-    assert_eq!(json!(true), provider["full"]);
-    assert!(provider.get("range").is_none());
+    assert_eq!(json!({"delta":true}), provider["full"]);
+    assert_eq!(json!(true), provider["range"]);
     assert_eq!(
         json!([]),
         server.handle(request(
@@ -119,7 +119,7 @@ fn full_tokens_use_shared_utf16_legend_and_reject_invalid_provider_data() {
         "textDocument/semanticTokens/full/delta",
     ] {
         assert_eq!(
-            -32601,
+            -32602,
             server.handle(request(method, json!({})))[0]["error"]["code"]
         );
     }
