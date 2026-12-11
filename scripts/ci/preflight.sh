@@ -7,7 +7,7 @@ set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 WORKFLOW=$ROOT/.github/workflows/maven.yml
-ALL_CHECKS=(chrome-flags ledger workflow rust jdk17 cli-fixtures authoring vsix evidence)
+ALL_CHECKS=(chrome-flags ledger workflow rust jdk17 cli-fixtures authoring vsix java-tests evidence)
 
 usage() {
   cat <<'EOF'
@@ -18,6 +18,8 @@ usage() {
   --only A,B     この検査だけを流す（変更に関わらず）
   --skip A,B     この検査を流さない
   --list         選んだ検査と理由を出すだけで、流さない
+  --java-tests A,B  この Java のテスト（単純クラス名）を -DrustConformance=true で流す（java-tests の検査）。
+                 そのあとの evidence が、できた証跡で maven.yml の Require の step を確かめる
   --fail-fast    最初の失敗で止める（既定は全部流して最後にまとめる）
   -h, --help     これを出す
 
@@ -30,6 +32,7 @@ usage() {
   cli-fixtures  CLI の固定値（spec-corpus/cli-stderr.json・cli-locale-paths.json）を Java と Rust の実 CLI で比べる
   authoring     UBNF authoring server の Java / native の protocol 検査（java-final-classes.txt など）
   vsix          ubnf-vscode の build、ヘルプの Chromium 検査、VSIX の Java / native 両 backend の smoke
+  java-tests    --java-tests で指定したテスト（unlaxer-common・unlaxer-dsl）を流し、報告に skip がないか確かめる
   evidence      maven.yml の「Require ...」の証跡の検査を、手元にある証跡で流す
 
 環境変数:
@@ -51,6 +54,7 @@ only=
 skip=
 list_only=false
 fail_fast=false
+java_tests=
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) base=${2:?--base には REF が要る}; shift 2;;
@@ -58,6 +62,7 @@ while [ $# -gt 0 ]; do
     --only) only=${2:?--only には検査の名前が要る}; mode=only; shift 2;;
     --skip) skip=${2:?--skip には検査の名前が要る}; shift 2;;
     --list) list_only=true; shift;;
+    --java-tests) java_tests=${2:?--java-tests にはクラス名が要る}; shift 2;;
     --fail-fast) fail_fast=true; shift;;
     -h|--help) usage; exit 0;;
     *) echo "知らない引数: $1（--help を見る）" >&2; exit 2;;
@@ -119,6 +124,7 @@ select_checks() {
   done
 }
 select_checks
+if [ -n "$java_tests" ]; then REASON[java-tests]="--java-tests $java_tests"; else unset 'REASON[java-tests]'; fi
 for name in ${skip//,/ }; do unset 'REASON[$name]'; done
 
 selected=()
@@ -146,7 +152,7 @@ mkdir -p "$MAVEN_REPO"
 MVN=(mvn -B "-Dmaven.repo.local=$MAVEN_REPO")
 [ -d "$HOME/.m2/repository" ] && MVN+=("-Dmaven.repo.local.tail=$HOME/.m2/repository")
 
-needs_rust() { case " ${selected[*]} " in *" rust "*|*" jdk17 "*|*" cli-fixtures "*|*" authoring "*|*" vsix "*) return 0;; esac; return 1; }
+needs_rust() { case " ${selected[*]} " in *" rust "*|*" jdk17 "*|*" cli-fixtures "*|*" authoring "*|*" vsix "*|*" java-tests "*) return 0;; esac; return 1; }
 
 setup_rust() {
   local toolchain=${PREFLIGHT_RUST_TOOLCHAIN:-}
@@ -229,20 +235,24 @@ check_jdk17() {
 }
 
 # 指定したテストの古い報告を消してから流し、報告そのものを確かめる（assumption の skip を見逃さない）。
+# 報告は unlaxer-common・unlaxer-dsl の両方から探す（クラスがどちらの module にあってもよい）。
 run_required_tests() {
-  local module=$1 classes=$2 name
-  shift 2
+  local classes=$1 name module
+  shift
   for name in ${classes//,/ }; do
-    rm -f "$module/target/surefire-reports/TEST-"*".$name.xml"
+    for module in unlaxer-common unlaxer-dsl; do
+      rm -f "$module/target/surefire-reports/TEST-"*".$name.xml"
+    done
   done
-  "${NICE[@]}" "${MVN[@]}" "$@" -Dtest="$classes" -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false &&
-  python3 scripts/ci/preflight_checks.py surefire --reports "$module/target/surefire-reports" --classes "$classes"
+  "${NICE[@]}" "${MVN[@]}" -pl unlaxer-common,unlaxer-dsl -am test "$@" -Dtest="$classes" \
+    -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false &&
+  python3 scripts/ci/preflight_checks.py surefire --classes "$classes" \
+    --reports unlaxer-common/target/surefire-reports --reports unlaxer-dsl/target/surefire-reports
 }
 
 check_cli_fixtures() {
   # cli-stderr.json は RustUbnfFrontendConformanceTest も読む。どちらも両 CLI の実プロセスで比べる。
-  run_required_tests unlaxer-dsl CliStderrConformanceTest,RustUbnfFrontendConformanceTest \
-    -pl unlaxer-common,unlaxer-dsl -am test
+  run_required_tests CliStderrConformanceTest,RustUbnfFrontendConformanceTest
 }
 
 installed=false
@@ -276,6 +286,8 @@ check_vsix() {
   (cd unlaxer-dsl/ubnf-vscode && UBNF_TEST_BACKEND=rust UBNF_TEST_RUST_PATH=$RUST_TARGET/debug/ubnf-language-server \
     "${NICE[@]}" xvfb-run -a npm run test:vsix)
 }
+
+check_java_tests() { run_required_tests "$java_tests"; }
 
 check_evidence() { python3 scripts/ci/preflight_checks.py evidence; }
 

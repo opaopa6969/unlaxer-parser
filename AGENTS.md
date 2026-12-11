@@ -25,8 +25,9 @@ CI は 1 回 1 時間半かかり、手元で通った変更が CI でだけ落�
   VSIX の Java / native 両 backend の smoke）は、関係するファイルを変えたときだけ流す。
 - 失敗しても最後まで流し、結果の表とログの場所（既定 `target/preflight/logs`）を出す。終了コードは 1 つでも失敗なら 1。
 - `evidence` は、手元にある証跡だけで maven.yml の `Require ...` の step を行ごとに流す（未生成の証跡を読む行は
-  外す）。関係するテストを `-DrustConformance=true` で流した後に使う。古い証跡も読むので、疑わしいときは
-  その module の `target/` を消して流し直す。
+  外す）。`--java-tests NestedTypeofConformanceTest,MemoScalingConformanceTest` のように変えた機能のテストを
+  指定すると、`-DrustConformance=true` で流して surefire の報告に skip・失敗・ゼロ件がないことを確かめ、
+  その証跡で `evidence` が行数などを確かめる。古い証跡も読むので、疑わしいときはその module の `target/` を消して流し直す。
 - 置き場は環境変数で変えられる: `PREFLIGHT_OUT`（ログ・作業用の Maven リポジトリ・一時ファイル。既定
   `target/preflight`）、`PREFLIGHT_CARGO_TARGET_DIR`（Rust の出力。既定は `$CARGO_TARGET_DIR`、無ければ
   `rust/target`）。Java のテストは `rust/target/debug` を直に呼ぶので、Rust の出力が別の場所なら

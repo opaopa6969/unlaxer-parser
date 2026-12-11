@@ -130,9 +130,10 @@ def surefire(args):
     """mvn の終了コードは assumption の skip を成功とみなすので、報告そのものを読む。"""
     status = 0
     for name in [name for name in args.classes.split(',') if name]:
-        reports = sorted(glob.glob(str(args.reports / f'TEST-*.{name}.xml')))
+        reports = sorted(report for directory in args.reports
+                         for report in glob.glob(str(directory / f'TEST-*.{name}.xml')))
         if len(reports) != 1:
-            print(f'[FAIL] {name}: 報告が {len(reports)} 件（{args.reports}）')
+            print(f'[FAIL] {name}: 報告が {len(reports)} 件（{", ".join(map(str, args.reports))}）')
             status = 1
             continue
         root = ET.parse(reports[0]).getroot()
@@ -199,7 +200,7 @@ def main():
     p.add_argument('-v', '--verbose', action='store_true', help='流さなかった step と理由も出す')
     p.set_defaults(run=evidence)
     p = commands.add_parser('surefire', help='surefire の報告に失敗・skip・ゼロ件がないことを確かめる')
-    p.add_argument('--reports', type=Path, required=True)
+    p.add_argument('--reports', type=Path, action='append', required=True, help='surefire-reports（複数可）')
     p.add_argument('--classes', required=True, help='単純クラス名をカンマで区切る')
     p.set_defaults(run=surefire)
     p = commands.add_parser('chrome-flags', help=f'Chrome 系の起動が {PASSWORD_STORE} を付けているか')
