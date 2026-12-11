@@ -72,17 +72,14 @@ public class JavaTargetCheckConformanceTest {
     /** The native host has no class path, so its list of bundled final parsers is pinned here. */
     @Test public void bundledFinalClassesMatchTheSharedList() throws Exception {
         TreeSet<String> actual = new TreeSet<>();
-        for (Path root : List.of(repo.resolve("unlaxer-common/target/classes"),
-                repo.resolve("unlaxer-dsl/target/classes"))) {
-            try (var files = Files.walk(root)) {
-                for (Path file : (Iterable<Path>) files::iterator) {
-                    String name = root.relativize(file).toString().replace('/', '.');
-                    if (!name.endsWith(".class") || JavaTargetCheck.BUNDLED.stream().noneMatch(name::startsWith))
-                        continue;
-                    Class<?> type = Class.forName(name.substring(0, name.length() - ".class".length()),
-                        false, getClass().getClassLoader());
-                    if (Modifier.isFinal(type.getModifiers()) && type.getCanonicalName() != null)
-                        actual.add(type.getCanonicalName());
+        // Directories or jars, so the JDK 17 modules and a packaged reactor read their own classes.
+        for (Class<?> owner : List.of(org.unlaxer.parser.Parser.class, GrammarValidator.class)) {
+            Path location = Path.of(owner.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (Files.isDirectory(location)) {
+                addBundledFinals(location, actual);
+            } else {
+                try (var jar = java.nio.file.FileSystems.newFileSystem(location)) {
+                    addBundledFinals(jar.getPath("/"), actual);
                 }
             }
         }
@@ -95,6 +92,20 @@ public class JavaTargetCheckConformanceTest {
             var grammar = org.unlaxer.dsl.bootstrap.UBNFMapper.parse(
                 "grammar G { token T = " + name + "\n@root R ::= T; }").grammars().get(0);
             assertEquals(name, 1, GrammarValidator.validateJavaTokenBindings(grammar).size());
+        }
+    }
+
+    private static void addBundledFinals(Path root, TreeSet<String> result) throws Exception {
+        try (var files = Files.walk(root)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                String name = root.relativize(file).toString().replace('/', '.');
+                if (!name.endsWith(".class") || JavaTargetCheck.BUNDLED.stream().noneMatch(name::startsWith))
+                    continue;
+                Class<?> type = Class.forName(name.substring(0, name.length() - ".class".length()),
+                    false, JavaTargetCheckConformanceTest.class.getClassLoader());
+                if (Modifier.isFinal(type.getModifiers()) && type.getCanonicalName() != null)
+                    result.add(type.getCanonicalName());
+            }
         }
     }
 
