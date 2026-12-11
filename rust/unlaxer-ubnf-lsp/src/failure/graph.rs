@@ -67,12 +67,28 @@ struct Failure {
     expected: BTreeSet<String>,
 }
 
+/// The parts of a successful derivation that the native frontend cannot supply.
+#[derive(Clone, Copy)]
+enum Mark {
+    Grammar,
+    /// Byte offset where a keyword ends inside an identifier run (`tokenA`).
+    Break(usize),
+}
+
 struct Replay<'a> {
     source: &'a str,
+    /// UBNFMapper's PARAMETERIZED_SYNTAX state; the base LSP parse has none.
+    parameterized: &'a [super::mapper::Region],
     at: usize,
     stack: Vec<usize>,
     failure: Failure,
+    marks: Vec<Mark>,
+    /// Byte offset where the active parser frames would exceed the Java limit.
+    limit: Option<usize>,
 }
+
+/// `ParseContext.MAX_PARSE_DEPTH`.
+pub(super) const MAX_FRAMES: usize = 1024;
 
 impl Replay<'_> {
     fn hints(id: usize, depth: usize, out: &mut BTreeSet<String>) {
@@ -115,11 +131,13 @@ impl Replay<'_> {
     /// None means the replay cannot establish a complete provenance contract.
     /// Never promote a partially replayed attempt to an exact diagnostic.
     fn run(&mut self, id: usize, invert: bool) -> Option<bool> {
-        if self.stack.len() >= 1024 {
+        if self.stack.len() >= MAX_FRAMES {
+            self.limit = Some(self.at);
             return None;
         }
         self.stack.push(id);
         let start = self.at;
+        let marks = self.marks.len();
         let node = &nodes()[id];
         let success = match node.kind.as_str() {
             "word" => {
@@ -130,6 +148,10 @@ impl Replay<'_> {
                     .map_or(self.source.len(), |(i, _)| self.at + i);
                 if matches ^ invert {
                     self.at = end;
+                    let next = self.source[end..].chars().next();
+                    if matches && node.word.ends_with(text::word) && next.is_some_and(text::word) {
+                        self.marks.push(Mark::Break(end));
+                    }
                     true
                 } else {
                     false
@@ -174,8 +196,10 @@ impl Replay<'_> {
                 while count < node.max {
                     if let Some(terminator) = node.terminator {
                         let before = self.at;
+                        let kept = self.marks.len();
                         let stopped = self.run(terminator, false)?;
                         self.at = before;
+                        self.marks.truncate(kept);
                         if stopped {
                             break;
                         }
@@ -233,7 +257,11 @@ impl Replay<'_> {
             // Base LSP doParse creates a fresh ParseContext without the mapper's
             // PARAMETERIZED_SYNTAX state. Calls therefore remain a reference plus
             // a group, even when the file declares a parameterized rule.
-            "parameterized" => false,
+            "parameterized" => {
+                let end = super::mapper::call_name(self.source, start, self.parameterized);
+                self.at = end.unwrap_or(start);
+                end.is_some()
+            }
             "lexical" => {
                 if let Some(end) = super::lexical::end(self.source, self.at).filter(|_| !invert) {
                     self.at = end;
@@ -246,19 +274,76 @@ impl Replay<'_> {
         };
         if !success {
             self.failed(id);
+        } else if node.name == "GrammarDeclParser" {
+            self.marks.push(Mark::Grammar);
+        }
+        // A rolled back or look-ahead attempt is not part of the derivation.
+        if !success || matches!(node.kind.as_str(), "zero" | "not" | "look") {
+            self.marks.truncate(marks);
         }
         self.stack.pop();
         Some(success)
     }
 }
 
-pub(super) fn replay(source: &str) -> Option<super::Replay> {
-    let mut r = Replay {
-        source,
-        at: 0,
-        stack: vec![],
-        failure: Failure::default(),
+impl<'a> Replay<'a> {
+    fn new(source: &'a str, parameterized: &'a [super::mapper::Region]) -> Self {
+        Self {
+            source,
+            parameterized,
+            at: 0,
+            stack: vec![],
+            failure: Failure::default(),
+            marks: vec![],
+            limit: None,
+        }
+    }
+}
+
+/// The root parse of UBNFMapper, which must consume the whole input.
+pub(super) struct Recognition {
+    pub success: bool,
+    /// Byte offset after the successful prefix, zero when the root failed.
+    pub consumed: usize,
+    pub grammars: usize,
+    /// Byte offsets of keyword ends that fall inside an identifier run.
+    pub breaks: Vec<usize>,
+}
+
+/// The error is the byte offset at which Java stops for too many parser frames.
+pub(super) fn recognize(
+    source: &str,
+    parameterized: &[super::mapper::Region],
+) -> Result<Recognition, usize> {
+    let mut r = Replay::new(source, parameterized);
+    let Some(success) = r.run(0, false) else {
+        return Err(r.limit.expect("the graph has only known parser kinds"));
     };
+    let mut result = Recognition {
+        success,
+        consumed: if success { r.at } else { 0 },
+        grammars: 0,
+        breaks: vec![],
+    };
+    for mark in r.marks {
+        match mark {
+            Mark::Grammar => result.grammars += 1,
+            Mark::Break(at) => result.breaks.push(at),
+        }
+    }
+    Ok(result)
+}
+
+/// Keywords that Java accepts without an identifier boundary.
+pub(super) fn keywords() -> impl Iterator<Item = &'static str> {
+    nodes()
+        .iter()
+        .map(|node| node.word.as_str())
+        .filter(|word| word.ends_with(text::word))
+}
+
+pub(super) fn replay(source: &str) -> Option<super::Replay> {
+    let mut r = Replay::new(source, &[]);
     let success = r.run(0, false)?;
     let consumed = if success { r.at } else { 0 };
     let complete = success && consumed == source.len();

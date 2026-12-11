@@ -1,4 +1,4 @@
-"""#894/#1024/#1048: root/header/body/module JSON and explicit hover-only gaps.
+"""#894/#1024/#1048/#1049: root/header/body/module JSON and explicit hover-only gaps.
 
 The oracle is authored from the fixed Java source, never from observed replies.
 Only URI/path substitution and LF/CRLF coordinate conversion are mechanical.
@@ -45,6 +45,7 @@ def run_syntax_status(clients, directory):
     fixture = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/syntax-status.json').read_text())
     assert len(fixture['rootFailures']) == 14 and len(fixture['hoverOnly']) == 9
     assert len(fixture['modules']) == 30
+    assert len(fixture['moduleParses']) == 34
     assert len(fixture['headerFailures']) == 29
     assert len(fixture['bodyFailures']) == 39
     config = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/configuration.json').read_text())
@@ -78,8 +79,9 @@ def run_syntax_status(clients, directory):
         # This deliberately does NOT count as complete syntax conformance.
         evidence.append({'case': case['id'], 'contract': 'hover-only',
                          'syntaxDiagnostic': 'pending-1024'})
-    for case in fixture['modules']:
-        for ending in ('\n', '\r\n'):
+    for case in fixture['modules'] + fixture['moduleParses']:
+        # Module bodies state their own line endings: positions and the echoed text depend on them.
+        for ending in ('\n',) if case in fixture['moduleParses'] else ('\n', '\r\n'):
             folder = directory / (case['id'] + ('-crlf' if ending == '\r\n' else '-lf'))
             folder.mkdir()
             for name, text in case.get('files', {}).items():
@@ -96,7 +98,8 @@ def run_syntax_status(clients, directory):
             else:
                 oracle = [diagnostic(source, source.index(decl), source.index(decl) + len(decl),
                                      error.replace('$DIR', str(folder)))
-                          for decl, error in zip(declarations, case['errors'])]
+                          for decl, error in case.get('preludeErrors', [])
+                          + [(d, e) for d, e in zip(declarations, case['errors']) if e is not None]]
             if case.get('recovered'):
                 # The editor's recovery/outer catch is one UTF-16 unit,
                 # while the root syntax diagnostic is one whole scalar.
@@ -115,7 +118,7 @@ def run_syntax_status(clients, directory):
                 client.send('textDocument/didClose', {'textDocument': {'uri': uri}})
             assert before == {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}
             evidence.append({'case': folder.name, 'contract': 'module-full-json-read-only'})
-    evidence.extend(buffers(clients, directory))
+    evidence.extend(buffers(clients, directory, fixture['rootFailures'][2]))
     for client in clients:
         assert client.result('shutdown') is None
         response = client.request('textDocument/hover', {})
@@ -129,7 +132,7 @@ def run_syntax_status(clients, directory):
     return evidence
 
 
-def buffers(clients, directory):
+def buffers(clients, directory, broken):
     """Multiple failures refresh after open/change/save/close, using local overlays."""
     folder = directory / 'buffers'
     folder.mkdir()
@@ -159,6 +162,20 @@ def buffers(clients, directory):
         published(client, module.as_uri(), [])
         for target in (uri, peer):
             published(client, target, failure)
+        # An import sees the open buffer's whole parse failure, not the file on disk.
+        client.send('textDocument/didChange', {'textDocument': {'uri': module.as_uri(), 'version': 0},
+                                              'contentChanges': [{'text': broken['source']}]})
+        published(client, module.as_uri(), broken['diagnostics'])
+        declaration = "@import a from 'tokens.ubnf'"
+        at = source.index(declaration)
+        for target in (uri, peer):
+            published(client, target, [diagnostic(source, at, at + len(declaration),
+                                                  'import a: UBNF パース失敗: ' + broken['source'])])
+        client.send('textDocument/didChange', {'textDocument': {'uri': module.as_uri(), 'version': 0},
+                                              'contentChanges': [{'text': changed}]})
+        published(client, module.as_uri(), [])
+        for target in (uri, peer):
+            published(client, target, failure)
         # didSave text does not replace the open buffer or write to disk.
         client.send('textDocument/didSave', {'textDocument': {'uri': module.as_uri()}, 'text': disk})
         for target in (uri, peer):
@@ -180,6 +197,9 @@ def buffers(clients, directory):
 
 def package(folder, mode):
     module = "grammar T { @ubnf: v2 token A ::= 'a'; }"
+    if mode == 'syntax':
+        # The artifact keeps the unpaired unit; only the UTF-8 wire renders it as '?'.
+        module += '\n😀 \ud800'
     deps = {'team/peer': {'version': '1.0.0', 'source': 'local:must-not-read.json'}} if mode == 'dependencies' else {}
     artifact = {'schemaVersion': 1, 'id': 'team/wrong' if mode == 'identity' else 'team/test',
                 'version': '1.0.0', 'entry': 'tokens.ubnf', 'files': {'tokens.ubnf': module}, 'dependencies': deps}

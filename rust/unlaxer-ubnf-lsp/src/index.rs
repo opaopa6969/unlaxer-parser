@@ -1,7 +1,8 @@
+use crate::failure;
 use crate::text::{self, Lexeme};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use unlaxer_generator::{modules, packages::Resolver};
 use unlaxer_ubnf::*;
@@ -62,7 +63,7 @@ impl Index {
         let mut file = match parsed {
             Ok(file) => file,
             Err(error) => {
-                let replay = crate::failure::replay(source);
+                let replay = failure::replay(source);
                 result.consumed_length = replay.consumed;
                 result.valid = replay.complete;
                 result.diagnostics.push(replay.root_diagnostic.unwrap_or_else(|| json!({"range":text::range(source,error.span.byte_start,error.span.byte_end),"severity":1,"code":"ULX-PARSE-001","source":"unlaxer","message":error.message})));
@@ -246,32 +247,10 @@ impl Index {
         }
         if file.grammars.iter().any(|g| !g.imports.is_empty()) && result.diagnostics.is_empty() {
             if let (Ok(path), Some(resolver)) = (path, resolver.as_mut()) {
-                match modules::resolve(source, &path, resolver) {
+                // Like Java's editor, link the AST: no root grammar location is added.
+                match modules::resolve_ast(file.clone(), &path, resolver, &parse_module) {
                     Ok(linked) => file = linked,
-                    Err(error) => {
-                        // Java's editor resolves an AST, not a source snapshot.
-                        // The CLI resolver adds a root grammar location for a
-                        // multi-grammar file; that wrapper is not part of the
-                        // editor's error. Match it against this AST's CP spans,
-                        // and preserve the actual resolver failure verbatim.
-                        let message = if file.grammars.len() > 1 {
-                            file.grammars
-                                .iter()
-                                .find_map(|grammar| {
-                                    let prefix = format!(
-                                        "grammar {} [{},{}): ",
-                                        grammar.name,
-                                        grammar.span.codepoint_start,
-                                        grammar.span.codepoint_end
-                                    );
-                                    error.strip_prefix(&prefix)
-                                })
-                                .unwrap_or(&error)
-                        } else {
-                            &error
-                        };
-                        result.module_failure(source, message.to_owned());
-                    }
+                    Err(error) => result.module_failure(source, error),
                 }
             }
         }
@@ -332,22 +311,19 @@ impl Index {
         let loaded = (|| -> Result<Vec<(String, Symbol)>, String> {
             let path = text::file_path(uri)?;
             let resolver = resolver.ok_or("file URI required")?;
-            let directive = if recovered {
-                format!(
-                    "@import {} from '{}'",
-                    import.alias,
-                    modules::import_specifier(&import.path)?
-                        .replace('\\', "\\\\")
-                        .replace('\'', "\\'")
-                )
-            } else {
-                source[import.span.byte_start..import.span.byte_end].to_owned()
+            let probe = GrammarDecl {
+                name: "Editor".into(),
+                imports: vec![import.clone()],
+                settings: vec![],
+                tokens: vec![],
+                rules: vec![],
+                span: import.span,
             };
-            modules::resolve(
-                &format!("grammar Editor {{ {directive} }}"),
-                &path,
-                resolver,
-            )?;
+            let probe = UbnfFile {
+                grammars: vec![probe],
+                span: import.span,
+            };
+            modules::resolve_ast(probe, &path, resolver, &parse_module)?;
             let module = resolver.import_path(&path, modules::import_specifier(&import.path)?)?;
             let text = resolver.read_source(&module)?;
             let identity = resolver.identity(&module)?;
@@ -371,7 +347,7 @@ impl Index {
                 }
                 None => module_uri.clone(),
             };
-            let parsed = parse_source(text).map_err(|e| e.to_string())?;
+            let parsed = failure::parse_module(text, &module)?;
             Ok(parsed.ast().grammars[0]
                 .tokens
                 .iter()
@@ -414,6 +390,9 @@ impl Index {
             .iter()
             .find(|s| s.start <= offset && offset <= s.end)
     }
+}
+fn parse_module(source: SourceText, path: &Path) -> Result<UbnfFile, String> {
+    failure::parse_module(source, path).map(LosslessSourceSnapshot::into_ast)
 }
 /// Java's namespace prefix is contiguous; only the final identifier permits
 /// leading trivia. Check the source spelling of AST references (including those
