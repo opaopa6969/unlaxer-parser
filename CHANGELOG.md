@@ -10,6 +10,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- UBNF ファイルに block comment `/* ... */` を書ける。strict の frontend とは別に、壊れた UBNF から部分 AST と落とした宣言の位置を返す入口（Java `UBNFRecovery.parse`、Rust `unlaxer_ubnf::parse_with_recovery`）を加えた。`ubnf.ubnf` から生成した parser と mapper が `ubnf.ubnf` を読み、同じ生成物を作り直すことを Java と native Rust の両方で検査する（#1069）。[回復と block comment](docs/ubnf-recovery.md)、[自己ホスト](docs/ubnf-self-hosting.md#fixpoint)。Java の mapper が `@precedence(level=/**/1)` や `@mapping(A . B)` の値にコメント・空白を含めていた不具合も直した。
 - `@feature: ruleModulesV1` を書いた module から規則を import できる（#1065）。参照は `alias.Rule`。Java と native Rust の loader・check・生成・authoring LSP が、import した宣言の source ID と元位置を保持する。[契約](docs/ubnf-rule-modules.md)。`check --format json` の import 先の診断に `source` が加わる。Rust の `portability::Diagnostic` に `source` を追加し、`modules::resolve_ast` が `LinkedFile` を返すようにした。Java の `PortabilityCheck.Diagnostic` に `source` component を追加した（従来の constructor は残す）。
 - Rust UBNF authoring LSP で、規則の多い文書を開く時間を master と同じ程度に戻す（#1024）。シンボルの範囲を JSON で複製するのをやめた。packaged VSIX の検査に、base だけの構文失敗と値だけの失敗を加えた。
 - Rust UBNF authoring LSP の構文・module 診断の共通ケース205件を、すべて全JSONで Java と照合する（#894）。hover だけを見ていた9件を全JSONへ移し、ディスク上の module の変更・削除、package cache の破損と復旧を、次の文書通知で再診断することを固定した。

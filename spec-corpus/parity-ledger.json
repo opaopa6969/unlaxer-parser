@@ -795,6 +795,10 @@
       "state": "OPEN",
       "title": "UBNF: 複数ソース provenance と一般 grammar import を扱う"
     },
+    "1069": {
+      "state": "OPEN",
+      "title": "UBNF frontend: 部分 AST 回復・block comment・完全自己ホスト"
+    },
     "1062": {
       "state": "OPEN",
       "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
@@ -949,7 +953,7 @@
       "issues": [
         959
       ],
-      "observation": "package 本文は元の UTF-16 units を保持して UBNF を解析し、import path・literal・設定・文書と source snapshot に渡す。本文18件で両 CLI の終了コード・生成 bytes/途中出力・inspect stdout、両 authoring stdio の診断・定義 range・packageSource wire・後続 request を照合する。非 scalar の使用 literal は UTF-8 書込みで exit 4、非 scalar の相対 import 名は位置どおりに失敗する。両 deps resolve は raw lock/cache を保存する。block comment の構文追加は #1069。",
+      "observation": "package 本文は元の UTF-16 units を保持して UBNF を解析し、import path・literal・設定・文書と source snapshot に渡す。本文18件で両 CLI の終了コード・生成 bytes/途中出力・inspect stdout、両 authoring stdio の診断・定義 range・packageSource wire・後続 request を照合する。非 scalar の使用 literal は UTF-8 書込みで exit 4、非 scalar の相対 import 名は位置どおりに失敗する。両 deps resolve は raw lock/cache を保存する。UBNF の block comment（#1069）の後の位置も照合する。",
       "evidence": [
         "docs/ubnf-packages.md",
         "spec-corpus/package-json-acceptance.json",
@@ -2304,18 +2308,22 @@
     },
     {
       "id": "frontend-selfhosting",
-      "category": "unsupported",
+      "category": "contract",
       "title": "UBNF frontend回復と完全自己ホスト",
       "hosts": "Java frontend / Rust native frontend",
       "issues": [
-        111
+        111,
+        1069
       ],
-      "observation": "frontendは最初のエラーで停止し部分AST回復を提供しない。完全自己ホスト（生成parserと生成mapperで再生成するfixpoint）は未完成で、Java shimの委譲/決定性試験はその完成証拠ではない。UBNF自身のblock commentも未対応。対象DSLのrecoveryやjavaStyleとは別。",
+      "observation": "#1069で、UBNF自身のblock comment、明示的な回復経路（Java `UBNFRecovery.parse`、Rust `parse_with_recovery`）の部分AST、生成parserと生成mapperで`ubnf.ubnf`から同じ生成物を作り直すfixpointを両版へ実装した。通常のfrontendは最初のエラーで停止し部分ASTを返さないのが契約。製品のfrontendは手書きのままで、引数付き規則（#701）と手書きparserの診断は`ubnf.ubnf`の対象外。対象DSLのrecoveryやjavaStyleとは別。",
       "evidence": [
-        "rust/unlaxer-ubnf/README.md",
-        "docs/architecture.md",
-        "README.md",
-        "unlaxer-dsl/README.md"
+        "docs/ubnf-recovery.md",
+        "docs/ubnf-self-hosting.md",
+        "spec-corpus/ubnf-block-comments/cases.json",
+        "spec-corpus/ubnf-recovery/cases.json",
+        "spec-corpus/ubnf-self-hosting/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/UbnfSelfHostingTest.java",
+        "rust/unlaxer-generator/tests/ubnf_self_hosting.rs"
       ]
     },
     {

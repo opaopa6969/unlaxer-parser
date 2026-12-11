@@ -152,7 +152,8 @@ fn emit_imported_rules(
     }
 }
 
-pub(crate) fn generate_grammar(
+/// Generate from an already parsed grammar, as Java's `RustBackend.generate(GrammarDecl)`.
+pub fn generate_grammar(
     grammar: &unlaxer_ubnf::GrammarDecl,
 ) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {
     let ir = lowering::lower(grammar)?;
