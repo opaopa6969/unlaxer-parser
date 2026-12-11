@@ -64,6 +64,7 @@ import org.unlaxer.dsl.bootstrap.UBNFAST.UBNFFile;
 import org.unlaxer.dsl.bootstrap.UBNFAST.WhitespaceAnnotation;
 import org.unlaxer.parser.Parser;
 import org.unlaxer.parser.elementary.SingleQuotedParser;
+import org.unlaxer.parser.elementary.WordParser;
 
 /**
  * UBNF パースツリー（Token）を UBNFAST ノードに変換するマッパー。
@@ -439,7 +440,7 @@ public class UBNFMapper {
         List<Token> dottedTokens = findDescendants(token, UBNFParsers.DottedIdentifierParser.class);
         // A composite token's source includes delimiter comments; only identifier
         // leaves belong to the setting value (including comments between dots).
-        String value = dottedTokens.isEmpty() ? token.source.toString().trim() : findDescendants(dottedTokens.get(0), UBNFParsers.IdentifierParser.class)
+        String value = dottedTokens.isEmpty() ? findDescendants(token, WordParser.class).get(0).source.toString() : findDescendants(dottedTokens.get(0), UBNFParsers.IdentifierParser.class)
             .stream().map(identifier -> identifier.source.toString().trim())
             .collect(java.util.stream.Collectors.joining("."));
         return new StringSettingValue(value);
@@ -502,7 +503,7 @@ public class UBNFMapper {
             Token adapter = adapterTokens.get(0);
             String id = extractQuotedValue(adapter);
             List<Token> versions = findDescendants(adapter, UBNFParsers.UnsignedIntegerParser.class);
-            String version = versions.isEmpty() ? "" : versions.get(0).source.toString().trim();
+            String version = versions.isEmpty() ? "" : digits(versions.get(0));
             return new TokenDecl.Adapter(name, id, version);
         }
 
@@ -750,7 +751,9 @@ public class UBNFMapper {
         List<Token> dottedIds = findDescendants(token, UBNFParsers.DottedIdentifierParser.class);
         String className = dottedIds.isEmpty()
             ? ""
-            : dottedIds.get(0).source.toString().trim();
+            : findDescendants(dottedIds.get(0), UBNFParsers.IdentifierParser.class).stream()
+                .map(identifier -> identifier.source.toString().trim())
+                .collect(java.util.stream.Collectors.joining("."));
 
         List<String> paramNames = new ArrayList<>();
         List<Token> paramTokens = findDescendants(token, UBNFParsers.ParameterListParser.class);
@@ -929,13 +932,18 @@ public class UBNFMapper {
         List<Token> numberTokens = findDescendants(token, UBNFParsers.UnsignedIntegerParser.class);
         int level = numberTokens.isEmpty()
             ? 0
-            : BoundedQuantifiers.bound(numberTokens.get(0).source.toString().trim());
+            : BoundedQuantifiers.bound(digits(numberTokens.get(0)));
         return new PrecedenceAnnotation(level);
     }
 
     // =========================================================================
     // ルール本体変換
     // =========================================================================
+
+    /** The digits of an UnsignedInteger, whose own source includes the trivia around them. */
+    private static String digits(Token token) {
+        return findDescendants(token, org.unlaxer.parser.combinator.OneOrMore.class).get(0).source.toString();
+    }
 
     ChoiceBody toChoiceBody(Token token) {
         return bind(mapChoiceBody(token), token);
