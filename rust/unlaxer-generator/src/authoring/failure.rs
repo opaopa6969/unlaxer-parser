@@ -3,9 +3,7 @@
 mod graph;
 mod lexical;
 mod mapper;
-pub use mapper::{
-    document, exceeds_frames, parse_module, reading, retired_end, Document, Reading,
-};
+pub use mapper::{document, exceeds_frames, parse_module, reading, retired_end, Document, Reading};
 
 use super::text;
 use serde_json::{json, Value};

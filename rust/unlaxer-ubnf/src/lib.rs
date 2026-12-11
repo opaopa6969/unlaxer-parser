@@ -124,7 +124,8 @@ pub fn parse_with_source_breaks(
 ) -> Result<SourceSnapshot, Diagnostic> {
     let source = source.into();
     let tokens = lexer::break_identifiers(lexer::lex(&source)?, breaks);
-    let ast = parser::parse(source::SourceRef::Scalar(&source), tokens).map(auto_commit::apply_file)?;
+    let ast =
+        parser::parse(source::SourceRef::Scalar(&source), tokens).map(auto_commit::apply_file)?;
     Ok(SourceSnapshot { source, ast })
 }
 

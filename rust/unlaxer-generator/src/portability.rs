@@ -143,7 +143,7 @@ pub fn check_for(source: &str, target: Target) -> Report {
                     span: Some(span),
                     source: None,
                 }],
-            }
+            };
         }
         Err(error) if parameterized_code(&error.message).is_some() => {
             return Report {

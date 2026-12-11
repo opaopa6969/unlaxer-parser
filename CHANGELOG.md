@@ -10,6 +10,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- `check` の native 側は、文法を Java の `UBNFMapper` と同じく読む（#1146）。`tokenA ::= 'a';` を `token A` と読むなど、語の境界のない keyword を authoring LSP と同じ認識器で区切る。`E-REGEX-RETIRED` の範囲も Java と同じく、空白とコメントを除いた class 名の綴りの長さで終える。認識器は `unlaxer-ubnf-lsp` から `unlaxer-generator` の `authoring` へ移した。
 - `check` の CLI の答えを Java と native で揃えた（#1136）。`check --target java` は、写像つきの区切りを Java の生成と同じ条件で拒否する。`check --target rust` は、nested の規則の `@typeof` の誤りと、Java の型で食い違う `@commonField` を Java と同じ段で報告する（`P-STRUCTURE` / `P-NESTED-SHAPE` / `P-COMMONFIELD` が入れ替わらない）。native の Rust 生成も、family の型を IR の前に Java の型で比べ、Rust の field は IR の後で比べるようになった。
 - `@declares` のある文法から生成した LSP は、その位置で見える宣言を補完の候補に加え、名前から宣言への移動（`definitionProvider`）に対応する。DAP は変数の scope に `Bindings` を足す。評価器は `ScopeTree` と `Environment` で、解析時の scope と評価時の closure を使える（#1067）。[契約](docs/generated-scope-effects.md)。
 - UBNF authoring LSP の入力の境界を Java / Rust で揃えた（#902）。サロゲートペアの内側の位置、JDK 21 の文字分類、文書 URI の読み方とエラー、file でない文書を開いたときの扱いを、手書き149件の実 stdio で照合する。Java は、file 以外の URI（`jar:`・`jrt:` を含む）を開こうとしなくなり、そうした文書が開いていても import が E-MODULE にならない。native は `file:///` で異常終了しなくなった。

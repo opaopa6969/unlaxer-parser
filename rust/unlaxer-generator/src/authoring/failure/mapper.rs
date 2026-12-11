@@ -267,7 +267,11 @@ fn retired(scalar: &str, error: &Diagnostic) -> String {
 pub fn retired_end(scalar: &str, span: Span) -> usize {
     let start = span.codepoint_start;
     let spelled = &scalar[byte(scalar, start)..byte(scalar, span.codepoint_end)];
-    start + text::scan(spelled).iter().map(|l| l.text.len()).sum::<usize>()
+    start
+        + text::scan(spelled)
+            .iter()
+            .map(|l| l.text.len())
+            .sum::<usize>()
 }
 
 /// A CHAR_RANGE outside `@ubnf: v2` names its token and side instead of a position.
