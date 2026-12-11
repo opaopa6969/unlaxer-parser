@@ -262,7 +262,7 @@ triviaの失敗を記録し、深さ2の候補展開とinnermost terminal、同�
 複数grammarを含む。候補が20件を超える場合とinnermost terminalはrecognizerの独立unit testでも検査する。
 本文またはヘッダー内の改行なしコメントへ達したら未対応を返し、元のnative診断を保持する。
 本文の全provenanceは #1048、import先parse本文は #1049、hover構文認識の一般化は #1050（いずれも後述の節で接続済み。`failure/header.rs` は削除した）。
-これらを完了扱いせず、#1024/#894と親issueは開いたままにする。
+#1024 の完了条件と根拠は [対応表](../docs/ubnf-authoring-lsp.md#syntax-failure-provenance-の完了条件1024) にまとめる。
 
 #1031: ClientCapabilities enum 全21欄（整数10・文字列11）の18入力と全6キー順を既存 jsonrpc
 suite 4104件で検証する。sources JAR 宣言と欄の Javadoc link から20 enum domain の reader/定数を

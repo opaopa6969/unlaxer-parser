@@ -630,10 +630,10 @@ LF/CR/CRLF/VT/FF/非BMPと成功prefix後の2個目・3個目のgrammarを含む
 20件を超える候補の切捨てとinnermost terminalはsynthetic graphのunit testで検証し、
 この入力域で20件を超える候補を実stdioで検査したとは主張しない。
 
-未完了は [#1048](https://github.com/opaopa6969/unlaxer-parser/issues/1048)（本文診断・EOF comment）、
+この段階で残した [#1048](https://github.com/opaopa6969/unlaxer-parser/issues/1048)（本文診断・EOF comment、後述の節で接続済み）、
 [#1049](https://github.com/opaopa6969/unlaxer-parser/issues/1049)（import先parse本文、後述の節で接続済み）、
 [#1050](https://github.com/opaopa6969/unlaxer-parser/issues/1050)（hover構文認識、後述の節で接続済み）。
-#1024/#894/#885/#864/#111 は閉じない。Java製品、通常parser、公開3.3.0、新crate、
+全体の結果は後述の「syntax failure provenance の完了条件（#1024）」にまとめる。Java製品、通常parser、公開3.3.0、新crate、
 resolverのネットワーク/lock/実行境界に変更はない。
 
 ### ClientCapabilities enum reader の追補（#1031）
@@ -880,3 +880,34 @@ Java の editor は1つの文書を独立に2回 parse する。native も `fail
 
 graph replay は候補名の集合を毎回作っていたため、実用の文法（`ubnf.ubnf`、約15KB）で1回約100msかかっていた。
 失敗した節点を bit 集合で持ち、名前は最後に展開する形にして約8msになった。正常な文法では recognizer を動かさない。
+
+### syntax failure provenance の完了条件（#1024）
+
+| 完了条件 | 満たしたもの |
+|---|---|
+| 失敗時専用の recognizer で、期待候補の展開・innermost terminal・整列と上限20・deepest parser・UTF-16 位置・キーの有無を再現する | `failure/graph.rs` の replay（ヘッダー、#1048 の本文）。364ノードの構造は必須の `authoringDataMatchesTheJavaReference` で Java と照合する |
+| 独立した全JSON oracle を両実 stdio（JDK 17 / 21）で検査する | `syntax-status.json` の全205件。期待値は手書きで、応答から作らない |
+| fallback hover と構文認識を統合し、値の失敗で root の成功を消さない | #1050 の `failure::document` |
+| import 先の失敗を全 `E-MODULE` JSON で比較する | #1049 の `moduleParses` 34件と、#894 の module / package 30形 × LF / CRLF |
+| 正常入力で退行しない | 下の計測 |
+| packaged VSIX | 診断3件（#1048）に、base だけの構文失敗と、値だけの失敗（診断なし・`Valid UBNF`）を加え、両 backend で検査する |
+
+正常な文書を開くときの時間を、入力ごとに新しい server で測り直した。シンボルごとに JSON の範囲を組み立てて
+複製していたため、規則の多い文書（`ubnf.ubnf`）が遅くなっていた。範囲を小さな構造体にし、字句の文字列と走査の複製を減らした。
+
+release build、20周の warmup 後 200周、master `ce26e979` と同じ入力を交互に送った中央値（ms、2回）:
+
+| 入力 | master | この変更 |
+|---|---|---|
+| 小さい文法 | 0.127 / 0.129 | 0.124 / 0.122 |
+| parameterized | 0.141 / 0.139 | 0.181 / 0.169 |
+| `ubnf.ubnf`（約13KB） | 3.864 / 3.521 | 3.948 / 3.645 |
+| `boundaries.ubnf` | 0.167 / 0.163 | 0.159 / 0.155 |
+| CRLF・非BMP | 0.131 / 0.142 | 0.128 / 0.140 |
+
+共用マシンの load average は約50で、差の数%は揺れの範囲である。
+
+recognizer を必要としない文書で増えるのは、字句の走査だけである。parameterized の文書は、base LSP の parse を
+別に行うため、この処理の分だけ時間が増える。通常の parser（`unlaxer_ubnf::parse`）に処理は加えていない。
+
+ここで扱わない差は、native だけの AST 上限（入れ子128段、#893）、`@ typeof` のような綴りと URI の全域（#902）である。
