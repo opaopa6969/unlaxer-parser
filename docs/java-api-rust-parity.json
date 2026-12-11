@@ -370,7 +370,7 @@
       "route": "`recipes::composite::escape_in_quoted()`。引用全体は `quoted(quote)` または `Expr::Quoted`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/EscapeInQuotedParser.java#L9", "anchor": "public class EscapeInQuotedParser extends LazyChain implements StaticParser"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L143", "anchor": "pub fn escape_in_quoted() -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L298", "anchor": "pub fn escape_in_quoted() -> Expr {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
@@ -393,8 +393,8 @@
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ParenthesesParser.java#L12", "anchor": "public class ParenthesesParser extends WhiteSpaceDelimitedLazyChain"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/NamedParenthesesParser.java#L12", "anchor": "public abstract class NamedParenthesesParser extends WhiteSpaceDelimitedLazyChain"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L168", "anchor": "pub fn parentheses(inner: Expr) -> Expr {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L177", "anchor": "pub fn named_parentheses(name: Expr, inner: Expr) -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L323", "anchor": "pub fn parentheses(inner: Expr) -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L332", "anchor": "pub fn named_parentheses(name: Expr, inner: Expr) -> Expr {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
@@ -418,8 +418,8 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/SingleStringParser.java#L15", "anchor": "public abstract class SingleStringParser extends AbstractTokenParser implements TerminalSymbol"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/MappedSingleCharacterParser.java#L10", "anchor": "public class MappedSingleCharacterParser extends SingleCharacterParser implements StaticParser"},
         {"location": "rust/unlaxer-runtime/src/recipes.rs#L32", "anchor": "pub mod posix {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L82", "anchor": "pub mod ascii {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L112", "anchor": "pub mod elementary {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L165", "anchor": "pub mod ascii {"},
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L243", "anchor": "pub mod elementary {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
@@ -441,9 +441,10 @@
       "route": "`recipes::composite::{number, exponent, identifier, quoted, quoted_contents, double_quoted, single_quoted}`、または既存の `Expr::Number` / `Identifier` / `Quoted`。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/QuotedParser.java#L19", "anchor": "public class QuotedParser extends LazyChain"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L218", "anchor": "pub fn number() -> Expr {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L193", "anchor": "pub fn quoted(quote: fn() -> Expr) -> Expr {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L232", "anchor": "pub fn identifier() -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L381", "anchor": "pub fn number() -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L348", "anchor": "pub fn quoted(quote: fn() -> Expr) -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L395", "anchor": "pub fn identifier() -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L115", "anchor": "Number,", "scope": "pub enum Expr"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
@@ -707,9 +708,9 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/WhiteSpaceDelimitedLazyChain.java#L16", "anchor": "public abstract class WhiteSpaceDelimitedLazyChain extends LazyChain"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/clang/BlockComment.java#L10", "anchor": "public class BlockComment extends LazyChain"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/clang/CPPComment.java#L15", "anchor": "public class CPPComment extends LazyChain"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L148", "anchor": "pub fn space_delimitor() -> Expr {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L163", "anchor": "pub fn white_space_delimited(children: impl IntoIterator<Item = Expr>) -> Expr {"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L272", "anchor": "pub fn cstyle_delimited(children: impl IntoIterator<Item = Expr>) -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L303", "anchor": "pub fn space_delimitor() -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L318", "anchor": "pub fn white_space_delimited(children: impl IntoIterator<Item = Expr>) -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L443", "anchor": "pub fn cstyle_delimited(children: impl IntoIterator<Item = Expr>) -> Expr {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
@@ -731,7 +732,8 @@
       "route": "`recipes::composite::wild_card_interleave([p.capture(\"part\")])` と、capture の間の原文を並びとする mapper（tests/character_recipes.rs）。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/WildCardInterleaveParser.java#L20", "anchor": "public abstract class WildCardInterleaveParser extends LazyZeroOrMore"},
-        {"location": "rust/unlaxer-runtime/src/recipes.rs#L277", "anchor": "pub fn wild_card_interleave(parsers: impl IntoIterator<Item = Expr>) -> Expr {"}
+        {"location": "rust/unlaxer-runtime/src/recipes.rs#L448", "anchor": "pub fn wild_card_interleave(parsers: impl IntoIterator<Item = Expr>) -> Expr {"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L439", "anchor": "pub fn repeat_java(self, min: usize, max: Option<usize>) -> Self"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/character_recipes.rs",
