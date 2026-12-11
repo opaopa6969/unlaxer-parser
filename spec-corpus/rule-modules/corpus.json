@@ -381,9 +381,9 @@
   {
    "name": "package",
    "files": {
-    "root.ubnf": "grammar Packaged {\n  @import team from 'pkg:team/rules'\n  @ubnf: v2\n  @package: rulemodule.packaged\n  @root @mapping(Pair, params=[left, right]) Pair ::= team.Word @left ':' team.Word @right;\n}\n",
+    "root.ubnf": "grammar Packaged {\n  @import team from 'pkg:team/rules'\n  @ubnf: v2\n  @package: rulemodule.packaged\n  @root @mapping(Pair, params=[left, right]) Pair ::= team.Atom @left ':' team.Atom @right;\n}\n",
     "ubnf.json": "{\"schemaVersion\": 1, \"dependencies\": {\"team/rules\": {\"version\": \"1.2.0\", \"source\": \"local:packages/rules.json\"}}}",
-    "packages/rules.json": "{\"schemaVersion\": 1, \"id\": \"team/rules\", \"version\": \"1.2.0\", \"entry\": \"rules/word.ubnf\", \"files\": {\"rules/word.ubnf\": \"// パッケージ 😀\\ngrammar Rules { @ubnf: v2 @feature: ruleModulesV1 token WORD ::= CHAR_RANGE('a','z')+; @mapping(Word, params=[text]) Word ::= WORD @text; }\\n\"}, \"dependencies\": {}}"
+    "packages/rules.json": "{\"schemaVersion\": 1, \"id\": \"team/rules\", \"version\": \"1.2.0\", \"entry\": \"rules/word.ubnf\", \"files\": {\"rules/word.ubnf\": \"// パッケージ 😀\\ngrammar Rules { @ubnf: v2 @feature: ruleModulesV1 token WORD ::= CHAR_RANGE('a','z')+; @mapping(Atom, params=[text]) Atom ::= WORD @text; }\\n\"}, \"dependencies\": {}}"
    },
    "sources": [
     "root.ubnf",
@@ -391,7 +391,7 @@
    ],
    "imported": [
     {
-     "rule": "Word",
+     "rule": "Atom",
      "source": "pkg:team/rules@1.2.0/rules/word.ubnf",
      "span": [
       98,
@@ -419,7 +419,7 @@
       ],
       "fields": {
        "left": {
-        "type": "Word",
+        "type": "Atom",
         "span": [
          0,
          2
@@ -429,7 +429,7 @@
         }
        },
        "right": {
-        "type": "Word",
+        "type": "Atom",
         "span": [
          3,
          4

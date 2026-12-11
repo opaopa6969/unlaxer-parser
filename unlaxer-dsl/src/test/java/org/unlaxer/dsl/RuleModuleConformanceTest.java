@@ -174,9 +174,10 @@ public class RuleModuleConformanceTest {
         var compiler = ToolProvider.getSystemJavaCompiler();
         var diagnostics = new StringWriter();
         try (var files = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8); var sources = Files.walk(directory)) {
-            assertTrue(diagnostics.toString(), compiler.getTask(diagnostics, files, null,
+            boolean success = compiler.getTask(diagnostics, files, null,
                 List.of("--release", "17", "-classpath", System.getProperty("java.class.path"), "-d", output.toString()), null,
-                files.getJavaFileObjectsFromPaths(sources.filter(path -> path.toString().endsWith(".java")).toList())).call());
+                files.getJavaFileObjectsFromPaths(sources.filter(path -> path.toString().endsWith(".java")).toList())).call();
+            assertTrue(diagnostics.toString(), success);
         }
         return new URLClassLoader(new URL[] {output.toUri().toURL()}, getClass().getClassLoader());
     }
