@@ -10,6 +10,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- Rust UBNF authoring LSP の import 先の失敗本文を Java `UBNFMapper` に揃える。root 失敗と残入力の `UBNF パース失敗: …`（80 UTF-16 単位）、CHAR_RANGE・REGEX 廃止・`@eval` 重複・parameterized 規則の値失敗、1024 frame の資源上限、境界のない keyword（`grammarT{…}`・`tokenA`）の受理と拒否を、共通34件の実 stdio 全JSONで照合する（#1049）。通常 frontend の診断と Java 製品は変更しない。
 - Rust UBNF authoring LSP の本文失敗を Java bootstrap parser graph で再現する。annotation/FQN/group・EOFコメント・parameterized call・複数grammarの最遠位置、期待候補、deepest parser、全dataを独立39ケースで照合する（#1048）。通常frontendとJava製品は変更せず、import先本文とmapper値失敗・資源上限のhoverは #1049/#1050 で継続する。
 
 公開済み 3.3.0 以降の開発版では互換性に注意し、生成物と利用側を更新する順序は [移行・再生成の手順](docs/migration-after-3.3.0.md) を参照してください (#769)。
