@@ -39,6 +39,9 @@ fn a_block_comment_is_trivia_wherever_spaces_are() {
 fn an_unclosed_block_comment_stops_the_strict_frontend() {
     for case in corpus()["reject"].as_array().unwrap() {
         let error = unlaxer_ubnf::parse(case["source"].as_str().unwrap()).unwrap_err();
-        assert_eq!(error.span.codepoint_start, case["offset"], "{case}: {error}");
+        assert_eq!(
+            error.span.codepoint_start, case["offset"],
+            "{case}: {error}"
+        );
     }
 }
