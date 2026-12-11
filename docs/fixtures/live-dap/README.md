@@ -47,7 +47,7 @@ response/event の順序と seq の単調増加も固定し、証跡は `target/
 Rust DAP の `token_protocol_shows_exact_budget_trace_and_never_a_partial_limit_or_unsupported`
 は未宣言 custom の Unsupported と真の Limit に部分表示しないことを検証する。
 Java の任意 Token collector と Rust の明示 complete 宣言の差は host 契約のまま維持する。
-共有 `token_trace.rs` は変更しない。#866 の残差修正後の最終統合だけは依存付き #1076 で追う。
+#866 の修正後の custom trace の予算境界は [trace 予算の実 DAP fixture](../trace-budget-dap/README.md)（#1076）で検証する。
 
 ```sh
 RUSTUP_TOOLCHAIN=stable mvn -B -pl unlaxer-common,unlaxer-dsl -am test \
