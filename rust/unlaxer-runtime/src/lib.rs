@@ -5788,14 +5788,6 @@ impl<'a> ParseContext<'a> {
                 }
                 // Java の CaptureBoundaryParser は Chain なので、consumed の収集値を境界にする。
                 self.collect_native_child(&mut fragment, start);
-                // AST 境界の node/span は従来の consumed 契約を保つ。
-                if fragment
-                    .source
-                    .as_deref()
-                    .is_some_and(|source| !source.classic)
-                {
-                    fragment.source = None;
-                }
                 let rule = match expression {
                     Expr::CaptureBoundary(kind, _) | Expr::InputCaptureBoundary(kind, _) => {
                         kind.rule()

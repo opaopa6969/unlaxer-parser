@@ -1900,10 +1900,7 @@ fn returned_input(source: &FragmentSource, consumed: Span) -> bool {
 /// Whether `source` is a Classic child of another kind (a low-level MatchOnly) that returned no
 /// projection: a non-Classic consumed collector collects nothing from it.
 pub(crate) fn other_kind_classic(source: &FragmentSource) -> bool {
-    source.classic
-        && source.kind != TokenKind::Consumed
-        && source.text.is_none()
-        && !source.generated
+    source.classic && source.kind != TokenKind::Consumed
 }
 
 /// Whether a successful non-Classic `expression` returns a token of the consumed kind in Java,

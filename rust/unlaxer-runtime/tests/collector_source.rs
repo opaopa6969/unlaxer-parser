@@ -57,10 +57,11 @@ fn projected<const EMPTY: bool>(context: &mut ParseContext<'_>) -> ParseResult {
         end: usize::from(!EMPTY),
     };
     let text = if EMPTY { "" } else { "Z" };
+    let kind = context.token_mode().kind;
     let id = context
         .add_token_node(
             0,
-            TokenKind::Consumed,
+            kind,
             TokenSource::Projected {
                 span,
                 text: text.into(),
