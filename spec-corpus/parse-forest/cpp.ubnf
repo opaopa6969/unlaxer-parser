@@ -1,0 +1,22 @@
+grammar Cpp {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= CHAR_RANGE('a','z')+ ;
+
+  @root
+  Statement ::= Declaration | ExpressionStatement ;
+
+  @mapping(Declaration, params=[type, name])
+  Declaration ::= TypeName @type { '*' } ID @name ';' ;
+
+  TypeName ::= ID | ID '<' TypeName '>' ;
+
+  @mapping(ExpressionStatement, params=[value])
+  ExpressionStatement ::= Expr @value ';' ;
+
+  Expr ::= Expr ( '*' | '<' | '>' ) Expr | ID ;
+
+  Call ::= ID '(' ( Argument % ',' ) ')' ;
+  Argument ::= ID '<' ID | ID '>' '(' ID ')' | ID '<' ID ',' ID '>' '(' ID ')' ;
+}

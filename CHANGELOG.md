@@ -64,6 +64,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `unlaxer forest` は、UBNF の文法を文脈自由文法として読み、入力のすべての構文木を JSON で出す（#1066）。左再帰と曖昧な文法を扱える。Java / Rust の CLI は同じ JSON を出す。生成する parser は変わらない。[使い方](docs/parse-forest.md)、[言語を扱う機能の段階](docs/language-stages.md)。
 - `@nestedCaptures` の規則自身に `@eval` の `literal` / `passthrough` / `strategy='manual'` を付けられるようにした (#694)。Optional / List は全体を 1 つの値として変換 hook へ渡し、`passthrough` は scalar の mapped node だけを評価する。[意味](docs/evaluation-strategies.md#nested-capture-owners)。
 
 - `@nestedCaptures` の capture で、Optional / List を選択肢に持つ choice を使えるようにした (#693)。値は `NestedValue` の `Optional` / `List` variant になる。[契約](docs/nested-mixed-values.md#container-を選択肢に持つ-choice693)。

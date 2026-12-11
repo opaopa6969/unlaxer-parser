@@ -1,0 +1,17 @@
+grammar Repeat {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= CHAR_RANGE('a','z') ;
+
+  @root
+  Start ::= { ID @items } ;
+
+  Two ::= { 'a' } { 'a' } ;
+  EmptyBody ::= { [ 'a' ] } ;
+  Plus ::= ( 'a' | 'a' 'a' )+ ;
+  Bounded ::= 'a'{1,2} 'a'{1,2} ;
+  AtLeast ::= [ 'a' ]{2,} ;
+  List ::= ID % ',' ;
+  Optional ::= [ [ 'a' ] ] ;
+}

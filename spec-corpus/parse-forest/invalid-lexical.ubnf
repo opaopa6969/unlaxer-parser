@@ -1,0 +1,9 @@
+grammar InvalidLexical {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token LOOP ::= LOOP ;
+
+  @root
+  Start ::= LOOP ;
+}

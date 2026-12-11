@@ -45,6 +45,9 @@ public class CodegenMain {
         if (args.length > 0 && "impact".equals(args[0])) {
             return ApiImpactCommand.run(args, out, err);
         }
+        if (args.length > 0 && "forest".equals(args[0])) {
+            return ParseForestCommand.run(args, out, err);
+        }
         if (args.length > 0 && "check".equals(args[0])) {
             return PortabilityCheckCommand.run(args, out, err);
         }

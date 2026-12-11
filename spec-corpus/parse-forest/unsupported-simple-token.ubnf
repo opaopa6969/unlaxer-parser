@@ -1,0 +1,9 @@
+grammar UnsupportedSimpleToken {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token NUMBER = NumberParser
+
+  @root
+  Start ::= NUMBER ;
+}

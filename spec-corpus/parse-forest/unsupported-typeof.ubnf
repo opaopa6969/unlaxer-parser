@@ -1,0 +1,7 @@
+grammar UnsupportedTypeof {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  @root
+  Start ::= @typeof(x) 'a' @x ;
+}
