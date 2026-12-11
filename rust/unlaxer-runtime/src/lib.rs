@@ -27,6 +27,7 @@ pub mod names;
 pub mod pipeline;
 pub mod provider_process;
 pub mod provider_protocol;
+pub mod recipes;
 pub mod rule_names;
 mod rule_stack;
 mod scope;
