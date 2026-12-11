@@ -73,8 +73,10 @@ exports.verify = async function () {
     const test = fixture.recognition.find(c => c.id === id);
     assert.ok(test, id);
     await editor.edit(edit => edit.replace(new vscode.Range(0,0,document.lineCount,0), test.source));
-    const actual = await diagnostics(test.diagnostics.length);
-    assert.deepEqual(actual.map(d => [d.code, d.message]), test.diagnostics.map(d => [d.code, d.message]), id);
+    // The previous fixture also has one diagnostic; wait for this one's message.
+    const actual = await diagnostics(test.diagnostics.length,
+      values => values.every((value, i) => value.message === test.diagnostics[i].message));
+    assert.deepEqual(actual.map(d => d.code), test.diagnostics.map(d => d.code), id);
     const hover = await vscode.commands.executeCommand('vscode.executeHoverProvider', uri, new vscode.Position(0, test.source.length));
     const values = hover.flatMap(h => h.contents.map(c => c.value));
     assert.deepEqual(values, [test.hover.contents.value], id);
