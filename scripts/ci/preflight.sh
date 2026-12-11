@@ -35,8 +35,9 @@ usage() {
 環境変数:
   PREFLIGHT_OUT              ログ・Maven の作業用リポジトリ・一時ファイルの置き場（既定: <repo>/target/preflight）
   PREFLIGHT_CARGO_TARGET_DIR Rust の出力の置き場（既定: $CARGO_TARGET_DIR、無ければ rust/target）。
-                             rust/target と違う場所なら、rust/target をそこへの symlink にする
-                             （Java のテストは rust/target/debug を直に呼ぶため）
+                             rust/target と違う場所なら、rust/target をそこへの symlink にして、
+                             検査の間は CARGO_TARGET_DIR を外す（Java のテストは rust/target/debug を直に呼び、
+                             生成した playground の project は自分の target に wasm を出すため）
   PREFLIGHT_RUST_TOOLCHAIN   Rust の toolchain（既定: maven.yml の RUSTUP_TOOLCHAIN）
   PREFLIGHT_JAVA17_HOME      JDK 17 の場所（既定: sdkman・/usr/lib/jvm から探す）
   PREFLIGHT_NICE             重い検査の nice の値（既定: 10）
@@ -178,8 +179,11 @@ setup_rust() {
       echo "rust/target -> $target（symlink を作った）"
     fi
   fi
-  export CARGO_TARGET_DIR=$target
-  echo "Rust: $(rustup run "$toolchain" rustc --version)・出力 $CARGO_TARGET_DIR"
+  # rust/ の workspace は rust/target（= 上の場所）に出す。CARGO_TARGET_DIR は外す: 入れたままだと、
+  # テストや VSIX が生成する playground の project の wasm まで別の場所に出て、見つからなくなる（CI と同じにする）。
+  unset CARGO_TARGET_DIR
+  RUST_TARGET=$target
+  echo "Rust: $(rustup run "$toolchain" rustc --version)・出力 $RUST_TARGET（rust/target）"
 }
 
 find_java17() {
@@ -269,7 +273,7 @@ check_vsix() {
   (cd unlaxer-dsl/ubnf-vscode && "${NICE[@]}" npm run test:help) &&
   "${NICE[@]}" cargo build --locked --manifest-path rust/Cargo.toml -p unlaxer-ubnf-lsp --bin ubnf-language-server &&
   (cd unlaxer-dsl/ubnf-vscode && "${NICE[@]}" xvfb-run -a npm run test:vsix) &&
-  (cd unlaxer-dsl/ubnf-vscode && UBNF_TEST_BACKEND=rust UBNF_TEST_RUST_PATH=$CARGO_TARGET_DIR/debug/ubnf-language-server \
+  (cd unlaxer-dsl/ubnf-vscode && UBNF_TEST_BACKEND=rust UBNF_TEST_RUST_PATH=$RUST_TARGET/debug/ubnf-language-server \
     "${NICE[@]}" xvfb-run -a npm run test:vsix)
 }
 

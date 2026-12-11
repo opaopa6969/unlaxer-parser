@@ -30,7 +30,8 @@ CI は 1 回 1 時間半かかり、手元で通った変更が CI でだけ落�
 - 置き場は環境変数で変えられる: `PREFLIGHT_OUT`（ログ・作業用の Maven リポジトリ・一時ファイル。既定
   `target/preflight`）、`PREFLIGHT_CARGO_TARGET_DIR`（Rust の出力。既定は `$CARGO_TARGET_DIR`、無ければ
   `rust/target`）。Java のテストは `rust/target/debug` を直に呼ぶので、Rust の出力が別の場所なら
-  `rust/target` をそこへの symlink にする（`rust/target` が実の directory のときは止まる）。
+  `rust/target` をそこへの symlink にし、検査の間は `CARGO_TARGET_DIR` を外す（入れたままだと、生成した
+  playground の project の wasm まで別の場所に出て見つからない）。`rust/target` が実の directory のときは止まる。
   ほかに `PREFLIGHT_RUST_TOOLCHAIN`（既定は maven.yml の版）、`PREFLIGHT_JAVA17_HOME`、`PREFLIGHT_NICE`（既定 10）。
 - install は CI の job-local Maven repository（#718）と同じく作業用のリポジトリにだけ書き、`~/.m2` は読むだけにする。
 - Chrome 系（playwright の Chromium・VS Code）の起動には `--password-store=basic` を付ける
