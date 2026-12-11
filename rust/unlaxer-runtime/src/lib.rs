@@ -6331,6 +6331,8 @@ impl<'a> ParseContext<'a> {
             } else if let Some(comment) = rest.strip_prefix("/*") {
                 if let Some(end) = comment.find("*/") {
                     self.position += end + 4;
+                } else if let Some(reuse) = &mut self.reuse {
+                    reuse.observe(self.input.len());
                 }
                 // An unterminated comment is not trivia and will be rejected by full consumption.
             }

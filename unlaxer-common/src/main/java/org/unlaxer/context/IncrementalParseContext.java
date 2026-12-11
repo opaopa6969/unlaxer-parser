@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -155,13 +156,12 @@ public final class IncrementalParseContext extends ParseContext {
     boolean eligible = eligible(tokenKind, invertMatch);
     if (eligible) {
       Retained retained = reuse.find(parser, start);
-      if (retained != null && false == retained.fresh
-          && retained.depth == activeParseDepth() && retained.resetMatched == resetMatched) {
+      if (retained != null && activeParseDepth() <= retained.depth && retained.resetMatched == resetMatched) {
         TokenList tokens = Token.rebase(retained.tokens, retained.text, (StringSource) getSource(), start);
         if (tokens != null) {
           retained.live = true;
           observe(retained.reached);
-          reuse.hits.add(new Span(start, retained.end));
+          if (false == retained.fresh) reuse.hits.add(new Hit(parser, new Span(start, retained.end)));
           return new PackratMemoTable.Entry(tokens, retained.end, retained.chosenChild, retained.choices);
         }
       }
@@ -205,7 +205,10 @@ public final class IncrementalParseContext extends ParseContext {
     return frame.parser == parser ? frame : close(parser);
   }
 
+  private record Hit(Parser parser, Span span) {}
+
   private static final class Retained {
+    /** Nesting at the start: from here or above, no resource limit stops the rule. */
     private final int depth;
     private final boolean resetMatched;
     /** The subtree's own text: a retained token must not keep a whole earlier document alive. */
@@ -218,7 +221,7 @@ public final class IncrementalParseContext extends ParseContext {
     private int reached;
     /** Built or reused by the latest parse. */
     private boolean live = true;
-    /** Built by the latest parse, so using it again there is not a reuse. */
+    /** Built by the latest parse, so using it again there saves no work of an earlier one. */
     private boolean fresh = true;
 
     private Retained(Frame frame, int end, int reached, StringSource text, TokenList tokens,
@@ -246,7 +249,8 @@ public final class IncrementalParseContext extends ParseContext {
 
     private final Set<Parser> units;
     private final Map<Parser, Map<Integer, Retained>> retained = new IdentityHashMap<>();
-    private final List<Span> hits = new ArrayList<>();
+    /** Spliced subtrees, including those of abandoned alternatives. */
+    private final List<Hit> hits = new ArrayList<>();
     private int count;
 
     private Reuse(Set<Parser> units) {
@@ -303,11 +307,6 @@ public final class IncrementalParseContext extends ParseContext {
       count = 0;
     }
 
-    /** Outermost subtrees the latest parse reused, in source order. */
-    public List<Span> reused() {
-      return outermost(hits);
-    }
-
     private boolean isUnit(Parser parser) {
       return units.contains(parser);
     }
@@ -328,12 +327,27 @@ public final class IncrementalParseContext extends ParseContext {
       retained.values().forEach(byStart -> byStart.values().forEach(entry -> entry.live = entry.fresh = false));
     }
 
-    /** Keeps what a successful parse built or reused, with everything nested in a reused subtree. */
-    public void accepted() {
-      List<Span> reused = reused();
+    /**
+     * Keeps what the accepted parse built or reused, with everything nested in a reused subtree.
+     * Returns the outermost reused ones in source order.
+     */
+    public List<Span> accepted(Token root) {
+      var built = new HashSet<Hit>();
+      var pending = new ArrayDeque<Token>(List.of(root));
+      while (false == pending.isEmpty()) {
+        Token token = pending.pop();
+        pending.addAll(token.getOriginalChildren());
+        if (units.contains(token.parser)) {
+          int start = token.source.offsetFromRoot().value();
+          built.add(new Hit(token.parser, new Span(start, start + token.source.codePointLength().value())));
+        }
+      }
+      hits.removeIf(hit -> false == built.contains(hit));
+      List<Span> reused = outermost(hits.stream().map(Hit::span).toList());
       retained.values().forEach(byStart -> byStart.values().removeIf(
           entry -> false == entry.live && false == within(reused, entry)));
       count = retained.values().stream().mapToInt(Map::size).sum();
+      return reused;
     }
 
     private static boolean within(List<Span> spans, Retained entry) {

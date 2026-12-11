@@ -5,7 +5,7 @@
 use crate::source::{validate_edits, Edit, Snapshot};
 use crate::{Diagnostics, FailureMemoKey, MatchCursorPolicy, Memoization, Node, ParseContext};
 use crate::{Expr, ParseDiagnostic, ParseOptions, SharedGrammar, Span, Tree, Visit};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -438,14 +438,9 @@ impl IncrementalParser {
         } else {
             None
         };
-        let reused = if spliced.is_some() {
-            outermost(std::mem::take(&mut self.reuse_mut().hits))
-        } else {
-            vec![]
-        };
-        let (result, mode) = match spliced {
-            Some(tree) if initial => (Ok(tree), Mode::Initial),
-            Some(tree) => (Ok(tree), Mode::Incremental),
+        let (result, mode, reused) = match spliced {
+            Some((tree, reused)) if initial => (Ok(tree), Mode::Initial, reused),
+            Some((tree, reused)) => (Ok(tree), Mode::Incremental, reused),
             None => {
                 let result =
                     crate::parse_detailed_shared(&self.grammar, self.root, self.whitespace, &text);
@@ -455,7 +450,7 @@ impl IncrementalParser {
                     // A resource limit that only the spliced pass met.
                     (Ok(_), true) => Mode::Initial,
                 };
-                (result, mode)
+                (result, mode, vec![])
             }
         };
         self.document = Some(text);
@@ -469,7 +464,7 @@ impl IncrementalParser {
     }
 
     /// Parses with the retained subtrees. `None` leaves the diagnostic to a full parse.
-    fn splice(&mut self, text: &str) -> Option<Tree> {
+    fn splice(&mut self, text: &str) -> Option<(Tree, Vec<Span>)> {
         // Failures need no names here, and memo hits would hide what a rule examined.
         let options = ParseOptions {
             memoization: Memoization::Off,
@@ -483,19 +478,17 @@ impl IncrementalParser {
         context.whitespace = self.whitespace;
         context.track_owned_source = crate::shared_grammar_needs_owned_source(&self.grammar);
         context.grammar_frontier = true;
-        let reuse = self.reuse_mut();
-        reuse.begin(text);
+        self.reuse_mut().begin();
         context.reuse = self.reuse.take();
         let root = context
             .rule(self.root, 0)
             .filter(|_| context.position == text.len() && context.resource_failure.is_none());
         self.reuse = context.reuse.take();
-        let reuse = self.reuse_mut();
-        reuse.finish(root.is_some());
         let root = root?;
+        let reused = self.reuse_mut().accepted(&context.nodes);
         let recoveries = context.selected_recoveries(root);
         let tokens = context.retained_tokens();
-        Some(Tree {
+        let tree = Tree {
             source: text.to_owned(),
             nodes: context.nodes,
             root,
@@ -503,7 +496,8 @@ impl IncrementalParser {
             scopes: context.scopes,
             recoveries,
             tokens,
-        })
+        };
+        Some((tree, reused))
     }
 }
 
@@ -616,13 +610,18 @@ fn dependency_margin(grammar: &[crate::Rule], root: usize) -> Option<usize> {
     Some(margin)
 }
 
-/// What must match, besides the text, for a subtree to be the one a parse would build here.
-type Retention = (FailureMemoKey, usize);
+/// What must hold, besides the text, for a subtree to be the one a parse would build here.
+#[derive(Clone, Copy)]
+struct Retention {
+    key: FailureMemoKey,
+    /// Nesting at the start: from here or above, no resource limit stops the rule.
+    depth: usize,
+    expression_depth: usize,
+}
 
 #[derive(Clone)]
 struct Retained {
-    key: FailureMemoKey,
-    expression_depth: usize,
+    retention: Retention,
     policy: MatchCursorPolicy,
     start: usize,
     end: usize,
@@ -633,7 +632,7 @@ struct Retained {
     captures: Arc<[(&'static str, Span)]>,
     /// Built or reused by the latest parse.
     live: bool,
-    /// Built by the latest parse, so using it again there is not a reuse.
+    /// Built by the latest parse, so using it again there saves no work of an earlier one.
     fresh: bool,
 }
 
@@ -644,9 +643,8 @@ pub(crate) struct Reuse {
     retained: HashMap<(usize, usize), Retained>,
     // The furthest cursor (bytes) of the innermost unit being parsed.
     reached: usize,
-    /// Start of the first block comment without an end: trivia scans it to the end of input.
-    open_comment: Option<usize>,
-    hits: Vec<Span>,
+    /// Spliced subtrees by rule, including those of abandoned alternatives.
+    hits: Vec<(usize, Span)>,
 }
 impl Reuse {
     fn new(units: Vec<bool>, margin: usize) -> Self {
@@ -655,19 +653,13 @@ impl Reuse {
             margin,
             retained: HashMap::new(),
             reached: 0,
-            open_comment: None,
             hits: vec![],
         }
     }
     pub(crate) fn observe(&mut self, position: usize) {
         self.reached = self.reached.max(position);
     }
-    fn begin(&mut self, text: &str) {
-        let closed = text.rfind("*/").map_or(0, |at| at.saturating_sub(1));
-        self.open_comment = text.as_bytes()[closed..]
-            .windows(2)
-            .position(|pair| pair == b"/*")
-            .map(|at| closed + at);
+    fn begin(&mut self) {
         self.reached = 0;
         self.hits.clear();
         for entry in self.retained.values_mut() {
@@ -675,16 +667,24 @@ impl Reuse {
             entry.fresh = false;
         }
     }
-    /// Keeps what the parse built or reused, with everything nested in a reused subtree.
-    fn finish(&mut self, accepted: bool) {
-        if !accepted {
-            return;
-        }
-        let reused = outermost(self.hits.clone());
+    /// Keeps what an accepted parse built or reused, with everything nested in a reused subtree,
+    /// and returns the outermost reused ones.
+    fn accepted(&mut self, nodes: &[Node]) -> Vec<Span> {
+        let built: HashSet<_> = nodes
+            .iter()
+            .map(|node| (node.rule, node.span.start, node.span.end))
+            .collect();
+        let hits = std::mem::take(&mut self.hits).into_iter();
+        let reused = outermost(
+            hits.filter(|&(rule, span)| built.contains(&(rule, span.start, span.end)))
+                .map(|(_, span)| span)
+                .collect(),
+        );
         self.retained.retain(|_, entry| {
             let at = reused.partition_point(|span| span.start <= entry.start);
             entry.live || at > 0 && entry.end <= reused[at - 1].end
         });
+        reused
     }
     /// Drops the subtrees that depend on the changed range and moves the ones after it.
     fn edited(&mut self, change: &Change) -> usize {
@@ -718,12 +718,16 @@ impl ParseContext<'_> {
         {
             return None;
         }
-        let key = FailureMemoKey::new(id, 0, 0, self.whitespace, depth)
+        let key = FailureMemoKey::new(id, 0, 0, self.whitespace, 0)
             .with_match_policy(self.match_cursor_policy)
             .with_owned_source(self.track_owned_source)
             .with_line_comments(self.line_comments)
             .with_grammar_frontier(self.grammar_frontier);
-        Some((key, self.expression_depth))
+        Some(Retention {
+            key,
+            depth,
+            expression_depth: self.expression_depth,
+        })
     }
 
     /// Splices the retained subtree of a unit rule, or parses the rule and retains it.
@@ -736,13 +740,15 @@ impl ParseContext<'_> {
         let start = self.code_point(self.position);
         if let Some(entry) = self.reuse.as_mut().and_then(|reuse| {
             let entry = reuse.retained.get_mut(&(id, start))?;
-            let usable = entry.key == retention.0 && retention.1 <= entry.expression_depth;
-            (usable && !entry.fresh).then(|| {
+            let usable = entry.retention.key == retention.key
+                && retention.depth <= entry.retention.depth
+                && retention.expression_depth <= entry.retention.expression_depth;
+            usable.then(|| {
                 entry.live = true;
                 entry.clone()
             })
         }) {
-            return Some(self.splice(&entry));
+            return Some(self.splice(id, &entry));
         }
         let entered = self.position;
         let count = self.nodes.len();
@@ -768,7 +774,7 @@ impl ParseContext<'_> {
 
     fn retain(
         &mut self,
-        (key, expression_depth): Retention,
+        retention: Retention,
         entered: usize,
         reached: usize,
         count: usize,
@@ -812,28 +818,25 @@ impl ParseContext<'_> {
         }
         captures.reverse();
         let end = self.code_point(self.position);
-        let length = self.byte_offsets.len();
-        let reached_point = self.code_point(reached);
+        let reached = self.code_point(reached);
         let policy = self.match_cursor_policy;
         let reuse = self
             .reuse
             .as_mut()
             .expect("retained during a reusing parse");
-        let id = (key.rule, start);
+        let id = (retention.key.rule, start);
         // At the bound the first subtrees win; the rest are simply parsed again.
         if reuse.retained.len() >= MAX_RETAINED_SUBTREES && !reuse.retained.contains_key(&id) {
             return;
         }
-        let unbounded = self.whitespace && reuse.open_comment.is_some_and(|at| at <= reached);
         reuse.retained.insert(
             id,
             Retained {
-                key,
-                expression_depth,
+                retention,
                 policy,
                 start,
                 end,
-                reached: if unbounded { length } else { reached_point },
+                reached,
                 nodes,
                 captures: captures.into(),
                 live: true,
@@ -842,7 +845,7 @@ impl ParseContext<'_> {
         );
     }
 
-    fn splice(&mut self, entry: &Retained) -> usize {
+    fn splice(&mut self, id: usize, entry: &Retained) -> usize {
         let count = self.nodes.len();
         let absolute = |span: Span| Span {
             start: span.start + entry.start,
@@ -858,14 +861,17 @@ impl ParseContext<'_> {
         self.matched_position = self.position;
         self.match_cursor_policy = entry.policy;
         self.rule_result_source = None;
-        let reached = self.byte_offsets[entry.reached.min(self.byte_offsets.len() - 1)];
+        let reached = self.byte_offsets[entry.reached];
         if let Some(reuse) = &mut self.reuse {
             // The enclosing unit depends on everything this one examined.
             reuse.observe(reached);
-            reuse.hits.push(Span {
-                start: entry.start,
-                end: entry.end,
-            });
+            if !entry.fresh {
+                let span = Span {
+                    start: entry.start,
+                    end: entry.end,
+                };
+                reuse.hits.push((id, span));
+            }
         }
         self.nodes.len() - 1
     }

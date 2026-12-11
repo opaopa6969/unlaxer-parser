@@ -129,8 +129,9 @@ public final class IncrementalParser {
         if (bounded) {
             Optional<Token> token = splice(source, length);
             if (token.isPresent()) {
+                List<Span> reused = reuse.accepted(token.get());
                 return new Outcome(token, Optional.empty(), initial ? Mode.INITIAL : Mode.INCREMENTAL,
-                    reuse.reused(), complement(reuse.reused(), length), invalidated);
+                    reused, complement(reused, length), invalidated);
             }
         }
         var all = complement(List.of(), length);
@@ -148,9 +149,7 @@ public final class IncrementalParser {
     /** Parses with the retained subtrees. A failure leaves the diagnostics, or a limit, to a full parse. */
     private Optional<Token> splice(StringSource source, int length) {
         try (var context = new IncrementalParseContext(source, reuse)) {
-            Optional<Token> token = accepted(context, length);
-            if (token.isPresent()) reuse.accepted();
-            return token;
+            return accepted(context, length);
         } catch (org.unlaxer.context.ParseLimitException limit) {
             return Optional.empty();
         }
