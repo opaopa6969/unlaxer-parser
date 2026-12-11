@@ -48,7 +48,7 @@
       "title": "feat: Rust生成で@catalog contextとcapture metadataを保持"
     },
     "184": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "perf: Java/Rust生成parserにcontext-aware memoization方針を追加する"
     },
     "197": {
@@ -192,23 +192,23 @@
       "title": "Support shallow typeof constraints for typed nested captures in Java and Rust"
     },
     "693": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "nested capture: container を選択肢に持つ choice（mixed）"
     },
     "694": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "nested capture: nested 所有 rule 自身の @eval（literal/passthrough/manual）"
     },
     "695": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "nested capture: nested 規則の @leftAssoc / @rightAssoc 投影"
     },
     "696": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "nested capture: tokenStream との併用"
     },
     "697": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "nested capture: sum を持つ規則（grouped sum owner）自体の nested と @commonField"
     },
     "706": {
@@ -232,7 +232,7 @@
       "title": "parity: 未知のSimple annotationの受理・診断をJava/Rustで統一する"
     },
     "716": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: Java公開combinatorのRust利用経路を全API対応表と共通corpusで埋める"
     },
     "717": {
@@ -276,7 +276,7 @@
       "title": "parity: 再帰と深いネストの文法で、Java の Java 生成だけが E-RECURSIVE-SHAPE で拒否する（#740 の後続）"
     },
     "756": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "CAPTURE / SAME_AS を含む相互再帰の文法が Java / Rust とも指数時間になる（SAFE_FAILURES でも memo されない）"
     },
     "758": {
@@ -340,11 +340,11 @@
       "title": "parity: 通常の経路で失敗した Chain の後、Java は resetMatchedWithConsumed を false のまま残し、Rust は呼び出し前の値に戻す（#794 後続）"
     },
     "814": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: #809 の後続 — Java で frame を持つ NamePredicate / NameResolutionScope の成功経路と、Classic token mode の rule 参照後の owner reset"
     },
     "820": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: ValueBoundary / TextValue の rule 本体が失敗した後の owner reset を Java と照合する（#814 後続）"
     },
     "823": {
@@ -360,7 +360,7 @@
       "title": "nested mixed grammar と後続 MatchOnly の診断位置差"
     },
     "827": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "nested mixed rule の failure memo hit 会計差"
     },
     "829": {
@@ -372,75 +372,75 @@
       "title": "check: nestedCaptures と通常 leaf を混ぜた commonField family を Java-host は passed、native は P-COMMONFIELD にする（#831 レビュー）"
     },
     "833": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parity): root なし spec corpus の参照・mapping 診断を両 Rust host で Java validator に揃える"
     },
     "834": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parity): spec corpus の whitespace 診断コードを Java と両 Rust host で揃える"
     },
     "835": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parity): spec corpus の結合性・precedence・profile 診断を Java と両 Rust host で揃える"
     },
     "838": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Java が begin の reset 前に記録する frame 開始 max(consumed, matched) を、Rust の rule 以外の frame の失敗診断が反映しない"
     },
     "843": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parity): #833–#835 の範囲外に残る Rust host の診断コードと順序を Java validator に揃える"
     },
     "845": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: parser構築・名前参照・identityのRust移植境界を共通corpusで固定する"
     },
     "846": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 任意terminator付き反復のRust利用経路と共通corpusを追加する"
     },
     "847": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 選択済みChoice・NonOrderedの再実行をRustと共通検証する"
     },
     "848": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 行頭・source先頭・行終端parserのRust利用経路を共通検証する"
     },
     "849": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: ASCII・POSIX・引用・括弧の公開parserをRustの字句構成と共通corpusへ対応付ける"
     },
     "850": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: SuggestableParser・Suggestの候補と停止結果をRustで利用可能にする"
     },
     "851": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: parser tag・meta node・解析後CST predicateのRust移植経路を揃える"
     },
     "852": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: MatchedTokenの履歴選択・slice・effectをRustのowned replayと共通検証する"
     },
     "853": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 公開combinatorの構築variant・wrapper・FIRST照会を共通corpusで固定する"
     },
     "854": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: ParseContext・解析結果・metadataの公開API利用経路を共通corpusで固定する"
     },
     "856": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 失敗診断・ParseOptions・RuleStack・RaisedFailureの公開APIを共通corpusで固定する"
     },
     "858": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parity): native の名前述語診断が後段の宣言診断に隠れ、Java validator / Java-host と最初のコードが違う"
     },
     "861": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix: Java Choice の FIRST 候補除外が reset 前の cursor を読み、DETAILED_ON_FAILURE だけ受理が変わる"
     },
     "863": {
@@ -448,15 +448,15 @@
       "title": "parity(dap): detached generated tokenのtextと位置をJava/Rust双方で表示・検証する"
     },
     "864": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF authoring serverのRust利用経路をJava基準へ揃える"
     },
     "866": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(trace): Classic collectorが除外するleafの予算超過を最終traceへ残さない"
     },
     "869": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "check: commonField の容器の綴り違いと通常 choice の型比較を Java-host に揃える"
     },
     "872": {
@@ -472,15 +472,15 @@
       "title": "parity: transaction frame の外で消費した Chain / literal の成功到達位置が診断 CP に入らない（#877 レビュー、#876 の残り）"
     },
     "881": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 外部入口の成功前に custom parser が読む途中の成功診断 CP が Java と異なる（#878 の制限）"
     },
     "885": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF authoring の全診断・profile 再設定を Java 契約へ揃える（#864 後続）"
     },
     "886": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF authoring の navigation・編集支援・packageSource と native 配布（#864 後続）"
     },
     "889": {
@@ -492,19 +492,19 @@
       "title": "parity(dap): projected token の論理 CP 範囲が原文末尾を越えるときの Java/Rust DAP の差"
     },
     "893": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF validator の意味解析・Java classpath 診断を完全接続する（#885 後続）"
     },
     "894": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF syntax・module 全診断と parse-status hover を一致させる（#885 後続）"
     },
     "895": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF initialize options・unlaxer/configure・profile 契約を移植する（#885 後続）"
     },
     "897": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(generator): adapter/token-contract 診断の整列・重複 key・空白判定を Java の check/generate に揃える（#885 レビュー由来）"
     },
     "899": {
@@ -520,7 +520,7 @@
       "title": "parity(lsp): UBNF authoring の FQN quick fix・signatureHelp・semanticTokens（#886 後続）"
     },
     "902": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): authoring の Unicode/frontend/URI 残差と native platform・起動失敗契約（#886 後続）"
     },
     "905": {
@@ -536,11 +536,11 @@
       "title": "package manifest/lock の読取りが通常ファイル・上限の検査を通らない（Rust は FIFO で停止、Java は local import と表示）"
     },
     "910": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(generator): feature と E-LEXICAL の check/generate 診断を Java-host に揃える"
     },
     "911": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Java disk reader: manifest/lock を含む差替え競合の nonblocking open と正確な handle 型検査（#907/#908 残り）"
     },
     "913": {
@@ -552,15 +552,15 @@
       "title": "package JSON の先頭 BOM: Java は受理、Rust は invalid JSON で拒否する"
     },
     "916": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(check): @lexicalContext と字句エラーが同居すると Java の check が例外で終わる（#910 レビュー由来）"
     },
     "917": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(generator): native generate の前段検査（typeof・lexicalContext 等）が字句・adapter・contract・feature より先に出て、Java-host と最初のエラーが違う（#910 レビュー由来）"
     },
     "918": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(generator): 不正・重複した @ubnf の check/generate 診断が Java-host と異なる（#910 レビュー由来）"
     },
     "919": {
@@ -572,7 +572,7 @@
       "title": "package local: 依存のパス解決が Java（字句的 normalize）と Rust（OS 解決）で異なる"
     },
     "923": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(check): 字句エラーと @whitespace の組込み名の同居を Java 参照契約へ揃える"
     },
     "926": {
@@ -592,43 +592,43 @@
       "title": "parity(cli): 入口 grammar が存在しない・ディレクトリのとき Java と native の終了コード・stderr が違う（#928 レビュー由来）"
     },
     "937": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): 出力先の書込み失敗・不正 UTF-8・Playground readiness・構文エラーの stderr が Java と native で違う（#936 レビュー由来）"
     },
     "938": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(dap): launch 直後の未設定 session の表示と、command 先行 frame の複数要素引数配列で Java/Rust DAP が異なる（#935 レビュー）"
     },
     "939": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "package JSON: 単独サロゲートを含む artifact の file/entry/source 本文と HTTPS source の残差（#926 後続）"
     },
     "943": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "HTTPS package の credentials JSON の受理と診断"
     },
     "945": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(dap): stackTrace の totalFrames、event と response の順序、準備失敗の output 本文が Java/Rust DAP で異なる（#944 レビュー）"
     },
     "949": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(frontend): REGEX 宣言後の余分なセミコロンで Java の P-SYNTAX と native の E-REGEX-RETIRED が異なる"
     },
     "952": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): native generate/Playground の出力先パスの扱い（symlink 祖先・`..`・読取り専用の既存生成物・成功時 stdout の綴り）が Java と違う（#937 レビュー由来）"
     },
     "953": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): playground --profile の profile ファイル入力 I/O で native の終了コードと stderr が Java と違う（#937 レビュー由来）"
     },
     "956": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "credentials 受理後の TLS・HTTP 失敗診断を Java に揃える"
     },
     "958": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "HTTPS credentials ファイル場所の Java/Rust 対称性"
     },
     "959": {
@@ -636,187 +636,187 @@
       "title": "package UTF-16 本文を UBNF・AST・LSP・生成出力まで lossless に扱う"
     },
     "960": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "正常 Unicode HTTPS URL の診断と request target encoding"
     },
     "962": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "ASCII HTTPS URL の構文受理を Java URI.create に揃える"
     },
     "964": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "passwd home の例外 fallback における JDK17/21 の互換方針"
     },
     "966": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): 非 UTF-8 ロケールの JVM パス変換制約と native の成功する操作を区別する"
     },
     "971": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): native generate が既存生成物を rename で置き換えるため mode・hard link・読取り専用 directory の扱いが Java と違う（#952 レビュー由来）"
     },
     "972": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "HTTP/1.1応答framingとheader上限のJava/native差"
     },
     "974": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): playground の空白だけの option 値を Java の isBlank と同じく usage 誤りにする（#953 レビュー由来）"
     },
     "977": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "長いHTTPS request targetのhttp::Uri上限"
     },
     "979": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "NFCでbacktickになるU+1FEFのrequest targetのbackend拒否"
     },
     "983": {
       "title": "parity(frontend): 途中の値検証が後続構文エラーを隠す診断選択差",
-      "state": "OPEN"
+      "state": "CLOSED"
     },
     "986": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "名前空間参照の接頭辞の連続性をJavaへ揃える"
     },
     "988": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "ruleを含むlocal moduleのnative拒否診断に元ファイルのパスがない"
     },
     "994": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): UBNF authoring の JSON-RPC params 型変換・未知 method・publishDiagnostics version を Java に揃える（#895 後続）"
     },
     "996": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(frontend): native の規則本体入れ子上限後も構文診断を選択できる安全な走査を設計する"
     },
     "999": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(cli): 複数grammar module・network import 拒否で native の E-MODULE に対象表示がない"
     },
     "1001": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(lsp): JSON-RPC reader のキー順・positional arity・capabilities null による id 回復と無応答を照合する"
     },
     "1006": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "feat(ubnf): 名前付き汎用 semantic predicate を Java/Rust の生成 parser に接続する"
     },
     "1007": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parser): Java 共有 parser graph の遅延cacheを並行解析へ安全に公開する"
     },
     "1009": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "test(sample): 名前付き parser の入れ子クラスを公開し Usage001 を通常回帰へ接続する"
     },
     "1014": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(parser): lazy child supplier の失敗後に部分 graph を公開しない"
     },
     "1016": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(sample): XML 3 使用例の反射アクセスを修正して通常回帰へ接続する"
     },
     "1017": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(sample): Palindrome の MatchOnly と source slice/reverse を実入力で回復する"
     },
     "1023": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: owned capture・@f と非 Classic collector の返却 source を Java NamedCapture / Chain と揃える"
     },
     "1005": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF authoring LSP: Gson position / request DTO / ClientCapabilities / didChange scalar の残差"
     },
     "1024": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF authoring syntax failure provenance・import先parse全診断"
     },
     "1029": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(java): 入れ子の LongestChoice が指数的に再評価され上限付近の深さで終わらない"
     },
     "1030": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "fix(runtime): Classic token mode の入れ子 LongestChoice が勝者を再評価して指数的な work になる"
     },
     "1031": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF authoring LSP: ClientCapabilities enum の非整数で Java reader が無応答になる残差"
     },
     "1033": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF authoring LSP: didOpen の scalar text/uri と completion の int overflow の残差（#1005 レビュー由来）"
     },
     "1052": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF authoring LSP: params-before-method の通常 Integer DTO 変換を Java に揃える"
     },
     "1057": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Classic LSP: 実行中の parse を request ID でキャンセルする"
     },
     "1064": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Classic DAP: live evaluator と高度なデバッグ操作を対称にする（本PR merge待ち）"
     },
     "1059": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "実験用の既存 engine 再利用を Java/Rust 共通の facade で検証する"
     },
     "1135": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(dap): 中身がすべて collector に除かれた Optional / 反復が Java だけ token step になる"
     },
     "1133": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity: 生成 Java DAP / LSP の読み切り判定が root Token の本文の長さなので、collector が除く Token を読む callback で構文エラーになる"
     },
     "1076": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Classic DAP: #866 修正後の custom trace 予算境界を最終統合検証する（本PR merge待ち）"
     },
     "1048": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "native UBNF LSP: 本文内の最遠失敗と全 syntax provenance を再現する"
     },
     "1049": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "native UBNF LSP: import先のparse全診断本文をUBNFMapperへ揃える"
     },
     "1050": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "native UBNF LSP: fallback hoverをJavaの構文認識へ統合する"
     },
     "1058": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Classic LSP: catalog から resolver を自動選択する"
     },
     "930": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(generator): 左再帰と後続検証の診断順をJava-hostへ揃える"
     },
     "1060": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "生成 mapper: 回復 CST から型付き partial/error AST を得る"
     },
     "1067": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "typed AST から評価時の scope・closure と IDE の環境を利用する"
     },
     "931": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "parity(generator): 複数 grammar のファイルで native generate が前の grammar の lowering エラーを後の grammar の validator エラーより先に返す（#918 レビュー由来）"
     },
     "1068": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "両 CLI の check に --target java を追加する"
     },
     "1066": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "言語 profile: 残る意味規則・一般化構文解析・動的字句規則を段階化する"
     },
     "1112": {
@@ -836,7 +836,7 @@
       "title": "言語 profile の意味規則: Java・TypeScript・Rust の名前と型、C++ の template"
     },
     "1070": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "DSL AOT・IDE・サービスの未対応境界を検証可能な単位で進める"
     },
     "1117": {
@@ -844,23 +844,23 @@
       "title": "本番の MCP サービスを Node から unlaxer serve へ移す"
     },
     "1065": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF: 複数ソース provenance と一般 grammar import を扱う"
     },
     "1069": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "UBNF frontend: 部分 AST 回復・block comment・完全自己ホスト"
     },
     "1062": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "増分解析: 部分 CST の再配置・接合と依存範囲を実装する"
     },
     "1061": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Classic LSP: rename・formatting・code action・incremental sync を実 transport に接続する"
     },
     "1063": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "Classic LSP: semantic tokens の range/delta と文法由来の色付け"
     }
   },
@@ -1066,8 +1066,8 @@
     },
     {
       "id": "ubnf-authoring-lsp",
-      "category": "unsupported",
-      "title": "UBNF文法編集サーバーの残る診断・IDE機能",
+      "category": "contract",
+      "title": "UBNF文法編集サーバーの診断・IDE機能",
       "hosts": "Java UBNFLanguageServerExt / Rust native authoring server",
       "issues": [
         864,
@@ -1096,7 +1096,7 @@
         1049,
         1050
       ],
-      "observation": "#864 第一段は JVM 不要の起動、Full sync、completion/hover、生成警告と安全な import/package 読取り、VSIX の明示選択を提供する。実 stdio 共通103件（既存27件＋validator76文法の全JSON）で検証。同一/減少versionもJava通り適用。validatorの意味解析/classpathは #893で接続し、syntax/module全診断は #894、profile再設定は #895でinitialize options/configure・experimental metadataを共通62件の独立全JSONで接続した。失敗設定復元、VALIDATE gate、Ext queryの継続、文書保持・range付きFull change・package snapshot寿命を含む（親 #885は継続）。#886 第一単位で AST definition/references・rename・outline/folding・linked editing と検証済み packageSource を追加し、共通stdio39件と両backendのpackaged IDEで元位置/拒否/cache境界を検証。#901 は FQN quick fix、signatureHelp、semanticTokens/full を移植し、共通実stdio 10ケースと Java/Rust 両 backend の packaged VSIX で検証する。completion/hoverのUTF16内部・JDK 21の文字分類・`@`の後の空白・文書URI・file以外の文書・起動失敗は #902 で手書き149件とpackaged IDEで照合した。Linux x64 以外の検証は #1116。残る差は、authorityに壊れた角括弧を持つURIの拒否の文面だけ（nativeはIPv6の表記を解析しない）。native配布は方針の文書化のみで公開しない。親 #886 はopenのまま。 #890でlocal importの通常ファイル・64 MiB・bounded readを両版に適用し、共通17件で実stdio後続応答と3 CLI経路、新しい拒否の全診断JSONを検証する。#908でmanifest/lockを8 MiBのbounded readerと共通診断・検査順へ接続し、共通27件で両stdioと3 CLIを照合する（#908はPR #912でCLOSED）。RustはO_NONBLOCKとhandle fstatを共用。#911でJavaもrepository内JNI bridgeを使い同じ検査へ接続。Linux x86_64/JDK17・21を検証・配布対象とし、host ABIのlibraryをjarに同梱する。共通45観測と実stdio/3 CLIの差替え21件で診断全JSON・正常import再開・後続応答を検証し、mutationと資源回収を有限deadlineで確認する。#913でcache/local artifactも同じ8 MiB readerへ接続し、既存cache診断/raw hashを維持する。共通39件で両stdio/3 CLI/両deps resolveと推移的依存を照合する（#913はPR #920でCLOSED）。artifactにも#911の共通readerを適用する。BOMは#914でJava同様に先頭1つだけ受理し、共通JSON fixtureでraw hash維持を検証する（merge待ち）。#919で不正UTF-8 artifactをJavaの既存文言に統一し、raw hash→strict UTF-8→JSONの順を共通29件の両stdio/3 CLI/両deps resolveで検証する（#919はPR #924でCLOSED）。#921で明示localのパスと推移的依存の基準をJavaの絶対・字句正規化へ揃え、不正パスを既存のcannot read local artifactで拒否する。共通30件を両deps resolveへ送り、lock/cacheの有無を含む120回で成功時のbytesと失敗時不変を照合する（単独サロゲートescapeの先行JSON拒否の差はJSON受理段階の別単位として#926が追跡し、#921はパス解決の単位として閉じる）。#926ではlocal source・ID/version/lock等をJavaの既存診断へ揃える。artifact file/entry/本文・HTTPS sourceは#939に分離し、#926はRefsのまま残す。Java を既定として維持し、一般の生成 LSP の成功をこの完了証拠にはしない。 #928でgrammar/manifestの基準をJavaの絶対・字句正規化へ揃え、CLIの先行する本文読取りとRust editor resolverも同じ場所を使う。共通14形で両実CLI・stdio・file APIを比較し、reader/raw hash/local規則は維持する（#928はPR #933でCLOSED）。 #994 は固定 Java 384fcf3e の JSON-RPC params エラー、Gson Integer version 型変換、publishDiagnostics version:0、未知/未実装 method を共通168件で照合する。JVM/Gson 固有 error.data だけを除外し code/message/id/result と診断通知 params 全体を比較する。失敗 initialize 後再試行、configure 失敗時の旧設定・文書・新入力を検証。キー順/positional arity/capabilities null の reader 残差は #1001。 #1001でraw reader/DTOの390件を追加し同suiteは558件。全6キー順・重複・positional arity、InitializeParamsの全top-levelと実測した入れ子代表、50型付きrequestのparams型違い、null id通知、生1e400を照合する。serde_json arbitrary_precisionはcrateで明示し-p/workspaceの差を解消。Java readerのid回復失敗・arity>1・capabilities null・不正workDoneTokenの無応答は欠陥として恒久差を記録し、client停止を避けnativeの決定的JSON-RPC応答を維持。1秒deadline・後続request・初期化再試行・configure失敗後の旧設定/文書と新入力を検証する。全ClientCapabilities schemaは移植せず明記した実測代表に限定。#901のJava3機能と親issueは継続。 #1005でpositionをversionと共通のGson Integer変換へ接続し、method別の負値・request入れ子DTO・workDoneToken数値・ClientCapabilities・didChange scalar textを既存jsonrpc suiteの916件（358件追加）で照合する。lsp4j 0.23.1 sources JARから継承欄込み106 DTO/299欄の単一型表を生成。ClientCapabilities全到達欄と11標準authoring requestを検査し、他の標準requestはtop-level/workDoneTokenに限定する。workDoneToken:{}のJava無応答は恒久差。enum非整数のJava無応答は #1031。 #894の限定修正はLSP失敗時だけprefixを再認識してfallback hoverへ成功grammarのUTF-16消費長を返し、根のkeyword失敗の全syntax JSONとmodule URI/最終linkのenvelopeをJava d8af6d9bへ揃える。85ケースを検証する（当初hoverのみだった9件も後に全JSONへ移した）。深い構文の最遠位置・期待集合・data・deepest/stack・import先syntax本文・mapper値失敗との分離は#1024。通常frontend・Java製品・validator意味解析を変更せず、既存resolverの安全なreaderとread-only overlayを維持する。#894/親issueは閉じない。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048、import先本文は #1049、一般のfallback hover構文認識は #1050 に残します。 ヘッダーの改行なしコメントは未対応として元の診断を保持し、EOF commentを含む本文の全provenanceは#1048へ分離する。通常parserに計測は加えない。 #1033で既存jsonrpc suiteを951件へ拡張。didOpen scalar textと通知4種のscalar uriを共有gson_stringで受理し、数値原表記をraw frameから保持する。totalLengthで1.50/1.5を区別し、別表記URI文書の保持とdidSaveのimporter refreshも全JSON比較する。UTF-16 start + characterの32 bit wrappingと負offset後のscope/use不一致・字句状態判定をJavaへ揃える。completion40/42件・hover/navigation4 methodをLF/CRLF/非BMP・未終端token規則・MAX_VALUE直前/一致/直後・1行目/2行目以降で両JDKの実stdioへ送り、独立oracleで検証。行末へ丸めたoffsetは半開区間のuseに入らないため、navigationとhoverのuse判定ではwrapと丸めを区別できず回帰確認に留まる。決定的応答なので恒久差にしない。 #1048で本文の失敗時parser graph replay（364ノード）を追加し、最遠位置・期待候補の深さ2展開/上限20・deepest先着・全dataを独立39件で比較する。既存syntax-statusは全153件、hover-only9件は#894で全JSONに移した。EOF comment、parameterized call、lexical body、LF/CR/CRLF/非BMP、成功prefixを含む。構造データはJava parserから抽出し必須Javaテストで照合する。通常frontend/Java製品とreader境界は不変。深さ上限の未完了replayを診断にせず、#1049でimport先の失敗本文をUBNFMapperの文面（root失敗・残入力80 UTF-16単位・mapper値・1024 frame上限）と境界のないkeywordの受理/拒否へ揃え、共通34件の全JSONを追加した（syntax-status全187件）。入れ子129段以上の差は#893でeditorの解析上限を広げて解消した。mapper値失敗・資源上限時の文書状態とhoverは#1050でJavaのbase parseとmapper parseの2つに分けて揃え、境界のないkeyword・複数引数のparameterized呼出し・値の失敗・1024 frame超過の共通17件を追加した（syntax-status全204件）。#894でhoverのみの9件を全JSONへ移し、ディスク上のmoduleとpackage cacheの変更・復旧の再診断を加えて、全205件をすべて全JSONで照合する。 #893で意味解析（nested capture・名前述語・common field・enum）とJava class（final判定・provider索引）をnativeへ接続し、手書き134件×LF/CRLF/非BMPと手順5件を両実stdioの全JSONで照合する。Javaの診断が例外で失われる3経路（型解析の拒否・式のない宣言的token・@whitespaceの区切り）も直した。",
+      "observation": "#864 第一段は JVM 不要の起動、Full sync、completion/hover、生成警告と安全な import/package 読取り、VSIX の明示選択を提供する。実 stdio 共通103件（既存27件＋validator76文法の全JSON）で検証。同一/減少versionもJava通り適用。validatorの意味解析/classpathは #893で接続し、syntax/module全診断は #894、profile再設定は #895でinitialize options/configure・experimental metadataを共通62件の独立全JSONで接続した。失敗設定復元、VALIDATE gate、Ext queryの継続、文書保持・range付きFull change・package snapshot寿命を含む。#886 第一単位で AST definition/references・rename・outline/folding・linked editing と検証済み packageSource を追加し、共通stdio39件と両backendのpackaged IDEで元位置/拒否/cache境界を検証。#901 は FQN quick fix、signatureHelp、semanticTokens/full を移植し、共通実stdio 10ケースと Java/Rust 両 backend の packaged VSIX で検証する。completion/hoverのUTF16内部・JDK 21の文字分類・`@`の後の空白・文書URI・file以外の文書・起動失敗は #902 で手書き149件とpackaged IDEで照合した。Linux x64 以外の検証は #1116。残る差は、authorityに壊れた角括弧を持つURIの拒否の文面だけ（nativeはIPv6の表記を解析しない）。native配布は方針の文書化のみで公開しない。 #890でlocal importの通常ファイル・64 MiB・bounded readを両版に適用し、共通17件で実stdio後続応答と3 CLI経路、新しい拒否の全診断JSONを検証する。#908でmanifest/lockを8 MiBのbounded readerと共通診断・検査順へ接続し、共通27件で両stdioと3 CLIを照合する（#908はPR #912でCLOSED）。RustはO_NONBLOCKとhandle fstatを共用。#911でJavaもrepository内JNI bridgeを使い同じ検査へ接続。Linux x86_64/JDK17・21を検証・配布対象とし、host ABIのlibraryをjarに同梱する。共通45観測と実stdio/3 CLIの差替え21件で診断全JSON・正常import再開・後続応答を検証し、mutationと資源回収を有限deadlineで確認する。#913でcache/local artifactも同じ8 MiB readerへ接続し、既存cache診断/raw hashを維持する。共通39件で両stdio/3 CLI/両deps resolveと推移的依存を照合する（#913はPR #920でCLOSED）。artifactにも#911の共通readerを適用する。BOMは#914でJava同様に先頭1つだけ受理し、共通JSON fixtureでraw hash維持を検証する（merge待ち）。#919で不正UTF-8 artifactをJavaの既存文言に統一し、raw hash→strict UTF-8→JSONの順を共通29件の両stdio/3 CLI/両deps resolveで検証する（#919はPR #924でCLOSED）。#921で明示localのパスと推移的依存の基準をJavaの絶対・字句正規化へ揃え、不正パスを既存のcannot read local artifactで拒否する。共通30件を両deps resolveへ送り、lock/cacheの有無を含む120回で成功時のbytesと失敗時不変を照合する（単独サロゲートescapeの先行JSON拒否の差はJSON受理段階の別単位として#926が追跡し、#921はパス解決の単位として閉じる）。#926ではlocal source・ID/version/lock等をJavaの既存診断へ揃える。artifact file/entry/本文・HTTPS sourceは#939に分離し、#926はRefsのまま残す。Java を既定として維持し、一般の生成 LSP の成功をこの完了証拠にはしない。 #928でgrammar/manifestの基準をJavaの絶対・字句正規化へ揃え、CLIの先行する本文読取りとRust editor resolverも同じ場所を使う。共通14形で両実CLI・stdio・file APIを比較し、reader/raw hash/local規則は維持する（#928はPR #933でCLOSED）。 #994 は固定 Java 384fcf3e の JSON-RPC params エラー、Gson Integer version 型変換、publishDiagnostics version:0、未知/未実装 method を共通168件で照合する。JVM/Gson 固有 error.data だけを除外し code/message/id/result と診断通知 params 全体を比較する。失敗 initialize 後再試行、configure 失敗時の旧設定・文書・新入力を検証。キー順/positional arity/capabilities null の reader 残差は #1001。 #1001でraw reader/DTOの390件を追加し同suiteは558件。全6キー順・重複・positional arity、InitializeParamsの全top-levelと実測した入れ子代表、50型付きrequestのparams型違い、null id通知、生1e400を照合する。serde_json arbitrary_precisionはcrateで明示し-p/workspaceの差を解消。Java readerのid回復失敗・arity>1・capabilities null・不正workDoneTokenの無応答は欠陥として恒久差を記録し、client停止を避けnativeの決定的JSON-RPC応答を維持。1秒deadline・後続request・初期化再試行・configure失敗後の旧設定/文書と新入力を検証する。全ClientCapabilities schemaは移植せず明記した実測代表に限定。 #1005でpositionをversionと共通のGson Integer変換へ接続し、method別の負値・request入れ子DTO・workDoneToken数値・ClientCapabilities・didChange scalar textを既存jsonrpc suiteの916件（358件追加）で照合する。lsp4j 0.23.1 sources JARから継承欄込み106 DTO/299欄の単一型表を生成。ClientCapabilities全到達欄と11標準authoring requestを検査し、他の標準requestはtop-level/workDoneTokenに限定する。workDoneToken:{}のJava無応答は恒久差。enum非整数のJava無応答は #1031。 #894の限定修正はLSP失敗時だけprefixを再認識してfallback hoverへ成功grammarのUTF-16消費長を返し、根のkeyword失敗の全syntax JSONとmodule URI/最終linkのenvelopeをJava d8af6d9bへ揃える。85ケースを検証する（当初hoverのみだった9件も後に全JSONへ移した）。深い構文の最遠位置・期待集合・data・deepest/stack・import先syntax本文・mapper値失敗との分離は#1024。通常frontend・Java製品・validator意味解析を変更せず、既存resolverの安全なreaderとread-only overlayを維持する。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048、import先本文は #1049、一般のfallback hover構文認識は #1050 に残します。 ヘッダーの改行なしコメントは未対応として元の診断を保持し、EOF commentを含む本文の全provenanceは#1048へ分離する。通常parserに計測は加えない。 #1033で既存jsonrpc suiteを951件へ拡張。didOpen scalar textと通知4種のscalar uriを共有gson_stringで受理し、数値原表記をraw frameから保持する。totalLengthで1.50/1.5を区別し、別表記URI文書の保持とdidSaveのimporter refreshも全JSON比較する。UTF-16 start + characterの32 bit wrappingと負offset後のscope/use不一致・字句状態判定をJavaへ揃える。completion40/42件・hover/navigation4 methodをLF/CRLF/非BMP・未終端token規則・MAX_VALUE直前/一致/直後・1行目/2行目以降で両JDKの実stdioへ送り、独立oracleで検証。行末へ丸めたoffsetは半開区間のuseに入らないため、navigationとhoverのuse判定ではwrapと丸めを区別できず回帰確認に留まる。決定的応答なので恒久差にしない。 #1048で本文の失敗時parser graph replay（364ノード）を追加し、最遠位置・期待候補の深さ2展開/上限20・deepest先着・全dataを独立39件で比較する。既存syntax-statusは全153件、hover-only9件は#894で全JSONに移した。EOF comment、parameterized call、lexical body、LF/CR/CRLF/非BMP、成功prefixを含む。構造データはJava parserから抽出し必須Javaテストで照合する。通常frontend/Java製品とreader境界は不変。深さ上限の未完了replayを診断にせず、#1049でimport先の失敗本文をUBNFMapperの文面（root失敗・残入力80 UTF-16単位・mapper値・1024 frame上限）と境界のないkeywordの受理/拒否へ揃え、共通34件の全JSONを追加した（syntax-status全187件）。入れ子129段以上の差は#893でeditorの解析上限を広げて解消した。mapper値失敗・資源上限時の文書状態とhoverは#1050でJavaのbase parseとmapper parseの2つに分けて揃え、境界のないkeyword・複数引数のparameterized呼出し・値の失敗・1024 frame超過の共通17件を追加した（syntax-status全204件）。#894でhoverのみの9件を全JSONへ移し、ディスク上のmoduleとpackage cacheの変更・復旧の再診断を加えて、全205件をすべて全JSONで照合する。 #893で意味解析（nested capture・名前述語・common field・enum）とJava class（final判定・provider索引）をnativeへ接続し、手書き134件×LF/CRLF/非BMPと手順5件を両実stdioの全JSONで照合する。Javaの診断が例外で失われる3経路（型解析の拒否・式のない宣言的token・@whitespaceの区切り）も直した。",
       "evidence": [
         "docs/ubnf-authoring-lsp.md",
         "spec-corpus/ubnf-authoring-lsp/cases.json",
@@ -1893,8 +1893,8 @@
     },
     {
       "id": "public-api-audit",
-      "category": "unresolved",
-      "title": "Java公開parserの棚卸し後に残る利用経路と共通検証",
+      "category": "contract",
+      "title": "Java公開parserの棚卸しと利用経路の共通検証",
       "hosts": "Java runtime / Rust runtime",
       "issues": [
         716,
@@ -1911,7 +1911,7 @@
         854,
         856
       ],
-      "observation": "2026-10-27 の第1段（公開441宣言、対応済み41・共通検証なし233・未対応58・言語固有109）を子issueで埋め、2026-12-11 に origin/master ce26e979 へ #1023・#852・#851・#716 を積んだ状態で再監査した。455宣言（型337・static118）のうち対応済み393、言語固有62、未対応0、共通検証なし0。名指し12項目はすべて対応済み。再監査で見つけた差は、種別を直接指定する入口の成功後に rule stack が残る Rust の不具合（conformance/rule-stack/direct-entry.tsv で固定）と、ParserWrapper の反転・virtual 固定の CST 未照合（conformance/terminated-repeat/holders.tsv に追加）で、どちらも解消した。残る差は、JVM の parser instance に結び付く listener/breakpoint（debug-observers）などの言語固有62宣言、Rust の custom parser の失敗が transaction ごと戻ること（Java は matched を戻す）、#1062 の部分 CST の再配置。全宣言の内訳はdocs/java-api-rust-parity.mdを参照。",
+      "observation": "2026-10-27 の第1段（公開441宣言、対応済み41・共通検証なし233・未対応58・言語固有109）を子issueで埋め、2026-12-11 に origin/master ce26e979 へ #1023・#852・#851・#716 を積んだ状態で再監査した。455宣言（型337・static118）のうち対応済み393、言語固有62、未対応0、共通検証なし0。名指し12項目はすべて対応済み。再監査で見つけた差は、種別を直接指定する入口の成功後に rule stack が残る Rust の不具合（conformance/rule-stack/direct-entry.tsv で固定）と、ParserWrapper の反転・virtual 固定の CST 未照合（conformance/terminated-repeat/holders.tsv に追加）で、どちらも解消した。残る差は、JVM の parser instance に結び付く listener/breakpoint（debug-observers）などの言語固有62宣言、Rust の custom parser の失敗が transaction ごと戻ること（Java は matched を戻す）。部分 CST の再配置は #1062 で両言語に実装した。全宣言の内訳はdocs/java-api-rust-parity.mdを参照。",
       "evidence": [
         "docs/java-api-rust-parity.md",
         "docs/java-api-rust-parity.json",
