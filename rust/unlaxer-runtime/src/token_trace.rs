@@ -374,6 +374,62 @@ impl ParseContext<'_> {
         // Removed leaves were counted in bytes, which stays within the hard ceiling.
         trace.bytes -= removed as u32;
     }
+    /// A Java collector that kept none of its children is itself a leaf where it ended, e.g. an
+    /// Optional that matched a virtual token or a lookahead (#1135). Inner collectors get here
+    /// first, so an outer one already has its leaf. A group or rule has the name of the Java
+    /// base class: the generated class name is not known here.
+    #[inline(never)]
+    pub(crate) fn trace_empty_collector(
+        &mut self,
+        expression: &Expr,
+        fragment: &crate::Fragment,
+        start: usize,
+        mark: &Mark,
+    ) {
+        // An editor trace leaves terminals out without an error: no leaf does not mean empty.
+        if self
+            .token_trace
+            .as_ref()
+            .is_none_or(|trace| trace.editor || trace.leaves.len() > mark.leaves as usize)
+        {
+            return;
+        }
+        let label = match expression {
+            Expr::Capture(_, _) => "__CaptureSite",
+            Expr::TextValue(_)
+            | Expr::ValueBoundary(_)
+            | Expr::CaptureBoundary(_, _)
+            | Expr::InputCaptureBoundary(_, _) => "CaptureBoundaryParser",
+            Expr::Sequence(_)
+            | Expr::Choice(_)
+            | Expr::PredictiveChoice { .. }
+            | Expr::LongestChoice(_)
+            | Expr::UniqueLongestChoice(_)
+            | Expr::JavaOptional(_)
+            | Expr::JavaRepeat { .. }
+            | Expr::JavaTerminatedRepeat { .. } => match crate::classic_collector_label(expression)
+            {
+                Some("Occurs") | None => "Repeat",
+                Some(label) => label,
+            },
+            _ => return,
+        };
+        // The collection of a group or rule includes the whitespace it skipped.
+        let source = match fragment.source.as_deref() {
+            Some(source) if source.classic && source.span.start != source.span.end => {
+                Self::token_source(source)
+            }
+            _ => {
+                let at = if self.whitespace && matches!(expression, Expr::Sequence(_)) {
+                    self.code_point(start)
+                } else {
+                    self.position()
+                };
+                TokenSource::Input(Span { start: at, end: at })
+            }
+        };
+        self.record_trace(label, TokenKind::Consumed, &source);
+    }
     pub(crate) fn trace_empty(&mut self, label: &'static str) {
         if self.token_trace.is_some() {
             self.record_trace(

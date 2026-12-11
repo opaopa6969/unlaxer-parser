@@ -1759,7 +1759,7 @@ impl ParseContext<'_> {
             !capture.nodes.is_empty()
         });
     }
-    fn token_source(source: &FragmentSource) -> TokenSource {
+    pub(crate) fn token_source(source: &FragmentSource) -> TokenSource {
         if source.generated {
             TokenSource::Generated {
                 anchor: source.span.start,
