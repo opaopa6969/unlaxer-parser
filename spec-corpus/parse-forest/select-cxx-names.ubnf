@@ -1,0 +1,52 @@
+// C++23 (N4950) の名前による読み分けの最小形（#1115）。docs/language-semantics-cxx.md
+grammar CxxNames {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= ( CHAR_RANGE('a','z') | CHAR_RANGE('A','Z') )+ ;
+
+  @root @mapping(Statements, params=[statements])
+  Statements ::= Statement @statements { Statement @statements } ;
+
+  Statement ::= Declaration | ExpressionStatement ;
+
+  // [stmt.ambig] [dcl.ptr]: a * b; declares b when a names a type.
+  @namePredicate(snapshot='cxx23', version='n4950', name='type', kind='type')
+  @mapping(PointerDeclaration, params=[type, declarator])
+  Declaration ::= ID @type '*' ID @declarator ';' ;
+
+  @mapping(ExpressionStatement, params=[expression])
+  ExpressionStatement ::= Expression @expression ';' ;
+
+  Expression ::= Multiply | Less | Greater | Operand ;
+
+  @mapping(Multiply, params=[left, right])
+  Multiply ::= Operand @left '*' Operand @right ;
+
+  @mapping(Less, params=[left, right])
+  Less ::= Operand @left '<' Operand @right ;
+
+  @mapping(Greater, params=[left, right])
+  Greater ::= Operand @left '>' Operand @right ;
+
+  Operand ::= Call | FunctionalCast | Variable | Parenthesized ;
+
+  @mapping(Call, params=[callee, arguments])
+  Call ::= Variable @callee '(' Expression @arguments { ',' Expression @arguments } ')' ;
+
+  // [temp.names] [expr.type.conv]: a < starts template arguments only when a names a template.
+  @namePredicate(snapshot='cxx23', version='n4950', name='template', kind='type')
+  @mapping(FunctionalCast, params=[template, arguments, operand])
+  FunctionalCast ::= ID @template '<' TemplateArgument @arguments { ',' TemplateArgument @arguments } '>' '(' Expression @operand ')' ;
+
+  @namePredicate(snapshot='cxx23', version='n4950', name='name', kind='resolved')
+  @mapping(TemplateArgument, params=[name])
+  TemplateArgument ::= ID @name ;
+
+  @namePredicate(snapshot='cxx23', version='n4950', name='name', kind='value')
+  @mapping(Variable, params=[name])
+  Variable ::= ID @name ;
+
+  @mapping(Parenthesized, params=[expression])
+  Parenthesized ::= '(' Expression @expression ')' ;
+}

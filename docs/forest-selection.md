@@ -7,6 +7,7 @@
 ```console
 $ unlaxer forest --grammar expr.ubnf --input input.txt --select
 $ unlaxer forest --grammar stmt.ubnf --input input.txt --select --prefer Stmt=1
+$ unlaxer forest --grammar cxx.ubnf --input stmt.cpp --select --names names.json
 ```
 
 - Java の CLI と Rust の CLI は、同じ JSON を出す。
@@ -77,6 +78,53 @@ node のときである。前置の `-3` を最後の被演算子に置く `2^-3
 
 一つの規則の中で同じ選択肢を違う形で読む曖昧さ（`Expr ::= Expr '+' Expr` の `1+2+3`、else を `[ 'else' Stmt ]` と書いたぶら下がり else）は、
 `--prefer` では選べず、曖昧のまま報告する。
+
+## 名前の表で選ぶ（`--names`、#1115）
+
+`--names <file.json>` は、`@namePredicate` の規則の読み方を、渡した**宣言された名前の表**で絞る（`--select` と一緒にだけ
+使える）。C++ の `a * b;`（宣言か式か）と `f(a<b, c>(d))`（template か比較か）の読み分けが目的で、対象の構文と規則は
+[C++ の名前による読み分け](language-semantics-cxx.md) に固定した。
+
+```json
+{"snapshots": [{"id": "cxx23", "version": "n4950", "types": ["a"], "values": ["b", "c", "d", "f"]}]}
+```
+
+- 表の形: object の `snapshots` だけを持ち、snapshot は `id`・`version`・`types`・`values`（文字列の配列）だけを持つ。
+  id・version・名前の綴りと数の上限（snapshot 64 個、名前の合計 4096、名前 256 code point）は、runtime の
+  [名前 snapshot](versioned-name-snapshots.md)（Java `NameSnapshot`、Rust `names::Snapshot`）の検査をそのまま使う。
+  同じ snapshot に同じ名前を二度書くこと（`types` と `values` にまたがる場合も）は誤り。
+- 文法のすべての `@namePredicate` について、同じ `id` で同じ `version` の snapshot が要る（規則の宣言順に調べる）。
+- 表を読めない・形が違う・snapshot がない・version が違う・`--select` がない・`--names` が二つ、は使い方の誤りで、
+  終了コード 2 と標準エラーの 1 行（`invalid --names: …`）になる。
+- `--names` を付けたときだけ、forest は `@namePredicate` を受理を変えない annotation として扱って候補を作る（付けないときは
+  従来どおり `unsupported`）。`selection` が、候補のうち名前の表と合うものを選ぶ。
+
+`@namePredicate(snapshot=S, version=V, name=N, kind=K)` を持つ規則の node の読み方ごとに、capture `N` の字句の綴りを
+snapshot S で引く。
+
+| `kind` | 表で TYPE | 表で VALUE | 表にない |
+|---|---|---|---|
+| `type` | 残す | 捨てる | 残して「未知」とする |
+| `value` | 捨てる | 残す | 残して「未知」とする |
+| `resolved` | 残す | 残す | 残して「未知」とする |
+
+捨てた読み方は、`@precedence` の条件を満たさない読み方と同じく扱う（その読み方だけでできる木はなくなる）。
+**未知の名前を読む木は選ばない。** 残った木が一つでも、その木が未知の名前を読むなら `selection.status` は `ambiguous`
+（`derivations` は 1、`ambiguities` は空）になる。名前が表にないことを、黙って一方の種類と決めない。
+
+capture `N` は、規則の各選択肢の一番外側に一つだけあり、字句（`token`）の参照か文字列でなければならない（括弧・繰り返し・
+省略の中や、規則の参照は不可）。そうでない文法は `unsupported`（`subject` は `@namePredicate capture in R`）で断る。
+
+`--names` を付けたとき、`selection` には `names` も付く（`value` より前）。残った木（`ambiguous` なら残ったすべての木）で
+照らした名前を、`start`・`end`・`rule`・`snapshot`・`name`・`required` の順（文字列は code point の順）に並べ、同じものは
+一つにまとめる。
+
+| 項目 | 意味 |
+|---|---|
+| `rule`・`snapshot`・`name` | 照らした規則、snapshot、名前の綴り |
+| `start`・`end` | 名前の位置（コードポイント） |
+| `required` | 規則の `kind`（`type`・`value`・`resolved`） |
+| `found` | 表での種類（`type`・`value`）、表にないとき `unknown` |
 
 ## 結果
 

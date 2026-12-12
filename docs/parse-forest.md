@@ -65,7 +65,7 @@ node の項目:
 
 読んだ内容で受理が変わる構文は、文脈自由文法で表せない。候補を間違って出すより、`unsupported` で断る。
 
-- `@predicate`・`@namePredicate`・`@backref`・`@typeof`・`@lexicalContext`・`@interleave`・`@longestChoice`・`@uniqueLongestChoice`
+- `@predicate`・`@namePredicate`（`--select --names` で名前の表を渡したときは調べられる。[名前の表で選ぶ](forest-selection.md#名前の表で選ぶ--names1115)）・`@backref`・`@typeof`・`@lexicalContext`・`@interleave`・`@longestChoice`・`@uniqueLongestChoice`
 - `CAPTURE`・`SAME_AS`・`CAPTURE_SCOPE`・`COMMIT`・`LABEL`・`CATCH`・`ERROR`
 - Java のクラスで書いた字句と、`UNTIL`・`LOOKAHEAD`・`CI` などの字句。使えるのは `::=` の字句、`CHAR_RANGE`・`ANY`・`NEGATION`・`EOF`・`EMPTY`
 - 空の文字列、64 回を超える回数の指定、`@comment`・`@tokenStream` などの設定、複数の文法を持つファイル
