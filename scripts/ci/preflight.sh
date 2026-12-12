@@ -216,7 +216,8 @@ check_ledger() {
 
 check_workflow() {
   python3 scripts/run-required-unittests.py scripts.tests.test_ci_workflows \
-    scripts.tests.test_verify_optin_tests scripts.tests.test_required_unittests
+    scripts.tests.test_verify_optin_tests scripts.tests.test_required_unittests \
+    scripts.tests.test_process_waits
 }
 
 check_rust() {

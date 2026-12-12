@@ -293,3 +293,20 @@ fixture が意図的に指定する `java.io.tmpdir` は後置し、その失敗
 検証は JDK17/21 の関係 conformance と `CiTempDirectoryTest`、Python tests、各プロセスの
 `mkdir` syscall 記録で行う。共有 `/tmp` の全体差分は他 job の作成を誤検知するため gate に
 しない。merge 後の master CI 3連続成功を確認するまで #1045 は close しない。
+
+### 外部プロセスの待ち（#1054）
+
+cargo / rustc / javac / node / python / 生成した CLI の終わりを待つテストは、
+`org.unlaxer.dsl.TestProcesses.awaitExit(process, base, unit, message)` を使う。`base` は
+各箇所の元の固定値で、実際の待ちは既定で 3 倍（元の値は静かなホストで通る長さなので、実測の
+3 倍以上になる）。CI では `-Dunlaxer.test.processTimeoutScale=<倍率>`、または #1034 / #1044 と
+同じ `-Dunlaxer.conformance.processTimeoutSeconds=<秒>`（全箇所に同じ秒数）で上書きできる。
+時間切れのときは、コマンド・上書きの方法・stdout / stderr の末尾（リダイレクト先のファイルを
+`/proc/<pid>/fd` から読む。pipe のときは呼び出し側が渡した出力）を失敗メッセージに入れ、
+子プロセスとその子孫を止める。unlaxer-common と ubnf-vscode のテストは同じファイルを symlink で使う。
+
+結果を見ない時間付きの `waitFor`（すでに止めたプロセスの回収）だけはそのまま残す。テストを失敗に
+しないので、負荷で偽の失敗にならない。`scripts/tests/test_process_waits.py`（CI の
+`Check shared external-process waits (#1054)`）が、結果を使う生の `waitFor(n, unit)` を拒否する。
+「応答が来ないこと」を短い窓で確かめる箇所（例: `DapLaunchStateConformance` の
+`noResponseTestMillis`）は意味を変えず、窓のあとの barrier で遅れて届いた応答も拒否する。
