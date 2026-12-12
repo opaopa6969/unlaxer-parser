@@ -1,0 +1,1161 @@
+[
+ {
+  "name": "explicit-layout",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[statements])\n Module ::= [ NEWLINE ] Statement @statements { NEWLINE Statement @statements } [ NEWLINE ] ;\n Statement ::= If | Call | Pass ;\n @mapping(If, params=[condition, body])\n If ::= 'if' ' ' NAME @condition ':' Block @body ;\n @mapping(Block, params=[statements])\n Block ::= INDENT Statement @statements { NEWLINE Statement @statements } DEDENT ;\n @mapping(Call, params=[name, arguments])\n Call ::= NAME @name '(' [ NAME @arguments { ',' NAME @arguments } ] ')' ;\n @mapping(Pass, params=[name])\n Pass ::= NAME @name ;\n}\n",
+  "cases": [
+   {
+    "name": "flat",
+    "input": "a\nb\n",
+    "accepted": true,
+    "note": "statements at the base level; the trailing NEWLINE ends the input at the base level",
+    "sourceLength": 4,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      4
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Pass",
+        "span": [
+         0,
+         1
+        ],
+        "fields": {
+         "name": "a"
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         2,
+         3
+        ],
+        "fields": {
+         "name": "b"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "block",
+    "input": "if x:\n  a\n  b\nc",
+    "accepted": true,
+    "note": "INDENT opens two spaces; NEWLINE continues it; DEDENT returns to the base before c",
+    "sourceLength": 15,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      15
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         13
+        ],
+        "fields": {
+         "condition": "x",
+         "body": {
+          "type": "Block",
+          "span": [
+           5,
+           13
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              8,
+              9
+             ],
+             "fields": {
+              "name": "a"
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              12,
+              13
+             ],
+             "fields": {
+              "name": "b"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         14,
+         15
+        ],
+        "fields": {
+         "name": "c"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "nested-double-dedent",
+    "input": "if a:\n  if b:\n    c\nd",
+    "accepted": true,
+    "note": "one line returns through two levels; both DEDENTs are zero width",
+    "sourceLength": 21,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      21
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         19
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           5,
+           19
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "If",
+             "span": [
+              8,
+              19
+             ],
+             "fields": {
+              "condition": "b",
+              "body": {
+               "type": "Block",
+               "span": [
+                13,
+                19
+               ],
+               "fields": {
+                "statements": [
+                 {
+                  "type": "Pass",
+                  "span": [
+                   18,
+                   19
+                  ],
+                  "fields": {
+                   "name": "c"
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         20,
+         21
+        ],
+        "fields": {
+         "name": "d"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "nested-partial-dedent",
+    "input": "if a:\n  if b:\n    c\n  d\ne",
+    "accepted": true,
+    "note": "the inner block closes at d, the outer one at e",
+    "sourceLength": 25,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      25
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         23
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           5,
+           23
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "If",
+             "span": [
+              8,
+              19
+             ],
+             "fields": {
+              "condition": "b",
+              "body": {
+               "type": "Block",
+               "span": [
+                13,
+                19
+               ],
+               "fields": {
+                "statements": [
+                 {
+                  "type": "Pass",
+                  "span": [
+                   18,
+                   19
+                  ],
+                  "fields": {
+                   "name": "c"
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              22,
+              23
+             ],
+             "fields": {
+              "name": "d"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         24,
+         25
+        ],
+        "fields": {
+         "name": "e"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "end-of-input-in-block",
+    "input": "if a:\n  b",
+    "accepted": true,
+    "note": "DEDENT closes the open level at the end of input",
+    "sourceLength": 9,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      9
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         9
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           5,
+           9
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              8,
+              9
+             ],
+             "fields": {
+              "name": "b"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "crlf",
+    "input": "if a:\r\n  b\r\nc\r\n",
+    "accepted": true,
+    "note": "CR LF is one line break",
+    "sourceLength": 15,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      15
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         10
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           5,
+           10
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              9,
+              10
+             ],
+             "fields": {
+              "name": "b"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         12,
+         13
+        ],
+        "fields": {
+         "name": "c"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "blank-lines",
+    "input": "if a:\n\n  b\n   \n  c\n\nd\n",
+    "accepted": true,
+    "note": "blank and whitespace-only lines never change the level",
+    "sourceLength": 22,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      22
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         18
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           5,
+           18
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              9,
+              10
+             ],
+             "fields": {
+              "name": "b"
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              17,
+              18
+             ],
+             "fields": {
+              "name": "c"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         20,
+         21
+        ],
+        "fields": {
+         "name": "d"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "tab-space-mix",
+    "input": "if a:\n  b\n\tc",
+    "accepted": false,
+    "consumed": 2,
+    "farthest": 9,
+    "note": "a tab line is neither the block level nor an enclosing level, so NEWLINE and DEDENT both fail",
+    "sourceLength": 12
+   },
+   {
+    "name": "tab-then-spaces",
+    "input": "if a:\n\tb\n        c",
+    "accepted": false,
+    "consumed": 2,
+    "farthest": 8,
+    "note": "eight spaces do not extend a tab level",
+    "sourceLength": 18
+   },
+   {
+    "name": "unmatched-dedent",
+    "input": "if a:\n    b\n  c",
+    "accepted": false,
+    "consumed": 2,
+    "farthest": 11,
+    "note": "two spaces close four but match no enclosing level",
+    "sourceLength": 15
+   },
+   {
+    "name": "unexpected-indent",
+    "input": "a\n  b",
+    "accepted": false,
+    "consumed": 1,
+    "farthest": 1,
+    "note": "a deeper line without INDENT",
+    "sourceLength": 5
+   },
+   {
+    "name": "missing-indent",
+    "input": "if a:\nb",
+    "accepted": false,
+    "consumed": 2,
+    "farthest": 5,
+    "note": "INDENT needs a strictly deeper line",
+    "sourceLength": 7
+   },
+   {
+    "name": "continuation-after-newline",
+    "input": "f(a,\n  b)",
+    "accepted": false,
+    "consumed": 1,
+    "farthest": 4,
+    "note": "without a delimiter the grammar does not allow a line break inside the call",
+    "sourceLength": 9
+   }
+  ]
+ },
+ {
+  "name": "delimited-layout",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: javaStyle\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[statements])\n Module ::= [ NEWLINE ] Statement @statements { NEWLINE Statement @statements } [ NEWLINE ] ;\n Statement ::= If | Flat | Call | Pass ;\n @mapping(If, params=[condition, body])\n If ::= 'if' NAME @condition ':' Block @body ;\n @mapping(Flat, params=[condition, name])\n Flat ::= 'if' NAME @condition ':' NAME @name '!' ;\n @mapping(Block, params=[statements])\n Block ::= INDENT Statement @statements { NEWLINE Statement @statements } DEDENT ;\n @mapping(Call, params=[name, arguments])\n Call ::= NAME @name '(' [ NAME @arguments { ',' NAME @arguments } ] ')' ;\n @mapping(Pass, params=[name])\n Pass ::= NAME @name ;\n}\n",
+  "cases": [
+   {
+    "name": "flat",
+    "input": "a\nb\n",
+    "accepted": true,
+    "note": "statements at the base level; the trailing NEWLINE ends the input at the base level",
+    "sourceLength": 4,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      4
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Pass",
+        "span": [
+         0,
+         2
+        ],
+        "fields": {
+         "name": "a"
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         2,
+         4
+        ],
+        "fields": {
+         "name": "b"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "block",
+    "input": "if x:\n  a\n  b\nc",
+    "accepted": true,
+    "note": "INDENT opens two spaces; NEWLINE continues it; DEDENT returns to the base before c",
+    "sourceLength": 15,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      15
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         14
+        ],
+        "fields": {
+         "condition": "x",
+         "body": {
+          "type": "Block",
+          "span": [
+           8,
+           14
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              8,
+              12
+             ],
+             "fields": {
+              "name": "a"
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              12,
+              14
+             ],
+             "fields": {
+              "name": "b"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         14,
+         15
+        ],
+        "fields": {
+         "name": "c"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "nested-double-dedent",
+    "input": "if a:\n  if b:\n    c\nd",
+    "accepted": true,
+    "note": "one line returns through two levels; both DEDENTs are zero width",
+    "sourceLength": 21,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      21
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         20
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           8,
+           20
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "If",
+             "span": [
+              8,
+              20
+             ],
+             "fields": {
+              "condition": "b",
+              "body": {
+               "type": "Block",
+               "span": [
+                18,
+                20
+               ],
+               "fields": {
+                "statements": [
+                 {
+                  "type": "Pass",
+                  "span": [
+                   18,
+                   20
+                  ],
+                  "fields": {
+                   "name": "c"
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         20,
+         21
+        ],
+        "fields": {
+         "name": "d"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "nested-partial-dedent",
+    "input": "if a:\n  if b:\n    c\n  d\ne",
+    "accepted": true,
+    "note": "the inner block closes at d, the outer one at e",
+    "sourceLength": 25,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      25
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         24
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           8,
+           24
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "If",
+             "span": [
+              8,
+              22
+             ],
+             "fields": {
+              "condition": "b",
+              "body": {
+               "type": "Block",
+               "span": [
+                18,
+                22
+               ],
+               "fields": {
+                "statements": [
+                 {
+                  "type": "Pass",
+                  "span": [
+                   18,
+                   22
+                  ],
+                  "fields": {
+                   "name": "c"
+                  }
+                 }
+                ]
+               }
+              }
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              22,
+              24
+             ],
+             "fields": {
+              "name": "d"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         24,
+         25
+        ],
+        "fields": {
+         "name": "e"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "end-of-input-in-block",
+    "input": "if a:\n  b",
+    "accepted": true,
+    "note": "DEDENT closes the open level at the end of input",
+    "sourceLength": 9,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      9
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         9
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           8,
+           9
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              8,
+              9
+             ],
+             "fields": {
+              "name": "b"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "crlf",
+    "input": "if a:\r\n  b\r\nc\r\n",
+    "accepted": true,
+    "note": "CR LF is one line break",
+    "sourceLength": 15,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      15
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         12
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           9,
+           12
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              9,
+              12
+             ],
+             "fields": {
+              "name": "b"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         12,
+         15
+        ],
+        "fields": {
+         "name": "c"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "blank-lines",
+    "input": "if a:\n\n  b\n   \n  c\n\nd\n",
+    "accepted": true,
+    "note": "blank and whitespace-only lines never change the level",
+    "sourceLength": 22,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      22
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         20
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           9,
+           20
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              9,
+              17
+             ],
+             "fields": {
+              "name": "b"
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              17,
+              20
+             ],
+             "fields": {
+              "name": "c"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         20,
+         22
+        ],
+        "fields": {
+         "name": "d"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "tab-space-mix",
+    "input": "if a:\n  b\n\tc",
+    "accepted": false,
+    "consumed": 3,
+    "farthest": 11,
+    "note": "a tab line is neither the block level nor an enclosing level, so NEWLINE and DEDENT both fail",
+    "sourceLength": 12
+   },
+   {
+    "name": "tab-then-spaces",
+    "input": "if a:\n\tb\n        c",
+    "accepted": false,
+    "consumed": 3,
+    "farthest": 17,
+    "note": "eight spaces do not extend a tab level",
+    "sourceLength": 18
+   },
+   {
+    "name": "unmatched-dedent",
+    "input": "if a:\n    b\n  c",
+    "accepted": false,
+    "consumed": 3,
+    "farthest": 14,
+    "note": "two spaces close four but match no enclosing level",
+    "sourceLength": 15
+   },
+   {
+    "name": "unexpected-indent",
+    "input": "a\n  b",
+    "accepted": false,
+    "consumed": 4,
+    "farthest": 4,
+    "note": "a deeper line without INDENT",
+    "sourceLength": 5
+   },
+   {
+    "name": "missing-indent",
+    "input": "if a:\nb",
+    "accepted": false,
+    "consumed": 3,
+    "farthest": 7,
+    "note": "INDENT needs a strictly deeper line",
+    "sourceLength": 7
+   },
+   {
+    "name": "continuation-after-newline",
+    "input": "f(a,\n  b)",
+    "accepted": true,
+    "note": "the javaStyle delimiter skips the line break inside the call",
+    "sourceLength": 9,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      9
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Call",
+        "span": [
+         0,
+         9
+        ],
+        "fields": {
+         "name": "f",
+         "arguments": [
+          "a",
+          "b"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "comment-lines",
+    "input": "if a: // x\n  b\n// y\n  c\nd",
+    "accepted": true,
+    "note": "javaStyle comments are trivia, so comment-only lines never change the level",
+    "sourceLength": 25,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      25
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "If",
+        "span": [
+         0,
+         24
+        ],
+        "fields": {
+         "condition": "a",
+         "body": {
+          "type": "Block",
+          "span": [
+           13,
+           24
+          ],
+          "fields": {
+           "statements": [
+            {
+             "type": "Pass",
+             "span": [
+              13,
+              22
+             ],
+             "fields": {
+              "name": "b"
+             }
+            },
+            {
+             "type": "Pass",
+             "span": [
+              22,
+              24
+             ],
+             "fields": {
+              "name": "c"
+             }
+            }
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         24,
+         25
+        ],
+        "fields": {
+         "name": "d"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "rollback",
+    "input": "if a:\n  b!\nc",
+    "accepted": true,
+    "note": "If pushes two spaces and fails at '!'; Flat succeeds and NEWLINE sees the restored base level",
+    "sourceLength": 12,
+    "ast": {
+     "type": "Module",
+     "span": [
+      0,
+      12
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Flat",
+        "span": [
+         0,
+         11
+        ],
+        "fields": {
+         "condition": "a",
+         "name": "b"
+        }
+       },
+       {
+        "type": "Pass",
+        "span": [
+         11,
+         12
+        ],
+        "fields": {
+         "name": "c"
+        }
+       }
+      ]
+     }
+    }
+   }
+  ]
+ }
+]
