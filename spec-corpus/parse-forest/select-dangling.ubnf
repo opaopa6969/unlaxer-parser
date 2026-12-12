@@ -1,0 +1,9 @@
+grammar SelectDangling {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= CHAR_RANGE('a','z') ;
+
+  @root
+  Stmt ::= 'if' '(' ID ')' Stmt @then 'else' Stmt @otherwise | 'if' '(' ID ')' Stmt @then | ID ';' ;
+}

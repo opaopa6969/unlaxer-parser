@@ -20,7 +20,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Both CLIs print the same parse forest, and it is the hand-written one. */
+/** Both CLIs print the same parse forest and selection, and they are the hand-written ones. */
 public class ParseForestConformanceTest {
     private static final Map<String, Integer> EXIT = Map.of("accepted", 0, "rejected", 3, "unsupported", 3,
         "invalid-grammar", 3, "limit", 3);
@@ -58,7 +58,13 @@ public class ParseForestConformanceTest {
         }
         for (List<String> args : List.of(List.of("forest"), List.of("forest", "--grammar"),
                 List.of("forest", "--grammar", "x", "--input", "y", "--max-nodes", "0"),
-                List.of("forest", "--grammar", "x", "--input", "y", "--max-nodes", "99999999999"))) {
+                List.of("forest", "--grammar", "x", "--input", "y", "--max-nodes", "99999999999"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--prefer", "A=1"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--select"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "=1"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A=1234567890"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A=1", "--prefer", "A=2"))) {
             var sink = new PrintStream(new ByteArrayOutputStream());
             assertEquals(args.toString(), 2, CodegenMain.run(args.toArray(String[]::new), sink, sink));
             List<String> command = new ArrayList<>(List.of(repo.resolve("rust/target/debug/unlaxer").toString()));
@@ -73,11 +79,17 @@ public class ParseForestConformanceTest {
         JsonObject actual = JsonParser.parseString(out).getAsJsonObject();
         String status = expected.get("status").getAsString();
         assertEquals(label, status, actual.get("status").getAsString());
-        assertEquals(label, (int) EXIT.get(status), code);
+        boolean selected = expected.has("selection")
+            && expected.getAsJsonObject("selection").get("status").getAsString().equals("selected");
+        assertEquals(label, expected.has("selection") ? selected ? 0 : 3 : (int) EXIT.get(status), code);
         for (String key : List.of("derivations", "furthest", "subject", "limit")) {
             if (expected.has(key)) assertEquals(label, expected.get(key), actual.get(key));
         }
         if (!status.equals("accepted")) return;
+        boolean select = expected.has("options") && expected.getAsJsonArray("options").asList().stream()
+            .anyMatch(option -> option.getAsString().equals("--select"));
+        assertEquals(label, select, actual.has("selection"));
+        if (select) selection(label, expected.getAsJsonObject("selection"), actual.getAsJsonObject("selection"));
         assertEquals(label, !expected.get("derivations").getAsString().equals("1"), actual.get("ambiguous").getAsBoolean());
         if (!expected.has("trees")) return;
         List<String> trees = new ArrayList<>();
@@ -85,6 +97,54 @@ public class ParseForestConformanceTest {
         for (JsonElement root : actual.getAsJsonArray("roots")) trees.addAll(trees(nodes, root.getAsInt()));
         assertEquals(label, counts(expected.getAsJsonArray("trees").asList().stream().map(JsonElement::getAsString).toList()),
             counts(trees));
+    }
+
+    /** The selected tree in the notation of {@link #trees}, or the outermost ambiguities. */
+    private static void selection(String label, JsonObject expected, JsonObject actual) {
+        String status = expected.get("status").getAsString();
+        assertEquals(label, status, actual.get("status").getAsString());
+        switch (status) {
+            case "selected" -> assertEquals(label, expected.get("tree").getAsString(), tree(actual.getAsJsonObject("tree")));
+            case "ambiguous" -> {
+                assertEquals(label, expected.get("derivations"), actual.get("derivations"));
+                List<JsonObject> places = new ArrayList<>();
+                for (JsonElement element : actual.getAsJsonArray("ambiguities")) {
+                    JsonObject place = element.getAsJsonObject();
+                    assertEquals(label, place.get("candidates").getAsInt(), place.getAsJsonArray("alternatives").size());
+                    JsonObject shown = new JsonObject();
+                    for (String key : List.of("rule", "start", "end", "candidates")) shown.add(key, place.get(key));
+                    places.add(shown);
+                }
+                assertEquals(label, expected.getAsJsonArray("ambiguities").asList(), new ArrayList<JsonElement>(places));
+            }
+            case "limit" -> assertEquals(label, expected.get("limit"), actual.get("limit"));
+            default -> assertEquals(label, 1, actual.size());
+        }
+    }
+
+    private static String tree(JsonObject tree) {
+        boolean rule = tree.get("kind").getAsString().equals("rule");
+        String row = "";
+        for (JsonElement element : tree.getAsJsonArray("children")) {
+            JsonObject child = element.getAsJsonObject();
+            String value;
+            boolean anonymous = false;
+            if (child.has("tree")) {
+                anonymous = !child.getAsJsonObject("tree").get("kind").getAsString().equals("rule");
+                value = tree(child.getAsJsonObject("tree"));
+            } else if (child.has("literal")) {
+                value = "'" + child.get("literal").getAsString() + "'@" + child.get("start").getAsInt();
+            } else {
+                value = child.get("token").getAsString() + "@" + child.get("start").getAsInt();
+            }
+            if (!child.get("capture").isJsonNull()) {
+                value = child.get("capture").getAsString() + "=" + (anonymous ? "[" + value + "]" : value);
+            }
+            row = row.isEmpty() || value.isEmpty() ? row + value : row + " " + value;
+        }
+        String name = tree.get("rule").getAsString()
+            + (tree.get("type").isJsonNull() ? "" : ":" + tree.get("type").getAsString());
+        return rule ? name + "(" + row + ")" : row;
     }
 
     /** Every tree under a node. Anonymous groups and repetitions are spliced into their rule. */

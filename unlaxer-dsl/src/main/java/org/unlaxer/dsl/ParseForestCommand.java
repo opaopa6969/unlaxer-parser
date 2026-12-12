@@ -6,17 +6,19 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.unlaxer.dsl.bootstrap.UBNFAST.UBNFFile;
 import org.unlaxer.dsl.bootstrap.UBNFModuleLoader;
+import org.unlaxer.dsl.tooling.ForestSelection;
 import org.unlaxer.dsl.tooling.ParseForest;
 
 /** CLI for the general context-free analysis. */
 final class ParseForestCommand {
     private static final String USAGE = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>]"
-        + " [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>]";
+        + " [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]...]";
     private static final Set<String> OPTIONS = Set.of("--grammar", "--input", "--entry",
         "--max-steps", "--max-nodes", "--max-alternatives");
 
@@ -28,15 +30,24 @@ final class ParseForestCommand {
             return CodegenMain.EXIT_OK;
         }
         Map<String, String> options = new HashMap<>();
+        Map<String, Integer> prefer = new LinkedHashMap<>();
+        boolean select = false;
         ParseForest.Limits limits;
         try {
             for (int i = 1; i < args.length; i += 2) {
-                if (!OPTIONS.contains(args[i]) || i + 1 == args.length || args[i + 1].isEmpty()
-                        || args[i + 1].startsWith("--") || options.put(args[i], args[i + 1]) != null) {
+                if (args[i].equals("--select") && !select) {
+                    select = true;
+                    i--;
+                    continue;
+                }
+                if (!(OPTIONS.contains(args[i]) || args[i].equals("--prefer")) || i + 1 == args.length
+                        || args[i + 1].isEmpty() || args[i + 1].startsWith("--")) {
                     throw new IllegalArgumentException();
                 }
+                if (args[i].equals("--prefer")) prefer(prefer, args[i + 1]);
+                else if (options.put(args[i], args[i + 1]) != null) throw new IllegalArgumentException();
             }
-            if (!options.containsKey("--grammar") || !options.containsKey("--input")) {
+            if (!options.containsKey("--grammar") || !options.containsKey("--input") || !select && !prefer.isEmpty()) {
                 throw new IllegalArgumentException();
             }
             limits = new ParseForest.Limits(limit(options, "--max-steps", ParseForest.Limits.DEFAULT.steps()),
@@ -53,8 +64,27 @@ final class ParseForestCommand {
             Optional<UBNFFile> file = load(grammar, err);
             ParseForest.Outcome outcome = file.isEmpty() ? new ParseForest.InvalidGrammar()
                 : ParseForest.parse(file.get(), Optional.ofNullable(options.get("--entry")), input, limits);
-            out.println(outcome.toJson());
-            return outcome instanceof ParseForest.Accepted ? CodegenMain.EXIT_OK : CodegenMain.EXIT_VALIDATION_ERROR;
+            if (!select || outcome instanceof ParseForest.Unsupported || outcome instanceof ParseForest.InvalidGrammar) {
+                out.println(outcome.toJson());
+                return outcome instanceof ParseForest.Accepted ? CodegenMain.EXIT_OK : CodegenMain.EXIT_VALIDATION_ERROR;
+            }
+            ForestSelection.Rules rules;
+            try {
+                rules = ForestSelection.rules(file.get(), prefer);
+            } catch (ForestSelection.UnsupportedException error) {
+                out.println(new ParseForest.Unsupported(error.subject()).toJson());
+                return CodegenMain.EXIT_VALIDATION_ERROR;
+            }
+            if (!(outcome instanceof ParseForest.Accepted accepted)) {
+                out.println(outcome.toJson());
+                return CodegenMain.EXIT_VALIDATION_ERROR;
+            }
+            // The selection is the last member of the forest object; the forest itself is unchanged.
+            ForestSelection.Selection selection = ForestSelection.select(rules, accepted, limits);
+            String forest = accepted.toJson();
+            out.println(forest.substring(0, forest.length() - 1) + ",\"selection\":" + selection.toJson() + "}");
+            return selection instanceof ForestSelection.Selected ? CodegenMain.EXIT_OK
+                : CodegenMain.EXIT_VALIDATION_ERROR;
         } catch (IOException | InvalidPathException error) {
             err.println("I/O error: " + error.getMessage());
             return CodegenMain.EXIT_GENERATION_ERROR;
@@ -67,6 +97,16 @@ final class ParseForestCommand {
         } catch (IOException | IllegalArgumentException error) {
             err.println(error.getMessage());
             return Optional.empty();
+        }
+    }
+
+    /** {@code rule=n}, once per rule. */
+    private static void prefer(Map<String, Integer> prefer, String value) {
+        int at = value.indexOf('=');
+        String number = value.substring(at + 1);
+        if (at < 1 || number.isEmpty() || number.length() > 9 || !number.chars().allMatch(c -> c >= '0' && c <= '9')
+                || prefer.put(value.substring(0, at), Integer.parseInt(number)) != null) {
+            throw new IllegalArgumentException();
         }
     }
 
