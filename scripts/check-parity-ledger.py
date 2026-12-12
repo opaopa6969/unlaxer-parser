@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""host 別 corpus・テスト内の除外の台帳漏れと、JSON/Markdown の不一致を検査する。外部通信は行わない。"""
+"""host 別 corpus・テスト内の除外の台帳漏れと、JSON/Markdown の不一致を検査する。
+
+既定の検査は外部通信を行わない。`--check-open-issues` だけが GitHub の issues API を読み、
+題が `parity` で始まる（または parity ラベルの）open の issue が台帳から参照されているかを確かめる（#1144）。
+"""
 
 import argparse
 from collections import Counter
@@ -8,6 +12,8 @@ import os
 from pathlib import Path
 import re
 import sys
+import urllib.parse
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS_ROOTS = ("spec-corpus", "conformance", "unlaxer-dsl/src/test/resources", "docs/fixtures")
@@ -22,6 +28,14 @@ CATEGORIES = {
 # 小文字の javaStyle 等を本文から拾わず、JSON のキー / TSV の列名だけを見る。
 HOST_FIELD = re.compile(r"^(?:(?:java|rust|native)(?:$|[A-Z_ -])|(?:Java|Rust|Native)(?:$|[A-Z_ -]))")
 ISSUE_URL = "https://github.com/opaopa6969/unlaxer-parser/issues/"
+DEFAULT_REPOSITORY = "opaopa6969/unlaxer-parser"
+API_URL = "https://api.github.com"
+# 台帳の外に置く open の parity issue と理由（#1144）。
+EXCLUSIONS = "open_issue_exclusions"
+# 公開 API 対応表。台帳の public-api-audit を契約とするなら、未対応・未検証の API が残ってはならない。
+API_AUDIT_ID = "public-api-audit"
+API_TABLE = "docs/java-api-rust-parity.json"
+API_OPEN_STATUSES = ("missing", "uncorroborated")
 
 
 # JSON の `host` / `hosts` の値で host を選ぶ形式（行ごとの host 別期待値）も拾う。
@@ -179,6 +193,61 @@ def compare(errors, label, actual, recorded):
             errors.append(f"{label} のキー/出現数が不一致: {path}: 実際={actual[path]}, 台帳={recorded[path]}")
 
 
+def is_parity_issue(issue):
+    """題が `parity` で始まるか、名前が `parity` で始まるラベルを持つ issue（PR は除く）。"""
+    if issue.get("pull_request"):
+        return False
+    labels = [label["name"] if isinstance(label, dict) else label for label in issue.get("labels") or []]
+    return (issue["title"].strip().lower().startswith("parity")
+            or any(str(name).lower().startswith("parity") for name in labels))
+
+
+def untracked_open_issues(data, open_issues):
+    """台帳のどの項目からも参照されず、除外一覧にもない open の parity issue と、使われない除外を返す。"""
+    referenced = {number for entry in data["entries"] for number in entry["issues"]}
+    excluded = {item["issue"] for item in data.get(EXCLUSIONS, [])}
+    parity = {issue["number"]: issue["title"] for issue in open_issues if is_parity_issue(issue)}
+    missing = sorted((n, t) for n, t in parity.items() if n not in referenced and n not in excluded)
+    stale = sorted(excluded - parity.keys())
+    return missing, stale
+
+
+def fetch_open_issues(repository, token, opener=urllib.request.urlopen):
+    """REST API の open issue をすべて読む（issues:read だけで足りる。PR も混ざるので呼び出し側で除く）。"""
+    issues, page = [], 1
+    while True:
+        query = urllib.parse.urlencode({"state": "open", "per_page": 100, "page": page})
+        request = urllib.request.Request(f"{API_URL}/repos/{repository}/issues?{query}", headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "unlaxer-parity-ledger-check",
+        })
+        with opener(request, timeout=30) as response:
+            batch = json.loads(response.read().decode("utf-8"))
+        if not isinstance(batch, list):
+            raise ValueError(f"issues API の応答が配列でない: page {page}")
+        issues.extend(batch)
+        if len(batch) < 100:
+            return issues
+        page += 1
+
+
+def check_open_issues(data, open_issues):
+    missing, stale = untracked_open_issues(data, open_issues)
+    for number in stale:
+        # 閉じた issue の除外が残っても失敗にはしない。次に台帳を触る人が消す。
+        print(f"::warning::{EXCLUSIONS} の #{number} は open の parity issue でない。除外一覧から消してよい")
+    if missing:
+        lines = [f"台帳から参照されない open の parity issue が {len(missing)} 件ある:"]
+        lines += [f"  #{number} {title}" for number, title in missing]
+        lines.append(f"{LEDGER} の項目の issues に加えるか、意図して台帳の外に置くなら "
+                     f"{EXCLUSIONS} に理由付きで書き、`--write-doc` で文書を再生成する。")
+        raise ValueError("\n".join(lines))
+    print(f"open の parity issue: {sum(1 for i in open_issues if is_parity_issue(i))} 件すべて台帳から参照済み"
+          f"（除外 {len(data.get(EXCLUSIONS, []))} 件）")
+
+
 def render(data):
     lines = [
         "# Java / Rust の既知差台帳", "",
@@ -222,15 +291,50 @@ def render(data):
     for item in data["test_markers"]:
         markers = ", ".join(f"`{key}` ({count})" for key, count in item["markers"].items())
         lines.append(f"| [{item['path']}](../{item['path']}) | {markers} | {', '.join(item['entries'])} |")
+    lines += ["", "## 台帳の外に置く open の parity issue", "",
+              "題が `parity` で始まる（または parity ラベルの）open の issue は、台帳のどれかの項目から参照する。"
+              "Java/Rust の差を追う issue でないなど、意図して台帳の外に置くものだけを理由付きでここに書く。", "",
+              "| issue | 理由 |", "|---|---|"]
+    for item in data.get(EXCLUSIONS, []):
+        lines.append(f"| [#{item['issue']}]({ISSUE_URL}{item['issue']}) | "
+                     + item["reason"].replace("|", "\\|").replace("\n", "<br>") + " |")
     lines += ["", "## 検査と更新", "", "```sh",
               "python3 scripts/check-parity-ledger.py",
+              "GITHUB_TOKEN=... python3 scripts/check-parity-ledger.py --check-open-issues",
               "python3 scripts/tests/test_parity_ledger.py", "```", "",
+              "`--check-open-issues` は GitHub の issues API（issues:read）で open の parity issue を読み、"
+              "台帳の項目からも除外一覧からも参照されないものがあれば失敗する。"
+              "CI では fork でない PR と master の push のときに、issues:read の token だけを持つ別 job で実行する。",
               "既存 Maven CI の build job で両コマンドを実行する。#719 の opt-in 実行証跡検査とは役割を分ける。",
               "JSON の分類・issue 参照・根拠ファイル・corpus とテスト内の除外の完全一致・この Markdown の生成差分を検査する。",
               "未修正/両方未対応の項目には OPEN の追跡 issue が必須。CLOSED の実装 issue だけで残課題を完了扱いにしない。",
               "corpus の値そのものの正しさ、skip の実行時発生、全 API の意味的網羅性は既存の適合性テストと #719/#716 が担う。",
               "未知の差が存在しないという証明ではない。", ""]
     return "\n".join(lines)
+
+
+def api_table_errors(root, data):
+    """public-api-audit が contract なのに、API 対応表に missing / uncorroborated の API があれば誤り。"""
+    entry = next((e for e in data["entries"] if e["id"] == API_AUDIT_ID), None)
+    if entry is None or entry["category"] != "contract":
+        return []
+    try:
+        table = json.loads((root / API_TABLE).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"{API_AUDIT_ID}: {API_TABLE} を読めない: {error}"]
+    statuses = {name: item.get("status") for name, item in table.get("assessments", {}).items()}
+    errors = []
+    unknown = [api["id"] for api in table.get("apis", []) if api.get("assessment") not in statuses]
+    if unknown:
+        errors.append(f"{API_AUDIT_ID}: {API_TABLE} の assessment が assessments にない API が "
+                      f"{len(unknown)} 件: {', '.join(unknown[:5])}")
+    for status in API_OPEN_STATUSES:
+        ids = [api["id"] for api in table.get("apis", []) if statuses.get(api.get("assessment")) == status]
+        if ids:
+            errors.append(f"{API_AUDIT_ID} は contract だが {API_TABLE} に {status} の API が {len(ids)} 件: "
+                          f"{', '.join(ids[:5])}{' ...' if len(ids) > 5 else ''}"
+                          "（表が古い版に戻っていないか確かめ、残るなら分類を unresolved にする）")
+    return errors
 
 
 def validate(root, data):
@@ -262,6 +366,17 @@ def validate(root, data):
         for path in entry["evidence"]:
             if Path(path).is_absolute() or ".." in Path(path).parts or not (root / path).is_file():
                 errors.append(f"{name}: 根拠ファイルがない/不正: {path}")
+    exclusions = set()
+    referenced = {n for entry in data["entries"] for n in entry["issues"]}
+    for item in data.get(EXCLUSIONS, []):
+        number = item.get("issue")
+        if type(number) is not int or number <= 0 or not str(item.get("reason", "")).strip():
+            errors.append(f"{EXCLUSIONS}: issue 番号と理由が必要: {item}")
+        elif number in exclusions:
+            errors.append(f"{EXCLUSIONS}: 重複: #{number}")
+        elif number in referenced:
+            errors.append(f"{EXCLUSIONS}: #{number} は台帳の項目から参照されている（除外は不要）")
+        exclusions.add(number)
     for key, label, values in (("corpora", "host 別 corpus", "fields"), ("test_markers", "テスト内の除外", "markers")):
         recorded = {}
         for item in data[key]:
@@ -274,6 +389,7 @@ def validate(root, data):
             if not item[values] or any(type(n) is not int or n < 1 for n in item[values].values()):
                 errors.append(f"{path}: キーの出現数が不正")
         compare(errors, label, inventory(root) if key == "corpora" else test_markers(root), recorded)
+    errors.extend(api_table_errors(root, data))
     if errors:
         errors.append(f"差を確認して {LEDGER} の該当項目（分類・issue・出現数）を更新し、"
                       "`python3 scripts/check-parity-ledger.py --write-doc` で文書を再生成する。")
@@ -284,7 +400,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--write-doc", action="store_true", help="検査成功後に Markdown を更新")
+    parser.add_argument("--check-open-issues", action="store_true",
+                        help="GitHub の open の parity issue が台帳から参照されているかだけを確かめる（要 GITHUB_TOKEN）")
+    parser.add_argument("--open-issues-file", type=Path,
+                        help="API の代わりに issue 一覧の JSON（REST の応答、または gh issue list --json number,title,labels）を読む")
+    parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY") or DEFAULT_REPOSITORY)
     args = parser.parse_args()
+    if args.check_open_issues or args.open_issues_file:
+        try:
+            data = json.loads((args.root / LEDGER).read_text(encoding="utf-8"))
+            if args.open_issues_file:
+                open_issues = json.loads(args.open_issues_file.read_text(encoding="utf-8"))
+            else:
+                token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+                if not token:
+                    raise ValueError("GITHUB_TOKEN（または GH_TOKEN）が必要")
+                open_issues = fetch_open_issues(args.repository, token)
+            check_open_issues(data, open_issues)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"parity 台帳の issue 照合失敗: {error}", file=sys.stderr)
+            return 1
+        return 0
     try:
         data = json.loads((args.root / LEDGER).read_text(encoding="utf-8"))
         errors = validate(args.root, data)
