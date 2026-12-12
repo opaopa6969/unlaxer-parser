@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / 'unlaxer-dsl/src/test/java/org/unlaxer/dsl/TestProcesses.java'
 LINKS = [ROOT / 'unlaxer-common/src/test/java/org/unlaxer/dsl/TestProcesses.java',
          ROOT / 'unlaxer-dsl/ubnf-vscode/src/test/java/org/unlaxer/dsl/TestProcesses.java']
-# Owned by the concurrent property-based ubnfc oracle work; migrated by the follow-up issue.
+# Owned by the concurrent property-based ubnfc oracle work; migrated by #1157.
 PENDING = {'unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/propertybased/ParityHarness.java',
            'unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/propertybased/AutoCommitWhitespaceFuzzTest.java'}
 WAIT = re.compile(r'\.waitFor\(')
