@@ -625,6 +625,12 @@ class ParserRuleEmitter {
             w.line("    return org.unlaxer.dsl.runtime.Lexing.withContext(context, __LEXICAL_CONTEXT, () -> super.parse(context, kind, invert));");
             w.line("}");
         }
+        if (Indentations.isBlock(ctx.grammar, rule)) {
+            // The INDENT marker opens a level; any exit restores the caller's indentation stack (#1113).
+            w.line("@Override public org.unlaxer.Parsed parse(org.unlaxer.context.ParseContext context, org.unlaxer.TokenKind kind, boolean invert) {");
+            w.line("    return org.unlaxer.dsl.runtime.Indentation.block(context, () -> super.parse(context, kind, invert));");
+            w.line("}");
+        }
         if (predictiveChoice) {
             w.line("private static final java.util.List<ChoicePredictor> __CHOICE_PREDICTORS = java.util.List.of("
                 + generateChoicePredictors(ctx, rule) + ");");
@@ -1345,6 +1351,10 @@ class ParserRuleEmitter {
      * @recovery アノテーション付きルールを参照する場合は RecoveryWrapper クラスを返す。
      */
     static String resolveParserClass(ParserGenerator.GenContext ctx, String name) {
+        // Reserved only by @indentation: enabled (#1113); validation rejects same-named rules and tokens.
+        if (Indentations.isMarker(ctx.grammar, name)) {
+            return Indentations.parserClass(name) + ".class";
+        }
         // Negation / CharRange tokens → generated inner class name
         if (ctx.tokenNegationMap.containsKey(name)) {
             return ParserCodegenUtil.toParserClassName(name) + ".class";

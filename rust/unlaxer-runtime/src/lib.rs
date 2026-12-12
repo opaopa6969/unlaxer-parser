@@ -21,6 +21,7 @@ pub mod language_profile;
 pub mod language_queries;
 pub mod lexical;
 pub mod lexing;
+mod layout;
 mod long_code_fence;
 pub mod mapping;
 pub mod matched_tokens;
@@ -104,6 +105,27 @@ pub struct RecoveryDiagnostic {
     pub message: &'static str,
     /// CST node carrying `RECOVERY_ERROR_RULE` and this event's span.
     pub node: usize,
+}
+
+/// INDENT, DEDENT and NEWLINE of an `@indentation: enabled` grammar (#1113, docs/indentation.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Indentation {
+    /// The next line is strictly deeper than the current level; opens that level.
+    Indent,
+    /// Zero width: the next line (or the end of input) returns to an enclosing level; closes one.
+    Dedent,
+    /// The next line continues the current level, or the input ends at the base level.
+    Newline,
+}
+
+impl Indentation {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Indent => "INDENT",
+            Self::Dedent => "DEDENT",
+            Self::Newline => "NEWLINE",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -216,6 +238,10 @@ pub enum Expr {
         child: Box<Expr>,
         terminals: Arc<[lexing::Terminal]>,
     },
+    /// Layout marker of an `@indentation: enabled` grammar (#1113).
+    Indentation(Indentation),
+    /// Block rule boundary: restores the caller's indentation stack on every exit.
+    IndentationScope(Box<Expr>),
     TriviaScope {
         child: Box<Expr>,
         whitespace: bool,
@@ -490,6 +516,11 @@ impl Expr {
             child: Box::new(self),
             terminals: terminals.into(),
         }
+    }
+
+    /// Restore the caller's indentation stack after this block rule body (#1113).
+    pub fn indentation_scope(self) -> Self {
+        Self::IndentationScope(Box::new(self))
     }
 
     pub fn lexical_trivia_scope(self, definition: lexical::LexicalExpression) -> Self {
@@ -1802,6 +1833,7 @@ fn java_owner_transparent_child(expression: &Expr) -> Option<&Expr> {
         | Expr::TriviaScope { child, .. }
         | Expr::LexicalTriviaScope { child, .. }
         | Expr::LexicalContextScope { child, .. }
+        | Expr::IndentationScope(child)
         | Expr::RuleEffects { child, .. }
         | Expr::CaptureEquality { child, .. }
         | Expr::Commit { child, .. }
@@ -1867,6 +1899,8 @@ pub struct ParseContext<'a> {
     line_comments: bool,
     lexical_trivia: Option<lexical::LexicalExpression>,
     lexical_context: Option<Arc<[lexing::Terminal]>>,
+    /// Open indentation levels, innermost last; empty is the base level (#1113).
+    indentation: Vec<Box<str>>,
     position: usize,
     matched_position: usize,
     nodes: Vec<Node>,
@@ -2345,6 +2379,7 @@ impl<'a> ParseContext<'a> {
             line_comments: false,
             lexical_trivia: None,
             lexical_context: None,
+            indentation: vec![],
             position: 0,
             matched_position: 0,
             nodes: vec![],
@@ -3271,6 +3306,8 @@ impl<'a> ParseContext<'a> {
             && self.names_state.frames.is_empty()
             && self.lexical_trivia.is_none()
             && self.lexical_context.is_none()
+            // A result inside a block depends on the open levels, which the key omits.
+            && self.indentation.is_empty()
             && self.scopes.memo_version().is_some()
             && self.memo_safe_rules.get(id).copied().unwrap_or(false)
         {
@@ -3946,6 +3983,7 @@ impl<'a> ParseContext<'a> {
             Expr::LexicalContextScope { child, terminals } => {
                 self.expression_with_lexical_context(child, terminals, depth)
             }
+            Expr::IndentationScope(child) => self.expression_with_indentation_scope(child, depth),
             Expr::LexicalTriviaScope { child, definition } => {
                 self.expression_with_lexical_trivia(child, definition, depth)
             }
@@ -4287,6 +4325,14 @@ impl<'a> ParseContext<'a> {
     }
 
     #[inline(never)]
+    fn expression_with_indentation_scope(&mut self, child: &Expr, depth: usize) -> Option<Fragment> {
+        let previous = self.indentation.clone();
+        let result = self.expression(child, depth);
+        self.indentation = previous;
+        result
+    }
+
+    #[inline(never)]
     fn expression_with_lexical_context(
         &mut self,
         child: &Expr,
@@ -4443,6 +4489,33 @@ impl<'a> ParseContext<'a> {
             }
             Expr::Commit { .. } | Expr::Label { .. } | Expr::CatchLabels { .. } => {
                 unreachable!("raising expression dispatched by expression")
+            }
+            Expr::Indentation(marker) => {
+                let marker = *marker;
+                let end = match marker {
+                    Indentation::Indent => layout::indent(&self.indentation, self.input, self.position)
+                        .map(|(end, level)| {
+                            self.indentation.push(level.into());
+                            end
+                        }),
+                    Indentation::Dedent => layout::dedent(&self.indentation, self.input, self.position)
+                        .inspect(|_| {
+                            self.indentation.pop();
+                        }),
+                    Indentation::Newline => {
+                        layout::newline(&self.indentation, self.input, self.position)
+                    }
+                };
+                if let Some(end) = end {
+                    if end != self.position {
+                        self.matched_position = end;
+                    }
+                    self.position = end;
+                    Some(Fragment::default())
+                } else {
+                    self.fail(marker.label());
+                    None
+                }
             }
             Expr::Lexical(label, expression) => {
                 let end = match &mut self.lexing {
@@ -4810,6 +4883,7 @@ impl<'a> ParseContext<'a> {
             }
             Expr::LexicalContextScope { .. }
             | Expr::LexicalTriviaScope { .. }
+            | Expr::IndentationScope(_)
             | Expr::TriviaScope { .. } => {
                 unreachable!("trivia scopes are dispatched by expression")
             }
@@ -6442,7 +6516,8 @@ impl<'a> ParseContext<'a> {
         | Expr::ValueBoundary(child)
         | Expr::TriviaScope { child, .. }
         | Expr::LexicalTriviaScope { child, .. }
-        | Expr::LexicalContextScope { child, .. } = child
+        | Expr::LexicalContextScope { child, .. }
+        | Expr::IndentationScope(child) = child
         {
             self.java_failed_atom(child);
             return;
@@ -6728,6 +6803,7 @@ fn deferred_diagnostics_visit(expression: &Expr) -> Visit<'_> {
         | Expr::TriviaScope { child, .. }
         | Expr::LexicalTriviaScope { child, .. }
         | Expr::LexicalContextScope { child, .. }
+        | Expr::IndentationScope(child)
         | Expr::Commit { child, .. }
         | Expr::Label { child, .. } => Visit::Child(child),
         Expr::CatchLabels {
@@ -6737,6 +6813,7 @@ fn deferred_diagnostics_visit(expression: &Expr) -> Visit<'_> {
             child, terminator, ..
         } => Visit::Pair(child, terminator),
         Expr::Lexical(_, _)
+        | Expr::Indentation(_)
         | Expr::Literal(_)
         | Expr::JavaLiteral(_)
         | Expr::CaseInsensitive(_)
@@ -6894,6 +6971,7 @@ impl<'a> ClassicModeScan<'a> {
             | Expr::TriviaScope { child, .. }
             | Expr::LexicalTriviaScope { child, .. }
             | Expr::LexicalContextScope { child, .. }
+            | Expr::IndentationScope(child)
             | Expr::Commit { child, .. }
             | Expr::Label { child, .. } => Some(child.as_ref()),
             Expr::CatchLabels {
@@ -6910,6 +6988,7 @@ impl<'a> ClassicModeScan<'a> {
                 Some(child.as_ref())
             }
             Expr::Lexical(_, _)
+            | Expr::Indentation(_)
             | Expr::Literal(_)
             | Expr::JavaLiteral(_)
             | Expr::CaseInsensitive(_)
@@ -7042,6 +7121,7 @@ fn memo_safety_visit<'e>(
         | Expr::TriviaScope { child, .. }
         | Expr::LexicalTriviaScope { child, .. }
         | Expr::LexicalContextScope { child, .. }
+        | Expr::IndentationScope(child)
         | Expr::Commit { child, .. }
         | Expr::Label { child, .. } => Visit::Child(child),
         // Failure entries record the raised failure, so these stay memo-safe (#700).
@@ -7049,6 +7129,7 @@ fn memo_safety_visit<'e>(
             child, alternative, ..
         } => Visit::Pair(child, alternative),
         Expr::Lexical(_, _)
+        | Expr::Indentation(_)
         | Expr::Literal(_)
         | Expr::JavaLiteral(_)
         | Expr::CaseInsensitive(_)
@@ -8663,6 +8744,7 @@ fn requires_classic_mode<'a>(expression: &'a Expr, rules: &'a [Rule]) -> bool {
             | Expr::TriviaScope { child, .. }
             | Expr::LexicalTriviaScope { child, .. }
             | Expr::LexicalContextScope { child, .. }
+            | Expr::IndentationScope(child)
             | Expr::Commit { child, .. }
             | Expr::Label { child, .. } => Some(child.as_ref()),
             // Both operands in the same iterative scan: a fresh recursive scan of the

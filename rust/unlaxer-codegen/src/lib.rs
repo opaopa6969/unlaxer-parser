@@ -180,6 +180,7 @@ fn children(expression: &Expression) -> Vec<&Expression> {
         | CaptureEquality { child, .. }
         | TriviaScope { child, .. }
         | LexicalContextScope { child, .. }
+        | IndentationScope(child)
         | TextValue(child)
         | ValueBoundary(child)
         | CaptureBoundary { child, .. }
@@ -546,6 +547,7 @@ fn expression(expr: &Expression) -> String {
         | TriviaScope { child, .. }
         | LexicalTriviaScope { child, .. }
         | LexicalContextScope { child, .. }
+        | IndentationScope(child)
         | NamePredicate { child, .. }
         | SemanticPredicate { child, .. }
         | NameResolutionScope { child, .. }
@@ -592,6 +594,7 @@ fn expression(expr: &Expression) -> String {
         | CustomToken(_)
         | AnyToken
         | EofToken
+        | IndentationToken(_)
         | EmptyToken
         | EmptyLiteralToken
         | CaseInsensitiveToken(_)
@@ -660,6 +663,7 @@ fn format_expression(expr: &Expression, rendered: &str, other: &str) -> String {
         CustomToken(path) => format!("Expr::Custom({path})"),
         AnyToken => "Expr::Any".into(),
         EofToken => "Expr::Eof".into(),
+        IndentationToken(marker) => format!("Expr::Indentation(unlaxer_runtime::Indentation::{marker:?})"),
         EmptyToken => "Expr::JavaEmpty".into(),
         EmptyLiteralToken => "Expr::JavaEmptyLiteral".into(),
         CaseInsensitiveToken(word) => format!("Expr::CaseInsensitive({})", quote(word)),
@@ -686,6 +690,7 @@ fn format_expression(expr: &Expression, rendered: &str, other: &str) -> String {
                 "unlaxer_runtime::lexing::Terminal {{ name: {}, literal: {}, expression: {} }}",
                 quote(name), literal, lexical_expression(definition))).collect::<Vec<_>>().join(", ")
         ),
+        IndentationScope(_) => format!("{}.indentation_scope()", rendered),
         LexicalTriviaScope { child: _, definition } => format!(
             "{}.lexical_trivia_scope({})",
             rendered,
@@ -836,7 +841,8 @@ fn grapheme_capture(ir: &GrammarIr, body: &Expression, name: &str) -> bool {
             | SemanticPredicateScope { child, .. }
             | Recovery { child, .. }
             | LexicalTriviaScope { child, .. }
-            | LexicalContextScope { child, .. } => pending.push((child, captured)),
+            | LexicalContextScope { child, .. }
+            | IndentationScope(child) => pending.push((child, captured)),
             Separated { child, separator } => {
                 pending.push((child, captured));
                 pending.push((separator, captured));

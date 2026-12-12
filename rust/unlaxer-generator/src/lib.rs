@@ -14,6 +14,7 @@ pub mod impact;
 pub mod input;
 mod java_target;
 mod lexical;
+mod indentation;
 mod lexical_contexts;
 pub mod lowering;
 pub mod modules;

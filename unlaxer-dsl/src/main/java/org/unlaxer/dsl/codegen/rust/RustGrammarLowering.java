@@ -160,6 +160,7 @@ public final class RustGrammarLowering {
             org.unlaxer.dsl.codegen.GlobalComment.requireValid(grammar);
         }
         org.unlaxer.dsl.codegen.LexicalContexts.requireValid(grammar);
+        org.unlaxer.dsl.codegen.Indentations.requireValid(grammar);
         org.unlaxer.dsl.codegen.NamePredicates.requireValid(grammar);
         org.unlaxer.dsl.codegen.SemanticPredicates.requireValid(grammar);
         var lexical = org.unlaxer.dsl.bootstrap.LexicalCompiler.compile(grammar);
@@ -206,7 +207,7 @@ public final class RustGrammarLowering {
                         ? "memoSafeToken alias must name a Simple or built-in Adapter token " + alias
                         : "memoSafeToken alias must name a Simple token " + alias);
                 }
-            } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package")
+            } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package") && !setting.key().equals("indentation")
                 && !(setting.key().equals("ubnf") && value.value().matches("v[12]"))) {
                 throw unsupported("setting " + setting.key());
             }
@@ -216,6 +217,9 @@ public final class RustGrammarLowering {
                 ? new LexicalToken(token.name(), lexical.get(token.name())) : token(token);
             if (tokens.putIfAbsent(token.name(), value) != null) throw unsupported("duplicate token " + token.name());
         }
+        // Reserved only when opted in; validation rejects same-named rules and tokens (#1113).
+        if (org.unlaxer.dsl.codegen.Indentations.enabled(grammar))
+            for (String marker : List.of("INDENT", "DEDENT", "NEWLINE")) tokens.put(marker, new IndentationToken(marker));
         int root = -1;
         boolean hasScope = grammar.rules().stream().flatMap(rule -> rule.annotations().stream())
             .anyMatch(annotation -> annotation instanceof ScopeTreeAnnotation);
@@ -488,6 +492,7 @@ public final class RustGrammarLowering {
                     .noneMatch(a -> a instanceof WhitespaceAnnotation || a instanceof InterleaveAnnotation));
             for (var annotation : grammar.rules().get(i).annotations()) if (annotation instanceof LexicalContextAnnotation context)
                 expression = new LexicalContextScope(expression, org.unlaxer.dsl.codegen.LexicalContexts.terminals(grammar, context));
+            if (org.unlaxer.dsl.codegen.Indentations.isBlock(grammar, grammar.rules().get(i))) expression = new IndentationScope(expression);
             if (ruleEffects.get(i) != null) expression = new RuleEffects(expression, ruleEffects.get(i));
             if (comparisons.get(i) != null) expression = new CaptureEquality(expression, comparisons.get(i));
             if (recoveries.get(i) != null) {
@@ -1057,6 +1062,9 @@ public final class RustGrammarLowering {
         if (expression instanceof EofToken ignored) {
             return true;
         }
+        // Layout markers may consume nothing when a delimiter already skipped the line break (#1113).
+        if (expression instanceof IndentationToken ignored) return true;
+        if (expression instanceof IndentationScope scope) return nullable(scope.child());
         if (expression instanceof LookaheadToken ignored) {
             return true;
         }

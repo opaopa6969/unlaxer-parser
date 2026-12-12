@@ -78,6 +78,7 @@ public class ParserGenerator implements CodeGenerator {
             TokenStreamGrammar.requireValid(grammar);
             GlobalComment.requireValid(grammar);
             LexicalContexts.requireValid(grammar);
+            Indentations.requireValid(grammar);
             NamePredicates.requireValid(grammar);
             SemanticPredicates.requireValid(grammar);
             this.semanticPredicateWrappers = SemanticPredicates.wrapperClassNames(grammar);
