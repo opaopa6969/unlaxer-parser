@@ -1,0 +1,18 @@
+grammar SelectValues {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token NUM ::= CHAR_RANGE('0','9') ;
+  token ID ::= CHAR_RANGE('a','z') ;
+
+  @root @mapping(Call, params=[name, args, block])
+  Call ::= ID @name '(' [ Arg @args { ',' Arg @args } ] ')' [ '{' Sum @block '}' ] ;
+
+  Arg ::= Sum | ID ;
+
+  @mapping(Binary, params=[left, op, right]) @leftAssoc @precedence(level=10)
+  Sum ::= Product @left { ( '+' | '-' ) @op Product @right } ;
+
+  @mapping(Binary, params=[left, op, right]) @leftAssoc @precedence(level=20)
+  Product ::= NUM @left { '*' @op NUM @right } ;
+}

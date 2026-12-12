@@ -107,7 +107,56 @@ node のときである。前置の `-3` を最後の被演算子に置く `2^-3
 共通の入力と、手で書いた期待値は [`spec-corpus/parse-forest/cases.json`](../spec-corpus/parse-forest/cases.json) の
 `--select` の行にある。
 
-## まだできないこと
+## 型付きの値（`selection.value`）
 
-選んだ木から、`@mapping` の生成型（Java の record、Rust の struct / enum）の値を作ることは、
-[#1154](https://github.com/opaopa6969/unlaxer-parser/issues/1154) で行う。いまは型の名前を `type` に出すだけである。
+木が一つに決まったとき、`selection` に `value` も付く（#1154）。`@mapping(T, params=[…])` の規則を、生成型
+（Java の record `T`、Rust の struct `T`）と同じ型の名前と field の並びを持つ値にしたものである。
+
+生成型の class を、forest の道具が直接作ることはしない。左再帰の文法は、生成 parser・AST・mapper の生成が
+`E-LEFT-RECURSION` で断る（[左再帰](left-recursion.md)）。そのため、forest で調べたい文法の多くには、生成型の
+class そのものがない。そこで、型の名前・field の名前と数・値の種類を生成型と同じにした値を、Java と Rust の両方で
+同じ JSON に出す。道具から使うときは、Java は `ForestSelection.value`（record の `TypedValue`）、Rust は
+`forest_select::value`（struct の `TypedValue` と enum の `Value`・`Field`）である。
+
+### 値の作り方
+
+木の node ごとに、次のように値を決める。
+
+| node | 値 |
+|---|---|
+| `@mapping(T, params=[p1, …])` の規則 | 型 `T` の値。field は `params` の順で、それぞれ下の「捕捉」で集める |
+| `@mapping` のない規則で、中に `@mapping` の規則の node があるもの | 左から最初の、その node の値（`@mapping` の node の中には入らない。`Expr ::= Add \| NUM`、`'(' Expr ')'`、`Program ::= Expr @value` は中身の値になる） |
+| ほかの `@mapping` のない規則 | その範囲の文字列 |
+
+`@mapping` のない規則の扱いは、生成 mapper の透過する別名（[純 mapped alias](pure-mapped-alias-migration.md)、
+`MapperElementUtil.isTransparentMappedChoice`）に合わせた。中に `@mapping` の node があれば、その node を保ち、
+なければ字句の規則と同じく文字列にする。
+
+**捕捉**: `@mapping` の規則の読み方の子を、括弧・繰り返し・省略の node（`kind` が `rule` でない node）の中まで
+左から順にたどる。ほかの規則の node の中には入らない。名前が `params` にある捕捉を、その field の値にする。
+
+- 規則の node の捕捉は、その node の値。文字列・字句の捕捉と、括弧・繰り返しの node の捕捉は、その範囲の文字列
+  （`( '+' | '-' ) @op` は `"+"`）。
+- `params` にない捕捉は捨てる。生成型にその field がないからである。
+- field が一つか並びかは、文法だけで決める。その名前の捕捉が `{ }`・`+`・`{n,m}`・`%` の中に一つでもあれば並び
+  （Java の `List`、Rust の `Vec`）で、木の中に出た順に並べる。そうでなければ一つで、木に出なければ `null`
+  （省略の中にある、または別の選択肢にある）。並びは、出なければ空になる。
+- 一つの field に、木の中で二つ以上の捕捉が出たときは、最初のものを使う。
+
+左再帰で書いた演算子 `Add ::= Expr @left ( '+' | '-' ) @op Expr @right` は、`Binary(left, op, right)` の三つとも
+一つの field になる。生成 parser 向けに `Term @left { AddOp @op Term @right }` と書くと、`op` と `right` は並びになる。
+これは、既存の生成型 `Binary left, List<String> op, List<Binary> right` と同じ形である。
+
+### 文字列と位置
+
+文字列は、その範囲で最初の字句の始まりから最後の字句の終わりまでの原文である（前の空白・注釈は含まず、間の空白は
+含む）。値の `start`・`end` も同じ範囲（コードポイント）で、字句のない範囲では node の `end` を両方に使う。
+
+| JSON | 意味 |
+|---|---|
+| `{"type":T,"rule":R,"start":…,"end":…,"fields":{p1:…,…}}` | `@mapping` の値。`rule` は実際に読んだ規則（同じ `T` を複数の規則が使うとき区別する） |
+| `{"text":…,"start":…,"end":…}` | 文字列 |
+| `[…]` | 並びの field |
+| `null` | 木に出なかった一つの field |
+
+値は入れ子だが、深い木でも再帰を使わずに書き出す。

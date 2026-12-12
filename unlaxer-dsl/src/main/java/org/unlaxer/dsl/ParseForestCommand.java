@@ -81,8 +81,13 @@ final class ParseForestCommand {
             }
             // The selection is the last member of the forest object; the forest itself is unchanged.
             ForestSelection.Selection selection = ForestSelection.select(rules, accepted, limits);
+            String chosen = selection.toJson();
+            if (selection instanceof ForestSelection.Selected selected) {
+                chosen = chosen.substring(0, chosen.length() - 1) + ",\"value\":"
+                    + ForestSelection.value(rules, selected, input).toJson() + "}";
+            }
             String forest = accepted.toJson();
-            out.println(forest.substring(0, forest.length() - 1) + ",\"selection\":" + selection.toJson() + "}");
+            out.println(forest.substring(0, forest.length() - 1) + ",\"selection\":" + chosen + "}");
             return selection instanceof ForestSelection.Selected ? CodegenMain.EXIT_OK
                 : CodegenMain.EXIT_VALIDATION_ERROR;
         } catch (IOException | InvalidPathException error) {

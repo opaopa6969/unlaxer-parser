@@ -19,6 +19,8 @@ pub struct Rules {
     /// Level and whether it is left associative.
     operators: HashMap<String, (i64, bool)>,
     prefer: HashMap<String, usize>,
+    /// `@mapping` params, and those captured inside a repetition, by rule name.
+    mappings: HashMap<String, (Vec<String>, HashSet<String>)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +74,17 @@ pub fn rules(file: &UbnfFile, prefer: &[(String, usize)]) -> Result<Rules, Strin
         }
         let name = &rule.name;
         choices.insert(name.as_str(), rule.body.alternatives.len());
+        let mut params = None;
+        for annotation in &rule.annotations {
+            if let AnnotationKind::Mapping { params: names, .. } = &annotation.kind {
+                params = Some(names.clone());
+            }
+        }
+        if let Some(params) = params {
+            let mut inside = HashSet::new();
+            repeated_body(&rule.body, false, &mut inside);
+            rules.mappings.insert(name.clone(), (params, inside));
+        }
         if left && right {
             return Err(format!("@leftAssoc and @rightAssoc in {name}"));
         }
@@ -109,6 +122,38 @@ pub fn rules(file: &UbnfFile, prefer: &[(String, usize)]) -> Result<Rules, Strin
         }
     }
     Ok(rules)
+}
+
+fn repeated_body(body: &RuleBody, inside: bool, out: &mut HashSet<String>) {
+    for sequence in &body.alternatives {
+        for element in &sequence.elements {
+            repeated(&element.element.kind, element.capture.as_ref(), inside, out);
+        }
+    }
+}
+
+/// Captures written inside `{ }`, `+`, `{n,m}` or `%`.
+fn repeated(
+    element: &ElementKind,
+    capture: Option<&String>,
+    inside: bool,
+    out: &mut HashSet<String>,
+) {
+    if let (true, Some(capture)) = (inside, capture) {
+        out.insert(capture.clone());
+    }
+    match element {
+        ElementKind::Group(body) | ElementKind::Optional(body) => repeated_body(body, inside, out),
+        ElementKind::Repeat(body) => repeated_body(body, true, out),
+        ElementKind::OneOrMore(element) | ElementKind::BoundedRepeat { element, .. } => {
+            repeated(&element.kind, None, true, out);
+        }
+        ElementKind::Separated { element, separator } => {
+            repeated(&element.kind, None, true, out);
+            repeated(&separator.kind, None, true, out);
+        }
+        _ => {}
+    }
 }
 
 /// Selects one tree, or reports the outermost places where several remain.
@@ -440,6 +485,254 @@ impl Selector<'_> {
             pending.extend(remaining[0].children.iter().rev());
         }
         result
+    }
+}
+
+/// The value of a selected tree in the shape of the `@mapping` types: type name, fields in `params`
+/// order, one value or a list. Values are kept in an arena; `root` indexes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypedValue {
+    pub root: usize,
+    pub values: Vec<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    /// `rule` is the rule that was read, when several rules share the type.
+    Mapped {
+        type_name: String,
+        rule: String,
+        start: usize,
+        end: usize,
+        fields: Vec<Field>,
+    },
+    /// Source from the first token to the last; start and end are code points.
+    Text {
+        text: String,
+        start: usize,
+        end: usize,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Field {
+    /// At most one value, an index into the arena.
+    One(String, Option<usize>),
+    Many(String, Vec<usize>),
+}
+
+fn children(nodes: &[Node], pick: Pick) -> &[crate::forest::Child] {
+    &nodes[pick.node].alternatives[pick.alternative].children
+}
+
+/// Builds the typed value of `Selection::Selected` bottom-up, without recursion.
+/// See `docs/forest-selection.md`.
+pub fn value(rules: &Rules, forest: &Forest, picks: &[Pick], input: &str) -> TypedValue {
+    let nodes = &forest.nodes;
+    let count = picks.len();
+    let mut below: Vec<Vec<Option<usize>>> = vec![vec![]; count];
+    below[0] = vec![None; children(nodes, picks[0]).len()];
+    let mut open = vec![(0usize, 0usize)];
+    let mut next = 1;
+    while let Some((pick, at)) = open.last_mut() {
+        let list = children(nodes, picks[*pick]);
+        if *at == list.len() {
+            open.pop();
+            continue;
+        }
+        let (parent, index) = (*pick, *at);
+        *at += 1;
+        if let ChildValue::Node(_) = list[index].value {
+            below[parent][index] = Some(next);
+            below[next] = vec![None; children(nodes, picks[next]).len()];
+            open.push((next, 0));
+            next += 1;
+        }
+    }
+    let mut offsets = vec![0];
+    offsets.extend(input.char_indices().skip(1).map(|(index, _)| index));
+    offsets.push(input.len());
+    offsets.truncate(input.chars().count() + 1);
+    let text = |values: &mut Vec<Value>, start: usize, end: usize| {
+        values.push(Value::Text {
+            text: input[offsets[start]..offsets[end]].to_owned(),
+            start,
+            end,
+        });
+        values.len() - 1
+    };
+    let mut spans = vec![(0usize, 0usize); count];
+    let mut empty = vec![false; count];
+    let mut value = vec![None; count];
+    let mut mapped: Vec<Option<usize>> = vec![None; count];
+    let mut values = vec![];
+    for pick in (0..count).rev() {
+        let node = &nodes[picks[pick].node];
+        let list = children(nodes, picks[pick]);
+        let mut span: Option<(usize, usize)> = None;
+        for (at, child) in list.iter().enumerate() {
+            let found = match &child.value {
+                ChildValue::Literal { start, end, .. } | ChildValue::Token { start, end, .. } => {
+                    Some((*start, *end))
+                }
+                ChildValue::Node(_) => {
+                    let inner = below[pick][at].expect("node child pick");
+                    (!empty[inner]).then_some(spans[inner])
+                }
+            };
+            if let Some((start, end)) = found {
+                span = Some((span.map_or(start, |(first, _)| first), end));
+            }
+        }
+        empty[pick] = span.is_none();
+        spans[pick] = span.unwrap_or((node.end, node.end));
+        mapped[pick] = below[pick]
+            .iter()
+            .flatten()
+            .find_map(|&inner| mapped[inner]);
+        if node.kind != "rule" {
+            continue;
+        }
+        let mapping = node
+            .type_name
+            .as_ref()
+            .and_then(|_| rules.mappings.get(&node.rule));
+        let Some((params, many)) = mapping else {
+            value[pick] = Some(match mapped[pick] {
+                Some(id) => id,
+                None => text(&mut values, spans[pick].0, spans[pick].1),
+            });
+            continue;
+        };
+        let mut captured: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut walk = vec![(pick, 0usize)];
+        while let Some((owner, at)) = walk.last_mut() {
+            let list = children(nodes, picks[*owner]);
+            if *at == list.len() {
+                walk.pop();
+                continue;
+            }
+            let (owner, index) = (*owner, *at);
+            *at += 1;
+            let child = &list[index];
+            let inner = below[owner][index];
+            let anonymous = inner.is_some_and(|inner| nodes[picks[inner].node].kind != "rule");
+            if let Some(name) = child
+                .capture
+                .as_deref()
+                .filter(|name| params.iter().any(|p| p == name))
+            {
+                let id = match (&child.value, inner) {
+                    (
+                        ChildValue::Literal { start, end, .. }
+                        | ChildValue::Token { start, end, .. },
+                        _,
+                    ) => text(&mut values, *start, *end),
+                    (_, Some(inner)) if anonymous => {
+                        text(&mut values, spans[inner].0, spans[inner].1)
+                    }
+                    (_, inner) => value[inner.expect("node child pick")].expect("rule value"),
+                };
+                captured.entry(name).or_default().push(id);
+            }
+            if anonymous {
+                walk.push((inner.expect("anonymous pick"), 0));
+            }
+        }
+        let fields = params
+            .iter()
+            .map(|param| {
+                let ids = captured.remove(param.as_str()).unwrap_or_default();
+                if many.contains(param) {
+                    Field::Many(param.clone(), ids)
+                } else {
+                    Field::One(param.clone(), ids.first().copied())
+                }
+            })
+            .collect();
+        values.push(Value::Mapped {
+            type_name: node.type_name.clone().expect("mapped type"),
+            rule: node.rule.clone(),
+            start: spans[pick].0,
+            end: spans[pick].1,
+            fields,
+        });
+        value[pick] = Some(values.len() - 1);
+        mapped[pick] = value[pick];
+    }
+    TypedValue {
+        root: value[0].expect("root value"),
+        values,
+    }
+}
+
+impl TypedValue {
+    /// Nested values, written with an explicit stack of pending values and raw text.
+    pub fn to_json(&self) -> String {
+        enum Task {
+            Raw(String),
+            Value(usize),
+        }
+        let mut json = String::new();
+        let mut pending = vec![Task::Value(self.root)];
+        while let Some(task) = pending.pop() {
+            let id = match task {
+                Task::Raw(raw) => {
+                    json.push_str(&raw);
+                    continue;
+                }
+                Task::Value(id) => id,
+            };
+            match &self.values[id] {
+                Value::Text { text, start, end } => {
+                    let _ = write!(
+                        json,
+                        "{{\"text\":{},\"start\":{start},\"end\":{end}}}",
+                        quote(text)
+                    );
+                }
+                Value::Mapped {
+                    type_name,
+                    rule,
+                    start,
+                    end,
+                    fields,
+                } => {
+                    let _ = write!(
+                        json,
+                        "{{\"type\":{},\"rule\":{},\"start\":{start},\"end\":{end},\"fields\":{{",
+                        quote(type_name),
+                        quote(rule)
+                    );
+                    let mut tasks = vec![];
+                    for (at, field) in fields.iter().enumerate() {
+                        let comma = if at == 0 { "" } else { "," };
+                        match field {
+                            Field::One(name, value) => {
+                                tasks.push(Task::Raw(format!("{comma}{}:", quote(name))));
+                                tasks.push(match value {
+                                    Some(id) => Task::Value(*id),
+                                    None => Task::Raw("null".into()),
+                                });
+                            }
+                            Field::Many(name, ids) => {
+                                tasks.push(Task::Raw(format!("{comma}{}:[", quote(name))));
+                                for (index, id) in ids.iter().enumerate() {
+                                    if index > 0 {
+                                        tasks.push(Task::Raw(",".into()));
+                                    }
+                                    tasks.push(Task::Value(*id));
+                                }
+                                tasks.push(Task::Raw("]".into()));
+                            }
+                        }
+                    }
+                    tasks.push(Task::Raw("}}".into()));
+                    pending.extend(tasks.into_iter().rev());
+                }
+            }
+        }
+        json
     }
 }
 

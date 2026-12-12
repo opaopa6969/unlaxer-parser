@@ -39,6 +39,9 @@ public final class ForestSelection {
         private final Map<String, Long> levels = new HashMap<>();
         private final Map<String, Boolean> left = new HashMap<>();
         private final Map<String, Integer> prefer;
+        /** {@code @mapping} params, and those captured inside a repetition, by rule name. */
+        private final Map<String, List<String>> params = new HashMap<>();
+        private final Map<String, Set<String>> repeated = new HashMap<>();
 
         private Rules(Map<String, Integer> prefer) {
             this.prefer = prefer;
@@ -86,6 +89,14 @@ public final class ForestSelection {
             }
             String name = rule.name();
             choices.put(name, rule.body() instanceof ChoiceBody choice ? choice.alternatives().size() : 1);
+            for (Annotation annotation : rule.annotations()) {
+                if (annotation instanceof MappingAnnotation mapping) rules.params.put(name, mapping.paramNames());
+            }
+            if (rules.params.containsKey(name)) {
+                Set<String> inside = new HashSet<>();
+                repeated(rule.body(), false, inside);
+                rules.repeated.put(name, inside);
+            }
             if (leftAssoc && rightAssoc) throw new UnsupportedException("@leftAssoc and @rightAssoc in " + name);
             if (levels.size() > 1) throw new UnsupportedException("duplicate @precedence in " + name);
             if (levels.size() == 1 && PrecedenceLevels.overflow(levels.get(0))) {
@@ -114,6 +125,30 @@ public final class ForestSelection {
             }
         }
         return rules;
+    }
+
+    private static void repeated(RuleBody body, boolean inside, Set<String> out) {
+        List<SequenceBody> sequences = body instanceof ChoiceBody choice ? choice.alternatives()
+            : List.of((SequenceBody) body);
+        for (SequenceBody sequence : sequences) {
+            for (AnnotatedElement element : sequence.elements()) {
+                repeated(element.element(), element.captureName(), inside, out);
+            }
+        }
+    }
+
+    /** Captures written inside {@code { }}, {@code +}, {@code {n,m}} or {@code %}. */
+    private static void repeated(AtomicElement element, Optional<String> capture, boolean inside, Set<String> out) {
+        if (inside) capture.ifPresent(out::add);
+        if (element instanceof GroupElement group) repeated(group.body(), inside, out);
+        else if (element instanceof OptionalElement optional) repeated(optional.body(), inside, out);
+        else if (element instanceof RepeatElement repeat) repeated(repeat.body(), true, out);
+        else if (element instanceof OneOrMoreElement repeat) repeated(repeat.body(), Optional.empty(), true, out);
+        else if (element instanceof BoundedRepeatElement repeat) repeated(repeat.body(), Optional.empty(), true, out);
+        else if (element instanceof SeparatedElement separated) {
+            repeated(separated.element(), Optional.empty(), true, out);
+            repeated(separated.separator(), Optional.empty(), true, out);
+        }
     }
 
     /** A grammar that annotations cannot select with. */
@@ -360,10 +395,183 @@ public final class ForestSelection {
         }
     }
 
+    // ---- Typed values ----
+
+    /**
+     * The value of a selected tree in the shape of the {@code @mapping} types: type name, fields in
+     * {@code params} order, one value or a list. Values are kept in an arena; {@code root} indexes it.
+     */
+    public record TypedValue(int root, List<Value> values) {
+        public String toJson() { return Json.value(this); }
+    }
+    public sealed interface Value {}
+    /** @param rule the rule that was read, when several rules share the type */
+    public record Mapped(String type, String rule, int start, int end, List<Field> fields) implements Value {}
+    /** Source from the first token to the last; start and end are code points. */
+    public record Text(String text, int start, int end) implements Value {}
+    /** @param values indexes into the arena: at most one unless {@code many} */
+    public record Field(String name, boolean many, List<Integer> values) {}
+
+    /** Builds the typed value bottom-up, without recursion. See {@code docs/forest-selection.md}. */
+    public static TypedValue value(Rules rules, Selected selected, String input) {
+        List<Node> nodes = selected.forest().nodes();
+        List<Pick> picks = selected.picks();
+        int count = picks.size();
+        int[][] below = new int[count][];
+        ArrayDeque<int[]> open = new ArrayDeque<>();
+        int next = 1;
+        open.push(new int[] {0, 0});
+        below[0] = new int[children(nodes, picks.get(0)).size()];
+        while (!open.isEmpty()) {
+            int[] frame = open.peek();
+            List<Child> children = children(nodes, picks.get(frame[0]));
+            if (frame[1] == children.size()) {
+                open.pop();
+                continue;
+            }
+            int at = frame[1]++;
+            below[frame[0]][at] = -1;
+            if (children.get(at) instanceof NodeChild) {
+                below[frame[0]][at] = next;
+                below[next] = new int[children(nodes, picks.get(next)).size()];
+                open.push(new int[] {next++, 0});
+            }
+        }
+        int[] offsets = new int[input.codePointCount(0, input.length()) + 1];
+        for (int index = 0, at = 0; index < input.length(); at++) {
+            index += Character.charCount(input.codePointAt(index));
+            offsets[at + 1] = index;
+        }
+        int[] starts = new int[count];
+        int[] ends = new int[count];
+        boolean[] empty = new boolean[count];
+        int[] value = new int[count];
+        int[] mapped = new int[count];
+        List<Value> values = new ArrayList<>();
+        for (int pick = count - 1; pick >= 0; pick--) {
+            Node node = nodes.get(picks.get(pick).node());
+            List<Child> children = children(nodes, picks.get(pick));
+            starts[pick] = -1;
+            ends[pick] = node.end();
+            for (int at = 0; at < children.size(); at++) {
+                Child child = children.get(at);
+                int start = child instanceof LiteralChild literal ? literal.start()
+                    : child instanceof TokenChild token ? token.start()
+                    : empty[below[pick][at]] ? -1 : starts[below[pick][at]];
+                int end = child instanceof LiteralChild literal ? literal.end()
+                    : child instanceof TokenChild token ? token.end() : ends[below[pick][at]];
+                if (start < 0) continue;
+                if (starts[pick] < 0) starts[pick] = start;
+                ends[pick] = end;
+            }
+            empty[pick] = starts[pick] < 0;
+            if (empty[pick]) starts[pick] = node.end();
+            value[pick] = -1;
+            mapped[pick] = -1;
+            for (int at = 0; at < children.size() && mapped[pick] < 0; at++) {
+                if (below[pick][at] >= 0) mapped[pick] = mapped[below[pick][at]];
+            }
+            if (!node.kind().equals("rule")) continue;
+            List<String> params = node.type().isPresent() ? rules.params.get(node.rule()) : null;
+            if (params == null) {
+                value[pick] = mapped[pick] >= 0 ? mapped[pick] : text(values, input, offsets, starts[pick], ends[pick]);
+                continue;
+            }
+            Map<String, List<Integer>> captured = new HashMap<>();
+            ArrayDeque<int[]> walk = new ArrayDeque<>();
+            walk.push(new int[] {pick, 0});
+            while (!walk.isEmpty()) {
+                int[] frame = walk.peek();
+                List<Child> list = children(nodes, picks.get(frame[0]));
+                if (frame[1] == list.size()) {
+                    walk.pop();
+                    continue;
+                }
+                int at = frame[1]++;
+                Child child = list.get(at);
+                int inner = below[frame[0]][at];
+                boolean anonymous = inner >= 0 && !nodes.get(picks.get(inner).node()).kind().equals("rule");
+                if (child.capture().isPresent() && params.contains(child.capture().get())) {
+                    int id;
+                    if (child instanceof LiteralChild literal) {
+                        id = text(values, input, offsets, literal.start(), literal.end());
+                    } else if (child instanceof TokenChild token) {
+                        id = text(values, input, offsets, token.start(), token.end());
+                    } else if (anonymous) {
+                        id = text(values, input, offsets, starts[inner], ends[inner]);
+                    } else {
+                        id = value[inner];
+                    }
+                    captured.computeIfAbsent(child.capture().get(), key -> new ArrayList<>()).add(id);
+                }
+                if (anonymous) walk.push(new int[] {inner, 0});
+            }
+            List<Field> fields = new ArrayList<>();
+            Set<String> many = rules.repeated.get(node.rule());
+            for (String param : params) {
+                List<Integer> ids = captured.getOrDefault(param, List.of());
+                boolean list = many.contains(param);
+                fields.add(new Field(param, list, List.copyOf(list || ids.isEmpty() ? ids : ids.subList(0, 1))));
+            }
+            values.add(new Mapped(node.type().get(), node.rule(), starts[pick], ends[pick], List.copyOf(fields)));
+            value[pick] = values.size() - 1;
+            mapped[pick] = value[pick];
+        }
+        return new TypedValue(value[0], List.copyOf(values));
+    }
+
+    private static List<Child> children(List<Node> nodes, Pick pick) {
+        return nodes.get(pick.node()).alternatives().get(pick.alternative()).children();
+    }
+
+    private static int text(List<Value> values, String input, int[] offsets, int start, int end) {
+        values.add(new Text(input.substring(offsets[start], offsets[end]), start, end));
+        return values.size() - 1;
+    }
+
     // ---- JSON ----
 
     private static final class Json {
         private final StringBuilder out = new StringBuilder("{\"status\":");
+
+        /** Nested values, written with an explicit stack of pending values and raw text. */
+        static String value(TypedValue typed) {
+            Json json = new Json();
+            json.out.setLength(0);
+            ArrayDeque<Object> pending = new ArrayDeque<>();
+            pending.push(typed.root());
+            while (!pending.isEmpty()) {
+                Object task = pending.pop();
+                if (task instanceof String raw) {
+                    json.out.append(raw);
+                    continue;
+                }
+                Value value = typed.values().get((Integer) task);
+                if (value instanceof Text text) {
+                    json.out.append("{\"text\":").append(quote(text.text())).append(",\"start\":").append(text.start())
+                        .append(",\"end\":").append(text.end()).append('}');
+                    continue;
+                }
+                Mapped mapped = (Mapped) value;
+                json.out.append("{\"type\":").append(quote(mapped.type())).append(",\"rule\":")
+                    .append(quote(mapped.rule())).append(",\"start\":").append(mapped.start()).append(",\"end\":")
+                    .append(mapped.end()).append(",\"fields\":{");
+                List<Object> tasks = new ArrayList<>();
+                for (int at = 0; at < mapped.fields().size(); at++) {
+                    Field field = mapped.fields().get(at);
+                    tasks.add((at == 0 ? "" : ",") + quote(field.name()) + ":" + (field.many() ? "[" : ""));
+                    for (int index = 0; index < field.values().size(); index++) {
+                        if (index > 0) tasks.add(",");
+                        tasks.add(field.values().get(index));
+                    }
+                    if (field.many()) tasks.add("]");
+                    else if (field.values().isEmpty()) tasks.add("null");
+                }
+                tasks.add("}}");
+                for (int at = tasks.size() - 1; at >= 0; at--) pending.push(tasks.get(at));
+            }
+            return json.out.toString();
+        }
 
         static String write(Selection selection) {
             Json json = new Json();

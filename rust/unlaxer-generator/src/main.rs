@@ -239,13 +239,15 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
     } else {
         3
     };
+    let mut chosen = selection.to_json(accepted);
+    if let Selection::Selected(picks) = &selection {
+        chosen.pop();
+        let value = forest_select::value(&rules, accepted, picks, &input);
+        chosen = format!("{chosen},\"value\":{}}}", value.to_json());
+    }
     Ok((
         code,
-        format!(
-            "{},\"selection\":{}}}",
-            &json[..json.len() - 1],
-            selection.to_json(accepted)
-        ),
+        format!("{},\"selection\":{chosen}}}", &json[..json.len() - 1]),
     ))
 }
 

@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use unlaxer_generator::forest::{self, Limits, Outcome};
-use unlaxer_generator::forest_select::{self, Selection};
+use unlaxer_generator::forest_select::{self, Field, Selection, TypedValue, Value as Typed};
 
 #[test]
 fn shared_corpus_selects_the_hand_written_trees() {
@@ -53,7 +53,11 @@ fn shared_corpus_selects_the_hand_written_trees() {
         if let (Outcome::Accepted(accepted), Some(expected)) = (&outcome, case.get("selection")) {
             let rules = forest_select::rules(&file, &prefer).unwrap();
             let selection = forest_select::select(&rules, accepted, limits);
-            let json: Value = serde_json::from_str(&selection.to_json(accepted)).unwrap();
+            let mut json: Value = serde_json::from_str(&selection.to_json(accepted)).unwrap();
+            if let Selection::Selected(picks) = &selection {
+                let typed = forest_select::value(&rules, accepted, picks, input);
+                json["value"] = Value::String(typed_value(&typed, typed.root));
+            }
             assert_eq!(
                 expected["status"] == "selected",
                 matches!(selection, Selection::Selected(_)),
@@ -69,7 +73,11 @@ fn shared_corpus_selects_the_hand_written_trees() {
 /// The selection with the selected tree in the corpus notation and ambiguities without node ids.
 fn shown(selection: &Value) -> Value {
     match selection["status"].as_str().unwrap() {
-        "selected" => json!({"status": "selected", "tree": tree(&selection["tree"])}),
+        "selected" => json!({
+            "status": "selected",
+            "tree": tree(&selection["tree"]),
+            "value": selection["value"],
+        }),
         "ambiguous" => {
             let places: Vec<Value> = selection["ambiguities"]
                 .as_array()
@@ -86,6 +94,35 @@ fn shown(selection: &Value) -> Value {
             json!({"status": "ambiguous", "derivations": selection["derivations"], "ambiguities": places})
         }
         _ => selection.clone(),
+    }
+}
+
+/// `Type:Rule@start:end(field=value ...)`, `'text'@start:end`, `[a, b]` or `null`, read from the
+/// arena so that fields keep their `params` order.
+fn typed_value(typed: &TypedValue, id: usize) -> String {
+    match &typed.values[id] {
+        Typed::Text { text, start, end } => format!("'{text}'@{start}:{end}"),
+        Typed::Mapped {
+            type_name,
+            rule,
+            start,
+            end,
+            fields,
+        } => {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|field| match field {
+                    Field::One(name, None) => format!("{name}=null"),
+                    Field::One(name, Some(id)) => format!("{name}={}", typed_value(typed, *id)),
+                    Field::Many(name, ids) => {
+                        let items: Vec<String> =
+                            ids.iter().map(|id| typed_value(typed, *id)).collect();
+                        format!("{name}=[{}]", items.join(", "))
+                    }
+                })
+                .collect();
+            format!("{type_name}:{rule}@{start}:{end}({})", fields.join(" "))
+        }
     }
 }
 

@@ -104,7 +104,10 @@ public class ParseForestConformanceTest {
         String status = expected.get("status").getAsString();
         assertEquals(label, status, actual.get("status").getAsString());
         switch (status) {
-            case "selected" -> assertEquals(label, expected.get("tree").getAsString(), tree(actual.getAsJsonObject("tree")));
+            case "selected" -> {
+                assertEquals(label, expected.get("tree").getAsString(), tree(actual.getAsJsonObject("tree")));
+                assertEquals(label, expected.get("value").getAsString(), value(actual.get("value")));
+            }
             case "ambiguous" -> {
                 assertEquals(label, expected.get("derivations"), actual.get("derivations"));
                 List<JsonObject> places = new ArrayList<>();
@@ -120,6 +123,25 @@ public class ParseForestConformanceTest {
             case "limit" -> assertEquals(label, expected.get("limit"), actual.get("limit"));
             default -> assertEquals(label, 1, actual.size());
         }
+    }
+
+    /** {@code Type:Rule@start:end(field=value ...)}, {@code 'text'@start:end}, {@code [a, b]} or {@code null}. */
+    private static String value(JsonElement value) {
+        if (value.isJsonNull()) return "null";
+        if (value.isJsonArray()) {
+            List<String> items = new ArrayList<>();
+            for (JsonElement item : value.getAsJsonArray()) items.add(value(item));
+            return "[" + String.join(", ", items) + "]";
+        }
+        JsonObject object = value.getAsJsonObject();
+        String span = "@" + object.get("start").getAsInt() + ":" + object.get("end").getAsInt();
+        if (object.has("text")) return "'" + object.get("text").getAsString() + "'" + span;
+        List<String> fields = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> field : object.getAsJsonObject("fields").entrySet()) {
+            fields.add(field.getKey() + "=" + value(field.getValue()));
+        }
+        return object.get("type").getAsString() + ":" + object.get("rule").getAsString() + span + "("
+            + String.join(" ", fields) + ")";
     }
 
     private static String tree(JsonObject tree) {
