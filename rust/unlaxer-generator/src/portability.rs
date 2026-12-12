@@ -101,20 +101,49 @@ pub fn check(source: &str) -> Report {
     check_for(source, Target::Rust)
 }
 
+/// Java's `UBNFMapper.parseWithSource`: a Java keyword needs no boundary (#1146).
+fn java_parse(source: &str) -> std::result::Result<SourceSnapshot, unlaxer_ubnf::Diagnostic> {
+    use crate::authoring::failure::{reading, Reading};
+    let parsed = parse_with_source(source);
+    match reading(source, parsed.is_err()) {
+        Reading::Frontend => parsed,
+        Reading::Breaks(breaks) => parse_with_source_breaks(source, &breaks),
+        Reading::Rejected => Err(unlaxer_ubnf::Diagnostic {
+            kind: DiagnosticKind::Syntax,
+            message: String::new(),
+            span: Span::default(),
+            line: 1,
+            column: 1,
+        }),
+    }
+}
+
 pub fn check_for(source: &str, target: Target) -> Report {
-    let snapshot = match parse_with_source(source) {
+    let snapshot = match java_parse(source) {
         Ok(snapshot) => snapshot,
         Err(error) if error.message.starts_with("E-REGEX-RETIRED:") => {
+            // Java ends the span after the spelling without trivia (#1146).
+            let end = crate::authoring::failure::retired_end(source, error.span);
+            let span = Span {
+                codepoint_end: end,
+                byte_end: error.span.byte_start
+                    + source[error.span.byte_start..]
+                        .chars()
+                        .take(end - error.span.codepoint_start)
+                        .map(char::len_utf8)
+                        .sum::<usize>(),
+                ..error.span
+            };
             return Report {
                 portable: false,
                 structure: "unavailable",
                 diagnostics: vec![Diagnostic {
                     code: "E-REGEX-RETIRED",
                     subject: "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into(),
-                    span: Some(error.span),
+                    span: Some(span),
                     source: None,
                 }],
-            }
+            };
         }
         Err(error) if parameterized_code(&error.message).is_some() => {
             return Report {

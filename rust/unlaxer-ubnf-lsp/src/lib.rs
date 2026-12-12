@@ -2,17 +2,17 @@
 //! docs/ubnf-authoring-lsp.md; generated-language LSPs keep their own backend.
 mod configuration;
 mod editing;
-mod failure;
 mod features;
 mod index;
 mod navigation;
 mod rpc;
-mod text;
 mod uri;
 use index::Index;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, Write};
+// Shared with `unlaxer check`, which reads a grammar as Java does (#1146).
+use unlaxer_generator::authoring::{failure, text};
 
 // Java Ext ignores LSP document versions; only their wire type is checked.
 struct Document {

@@ -35,12 +35,12 @@ pub fn range(text: &str, start: usize, end: usize) -> Value {
     Range::new(text, start, end).json()
 }
 #[derive(Clone, Copy)]
-pub(crate) struct Position {
+pub struct Position {
     pub line: i32,
     pub character: i32,
 }
 
-pub(crate) fn source_range(source: &unlaxer_ubnf::SourceText, span: unlaxer_ubnf::Span) -> Range {
+pub fn source_range(source: &unlaxer_ubnf::SourceText, span: unlaxer_ubnf::Span) -> Range {
     if let Some(text) = source.as_str() {
         return Range::new(text, span.byte_start, span.byte_end);
     }
