@@ -257,7 +257,6 @@ header のない `jdk*-legacy-delta.tsv` は4列を検査し、JDK比較列を `
 
 | issue | 理由 |
 |---|---|
-| [#1144](https://github.com/opaopa6969/unlaxer-parser/issues/1144) | 台帳と open の parity issue の照合そのものを追う issue で、Java/Rust の差ではない。 |
 
 ## 検査と更新
 
