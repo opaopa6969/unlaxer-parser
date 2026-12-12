@@ -19,9 +19,9 @@ pub mod grapheme;
 pub mod incremental;
 pub mod language_profile;
 pub mod language_queries;
+mod layout;
 pub mod lexical;
 pub mod lexing;
-mod layout;
 mod long_code_fence;
 pub mod mapping;
 pub mod matched_tokens;
@@ -4325,7 +4325,11 @@ impl<'a> ParseContext<'a> {
     }
 
     #[inline(never)]
-    fn expression_with_indentation_scope(&mut self, child: &Expr, depth: usize) -> Option<Fragment> {
+    fn expression_with_indentation_scope(
+        &mut self,
+        child: &Expr,
+        depth: usize,
+    ) -> Option<Fragment> {
         let previous = self.indentation.clone();
         let result = self.expression(child, depth);
         self.indentation = previous;
@@ -4493,15 +4497,19 @@ impl<'a> ParseContext<'a> {
             Expr::Indentation(marker) => {
                 let marker = *marker;
                 let end = match marker {
-                    Indentation::Indent => layout::indent(&self.indentation, self.input, self.position)
-                        .map(|(end, level)| {
-                            self.indentation.push(level.into());
-                            end
-                        }),
-                    Indentation::Dedent => layout::dedent(&self.indentation, self.input, self.position)
-                        .inspect(|_| {
+                    Indentation::Indent => {
+                        layout::indent(&self.indentation, self.input, self.position).map(
+                            |(end, level)| {
+                                self.indentation.push(level.into());
+                                end
+                            },
+                        )
+                    }
+                    Indentation::Dedent => {
+                        layout::dedent(&self.indentation, self.input, self.position).inspect(|_| {
                             self.indentation.pop();
-                        }),
+                        })
+                    }
                     Indentation::Newline => {
                         layout::newline(&self.indentation, self.input, self.position)
                     }

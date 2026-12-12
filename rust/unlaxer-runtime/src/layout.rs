@@ -36,7 +36,11 @@ fn deeper(outer: &str, inner: &str) -> bool {
 
 /// INDENT: the next line is strictly deeper than the current level, which it extends.
 /// Returns the end and the new level.
-pub(crate) fn indent<'i>(levels: &[Box<str>], input: &'i str, start: usize) -> Option<(usize, &'i str)> {
+pub(crate) fn indent<'i>(
+    levels: &[Box<str>],
+    input: &'i str,
+    start: usize,
+) -> Option<(usize, &'i str)> {
     let end = skip(input, start);
     if end >= input.len() {
         return None;
@@ -88,7 +92,11 @@ mod tests {
     #[test]
     fn indent_requires_a_strictly_deeper_extension_of_the_current_level() {
         assert_eq!(indent(&[], ":\n  b", 1), Some((4, "  ")));
-        assert_eq!(indent(&levels(&["\t"]), "\n  b", 0), None, "tab then spaces");
+        assert_eq!(
+            indent(&levels(&["\t"]), "\n  b", 0),
+            None,
+            "tab then spaces"
+        );
         assert_eq!(indent(&levels(&["  "]), "\n  b", 0), None, "same level");
         assert_eq!(indent(&[], ": b", 1), None, "no line break");
         assert_eq!(indent(&[], ":\n  ", 1), None, "end of input");

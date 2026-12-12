@@ -6,7 +6,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 |---|---|---|---|
 | 1 | 左再帰と曖昧な文法の、すべての構文木を調べる | 両言語で完了 | [すべての構文木を調べる](parse-forest.md) |
 | 2 | 候補を優先順位で絞り、型付き AST にする | 未着手 | [#1112](https://github.com/opaopa6969/unlaxer-parser/issues/1112) |
-| 3 | 字下げ・自動セミコロン・TSX の字句 | 未着手 | [#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
+| 3 | 字下げ・自動セミコロン・TSX の字句 | 字下げは両言語で完了。自動セミコロンと TSX は未着手 | [字下げ](indentation.md)・[#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
 | 4 | 引数付き規則を、規則の引数に渡す | 未着手 | [#1114](https://github.com/opaopa6969/unlaxer-parser/issues/1114) |
 | 5 | Java・TypeScript・Rust の名前と型、C++ の template | 未着手 | [#1115](https://github.com/opaopa6969/unlaxer-parser/issues/1115) |
 
@@ -20,6 +20,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | C++ の `a * b;` のような曖昧な部分を、候補のまま残す | [曖昧さを明示する profile](explicit-ambiguity-profiles.md) |
 | 文法が曖昧かどうかを確かめる | [`unlaxer forest`](parse-forest.md) |
 | 規則ごとに字句を切り替える | [文脈で変わる字句](contextual-lexing.md) |
+| 字下げでブロックを区切る | `@indentation: enabled` の INDENT / DEDENT / NEWLINE（[字下げ](indentation.md)） |
 | 同じ形の規則を、引数を変えて使い回す | [引数付き規則](parameterized-rules.md) |
 | Java・TypeScript・Rust の一部を読む | [言語 profile](language-profiles.md) |
 | 型の検査を、その言語のコンパイラに任せる | [外部の解析器](external-language-providers.md) |
