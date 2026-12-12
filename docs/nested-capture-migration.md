@@ -61,6 +61,9 @@ validator の文言は両 host で `E-NESTED-CONTAINER-CAPTURE: <規則>: nested
 Rust `tests/flat_container_captures.rs`）にあり、Java のテストは property-based の生成文法
 seed `1..1500` でも判定と Java host の lowering が一致することを確かめる。
 リポジトリと作業場の `.ubnf` にこの形を使う文法は無かった（ubnfc の fuzz の記録を除く）。
+spec-corpus などの JSON に埋め込んだ文法 3,022 件では、作成支援の validator の fixture 2 件
+（`spec-corpus/ubnf-authoring-lsp/validator.json` の `common-mapped-separator`・`predicate-other-capture`。
+`('y' % Leaf) @v` の形で、以前から Rust 生成では拒否されていた）にあり、両 host の期待する診断に足した。
 
 ## 検証と限界
 
