@@ -66,6 +66,7 @@ public class ASTGenerator implements CodeGenerator {
     public GeneratedSource generate(GrammarDecl grammar) {
         org.unlaxer.dsl.bootstrap.RegexRetirement.requireValid(grammar);
         NestedCaptures.requireValid(grammar);
+        FlatContainerCaptures.requireValid(grammar);
         GrammarValidator.requireValidBoundedRepeatElements(grammar);
         org.unlaxer.dsl.bootstrap.PrecedenceLevels.requireNoOverflow(grammar);
         LeftRecursionAnalysis.requireValid(grammar);

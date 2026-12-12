@@ -908,14 +908,14 @@ public final class RustGrammarLowering {
     }
 
     // A capture on a quantifier denotes its elements, not the concatenated text of the wrapper.
+    // FlatContainerCaptures mirrors the rejection below on the source tree for the validator.
     private Expression capture(String name, Expression expression) {
         if (expression instanceof Sequence sequence && sequence.elements().size() == 1) {
             Expression inner = sequence.elements().get(0);
             while (inner instanceof Sequence nested && nested.elements().size() == 1) inner = nested.elements().get(0);
             if (inner instanceof OptionalExpr || inner instanceof Repeat || inner instanceof Separated) {
-                throw unsupported(
-                        "nested container capture; name the inner element or a mapped wrapper"
-                            + " rule");
+                // Not a Rust subset limit: every generator rejects it (#1155).
+                throw new IllegalArgumentException(org.unlaxer.dsl.codegen.FlatContainerCaptures.message(name));
             }
         }
         if (expression instanceof Delimited delimited) {

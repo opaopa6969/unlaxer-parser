@@ -3266,6 +3266,7 @@ fn typeof_names(body: &ast::RuleBody) -> HashSet<String> {
         .collect()
 }
 
+// validation::flat_container mirrors the rejection below on the source tree.
 fn capture(name: &str, expression: Expression) -> Result<Expression> {
     if let Expression::Sequence(elements) = &expression {
         if elements.len() == 1 {
@@ -3282,10 +3283,8 @@ fn capture(name: &str, expression: Expression) -> Result<Expression> {
                     | Expression::Repeat { .. }
                     | Expression::Separated { .. }
             ) {
-                return Err(
-                    "nested container capture; name the inner element or a mapped wrapper rule"
-                        .into(),
-                );
+                // Not a Rust subset limit: every generator rejects it (#1155).
+                return Err(crate::validation::capture_message(name).into());
             }
         }
     }

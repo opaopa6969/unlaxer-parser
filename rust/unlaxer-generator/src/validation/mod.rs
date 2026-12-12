@@ -2,6 +2,7 @@
 //! This is separate from lowering's fail-fast generation contract. It reuses the
 //! existing pure analyses; no parser execution or host class loading takes place.
 //! The exact supported branches and remaining gaps are in docs/ubnf-authoring-lsp.md.
+mod flat_container;
 mod java_classes;
 mod nested;
 mod recursion;
@@ -12,6 +13,7 @@ use crate::adapters::AdapterRegistry;
 pub use java_classes::JavaClasses;
 use unlaxer_ubnf::*;
 
+pub(crate) use flat_container::capture_message;
 pub(crate) use schema::lowering_families;
 
 /// Bounded source analysis shared by generation and authoring diagnostics.
@@ -69,6 +71,7 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
         _ => {}
     }
     nested::collect(grammar, &mut out);
+    flat_container::collect(grammar, &mut out);
     for token in &grammar.tokens {
         if format_two(grammar)
             && matches!(token.kind, TokenKind::CharRange { min, max } if min as u32 <= 0xdfff && max as u32 >= 0xd800)
