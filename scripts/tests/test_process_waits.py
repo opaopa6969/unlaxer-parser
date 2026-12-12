@@ -14,9 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / 'unlaxer-dsl/src/test/java/org/unlaxer/dsl/TestProcesses.java'
 LINKS = [ROOT / 'unlaxer-common/src/test/java/org/unlaxer/dsl/TestProcesses.java',
          ROOT / 'unlaxer-dsl/ubnf-vscode/src/test/java/org/unlaxer/dsl/TestProcesses.java']
-# Owned by the concurrent property-based ubnfc oracle work; migrated by #1157.
-PENDING = {'unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/propertybased/ParityHarness.java',
-           'unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/propertybased/AutoCommitWhitespaceFuzzTest.java'}
 WAIT = re.compile(r'\.waitFor\(')
 UNIT = re.compile(r',\s*(?:java\.util\.concurrent\.)?TimeUnit\.[A-Z]+\s*$', re.S)
 
@@ -71,15 +68,11 @@ class ProcessWaitTest(unittest.TestCase):
     def test_decisive_waits_use_the_shared_helper(self):
         offenders = []
         for relative, text in test_sources():
-            if relative in PENDING or (ROOT / relative) == HELPER:
+            if (ROOT / relative) == HELPER:
                 continue
             offenders += [f'{relative}:{line}' for line in decisive_raw_waits(text)]
         self.assertEqual([], offenders,
                          'use org.unlaxer.dsl.TestProcesses.awaitExit(process, base, unit, message) (#1054)')
-
-    def test_pending_files_still_exist_until_the_follow_up_migrates_them(self):
-        for relative in PENDING:
-            self.assertTrue((ROOT / relative).is_file(), relative)
 
     def test_modules_share_one_helper_through_symlinks(self):
         for link in LINKS:

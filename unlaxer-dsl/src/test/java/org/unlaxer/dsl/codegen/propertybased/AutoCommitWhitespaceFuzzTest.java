@@ -515,10 +515,8 @@ public class AutoCommitWhitespaceFuzzTest {
         try (var stdin = process.getOutputStream()) {
             stdin.write(input.getBytes(StandardCharsets.UTF_8));
         }
-        if (!process.waitFor(seconds, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            throw new AssertionError("timeout " + command);
-        }
+        // #1157: shared, overridable wait; a timeout names the command and the output tails.
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, seconds, TimeUnit.SECONDS, "timeout " + command);
         String output = Files.readString(log);
         assertEquals(command + "\n" + Files.readString(errors), 0, process.exitValue());
         return output;

@@ -245,6 +245,59 @@ final class ParityHarness {
     /** Evaluates all cases; findings are reported, never thrown. */
     List<Finding> evaluate(List<Case> cases, Stats stats) throws Exception {
         var findings = new ArrayList<Finding>();
+        try {
+            return evaluate(cases, stats, findings);
+        } catch (ProcessTimeout timeout) {
+            // #1157: an external process that outlived its (scaled) wait makes the batch inconclusive;
+            // it is reported as such, never as a difference between the hosts.
+            findings.add(new Finding(timeout.caseId, PROCESS_TIMEOUT, timeout.input, null, timeout.getMessage()));
+            return findings;
+        }
+    }
+
+    /**
+     * Kind of the finding for an external process that did not finish within its wait (#1157). It
+     * is not a difference: the test reports it separately, known differences never match it, and a
+     * shrink candidate that times out does not reproduce the finding being shrunk.
+     */
+    static final String PROCESS_TIMEOUT = "process-timeout";
+
+    interface Step<T> {
+        T run() throws Exception;
+    }
+
+    /** Runs {@code step}, naming {@code caseId} in a {@link ProcessTimeout} it throws. */
+    private static <T> T named(Step<T> step, String caseId) throws Exception {
+        try {
+            return step.run();
+        } catch (ProcessTimeout timeout) {
+            throw new ProcessTimeout(caseId, timeout.input, timeout.getMessage());
+        }
+    }
+
+    /** An external process of the batch did not finish within its wait (#1157). */
+    static final class ProcessTimeout extends Exception {
+        final String caseId, input;
+
+        ProcessTimeout(String caseId, String input, String message) {
+            super(message);
+            this.caseId = caseId;
+            this.input = input;
+        }
+    }
+
+    /**
+     * {@code result} unless it timed out (#1157): a timed-out run is no observation of the host,
+     * so it must not decide acceptance, a probe failure or a driver failure.
+     */
+    static Result finished(Result result, String caseId, String input) throws ProcessTimeout {
+        if (result.timedOut())
+            throw new ProcessTimeout(caseId, input, tail(result.output()) + "\n(raise -D" + org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY
+                    + " or -D" + org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY + " on a loaded machine)");
+        return result;
+    }
+
+    private List<Finding> evaluate(List<Case> cases, Stats stats, List<Finding> findings) throws Exception {
         Path dir = Files.createDirectory(work.resolve("batch-" + batches++));
         if (stats != null && ubnfc != null) {
             stats.ubnfcCommit = ubnfc.commit;
@@ -276,10 +329,10 @@ final class ParityHarness {
             }
             Path g = Files.createDirectory(dir.resolve("g" + index));
             Files.writeString(g.resolve("grammar.ubnf"), text);
-            Result nativeRun = execute(List.of(generator.toString(), "generate", "--grammar", g.resolve("grammar.ubnf").toString(),
-                    "--output", g.resolve("native").toString()), "", 60);
+            Result nativeRun = finished(execute(List.of(generator.toString(), "generate", "--grammar", g.resolve("grammar.ubnf").toString(),
+                    "--output", g.resolve("native").toString()), "", 60), c.id(), null);
             boolean nativeRejected = nativeRun.code() != 0;
-            UbnfcOracle.Front ubnfcFront = ubnfc == null ? null : ubnfc.front(g);
+            UbnfcOracle.Front ubnfcFront = ubnfc == null ? null : named(() -> ubnfc.front(g), c.id());
             if (c.expectedRejection() != null) {
                 String code = c.expectedRejection();
                 boolean javaOk = javaRejection != null && javaRejection.contains(code);
@@ -362,7 +415,14 @@ final class ParityHarness {
         if (ubnfc != null) {
             var targets = prepared.stream().filter(Prepared::ubnfcObserved).toList();
             var millis = new java.util.EnumMap<UbnfcOracle.Backend, Long>(UbnfcOracle.Backend.class);
-            var compiled = ubnfc.compile(targets.stream().map(Prepared::dir).toList(), millis);
+            Map<Path, Map<UbnfcOracle.Backend, UbnfcOracle.Compiled>> compiled;
+            try {
+                compiled = ubnfc.compile(targets.stream().map(Prepared::dir).toList(), millis);
+            } catch (ProcessTimeout timeout) {
+                String id = targets.stream().filter(p -> p.dir().toString().equals(timeout.caseId)).map(p -> p.source().id())
+                        .findFirst().orElse(timeout.caseId);
+                throw new ProcessTimeout(id, null, timeout.getMessage());
+            }
             for (Prepared p : targets) {
                 var drivers = new java.util.EnumMap<UbnfcOracle.Backend, List<String>>(UbnfcOracle.Backend.class);
                 for (var e : compiled.get(p.dir()).entrySet()) {
@@ -436,6 +496,17 @@ final class ParityHarness {
             // Generous for a loaded shared machine; a hang is attributed through progress lines.
             clock = System.currentTimeMillis();
             Result rust = execute(List.of(binary.toString()), stdin.toString(), 120 + 10 * prepared.size());
+            if (rust.timedOut()) {
+                // Name the input that was running, as a probe failure would, but as a timeout.
+                var running = rust.output().lines().filter(l -> l.startsWith("#\t")).reduce((a, b) -> b).orElse(null);
+                String id = prepared.get(0).source().id(), input = null;
+                if (running != null) {
+                    String[] cells = running.split("\t");
+                    id = prepared.get(Integer.parseInt(cells[1])).source().id();
+                    input = new String(HexFormat.of().parseHex(cells.length > 2 ? cells[2] : ""), StandardCharsets.UTF_8);
+                }
+                finished(rust, id, input);
+            }
             // Rust time of all configurations of one input, by "position<TAB>hex", for the evidence.
             var rustMillis = new java.util.HashMap<String, Long>();
             if (stats != null) {
@@ -472,7 +543,7 @@ final class ParityHarness {
                 var ubnfcRows = new java.util.EnumMap<UbnfcOracle.Backend, UbnfcOracle.Observed>(UbnfcOracle.Backend.class);
                 for (var e : ubnfcDrivers.getOrDefault(p, Map.of()).entrySet()) {
                     long started = System.currentTimeMillis();
-                    var observed = ubnfc.observe(e.getValue(), p.name(), effective.get(p), 120);
+                    var observed = named(() -> ubnfc.observe(e.getValue(), p.name(), effective.get(p), 120), p.source().id());
                     if (stats != null) {
                         stats.ubnfcRunMillis.merge(e.getKey(), System.currentTimeMillis() - started, Long::sum);
                         stats.ubnfcObservedGrammars.merge(e.getKey(), 1, Integer::sum);
@@ -893,14 +964,20 @@ final class ParityHarness {
         Path source = dir.resolve(name + ".rs");
         Files.writeString(source, main);
         Path binary = dir.resolve(name);
-        Result result = execute(List.of("rustc", "--edition=2021", "-A", "warnings", "--crate-name", name.replace('-', '_'),
-                "--extern", "unlaxer_runtime=" + runtime, source.toString(), "-o", binary.toString()), "", 600);
+        Result result = finished(execute(List.of("rustc", "--edition=2021", "-A", "warnings", "--crate-name", name.replace('-', '_'),
+                "--extern", "unlaxer_runtime=" + runtime, source.toString(), "-o", binary.toString()), "", 600),
+                prepared.isEmpty() ? null : prepared.get(0).source().id(), null);
         return result.code() == 0 ? binary : null;
     }
 
     // ------------------------------------------------------------------ processes
 
-    record Result(int code, String output) {}
+    /** {@code timedOut}: the process outlived its wait and was stopped; {@code code} is then -1. */
+    record Result(int code, String output, boolean timedOut) {
+        Result(int code, String output) {
+            this(code, output, false);
+        }
+    }
 
     private static String tail(String text) {
         return text.length() > 2_000 ? text.substring(text.length() - 2_000) : text;
@@ -930,12 +1007,14 @@ final class ParityHarness {
             var process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true)
                     .redirectInput(stdin.toFile()).redirectOutput(log.toFile()).start();
             try {
-                if (!process.waitFor(seconds, TimeUnit.SECONDS)) {
+                // #1157: the shared, overridable wait of TestProcesses (seconds is the base).
+                if (!org.unlaxer.dsl.TestProcesses.waitFor(process, seconds, TimeUnit.SECONDS)) {
                     process.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
                     // A killed child may leave a partial character; decode leniently.
                     String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
                     return new Result(-1, output + (output.isEmpty() || output.endsWith("\n") ? "" : "\n")
-                            + "timeout after " + seconds + "s: " + command);
+                            + "timeout after " + org.unlaxer.dsl.TestProcesses.processTimeout(seconds, TimeUnit.SECONDS).toSeconds()
+                            + "s (base " + seconds + "s): " + command, true);
                 }
                 return new Result(process.exitValue(), Files.readString(log, StandardCharsets.UTF_8));
             } finally {

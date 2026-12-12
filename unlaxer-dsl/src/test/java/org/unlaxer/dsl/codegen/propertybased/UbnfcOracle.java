@@ -237,8 +237,9 @@ final class UbnfcOracle {
 
     Front front(Path grammarDir) throws Exception {
         Path ir = grammarDir.resolve("ubnfc.ir.json");
-        var result = ParityHarness.execute(work, List.of(front.toString(), "ir", "--grammar",
-                grammarDir.resolve("grammar.ubnf").toString(), "--out", ir.toString()), "", 60);
+        // A timeout is no rejection (#1157); the harness names the case.
+        var result = ParityHarness.finished(ParityHarness.execute(work, List.of(front.toString(), "ir", "--grammar",
+                grammarDir.resolve("grammar.ubnf").toString(), "--out", ir.toString()), "", 60), null, null);
         return new Front(result.code() == 0, result.output(), ir);
     }
 
@@ -258,7 +259,16 @@ final class UbnfcOracle {
                 long started = System.currentTimeMillis();
                 var futures = new LinkedHashMap<Path, Future<Compiled>>();
                 for (Path g : grammarDirs) futures.put(g, pool.submit(() -> b == Backend.RUST ? compileRust(g) : compileJava(g)));
-                for (var e : futures.entrySet()) results.get(e.getKey()).put(b, e.getValue().get());
+                for (var e : futures.entrySet()) {
+                    try {
+                        results.get(e.getKey()).put(b, e.getValue().get());
+                    } catch (java.util.concurrent.ExecutionException failed) {
+                        // A timed-out generate or compile is no build failure (#1157); the harness names the case.
+                        if (failed.getCause() instanceof ParityHarness.ProcessTimeout timeout)
+                            throw new ParityHarness.ProcessTimeout(e.getKey().toString(), null, timeout.getMessage());
+                        throw failed;
+                    }
+                }
                 millis.merge(b, System.currentTimeMillis() - started, Long::sum);
             }
         } finally {
@@ -288,16 +298,16 @@ final class UbnfcOracle {
 
     private Compiled compileRust(Path g) throws Exception {
         Path out = g.resolve("ubnfc");
-        var generate = ParityHarness.execute(work, List.of(backend.toString(), "--ir", g.resolve("ubnfc.ir.json").toString(),
-                "--out", out.toString(), "--emit-driver"), "", 120);
+        var generate = ParityHarness.finished(ParityHarness.execute(work, List.of(backend.toString(), "--ir", g.resolve("ubnfc.ir.json").toString(),
+                "--out", out.toString(), "--emit-driver"), "", 120), null, null);
         if (generate.code() != 0) return new Compiled(null, "generate", generate.output());
         Path lib = out.resolve("libubnfc_generated.rlib");
-        var library = ParityHarness.execute(work, List.of("rustc", "--edition=2021", "-A", "warnings", "--crate-type=rlib",
-                "--crate-name=ubnfc_generated", out.resolve("mod.rs").toString(), "-o", lib.toString()), "", 600);
+        var library = ParityHarness.finished(ParityHarness.execute(work, List.of("rustc", "--edition=2021", "-A", "warnings", "--crate-type=rlib",
+                "--crate-name=ubnfc_generated", out.resolve("mod.rs").toString(), "-o", lib.toString()), "", 600), null, null);
         if (library.code() != 0) return new Compiled(null, "compile", library.output());
         Path driver = out.resolve("driver");
-        var binary = ParityHarness.execute(work, List.of("rustc", "--edition=2021", "-A", "warnings", "--crate-name=driver",
-                "--extern", "ubnfc_generated=" + lib, out.resolve("src/bin/driver.rs").toString(), "-o", driver.toString()), "", 600);
+        var binary = ParityHarness.finished(ParityHarness.execute(work, List.of("rustc", "--edition=2021", "-A", "warnings", "--crate-name=driver",
+                "--extern", "ubnfc_generated=" + lib, out.resolve("src/bin/driver.rs").toString(), "-o", driver.toString()), "", 600), null, null);
         if (binary.code() != 0) return new Compiled(null, "compile", binary.output());
         return new Compiled(List.of(driver.toString()), null, null);
     }
@@ -321,7 +331,8 @@ final class UbnfcOracle {
                 request.add("options", options);
                 stdin.append(JSON.toJson(request)).append('\n');
             }
-        var result = ParityHarness.execute(work, driver, stdin.toString(), seconds);
+        // A timed-out driver is no driver failure (#1157); the harness names the case.
+        var result = ParityHarness.finished(ParityHarness.execute(work, driver, stdin.toString(), seconds), null, null);
         var rows = new LinkedHashMap<String, Map<String, JsonObject>>();
         for (String input : inputs) rows.put(input, new LinkedHashMap<>());
         try {

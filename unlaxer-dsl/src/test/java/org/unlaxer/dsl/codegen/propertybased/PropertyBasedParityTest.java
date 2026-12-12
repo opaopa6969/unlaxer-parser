@@ -314,13 +314,37 @@ public class PropertyBasedParityTest {
     @Test(timeout = 60_000)
     public void executeTimeoutCoversAChildThatStopsReading() throws Exception {
         String child = "dd bs=8192 count=1 of=/dev/null 2>/dev/null; printf '#\\t7\\t78\\n'; exec sleep 30";
-        long started = System.nanoTime();
-        var result = ParityHarness.execute(temporary.getRoot().toPath(), List.of("sh", "-c", child), "x".repeat(1 << 20), 1);
-        long millis = (System.nanoTime() - started) / 1_000_000;
+        // The wait goes through TestProcesses (#1157); pin it to the 1 s base for this test.
+        String scale = System.getProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY);
+        String absolute = System.getProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY);
+        ParityHarness.Result result;
+        long millis;
+        try {
+            System.setProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY, "1");
+            System.clearProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY);
+            long started = System.nanoTime();
+            result = ParityHarness.execute(temporary.getRoot().toPath(), List.of("sh", "-c", child), "x".repeat(1 << 20), 1);
+            millis = (System.nanoTime() - started) / 1_000_000;
+        } finally {
+            restore(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY, scale);
+            restore(org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY, absolute);
+        }
         assertEquals(result.output(), -1, result.code());
+        assertTrue(result.output(), result.timedOut());
         assertTrue(result.output(), result.output().startsWith("#\t7\t78\n"));
-        assertTrue(result.output(), result.output().endsWith("timeout after 1s: [sh, -c, " + child + "]"));
+        assertTrue(result.output(), result.output().endsWith("timeout after 1s (base 1s): [sh, -c, " + child + "]"));
         assertTrue("returned after " + millis + " ms", millis < 10_000);
+        // #1157: a timed-out run is inconclusive, never an observation (acceptance, probe or driver failure).
+        var timeout = assertThrows(ParityHarness.ProcessTimeout.class, () -> ParityHarness.finished(result, "seed-1", "x"));
+        assertEquals("seed-1", timeout.caseId);
+        assertTrue(timeout.getMessage(), timeout.getMessage().contains(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY));
+        var exited = new ParityHarness.Result(1, "error");
+        assertEquals(exited, ParityHarness.finished(exited, "seed-1", "x"));
+    }
+
+    private static void restore(String key, String value) {
+        if (value == null) System.clearProperty(key);
+        else System.setProperty(key, value);
     }
 
     @Test
@@ -365,11 +389,16 @@ public class PropertyBasedParityTest {
         Files.createDirectories(Path.of("target"));
         var raw = new ArrayList<JsonObject>();
         var pending = new ArrayList<Object[]>(); // {finding, case, entry}
+        var timeouts = new ArrayList<String>(); // #1157: inconclusive batches, not differences
         for (int from = 0; from < cases.size(); from += batch) {
             var slice = cases.subList(from, Math.min(cases.size(), from + batch));
             var findings = harness.evaluate(slice, stats);
             var seen = new java.util.HashSet<String>();
             for (var finding : findings) {
+                if (finding.kind().equals(ParityHarness.PROCESS_TIMEOUT)) {
+                    timeouts.add(finding.caseId() + (finding.input() == null ? "" : " input=" + finding.input()) + ": " + finding.detail());
+                    continue;
+                }
                 String reason = known.match(finding, caseOf(slice, finding.caseId()));
                 if (reason != null) {
                     excluded.merge(reason, 1, Integer::sum);
@@ -410,12 +439,15 @@ public class PropertyBasedParityTest {
         }
         long seconds = (System.nanoTime() - started) / 1_000_000_000L;
         System.out.println("[pbt] seeds " + first + ".." + (first + grammars - 1) + " corpus=" + corpus.size()
-                + " " + stats + " excludedKnown=" + excluded + " findings=" + reported.size() + " shrunk=" + shrunk
+                + " " + stats + " excludedKnown=" + excluded + " findings=" + reported.size() + " processTimeouts=" + timeouts.size() + " shrunk=" + shrunk
                 + " seconds=" + seconds);
         Files.writeString(Path.of("target/property-based-parity.json"), gson.toJson(reported));
         Files.write(Path.of("target/property-based-parity-observations.jsonl"), stats.evidence);
         Files.writeString(Path.of("target/property-based-parity-stats.txt"), stats + "\nexcluded=" + excluded + "\nseconds=" + seconds + "\n");
         assertTrue("findings (minimized, corpus form) in target/property-based-parity.json:\n" + gson.toJson(reported), reported.isEmpty());
+        // A timeout is not a difference, but the batch went unobserved, so the run is incomplete.
+        assertTrue("external processes outlived their waits; the batches are inconclusive, not different (#1157):\n"
+                + String.join("\n", timeouts), timeouts.isEmpty());
         assertTrue("both hosts must exercise success memo replay", stats.javaSuccessHits > 0 && stats.rustSuccessHits > 0);
         assertTrue("both hosts must exercise failure memo replay", stats.javaFailureHits > 0 && stats.rustFailureHits > 0);
         assertTrue("known differences that excluded nothing are stale or too narrow: " + known.unused(), known.unused().isEmpty());
