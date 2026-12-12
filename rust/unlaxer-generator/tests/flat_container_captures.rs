@@ -9,9 +9,7 @@ const DETAIL: &str = "name the inner element or a mapped wrapper rule";
 
 fn grammar(template: &str, shape: &str, nested: bool) -> String {
     let params = if shape.contains("@g") { "f, g" } else { "f" };
-    let text = template
-        .replace("PARAMS", params)
-        .replace("SHAPE", shape);
+    let text = template.replace("PARAMS", params).replace("SHAPE", shape);
     if nested {
         text.replace("@root ", "@root @nestedCaptures ")
     } else {
@@ -57,9 +55,13 @@ fn corpus_shapes_are_rejected_alike_by_authoring_diagnostics_and_generation() {
                     "{shape}"
                 );
                 assert_eq!(Some("R0"), issues[0].rule.as_deref(), "{shape}");
-                let error = generated.err().unwrap_or_else(|| panic!("{shape}: generated"));
+                let error = generated
+                    .err()
+                    .unwrap_or_else(|| panic!("{shape}: generated"));
                 assert!(
-                    error.contains(&format!("{CODE}: nested container capture @{name}; {DETAIL}")),
+                    error.contains(&format!(
+                        "{CODE}: nested container capture @{name}; {DETAIL}"
+                    )),
                     "{shape}: {error}"
                 );
             }

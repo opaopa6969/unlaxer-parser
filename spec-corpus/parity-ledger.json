@@ -764,6 +764,10 @@
       "state": "CLOSED",
       "title": "Classic DAP: live evaluator と高度なデバッグ操作を対称にする（本PR merge待ち）"
     },
+    "1155": {
+      "state": "CLOSED",
+      "title": "入れ子の container への field capture（(('a' % ',')) @f）を Rust 生成だけが拒否し、Java 生成は受理する（台帳に無い）"
+    },
     "1059": {
       "state": "CLOSED",
       "title": "実験用の既存 engine 再利用を Java/Rust 共通の facade で検証する"
@@ -2092,6 +2096,23 @@
         "spec-corpus/nested-mixed-values/cases.json",
         "spec-corpus/nested-mixed-values/invalid.json",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/NestedMixedValueConformanceTest.java"
+      ]
+    },
+    {
+      "id": "flat-container-capture",
+      "category": "contract",
+      "title": "入れ子の container への flat な field capture",
+      "hosts": "Java / Rust（Java-host・native）",
+      "issues": [
+        1155
+      ],
+      "observation": "#1155で両版の拒否に揃えた。@nestedCaptures の無い規則で、1要素のgroupに包まれたoptional・繰り返し・区切りリストへのcapture（(('a' % ',')) @f、[['a']] @f など）は、validator（Java FlatContainerCaptures・Rust validation/flat_container.rs）・Java生成（AST・mapper）・Rust生成（Java-host・native の lowering）のすべてが E-NESTED-CONTAINER-CAPTURE で拒否する。validator の文言と規則名は両版で同じ。以前は Java 生成だけが Object / Optional<String> で受理し、要素を落としていた。",
+      "evidence": [
+        "docs/nested-capture-migration.md",
+        "spec-corpus/flat-container-captures/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/FlatContainerCapturesConformanceTest.java",
+        "rust/unlaxer-generator/tests/flat_container_captures.rs",
+        "spec-corpus/property-based/regressions.json"
       ]
     },
     {

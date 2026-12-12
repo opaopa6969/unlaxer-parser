@@ -39,6 +39,29 @@ parser・AST・mapper・evaluatorを同じgenerator revisionで一緒に再生�
 この修正で誤判定が解消され、以前通っていた文法がエラーになる場合は、capture構造を揃えるかmapped classを分ける。
 要素型のjoinや結合演算子専用のschema契約は変更しない。
 
+## 入れ子の container への flat な capture（#1155）
+
+`@nestedCaptures` の無い規則（flat な capture）で、capture の対象が 1 要素の group に包まれた
+optional・繰り返し・区切りリストのとき、validator・Java 生成（AST・mapper）・Rust 生成
+（Java host・native）のすべてが `E-NESTED-CONTAINER-CAPTURE` で拒否する。
+量指定子への capture は各要素を対象にするが、この形では要素が 1 つの値にならないためである。
+以前は Rust 生成だけが拒否し、Java 生成は field を `Object` や `Optional<String>` で型付けして、
+たとえば `[{'a'}] @f` に `aa` を与えると 2 つ目の `a` を黙って落としていた。
+
+| 拒否する形の例 | 受理する書き方の例 |
+|---|---|
+| `('a' % ',') @f`、`(('a' % ',')) @f` | 各要素を capture する `('a' @f) % ','`（`List<String>`）、または写像した規則 `L ::= ('a' @x) % ',' ;` を `L @f` で capture する |
+| `[['a']] @f`、`[{'a'}] @f`、`{['a']} @f`、`(['a']) @f`、`({'a'}) @f`、`('a'+) @f` | 内側の要素に capture を付ける（`[['a' @f]]` は `Optional<String>`）、規則を挟む（`[L] @f ; L ::= ['a'] ;`）、または規則に `@nestedCaptures` を付けて構造を保つ（`[['a']] @f` は `Optional<Optional<String>>`） |
+
+判定は lowering の `capture`（`RustGrammarLowering.capture`・`lowering.rs` の `capture`）と同じで、
+ソースの木の上では Java `FlatContainerCaptures`・Rust `validation/flat_container.rs` が行う。
+validator の文言は両 host で `E-NESTED-CONTAINER-CAPTURE: <規則>: nested container capture @<名前>; name the inner element or a mapped wrapper rule`、
+生成時の文言は規則名を除いたもの。形の一覧と期待値は
+`spec-corpus/flat-container-captures/cases.json`（Java `FlatContainerCapturesConformanceTest`、
+Rust `tests/flat_container_captures.rs`）にあり、Java のテストは property-based の生成文法
+seed `1..1500` でも判定と Java host の lowering が一致することを確かめる。
+リポジトリと作業場の `.ubnf` にこの形を使う文法は無かった（ubnfc の fuzz の記録を除く）。
+
 ## 検証と限界
 
 `NestedCaptureConformanceTest`はJava/Rustで実生成・コンパイルし、共通corpusの独立期待値に対して

@@ -3284,7 +3284,7 @@ fn capture(name: &str, expression: Expression) -> Result<Expression> {
                     | Expression::Separated { .. }
             ) {
                 // Not a Rust subset limit: every generator rejects it (#1155).
-                return Err(crate::validation::capture_message(name).into());
+                return Err(crate::validation::capture_message(name));
             }
         }
     }
