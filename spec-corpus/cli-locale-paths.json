@@ -421,19 +421,19 @@
       "kind": "control",
       "javaAscii": {
         "exit": 0,
-        "stdout": "Generated 79 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "playground-body-javaAscii"
       },
       "javaUtf8": {
         "exit": 0,
-        "stdout": "Generated 79 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "playground-body-javaAscii"
       },
       "native": {
         "exit": 0,
-        "stdout": "Generated 79 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "playground-body-javaAscii"
       }
@@ -444,19 +444,19 @@
       "kind": "control",
       "javaAscii": {
         "exit": 0,
-        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 81 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "profile-body-javaAscii"
       },
       "javaUtf8": {
         "exit": 0,
-        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 81 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "profile-body-javaAscii"
       },
       "native": {
         "exit": 0,
-        "stdout": "Generated 80 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
+        "stdout": "Generated 81 playground files in ${WORK}/out\nNext: cd <output>, npm run build, npm start. Rust wasm32 target and Node 20+ are required.\n",
         "lastError": "",
         "tree": "profile-body-javaAscii"
       }
