@@ -1,0 +1,79 @@
+[
+ {
+  "name": "setting-value",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: on\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[name])\n Program ::= NAME @name ASI ;\n}\n",
+  "code": "E-ASI-SETTING",
+  "subject": "automaticSemicolon",
+  "span": [
+   59,
+   82
+  ],
+  "note": "the only value is enabled"
+ },
+ {
+  "name": "duplicate-setting",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n @automaticSemicolon: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[name])\n Program ::= NAME @name ASI ;\n}\n",
+  "code": "E-ASI-SETTING",
+  "subject": "automaticSemicolon",
+  "span": [
+   89,
+   117
+  ],
+  "note": "the second setting is reported"
+ },
+ {
+  "name": "token-stream",
+  "grammar": "grammar Input {\n @ubnf: v2\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n @tokenStream: enabled\n token NAME ::= ('a' | 'b')+;\n @root @mapping(Program, params=[name])\n Program ::= NAME @name ASI ;\n}\n",
+  "code": "E-ASI-MODE",
+  "subject": "tokenStream",
+  "span": [
+   100,
+   121
+  ],
+  "note": "ASI reads raw source, not a token stream"
+ },
+ {
+  "name": "lexical-context",
+  "grammar": "grammar Input {\n @ubnf: v2\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n token NAME ::= ('a' | 'b')+;\n @root @mapping(Program, params=[name])\n @lexicalContext(tokens=['NAME'])\n Program ::= NAME @name ASI ;\n}\n",
+  "code": "E-ASI-MODE",
+  "subject": "lexicalContext",
+  "span": [
+   170,
+   202
+  ],
+  "note": "ASI reads raw source, not a lexical goal"
+ },
+ {
+  "name": "reserved-rule",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[name])\n Program ::= NAME @name ASI ;\n ASI ::= ';' ;\n}\n",
+  "code": "E-ASI-NAME",
+  "subject": "ASI",
+  "span": [
+   215,
+   228
+  ],
+  "note": "the name is reserved once the setting is present"
+ },
+ {
+  "name": "reserved-token",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n token ASI = org.unlaxer.parser.clang.IdentifierParser\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[name])\n Program ::= NAME @name ASI ;\n}\n",
+  "code": "E-ASI-NAME",
+  "subject": "ASI",
+  "span": [
+   89,
+   142
+  ],
+  "note": "a token cannot shadow the marker"
+ },
+ {
+  "name": "captured-marker",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[name])\n Program ::= NAME @name ASI @end ;\n}\n",
+  "code": "E-ASI-CAPTURE",
+  "subject": "Program",
+  "span": [
+   208,
+   216
+  ],
+  "note": "the marker has no value to capture"
+ }
+]

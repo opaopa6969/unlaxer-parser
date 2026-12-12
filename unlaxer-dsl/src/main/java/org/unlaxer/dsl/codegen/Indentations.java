@@ -6,20 +6,38 @@ import java.util.Set;
 import org.unlaxer.dsl.bootstrap.UBNFAST.*;
 
 /**
- * The {@code @indentation: enabled} profile (#1113, docs/indentation.md). Only an opted-in grammar
- * reserves INDENT, DEDENT and NEWLINE; every other grammar is unchanged.
+ * The layout profiles of #1113. {@code @indentation: enabled} (docs/indentation.md) reserves INDENT,
+ * DEDENT and NEWLINE; {@code @automaticSemicolon: enabled} (docs/automatic-semicolon.md) reserves ASI.
+ * Only an opted-in grammar reserves the names; every other grammar is unchanged.
  */
 public final class Indentations {
     private Indentations() {}
     public static final String SETTING = "indentation";
     public static final String INDENT = "INDENT", DEDENT = "DEDENT", NEWLINE = "NEWLINE";
     public static final Set<String> MARKERS = Set.of(INDENT, DEDENT, NEWLINE);
+    public static final String ASI_SETTING = "automaticSemicolon";
+    public static final String ASI = "ASI";
+    /** Every layout marker name; a grammar reserves only those of its enabled profiles. */
+    public static final Set<String> ALL_MARKERS = Set.of(INDENT, DEDENT, NEWLINE, ASI);
 
-    public static boolean enabled(GrammarDecl grammar) {
-        return grammar.settings().stream().anyMatch(setting -> setting.key().equals(SETTING));
+    private record Profile(String setting, List<String> markers, String prefix) {}
+    private static final List<Profile> PROFILES = List.of(
+        new Profile(SETTING, List.of(INDENT, DEDENT, NEWLINE), "E-INDENTATION-"),
+        new Profile(ASI_SETTING, List.of(ASI), "E-ASI-"));
+
+    private static boolean has(GrammarDecl grammar, String key) {
+        return grammar.settings().stream().anyMatch(setting -> setting.key().equals(key));
+    }
+    public static boolean enabled(GrammarDecl grammar) { return has(grammar, SETTING); }
+    public static boolean asiEnabled(GrammarDecl grammar) { return has(grammar, ASI_SETTING); }
+    /** Marker names reserved by the grammar's enabled profiles, in a fixed order. */
+    public static List<String> reserved(GrammarDecl grammar) {
+        List<String> names = new ArrayList<>();
+        for (Profile profile : PROFILES) if (has(grammar, profile.setting())) names.addAll(profile.markers());
+        return names;
     }
     public static boolean isMarker(GrammarDecl grammar, String name) {
-        return MARKERS.contains(name) && enabled(grammar);
+        return ALL_MARKERS.contains(name) && reserved(grammar).contains(name);
     }
     /** A block rule opens one INDENT ... DEDENT region; its parse restores the caller's stack. */
     public static boolean isBlock(GrammarDecl grammar, RuleDecl rule) {
@@ -32,6 +50,7 @@ public final class Indentations {
         return "org.unlaxer.dsl.runtime.Indentation." + switch (name) {
             case INDENT -> "IndentParser";
             case DEDENT -> "DedentParser";
+            case ASI -> "AutomaticSemicolonParser";
             default -> "NewlineParser";
         };
     }
@@ -41,31 +60,38 @@ public final class Indentations {
     /** Diagnostics in declaration order; the Rust generator reports the same codes and subjects. */
     public static List<Problem> problems(GrammarDecl grammar) {
         List<Problem> problems = new ArrayList<>();
-        if (!enabled(grammar)) return problems;
-        boolean first = true;
-        for (GlobalSetting setting : grammar.settings()) {
-            if (!setting.key().equals(SETTING)) continue;
-            if (!first || !(setting.value() instanceof StringSettingValue value && value.value().equals("enabled")))
-                problems.add(new Problem("E-INDENTATION-SETTING", SETTING, setting));
-            first = false;
-        }
-        for (GlobalSetting setting : grammar.settings()) {
-            if (setting.key().equals("tokenStream")) problems.add(new Problem("E-INDENTATION-MODE", "tokenStream", setting));
-        }
-        for (RuleDecl rule : grammar.rules()) {
-            if (MARKERS.contains(rule.name())) problems.add(new Problem("E-INDENTATION-NAME", rule.name(), rule));
-            for (Annotation annotation : rule.annotations()) {
-                if (annotation instanceof LexicalContextAnnotation) problems.add(new Problem("E-INDENTATION-MODE", "lexicalContext", annotation));
+        List<String> reserved = reserved(grammar);
+        if (reserved.isEmpty()) return problems;
+        for (Profile profile : PROFILES) {
+            if (!has(grammar, profile.setting())) continue;
+            boolean first = true;
+            for (GlobalSetting setting : grammar.settings()) {
+                if (!setting.key().equals(profile.setting())) continue;
+                if (!first || !(setting.value() instanceof StringSettingValue value && value.value().equals("enabled")))
+                    problems.add(new Problem(profile.prefix() + "SETTING", profile.setting(), setting));
+                first = false;
+            }
+            for (GlobalSetting setting : grammar.settings()) {
+                if (setting.key().equals("tokenStream")) problems.add(new Problem(profile.prefix() + "MODE", "tokenStream", setting));
+            }
+            for (RuleDecl rule : grammar.rules()) {
+                if (profile.markers().contains(rule.name())) problems.add(new Problem(profile.prefix() + "NAME", rule.name(), rule));
+                for (Annotation annotation : rule.annotations()) {
+                    if (annotation instanceof LexicalContextAnnotation) problems.add(new Problem(profile.prefix() + "MODE", "lexicalContext", annotation));
+                }
+            }
+            for (TokenDecl token : grammar.tokens()) {
+                if (profile.markers().contains(token.name())) problems.add(new Problem(profile.prefix() + "NAME", token.name(), token));
             }
         }
-        for (TokenDecl token : grammar.tokens()) {
-            if (MARKERS.contains(token.name())) problems.add(new Problem("E-INDENTATION-NAME", token.name(), token));
-        }
+        boolean blocks = enabled(grammar);
         for (RuleDecl rule : grammar.rules()) {
             List<AnnotatedElement> captured = new ArrayList<>();
             int[] nested = new int[1];
-            walk(rule.body(), true, captured, nested);
-            for (AnnotatedElement element : captured) problems.add(new Problem("E-INDENTATION-CAPTURE", rule.name(), element));
+            walk(rule.body(), true, reserved, captured, nested);
+            for (AnnotatedElement element : captured)
+                problems.add(new Problem((ASI.equals(((RuleRefElement) element.element()).name()) ? "E-ASI-" : "E-INDENTATION-") + "CAPTURE", rule.name(), element));
+            if (!blocks) continue;
             SequenceBody sequence = single(rule.body());
             int indent = -1, dedent = -1, indents = 0, dedents = 0;
             if (sequence != null) for (int i = 0; i < sequence.elements().size(); i++) {
@@ -91,34 +117,35 @@ public final class Indentations {
         return element.element() instanceof RuleRefElement ref && ref.namespace().isEmpty() && ref.name().equals(name);
     }
     /** Collects captured markers and counts INDENT / DEDENT outside the rule's own top-level sequence. */
-    private static void walk(RuleBody body, boolean top, List<AnnotatedElement> captured, int[] nested) {
+    private static void walk(RuleBody body, boolean top, List<String> reserved, List<AnnotatedElement> captured, int[] nested) {
         List<SequenceBody> sequences = body instanceof ChoiceBody choice ? choice.alternatives() : List.of((SequenceBody) body);
         boolean direct = top && sequences.size() == 1;
         for (SequenceBody sequence : sequences) for (AnnotatedElement element : sequence.elements()) {
-            if (element.element() instanceof RuleRefElement ref && ref.namespace().isEmpty() && MARKERS.contains(ref.name())) {
+            if (element.element() instanceof RuleRefElement ref && ref.namespace().isEmpty() && reserved.contains(ref.name())) {
                 if (element.captureName().isPresent() || element.typeofConstraint().isPresent()) captured.add(element);
-                if (!direct && !ref.name().equals(NEWLINE)) nested[0]++;
+                if (!direct && blockMarker(ref.name())) nested[0]++;
             } else {
-                atomic(element.element(), captured, nested);
+                atomic(element.element(), reserved, captured, nested);
             }
         }
     }
-    private static void atomic(AtomicElement element, List<AnnotatedElement> captured, int[] nested) {
-        if (element instanceof TransparentElement transparent) walk(transparent.body(), false, captured, nested);
-        else if (element instanceof OptionalElement optional) walk(optional.body(), false, captured, nested);
-        else if (element instanceof RepeatElement repeat) walk(repeat.body(), false, captured, nested);
-        else if (element instanceof OneOrMoreElement repeat) nestedAtom(repeat.body(), captured, nested);
-        else if (element instanceof BoundedRepeatElement repeat) nestedAtom(repeat.body(), captured, nested);
+    private static boolean blockMarker(String name) { return name.equals(INDENT) || name.equals(DEDENT); }
+    private static void atomic(AtomicElement element, List<String> reserved, List<AnnotatedElement> captured, int[] nested) {
+        if (element instanceof TransparentElement transparent) walk(transparent.body(), false, reserved, captured, nested);
+        else if (element instanceof OptionalElement optional) walk(optional.body(), false, reserved, captured, nested);
+        else if (element instanceof RepeatElement repeat) walk(repeat.body(), false, reserved, captured, nested);
+        else if (element instanceof OneOrMoreElement repeat) nestedAtom(repeat.body(), reserved, captured, nested);
+        else if (element instanceof BoundedRepeatElement repeat) nestedAtom(repeat.body(), reserved, captured, nested);
         else if (element instanceof SeparatedElement separated) {
-            nestedAtom(separated.element(), captured, nested);
-            nestedAtom(separated.separator(), captured, nested);
+            nestedAtom(separated.element(), reserved, captured, nested);
+            nestedAtom(separated.separator(), reserved, captured, nested);
         }
     }
-    private static void nestedAtom(AtomicElement element, List<AnnotatedElement> captured, int[] nested) {
-        if (element instanceof RuleRefElement ref && ref.namespace().isEmpty() && MARKERS.contains(ref.name())) {
-            if (!ref.name().equals(NEWLINE)) nested[0]++;
+    private static void nestedAtom(AtomicElement element, List<String> reserved, List<AnnotatedElement> captured, int[] nested) {
+        if (element instanceof RuleRefElement ref && ref.namespace().isEmpty() && reserved.contains(ref.name())) {
+            if (blockMarker(ref.name())) nested[0]++;
         } else {
-            atomic(element, captured, nested);
+            atomic(element, reserved, captured, nested);
         }
     }
 }

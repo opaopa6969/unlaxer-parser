@@ -107,7 +107,8 @@ pub struct RecoveryDiagnostic {
     pub node: usize,
 }
 
-/// INDENT, DEDENT and NEWLINE of an `@indentation: enabled` grammar (#1113, docs/indentation.md).
+/// Layout markers of #1113: INDENT, DEDENT and NEWLINE of an `@indentation: enabled` grammar
+/// (docs/indentation.md) and ASI of an `@automaticSemicolon: enabled` grammar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Indentation {
     /// The next line is strictly deeper than the current level; opens that level.
@@ -116,6 +117,9 @@ pub enum Indentation {
     Dedent,
     /// The next line continues the current level, or the input ends at the base level.
     Newline,
+    /// ASI of an `@automaticSemicolon: enabled` grammar (docs/automatic-semicolon.md): the next
+    /// token starts a later line, is `}` or is the end of input. Stateless.
+    AutomaticSemicolon,
 }
 
 impl Indentation {
@@ -124,6 +128,7 @@ impl Indentation {
             Self::Indent => "INDENT",
             Self::Dedent => "DEDENT",
             Self::Newline => "NEWLINE",
+            Self::AutomaticSemicolon => "ASI",
         }
     }
 }
@@ -4512,6 +4517,9 @@ impl<'a> ParseContext<'a> {
                     }
                     Indentation::Newline => {
                         layout::newline(&self.indentation, self.input, self.position)
+                    }
+                    Indentation::AutomaticSemicolon => {
+                        layout::automatic_semicolon(self.input, self.position)
                     }
                 };
                 if let Some(end) = end {

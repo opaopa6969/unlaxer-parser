@@ -101,7 +101,7 @@ public record GrammarIR(List<Rule> rules, int root, boolean javaWhitespace) {
         CaptureEquality, NamePredicate, NameResolutionScope, SemanticPredicate, SemanticPredicateScope, Recovery, LexicalToken, LexicalTriviaScope, LexicalContextScope, IndentationToken, IndentationScope, GeneralBody, Replay, CatchLabels {}
     /** INDENT, DEDENT or NEWLINE of an {@code @indentation: enabled} grammar (#1113). */
     public record IndentationToken(String marker) implements Expression {
-        public IndentationToken { if (!org.unlaxer.dsl.codegen.Indentations.MARKERS.contains(marker)) throw new IllegalArgumentException("indentation marker " + marker); }
+        public IndentationToken { if (!org.unlaxer.dsl.codegen.Indentations.ALL_MARKERS.contains(marker)) throw new IllegalArgumentException("indentation marker " + marker); }
     }
     /** Block rule boundary: restores the caller's indentation stack on every exit. */
     public record IndentationScope(Expression child) implements Expression {}

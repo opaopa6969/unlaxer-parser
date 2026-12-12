@@ -167,7 +167,9 @@ public final class GrammarValidator {
         }
         for (var issue : Indentations.problems(grammar)) {
             errors.add(new ValidationIssue(issue.code(), issue.code() + ": " + issue.subject(),
-                "Use one @indentation: enabled setting and one INDENT ... DEDENT pair per block rule (docs/indentation.md)."));
+                issue.code().startsWith("E-ASI-")
+                    ? "Use one @automaticSemicolon: enabled setting and reference ASI without a capture (docs/automatic-semicolon.md)."
+                    : "Use one @indentation: enabled setting and one INDENT ... DEDENT pair per block rule (docs/indentation.md)."));
         }
         try { NamePredicates.requireValid(grammar); }
         catch (IllegalArgumentException error) {
@@ -1535,7 +1537,7 @@ public final class GrammarValidator {
         for (TokenDecl token : grammar.tokens()) {
             definedNames.add(token.name());
         }
-        if (Indentations.enabled(grammar)) definedNames.addAll(Indentations.MARKERS);
+        definedNames.addAll(Indentations.reserved(grammar));
         // import エイリアスを収集: alias.* 形式の参照はバリデーションをスキップ
         Set<String> importAliases = new LinkedHashSet<>();
         for (UBNFAST.ImportDecl imp : grammar.imports()) {

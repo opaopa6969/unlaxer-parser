@@ -386,11 +386,7 @@ fn validate_declarations(
         .iter()
         .map(|r| r.name.as_str())
         .chain(grammar.tokens.iter().map(|t| t.name.as_str()))
-        .chain(
-            crate::indentation::MARKERS
-                .into_iter()
-                .filter(|_| crate::indentation::enabled(grammar)),
-        )
+        .chain(crate::indentation::reserved(grammar))
         .collect();
     for rule in &grammar.rules {
         // Match GrammarValidator.collectReferencedRuleNames: transparent bodies,
@@ -958,7 +954,7 @@ impl Lowering<'_> {
                     whitespace = named_whitespace_style(value, &whitespace_definitions)
                         .map_err(|_| format!("unsupported setting whitespace: {value}"))?
                 }
-                "package" | "tokenStream" | "indentation" => {}
+                "package" | "tokenStream" | "indentation" | "automaticSemicolon" => {}
                 "memoSafeToken" => {
                     let alias = value.trim();
                     if !memo_safe_tokens.insert(alias) {
@@ -1003,12 +999,10 @@ impl Lowering<'_> {
             }
         }
         // Reserved only when opted in; validation rejects same-named rules and tokens (#1113).
-        if crate::indentation::enabled(self.grammar) {
-            for name in crate::indentation::MARKERS {
-                let marker = IndentationMarker::from_name(name).expect("indentation marker");
-                self.tokens
-                    .insert(name.into(), Expression::IndentationToken(marker));
-            }
+        for name in crate::indentation::reserved(self.grammar) {
+            let marker = IndentationMarker::from_name(name).expect("layout marker");
+            self.tokens
+                .insert(name.into(), Expression::IndentationToken(marker));
         }
         let mut root = None;
         let has_scope = self.grammar.rules.iter().any(|rule| {

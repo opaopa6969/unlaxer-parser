@@ -39,17 +39,29 @@ import org.unlaxer.dsl.codegen.rust.RustBackend;
 import org.unlaxer.parser.Parser;
 
 /**
- * #1113 indentation stage: the same inputs against hand-derived oracles (spec-corpus/indentation)
- * in generated Java, generated Rust and native Rust emission, under both memoization settings.
+ * #1113 layout stages: the same inputs against hand-derived oracles (spec-corpus/indentation and
+ * spec-corpus/automatic-semicolon) in generated Java, generated Rust and native Rust emission,
+ * under both memoization settings.
  */
 public class IndentationConformanceTest {
-    private static final String PACKAGE = "example.indentation";
+    /** Corpus directories of the layout stages, in evidence order. */
+    private static final List<String> STAGES = List.of("indentation", "automatic-semicolon");
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
     private final Path repo = Path.of("..").toAbsolutePath().normalize();
 
-    private JsonArray corpus(String file) throws Exception {
-        return JsonParser.parseString(Files.readString(repo.resolve("spec-corpus/indentation/" + file))).getAsJsonArray();
+    private JsonArray corpus(String stage, String file) throws Exception {
+        return JsonParser.parseString(Files.readString(repo.resolve("spec-corpus/" + stage + "/" + file))).getAsJsonArray();
     }
+    private JsonArray corpus(String file) throws Exception {
+        var all = new JsonArray();
+        for (String stage : STAGES) all.addAll(corpus(stage, file));
+        return all;
+    }
+    private static String packageOf(GrammarDecl grammar) {
+        return grammar.settings().stream().filter(setting -> setting.key().equals("package"))
+            .map(setting -> ((org.unlaxer.dsl.bootstrap.UBNFAST.StringSettingValue) setting.value()).value()).findFirst().orElseThrow();
+    }
+    private static boolean layoutCode(String code) { return code.startsWith("E-INDENTATION-") || code.startsWith("E-ASI-"); }
 
     @Test public void javaMatchesAuthoredOracles() throws Exception {
         var report = new ArrayList<>(List.of("fixture\tcase\tobserved"));
@@ -62,7 +74,7 @@ public class IndentationConformanceTest {
                 for (var c : f.getAsJsonArray("cases")) {
                     var row = c.getAsJsonObject();
                     String name = f.get("name").getAsString() + "/" + row.get("name").getAsString();
-                    var observed = javaObservation(loader, row.get("input").getAsString());
+                    var observed = javaObservation(loader, packageOf(grammar), row.get("input").getAsString());
                     assertOracle(name, row, observed);
                     report.add(f.get("name").getAsString() + "\t" + row.get("name").getAsString() + "\t" + observed);
                 }
@@ -74,10 +86,10 @@ public class IndentationConformanceTest {
 
     /** The indentation stack is parse-local: a stack left by a failed block never leaks to a later parse. */
     @Test public void blockRestoresTheCallerStack() throws Exception {
-        var f = corpus("corpus.json").get(1).getAsJsonObject();
+        var f = corpus("indentation", "corpus.json").get(1).getAsJsonObject();
         GrammarDecl grammar = UBNFMapper.parse(f.get("grammar").getAsString()).grammars().get(0);
         try (var loader = compileJava(grammar)) {
-            var parser = (Parser) loader.loadClass(PACKAGE + ".InputParsers").getMethod("getRootParser").invoke(null);
+            var parser = (Parser) loader.loadClass(packageOf(grammar) + ".InputParsers").getMethod("getRootParser").invoke(null);
             for (var memo : Memoization.values()) {
                 try (var context = ParseContext.withOptions(org.unlaxer.StringSource.createRootSource("if a:\n  b!\nc"),
                         ParseOptions.withMemoization(memo))) {
@@ -88,7 +100,7 @@ public class IndentationConformanceTest {
         }
     }
 
-    /** #197: without the setting the three names are ordinary, and generation does not change. */
+    /** #197: without the settings the four names are ordinary, and generation does not change. */
     @Test public void namesStayOrdinaryWithoutTheSetting() throws Exception {
         String source = """
             grammar Plain {
@@ -97,17 +109,19 @@ public class IndentationConformanceTest {
              token INDENT = org.unlaxer.parser.clang.IdentifierParser
              @root @mapping(Lines, params=[first, rest])
              Lines ::= INDENT @first { NEWLINE INDENT @rest } ;
-             NEWLINE ::= ';' ;
+             NEWLINE ::= ASI ;
+             ASI ::= ';' ;
             }
             """;
         GrammarDecl grammar = UBNFMapper.parse(source).grammars().get(0);
         assertFalse(Indentations.enabled(grammar));
+        assertTrue(Indentations.reserved(grammar).isEmpty());
         assertTrue(Indentations.problems(grammar).isEmpty());
         assertTrue(GrammarValidator.validate(grammar).toString(), GrammarValidator.validate(grammar).isEmpty());
         for (CodeGenerator generator : List.of(new ParserGenerator(), new ASTGenerator(), new MapperGenerator()))
             assertFalse(generator.getClass().getSimpleName(), generator.generate(grammar).source().contains("org.unlaxer.dsl.runtime.Indentation"));
         for (var file : new RustBackend().generate(grammar)) {
-            assertFalse(file.relativePath(), file.content().contains("Indentation"));
+            assertFalse(file.relativePath(), file.content().contains("Indentation") || file.content().contains("AutomaticSemicolon"));
         }
     }
 
@@ -120,11 +134,11 @@ public class IndentationConformanceTest {
             var row = fixture.getAsJsonObject();
             String input = row.get("grammar").getAsString(), code = row.get("code").getAsString(), subject = row.get("subject").getAsString();
             GrammarDecl grammar = UBNFMapper.parse(input).grammars().get(0);
-            var issues = GrammarValidator.validate(grammar).stream().filter(issue -> issue.code().startsWith("E-INDENTATION-")).toList();
+            var issues = GrammarValidator.validate(grammar).stream().filter(issue -> layoutCode(issue.code())).toList();
             assertEquals(row.get("name") + " validator", List.of(code + ": " + subject), issues.stream().map(issue -> issue.message()).toList());
             try { new ParserGenerator().generate(grammar); fail(row.get("name") + " Java generation must refuse"); }
             catch (IllegalArgumentException expected) { assertEquals(code + ": " + subject, expected.getMessage()); }
-            var portability = PortabilityCheck.check(input).diagnostics().stream().filter(d -> d.code().startsWith("E-INDENTATION-")).toList();
+            var portability = PortabilityCheck.check(input).diagnostics().stream().filter(d -> layoutCode(d.code())).toList();
             assertEquals(row.get("name") + " one source diagnostic", 1, portability.size());
             var diagnostic = portability.get(0);
             assertEquals(code, diagnostic.code());
@@ -138,7 +152,7 @@ public class IndentationConformanceTest {
                 var nativeResult = run(List.of(binary.toString(), "check", "--target", "rust", "--grammar", ubnf.toString(), "--format", "json"), "");
                 assertNotEquals("native rejects " + row.get("name"), 0, nativeResult.code());
                 var nativeDiagnostics = JsonParser.parseString(nativeResult.output()).getAsJsonObject().getAsJsonArray("diagnostics").asList().stream()
-                    .map(JsonElement::getAsJsonObject).filter(value -> value.get("code").getAsString().startsWith("E-INDENTATION-")).toList();
+                    .map(JsonElement::getAsJsonObject).filter(value -> layoutCode(value.get("code").getAsString())).toList();
                 assertEquals(row.get("name") + " native: " + nativeResult.output(), 1, nativeDiagnostics.size());
                 var value = nativeDiagnostics.get(0);
                 assertEquals(code, value.get("code").getAsString());
@@ -186,7 +200,7 @@ public class IndentationConformanceTest {
                     var row = c.getAsJsonObject();
                     String name = f.get("name").getAsString() + "/" + row.get("name").getAsString();
                     var rust = results.get(n++).getAsJsonObject();
-                    var java = javaObservation(loader, row.get("input").getAsString());
+                    var java = javaObservation(loader, packageOf(grammar), row.get("input").getAsString());
                     assertOracle(name + " Rust", row, rust);
                     assertEquals(name + " Java/Rust", java, rust);
                     report.add(f.get("name").getAsString() + "\t" + row.get("name").getAsString() + "\t" + java + "\t" + rust);
@@ -198,8 +212,8 @@ public class IndentationConformanceTest {
     }
 
     /** One observation per input; both memoization settings must agree before it is returned. */
-    private JsonObject javaObservation(URLClassLoader loader, String input) throws Exception {
-        var parser = (Parser) loader.loadClass(PACKAGE + ".InputParsers").getMethod("getRootParser").invoke(null);
+    private JsonObject javaObservation(URLClassLoader loader, String packageName, String input) throws Exception {
+        var parser = (Parser) loader.loadClass(packageName + ".InputParsers").getMethod("getRootParser").invoke(null);
         JsonObject observed = null;
         int length = input.codePointCount(0, input.length());
         for (var memo : Memoization.values()) {
@@ -215,7 +229,7 @@ public class IndentationConformanceTest {
             }
             current.add("ast", JsonNull.INSTANCE);
             if (current.get("accepted").getAsBoolean()) {
-                var mapped = loader.loadClass(PACKAGE + ".InputMapper").getMethod("parseWithSourceMap", String.class).invoke(null, input);
+                var mapped = loader.loadClass(packageName + ".InputMapper").getMethod("parseWithSourceMap", String.class).invoke(null, input);
                 current.add("ast", canonical(mapped.getClass().getMethod("ast").invoke(mapped), mapped));
             }
             if (observed == null) observed = current;

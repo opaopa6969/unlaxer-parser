@@ -168,7 +168,7 @@ public final class PortabilityCheck {
         for (ImportDecl decl : grammar.imports()) add(out, "P-IMPORT", snapshot, decl, decl.path());
         for (GlobalSetting setting : grammar.settings()) {
             // @comment has its own E-COMMENT-* diagnostics, including the block form check.
-            if (!Set.of("whitespace", "package", "memoSafeToken", "tokenAdapter", "tokenContract", "ubnf", "feature", "tokenStream", "embedded", "embedding", "comment", "indentation").contains(setting.key())
+            if (!Set.of("whitespace", "package", "memoSafeToken", "tokenAdapter", "tokenContract", "ubnf", "feature", "tokenStream", "embedded", "embedding", "comment", "indentation", "automaticSemicolon").contains(setting.key())
                 || (setting.value() instanceof BlockSettingValue && !Set.of("tokenAdapter", "tokenContract", "embedded", "comment").contains(setting.key()))) {
                 add(out, "P-SETTING", snapshot, setting, setting.key());
             }

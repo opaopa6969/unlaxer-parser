@@ -168,7 +168,11 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
             &mut out,
             issue.code,
             format!("{}: {}", issue.code, issue.subject),
-            "Use one @indentation: enabled setting and one INDENT ... DEDENT pair per block rule (docs/indentation.md).",
+            if issue.code.starts_with("E-ASI-") {
+                "Use one @automaticSemicolon: enabled setting and reference ASI without a capture (docs/automatic-semicolon.md)."
+            } else {
+                "Use one @indentation: enabled setting and one INDENT ... DEDENT pair per block rule (docs/indentation.md)."
+            },
         );
     }
     // Java reports a name-predicate problem before the @predicate refusal. Share source
