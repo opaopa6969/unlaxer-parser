@@ -271,7 +271,7 @@ Rust backend を比べる。仕組みは上と同じ `ParityHarness.evaluate` �
 # CI と同じ seed 1..24（手元で約 2 分。ubnfc の初回 build を除く）
 scripts/pbt-ubnfc.sh
 
-# seed 1000 から 100 文法（手元で約 4 分）。追加の引数は mvn に渡す
+# seed 1000 から 100 文法（手元で 4〜7 分。機械の負荷による）。追加の引数は mvn に渡す
 scripts/pbt-ubnfc.sh -Dpbt.seed=1000 -Dpbt.grammars=100 -Dpbt.batch=50 -Dpbt.noShrink=true
 ```
 
@@ -353,6 +353,9 @@ pin `265fdff3`（2026-12-13）。Classic が受理した文法はすべて ubnfc
 |---|---|---|---|
 | CI seed `1..24` + corpus 51件 | 98 | 958 | 31 |
 | seed `1000..1099` + corpus 51件 | 246 | 2,983 | 80 |
+
+下の表の差を issue・既知差に分類し、縮小例 3 件を corpus（54 件）に足した後は、両範囲とも finding 0
+（seed `1..24` で ubnfc の観測 99 文法・961 入力、seed `1000..1099` で 247 文法・2,986 入力）。
 
 見つけた差と判断（縮小例は `regressions.json`）:
 
