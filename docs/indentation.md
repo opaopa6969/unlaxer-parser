@@ -91,4 +91,4 @@ cargo test --manifest-path rust/Cargo.toml -p unlaxer-runtime --lib layout
 
 ## 残り
 
-第 2 段の自動セミコロン挿入は [自動セミコロン挿入](automatic-semicolon.md)。残りの TSX の字句は、#1113 に残す。
+第 2 段の自動セミコロン挿入は [自動セミコロン挿入](automatic-semicolon.md)、第 3 段の TSX の字句は [TSX の要素](tsx.md)。
