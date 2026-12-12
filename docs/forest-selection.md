@@ -2,7 +2,7 @@
 
 [`unlaxer forest`](parse-forest.md) は、入力のすべての構文木を出す。`--select` を付けると、そこから
 `@precedence`・`@leftAssoc`・`@rightAssoc` と、明示した絞り込み（`--prefer`）で候補を絞り、
-一つに決まればその木を、決まらなければ曖昧な場所を出す（#1112）。**最初の候補を黙って選ぶことはしない。**
+一つに決まればその木と `@mapping` の型の形をした値を、決まらなければ曖昧な場所を出す（#1112、#1154）。**最初の候補を黙って選ぶことはしない。**
 
 ```console
 $ unlaxer forest --grammar expr.ubnf --input input.txt --select
@@ -85,7 +85,7 @@ node のときである。前置の `-3` を最後の被演算子に置く `2^-3
 
 | `selection.status` | 意味 | 一緒に出るもの |
 |---|---|---|
-| `selected` | 木が一つに決まった | `tree` |
+| `selected` | 木が一つに決まった | `tree`、`value`（下の「型付きの値」） |
 | `ambiguous` | 二つ以上残った | `derivations`（残った木の数。限りないときは `"infinite"`、1,000,000,000 で止める）、`ambiguities` |
 | `excluded` | どの木も注釈の条件を満たさない | なし |
 | `limit` | 選んだ木が大きすぎる | `limit`: `alternatives`（木の node の数が `--max-alternatives` を超えた） |

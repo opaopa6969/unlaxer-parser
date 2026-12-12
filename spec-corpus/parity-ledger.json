@@ -773,7 +773,7 @@
       "title": "parity(dap): 中身がすべて collector に除かれた Optional / 反復が Java だけ token step になる"
     },
     "1154": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "forest で選んだ木から @mapping の生成型の値を作る"
     },
     "1133": {
@@ -825,7 +825,7 @@
       "title": "言語 profile: 残る意味規則・一般化構文解析・動的字句規則を段階化する"
     },
     "1112": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "候補 forest を型付き AST へ写し、優先順位と結合で絞る"
     },
     "1113": {
@@ -2329,7 +2329,7 @@
         1114,
         1115
       ],
-      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。#1112でunlaxer forest --selectが@precedence・@leftAssoc・@rightAssocと--preferで候補を一つに絞り、決まらなければ曖昧な位置と候補の数を報告する（両言語で同じJSON、共通corpusの独立期待値で照合）。残りは段に分けた: 選んだ木から@mappingの生成型の値を作る（#1154）、動的indent/ASI/完全TSX（#1113）、引数付き規則の高階規則・ラムダ（#1114）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
+      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。#1112でunlaxer forest --selectが@precedence・@leftAssoc・@rightAssocと--preferで候補を一つに絞り、決まらなければ曖昧な位置と候補の数を報告する。#1154で選んだ木から@mappingの生成型と同じ型名・field・一つ/並びの値（selection.value、位置つき）を作る（左再帰の文法は生成がE-LEFT-RECURSIONで断るので生成classは作らず、同じ形の値を両言語で同じJSONに出す。共通corpusの独立期待値で照合）。残りは段に分けた: 動的indent/ASI/完全TSX（#1113）、引数付き規則の高階規則・ラムダ（#1114）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
       "evidence": [
         "docs/language-stages.md",
         "docs/parse-forest.md",

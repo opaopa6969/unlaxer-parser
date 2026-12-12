@@ -5,7 +5,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | 段 | 内容 | 状態 | 仕様・issue |
 |---|---|---|---|
 | 1 | 左再帰と曖昧な文法の、すべての構文木を調べる | 両言語で完了 | [すべての構文木を調べる](parse-forest.md) |
-| 2 | 候補を優先順位で絞り、型付き AST にする | 絞り込みと曖昧の報告は両言語で完了。型付き AST は未着手 | [一つの木を選ぶ](forest-selection.md)、[#1112](https://github.com/opaopa6969/unlaxer-parser/issues/1112)、[#1154](https://github.com/opaopa6969/unlaxer-parser/issues/1154) |
+| 2 | 候補を優先順位で絞り、型付き AST にする | 両言語で完了 | [一つの木を選ぶ](forest-selection.md)、[#1112](https://github.com/opaopa6969/unlaxer-parser/issues/1112)、[#1154](https://github.com/opaopa6969/unlaxer-parser/issues/1154) |
 | 3 | 字下げ・自動セミコロン・TSX の字句 | 未着手 | [#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
 | 4 | 引数付き規則を、規則の引数に渡す | 未着手 | [#1114](https://github.com/opaopa6969/unlaxer-parser/issues/1114) |
 | 5 | Java・TypeScript・Rust の名前と型、C++ の template | 未着手 | [#1115](https://github.com/opaopa6969/unlaxer-parser/issues/1115) |
@@ -19,7 +19,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | 演算子の優先順位と結合を決める | `@leftAssoc`・`@rightAssoc`・`@precedence`（[左再帰](left-recursion.md)） |
 | C++ の `a * b;` のような曖昧な部分を、候補のまま残す | [曖昧さを明示する profile](explicit-ambiguity-profiles.md) |
 | 文法が曖昧かどうかを確かめる | [`unlaxer forest`](parse-forest.md) |
-| 曖昧な文法の候補を、優先順位と結合で一つに絞る | [`unlaxer forest --select`](forest-selection.md) |
+| 曖昧な文法の候補を、優先順位と結合で一つに絞り、`@mapping` の型の値にする | [`unlaxer forest --select`](forest-selection.md) |
 | 規則ごとに字句を切り替える | [文脈で変わる字句](contextual-lexing.md) |
 | 同じ形の規則を、引数を変えて使い回す | [引数付き規則](parameterized-rules.md) |
 | Java・TypeScript・Rust の一部を読む | [言語 profile](language-profiles.md) |
