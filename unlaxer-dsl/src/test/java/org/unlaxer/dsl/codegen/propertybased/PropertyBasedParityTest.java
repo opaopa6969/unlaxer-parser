@@ -238,8 +238,9 @@ public class PropertyBasedParityTest {
         long first = longProperty("pbt.seed", CI_FIRST_SEED);
         int grammars = (int) longProperty("pbt.grammars", CI_GRAMMARS);
         int batch = (int) longProperty("pbt.batch", CI_BATCH);
-        var harness = new ParityHarness(repo, temporary.getRoot().toPath());
-        var known = KnownDifferences.load(repo);
+        // -Dpbt.ubnfc=<checkout> adds ubnfc as the third oracle (#1056, scripts/pbt-ubnfc.sh).
+        var harness = new ParityHarness(repo, temporary.getRoot().toPath(), true);
+        var known = KnownDifferences.load(repo, harness.ubnfc());
         var stats = new ParityHarness.Stats();
         var models = new LinkedHashMap<String, GrammarModel>();
         var reported = new ArrayList<JsonObject>();

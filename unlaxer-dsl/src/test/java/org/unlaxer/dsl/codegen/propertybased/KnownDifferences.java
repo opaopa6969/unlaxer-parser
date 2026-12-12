@@ -21,14 +21,17 @@ final class KnownDifferences {
      * {@code condition} is a named, numeric check on the finding that a regular expression cannot
      * express. Supported: {@code java-syntax-offset-after-rust} — both {@code diag} values are
      * {@code syntax} failures and the Java offset is greater than the Rust offset (#706);
-     * {@code java-stack-starts-after-rust} — see {@link #javaStackStartsAfterRust(String)} (#706).
+     * {@code java-stack-starts-after-rust} — see {@link #javaStackStartsAfterRust(String)} (#706);
+     * {@code classic-syntax-offset-after-ubnfc} — the same shape as the first, for the
+     * {@code classic=... ubnfc=...} detail of an ubnfc {@code diag} finding (#1056).
      */
     private record Entry(String id, Pattern kind, Pattern grammar, Pattern detail, String condition) {}
 
     private static final Pattern DIAG = Pattern.compile("^java=(\\{[^}]*\\}) rust=(\\{[^}]*\\})$");
+    private static final Pattern UBNFC_DIAG = Pattern.compile("^classic=(\\{[^}]*\\}) ubnfc=(\\{[^}]*\\})$");
     private static final Pattern STACK = Pattern.compile("^java=\"([^\"]*)\" rust=\"([^\"]*)\"(?: |$)");
     private static final java.util.Set<String> CONDITIONS =
-            java.util.Set.of("java-syntax-offset-after-rust", "java-stack-starts-after-rust");
+            java.util.Set.of("java-syntax-offset-after-rust", "java-stack-starts-after-rust", "classic-syntax-offset-after-ubnfc");
 
     private final List<Entry> entries;
     private final Map<String, Integer> used = new LinkedHashMap<>();
@@ -39,16 +42,42 @@ final class KnownDifferences {
     }
 
     static KnownDifferences load(Path repo) throws Exception {
+        return load(repo, null);
+    }
+
+    /**
+     * Entries with {@code "oracle": "ubnfc"} (#1056) are loaded only when the ubnfc oracle runs, so
+     * they are never reported as unused without it. Instead of an {@code issue} they may name an
+     * intentional ubnfc decision ({@code "decision": "D-NNN"}), which must appear in a reason of an
+     * {@code intentional} entry of the pinned ubnfc's {@code fixtures/classic/differences.json}.
+     */
+    static KnownDifferences load(Path repo, UbnfcOracle ubnfc) throws Exception {
         var list = new ArrayList<Entry>();
         if (Boolean.getBoolean("pbt.ignoreKnown")) return new KnownDifferences(list); // report everything
         var file = repo.resolve("spec-corpus/property-based/known-differences.json");
+        Map<String, List<String>> decisions = null;
         for (var element : JsonParser.parseString(Files.readString(file)).getAsJsonArray()) {
             var o = element.getAsJsonObject();
-            if (!o.has("issue") || !o.has("reason")) throw new IllegalStateException("known difference needs issue and reason: " + o);
+            String oracle = o.has("oracle") ? o.get("oracle").getAsString() : null;
+            if (oracle != null && !oracle.equals("ubnfc")) throw new IllegalStateException("unknown oracle " + oracle);
+            String tracking = o.has("issue") ? o.get("issue").getAsString() : null;
+            if (o.has("decision")) {
+                if (!"ubnfc".equals(oracle)) throw new IllegalStateException("decision needs \"oracle\": \"ubnfc\": " + o);
+                tracking = "ubnfc " + o.get("decision").getAsString();
+            }
+            if (tracking == null || !o.has("reason")) throw new IllegalStateException("known difference needs issue (or decision) and reason: " + o);
+            if (oracle != null && ubnfc == null) continue;
+            if (o.has("decision")) {
+                if (decisions == null) decisions = ubnfc.decisions();
+                String decision = o.get("decision").getAsString();
+                if (!decisions.containsKey(decision))
+                    throw new IllegalStateException(decision + " is not an intentional difference of ubnfc " + ubnfc.commit
+                            + " (fixtures/classic/differences.json): " + o);
+            }
             String condition = o.has("condition") ? o.get("condition").getAsString() : null;
             if (condition != null && !CONDITIONS.contains(condition))
                 throw new IllegalStateException("unknown condition " + condition);
-            list.add(new Entry(o.get("id").getAsString() + " (" + o.get("issue").getAsString() + ")",
+            list.add(new Entry(o.get("id").getAsString() + " (" + tracking + ")",
                     Pattern.compile(o.get("kind").getAsString()),
                     o.has("grammar") ? Pattern.compile(o.get("grammar").getAsString()) : null,
                     o.has("detail") ? Pattern.compile(o.get("detail").getAsString()) : null,
@@ -71,8 +100,11 @@ final class KnownDifferences {
     }
 
     private static boolean condition(String name, String detail) {
-        return name.equals("java-stack-starts-after-rust")
-                ? javaStackStartsAfterRust(detail) : javaSyntaxOffsetAfterRust(detail);
+        return switch (name) {
+            case "java-stack-starts-after-rust" -> javaStackStartsAfterRust(detail);
+            case "classic-syntax-offset-after-ubnfc" -> syntaxOffsetAfter(UBNFC_DIAG, detail);
+            default -> javaSyntaxOffsetAfterRust(detail);
+        };
     }
 
     /**
@@ -114,13 +146,23 @@ final class KnownDifferences {
     }
 
     static boolean javaSyntaxOffsetAfterRust(String detail) {
-        var m = DIAG.matcher(String.valueOf(detail));
+        return syntaxOffsetAfter(DIAG, detail);
+    }
+
+    /** {@code classic=... ubnfc=...}: both {@code syntax}, the Classic offset after the ubnfc one (#1056). */
+    static boolean classicSyntaxOffsetAfterUbnfc(String detail) {
+        return syntaxOffsetAfter(UBNFC_DIAG, detail);
+    }
+
+    /** Both diagnostics of {@code detail} are {@code syntax} failures and the first offset is greater. */
+    private static boolean syntaxOffsetAfter(Pattern shape, String detail) {
+        var m = shape.matcher(String.valueOf(detail));
         if (!m.matches()) return false;
-        JsonObject java = JsonParser.parseString(m.group(1)).getAsJsonObject();
-        JsonObject rust = JsonParser.parseString(m.group(2)).getAsJsonObject();
-        return "syntax".equals(java.get("kind").getAsString())
-                && "syntax".equals(rust.get("kind").getAsString())
-                && java.get("offset").getAsInt() > rust.get("offset").getAsInt();
+        JsonObject first = JsonParser.parseString(m.group(1)).getAsJsonObject();
+        JsonObject second = JsonParser.parseString(m.group(2)).getAsJsonObject();
+        return "syntax".equals(first.get("kind").getAsString())
+                && "syntax".equals(second.get("kind").getAsString())
+                && first.get("offset").getAsInt() > second.get("offset").getAsInt();
     }
 
     /** Entries that excluded nothing in this run (stale or too narrow). */
