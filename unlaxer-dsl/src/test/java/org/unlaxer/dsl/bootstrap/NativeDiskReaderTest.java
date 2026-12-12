@@ -18,7 +18,7 @@ public class NativeDiskReaderTest {
         Path pipe = temporary.getRoot().toPath().resolve("fifo");
         Process make = org.unlaxer.dsl.TestProcesses.builder("mkfifo", pipe.toString()).start();
         try {
-            assertTrue(make.waitFor(5, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(make, 5, TimeUnit.SECONDS);
             assertEquals(0, make.exitValue());
         } finally { make.destroyForcibly(); }
         var executor = Executors.newSingleThreadExecutor();
@@ -122,7 +122,7 @@ public class NativeDiskReaderTest {
                         case "fifo", "fifo-writer" -> {
                             Process make = org.unlaxer.dsl.TestProcesses.builder("mkfifo", replacement.toString()).start();
                             try {
-                                assertTrue(make.waitFor(5, TimeUnit.SECONDS));
+                                org.unlaxer.dsl.TestProcesses.awaitExit(make, 5, TimeUnit.SECONDS);
                                 assertEquals(0, make.exitValue());
                             } finally { make.destroyForcibly(); }
                             if (fields[1].equals("fifo-writer"))
@@ -179,13 +179,13 @@ public class NativeDiskReaderTest {
             "--classpath", System.getProperty("java.class.path"),
             "--directory", temporary.getRoot().getAbsolutePath()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertTrue("mutation deadline", process.waitFor(50, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 50, TimeUnit.SECONDS, "mutation deadline");
             System.out.print(Files.readString(log));
             assertEquals("mutations must fail their selected tests", 0, process.exitValue());
         } finally {
             process.descendants().forEach(child -> child.destroyForcibly());
             process.destroyForcibly();
-            assertTrue(process.waitFor(5, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 5, TimeUnit.SECONDS);
         }
     }
 
@@ -198,7 +198,7 @@ public class NativeDiskReaderTest {
             "import os,sys; open(os.fsencode(sys.argv[1])+b'/raw-\\xff.ubnf','wb').write(b'raw')",
             folder.toString()).start();
         try {
-            assertTrue(create.waitFor(5, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(create, 5, TimeUnit.SECONDS);
             assertEquals(0, create.exitValue());
         } finally { create.destroyForcibly(); }
         // 再encodeで同名になり得る別ファイルを置き、誤読も検出する。

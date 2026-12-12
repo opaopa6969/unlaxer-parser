@@ -54,7 +54,7 @@ public class LocalImportReaderTest {
         Path file = temporary.newFile().toPath();
         Path pipe = temporary.getRoot().toPath().resolve("pipe");
         Process make = org.unlaxer.dsl.TestProcesses.builder("mkfifo", pipe.toString()).start();
-        assertTrue(make.waitFor(5, java.util.concurrent.TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(make, 5, java.util.concurrent.TimeUnit.SECONDS);
         assertEquals(0, make.exitValue());
         var executor = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
             Thread thread = new Thread(task, "replacement-test"); thread.setDaemon(true); return thread;

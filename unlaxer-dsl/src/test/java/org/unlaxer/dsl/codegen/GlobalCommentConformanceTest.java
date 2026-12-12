@@ -201,10 +201,7 @@ public class GlobalCommentConformanceTest extends AtomicTriviaConformanceTest {
         }
         Process started = builder.start();
         started.getOutputStream().close();
-        if (!started.waitFor(600, TimeUnit.SECONDS)) {
-            started.destroyForcibly();
-            fail("process timed out: " + command);
-        }
+        org.unlaxer.dsl.TestProcesses.awaitExit(started, 600, TimeUnit.SECONDS, "process timed out: " + command);
         return new Result(started.exitValue(), Files.readString(log));
     }
 }

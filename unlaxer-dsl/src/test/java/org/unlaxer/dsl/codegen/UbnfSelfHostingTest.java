@@ -134,7 +134,7 @@ public class UbnfSelfHostingTest {
         Path log = output == null ? temporary.newFile().toPath() : output;
         var process = builder.redirectOutput(log.toFile()).start();
         process.getOutputStream().close();
-        assertTrue(process.waitFor(5, java.util.concurrent.TimeUnit.MINUTES));
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 5, java.util.concurrent.TimeUnit.MINUTES);
         assertEquals(Files.readString(log), 0, process.exitValue());
     }
 

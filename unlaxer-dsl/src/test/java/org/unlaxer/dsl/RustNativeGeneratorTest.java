@@ -480,7 +480,7 @@ public class RustNativeGeneratorTest {
             builder.environment().put("JAVA_HOME", "/nonexistent-unlaxer-java");
         }
         var process = builder.start();
-        if (!process.waitFor(60, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("process timed out: " + args); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "process timed out: " + args);
         return new Result(process.exitValue(), Files.readString(log));
     }
 }

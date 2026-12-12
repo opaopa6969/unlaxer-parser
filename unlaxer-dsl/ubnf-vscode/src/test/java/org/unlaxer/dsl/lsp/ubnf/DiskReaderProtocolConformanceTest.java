@@ -19,7 +19,7 @@ public class DiskReaderProtocolConformanceTest {
         Process build = org.unlaxer.dsl.TestProcesses.builder("cargo", "build", "--locked", "--manifest-path", root.resolve("rust/Cargo.toml").toString(),
             "-p", "unlaxer-generator", "-p", "unlaxer-ubnf-lsp").redirectErrorStream(true).redirectOutput(buildLog.toFile()).start();
         try {
-            assertTrue(build.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(build, 180, TimeUnit.SECONDS);
             System.out.print(Files.readString(buildLog));
             assertEquals(0, build.exitValue());
         } finally { build.descendants().forEach(child -> child.destroyForcibly()); build.destroyForcibly(); }
@@ -30,13 +30,13 @@ public class DiskReaderProtocolConformanceTest {
             "--directory", System.getProperty("java.io.tmpdir"),
             "--output", Path.of("target/disk-reader-protocol.json").toAbsolutePath().toString()).redirectErrorStream(true).redirectOutput(wireLog.toFile()).start();
         try {
-            assertTrue(process.waitFor(360, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 360, TimeUnit.SECONDS);
             System.out.print(Files.readString(wireLog));
             assertEquals(0, process.exitValue());
         } finally {
             process.descendants().forEach(child -> child.destroyForcibly());
             process.destroyForcibly();
-            assertTrue(process.waitFor(5, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 5, TimeUnit.SECONDS);
         }
     }
 }

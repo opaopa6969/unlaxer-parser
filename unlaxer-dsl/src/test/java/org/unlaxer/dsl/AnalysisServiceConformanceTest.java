@@ -83,7 +83,7 @@ public class AnalysisServiceConformanceTest {
                 if (extra == 1) assertEquals(host, -32600, answer.getAsJsonObject("error").get("code").getAsInt());
             }
             in.close();
-            assertTrue(host, server.waitFor(20, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(server, 20, TimeUnit.SECONDS, host);
             assertEquals(host, 0, server.exitValue());
         } finally {
             server.destroyForcibly();

@@ -27,7 +27,7 @@ public class PackageLocalPathConformanceTest {
             REPOSITORY.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-generator")
             .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertTrue("cargo build timeout", process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "cargo build timeout");
             assertEquals(Files.readString(log), 0, process.exitValue());
         } finally { stop(process); }
     }
@@ -188,7 +188,7 @@ public class PackageLocalPathConformanceTest {
         if (nativeRust) { builder.environment().put("PATH", ""); builder.environment().put("JAVA_HOME", "/nonexistent-java"); }
         Process process = builder.start();
         try {
-            assertTrue("deps resolve timeout: " + fixture.get("id"), process.waitFor(20, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 20, TimeUnit.SECONDS, "deps resolve timeout: " + fixture.get("id"));
             return new Run(process.exitValue(), Files.readString(stderr));
         } finally { stop(process); }
     }

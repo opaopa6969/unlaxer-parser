@@ -41,7 +41,7 @@ public class FailureMemoConfigurationTest {
                 for (String key : List.of("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"))
                     builder.environment().remove(key);
                 child = builder.start();
-                assertTrue(row[0] + " timed out", child.waitFor(15, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(child, 15, TimeUnit.SECONDS, row[0] + " timed out");
                 assertEquals(row[0] + ": " + Files.readString(log), 0, child.exitValue());
                 assertTrue(row[0], Files.readString(log).contains("CONFIG_OK"));
                 observed++;

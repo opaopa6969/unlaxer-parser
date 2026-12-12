@@ -50,7 +50,7 @@ public class ZeroRepeatGenerationTest {
     private Result run(List<String> command) throws Exception {
         Path log = temporary.newFile().toPath();
         var process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        if (!process.waitFor(180, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("timeout " + command); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout " + command);
         return new Result(process.exitValue(), Files.readString(log));
     }
 }

@@ -475,7 +475,7 @@ public class ScopeEvaluationConformanceTest {
         var process = builder.start();
         try (var stdin = process.getOutputStream()) { stdin.write(input.getBytes(StandardCharsets.UTF_8)); }
         try {
-            assertTrue("timeout: " + command, process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout: " + command);
             assertEquals(command + "\n" + Files.readString(errors), 0, process.exitValue());
             return Files.readString(output);
         } finally {

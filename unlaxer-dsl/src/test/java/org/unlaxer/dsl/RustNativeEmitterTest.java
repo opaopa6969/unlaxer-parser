@@ -63,9 +63,7 @@ public class RustNativeEmitterTest {
             "--example", "parity_fixture", "--", fixture, output.toString())
             .directory(Path.of("../rust").toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
         var process = builder.start();
-        boolean finished = process.waitFor(90, TimeUnit.SECONDS);
-        if (!finished) process.destroyForcibly();
-        assertTrue("Rust native fixture timed out", finished);
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 90, TimeUnit.SECONDS, "Rust native fixture timed out");
         assertEquals(Files.readString(log), 0, process.exitValue());
         var grammar = UBNFMapper.parse(source).grammars().get(0);
         var backend = new RustBackend();
@@ -91,9 +89,7 @@ public class RustNativeEmitterTest {
         var nativeProcess = org.unlaxer.dsl.TestProcesses.builder("cargo", "run", "--offline", "--quiet", "-p", "unlaxer-generator",
             "--", "generate", "--grammar", input.toString(), "--output", fullOutput.toString())
             .directory(Path.of("../rust").toFile()).redirectErrorStream(true).redirectOutput(fullLog.toFile()).start();
-        boolean generated = nativeProcess.waitFor(90, TimeUnit.SECONDS);
-        if (!generated) nativeProcess.destroyForcibly();
-        assertTrue("Rust source generation timed out", generated);
+        org.unlaxer.dsl.TestProcesses.awaitExit(nativeProcess, 90, TimeUnit.SECONDS, "Rust source generation timed out");
         if (fixture.equals("shared")) {
             // This deliberately handwritten IR fixture supplies precedence without
             // associativity. It is valid for the low-level emitter, but both full
