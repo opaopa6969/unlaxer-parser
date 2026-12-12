@@ -18,9 +18,9 @@ import org.unlaxer.dsl.tooling.ParseForest;
 /** CLI for the general context-free analysis. */
 final class ParseForestCommand {
     private static final String USAGE = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>]"
-        + " [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]...]";
+        + " [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]... [--names <file.json>]]";
     private static final Set<String> OPTIONS = Set.of("--grammar", "--input", "--entry",
-        "--max-steps", "--max-nodes", "--max-alternatives");
+        "--max-steps", "--max-nodes", "--max-alternatives", "--names");
 
     private ParseForestCommand() {}
 
@@ -47,7 +47,7 @@ final class ParseForestCommand {
                 if (args[i].equals("--prefer")) prefer(prefer, args[i + 1]);
                 else if (options.put(args[i], args[i + 1]) != null) throw new IllegalArgumentException();
             }
-            if (!options.containsKey("--grammar") || !options.containsKey("--input") || !select && !prefer.isEmpty()) {
+            if (!options.containsKey("--grammar") || !options.containsKey("--input") || !select && (!prefer.isEmpty() || options.containsKey("--names"))) {
                 throw new IllegalArgumentException();
             }
             limits = new ParseForest.Limits(limit(options, "--max-steps", ParseForest.Limits.DEFAULT.steps()),
@@ -61,9 +61,38 @@ final class ParseForestCommand {
             Path grammar = Path.of(options.get("--grammar")).toAbsolutePath().normalize();
             Files.readString(grammar);
             String input = Files.readString(Path.of(options.get("--input")));
+            Optional<ForestSelection.Names> names = Optional.empty();
+            if (options.containsKey("--names")) {
+                String json;
+                try {
+                    json = Files.readString(Path.of(options.get("--names")));
+                } catch (IOException | InvalidPathException error) {
+                    err.println("invalid --names: cannot read name table");
+                    return CodegenMain.EXIT_CLI_ERROR;
+                }
+                try {
+                    names = Optional.of(ForestSelection.names(json));
+                } catch (IllegalArgumentException error) {
+                    err.println("invalid --names: " + error.getMessage());
+                    return CodegenMain.EXIT_CLI_ERROR;
+                }
+            }
             Optional<UBNFFile> file = load(grammar, err);
-            ParseForest.Outcome outcome = file.isEmpty() ? new ParseForest.InvalidGrammar()
-                : ParseForest.parse(file.get(), Optional.ofNullable(options.get("--entry")), input, limits);
+            ParseForest.Outcome outcome = new ParseForest.InvalidGrammar();
+            if (file.isPresent()) {
+                // With a name table, @namePredicate narrows the selection, not the candidates.
+                UBNFFile candidates = file.get();
+                if (names.isPresent()) {
+                    try {
+                        ForestSelection.require(candidates, names.get());
+                    } catch (IllegalArgumentException error) {
+                        err.println("invalid --names: " + error.getMessage());
+                        return CodegenMain.EXIT_CLI_ERROR;
+                    }
+                    candidates = ForestSelection.withoutNamePredicates(candidates);
+                }
+                outcome = ParseForest.parse(candidates, Optional.ofNullable(options.get("--entry")), input, limits);
+            }
             if (!select || outcome instanceof ParseForest.Unsupported || outcome instanceof ParseForest.InvalidGrammar) {
                 out.println(outcome.toJson());
                 return outcome instanceof ParseForest.Accepted ? CodegenMain.EXIT_OK : CodegenMain.EXIT_VALIDATION_ERROR;
@@ -80,8 +109,13 @@ final class ParseForestCommand {
                 return CodegenMain.EXIT_VALIDATION_ERROR;
             }
             // The selection is the last member of the forest object; the forest itself is unchanged.
-            ForestSelection.Selection selection = ForestSelection.select(rules, accepted, limits);
+            ForestSelection.Named named = ForestSelection.selectNamed(rules, accepted, limits, names, input);
+            ForestSelection.Selection selection = named.selection();
             String chosen = selection.toJson();
+            if (names.isPresent()) {
+                chosen = chosen.substring(0, chosen.length() - 1) + ",\"names\":"
+                    + ForestSelection.NameCheck.toJson(named.names()) + "}";
+            }
             if (selection instanceof ForestSelection.Selected selected) {
                 chosen = chosen.substring(0, chosen.length() - 1) + ",\"value\":"
                     + ForestSelection.value(rules, selected, input).toJson() + "}";

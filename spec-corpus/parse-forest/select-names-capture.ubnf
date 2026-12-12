@@ -1,0 +1,11 @@
+// @namePredicate whose capture is a rule, not a token: --names reports it as unsupported (#1115).
+grammar NamesCapture {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= ( CHAR_RANGE('a','z') )+ ;
+  @root
+  @namePredicate(snapshot='cxx23', version='n4950', name='name', kind='type')
+  Statement ::= Name @name ';' ;
+  Name ::= ID @name ;
+}

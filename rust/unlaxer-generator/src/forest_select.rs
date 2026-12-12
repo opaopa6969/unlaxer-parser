@@ -1,10 +1,12 @@
 //! Narrows a parse forest to one tree with `@precedence`, `@leftAssoc`, `@rightAssoc` and explicit
 //! preferences, or reports where it stays ambiguous. It never picks the first candidate.
+//! With `--names`, `@namePredicate` readings are narrowed by a declared name table (#1115).
 //! See `docs/forest-selection.md`; Java's `org.unlaxer.dsl.tooling.ForestSelection` prints the same JSON.
 use crate::forest::{ChildValue, Forest, Limits, Node, DERIVATION_CAP};
 use crate::portability::quote;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write;
+use unlaxer_runtime::names::{self, Kind, Snapshot};
 use unlaxer_ubnf::*;
 
 const FREE: i64 = i64::MIN;
@@ -21,6 +23,160 @@ pub struct Rules {
     prefer: HashMap<String, usize>,
     /// `@mapping` params, and those captured inside a repetition, by rule name.
     mappings: HashMap<String, (Vec<String>, HashSet<String>)>,
+    /// `@namePredicate` by rule name.
+    names: HashMap<String, NameRule>,
+}
+
+/// `@namePredicate(snapshot, version, name, kind)` of a rule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct NameRule {
+    snapshot: String,
+    version: String,
+    capture: String,
+    kind: String,
+}
+
+/// The declared name tables of `--names`, by snapshot id.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Names {
+    snapshots: BTreeMap<String, Snapshot>,
+}
+
+/// A name read by a remaining reading of an `@namePredicate` rule. Fields are in the order of
+/// `selection.names`; `found` is `type`, `value` or `unknown`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NameCheck {
+    pub start: usize,
+    pub end: usize,
+    pub rule: String,
+    pub snapshot: String,
+    pub name: String,
+    pub required: String,
+    pub found: &'static str,
+}
+
+impl NameCheck {
+    /// `[{"rule","snapshot","name","start","end","required","found"}...]`.
+    pub fn to_json(checks: &[NameCheck]) -> String {
+        let mut json = String::from("[");
+        for (at, check) in checks.iter().enumerate() {
+            let _ = write!(
+                json,
+                "{}{{\"rule\":{},\"snapshot\":{},\"name\":{},\"start\":{},\"end\":{},\"required\":{},\"found\":\"{}\"}}",
+                if at == 0 { "" } else { "," },
+                quote(&check.rule),
+                quote(&check.snapshot),
+                quote(&check.name),
+                check.start,
+                check.end,
+                quote(&check.required),
+                check.found
+            );
+        }
+        json.push(']');
+        json
+    }
+}
+
+const MALFORMED: &str = "malformed name table";
+
+/// Reads `{"snapshots":[{"id","version","types","values"}]}` with the runtime snapshot checks.
+pub fn names(json: &str) -> Result<Names, String> {
+    let document: serde_json::Value =
+        serde_json::from_str(json).map_err(|_| MALFORMED.to_owned())?;
+    let strings = |value: &serde_json::Value| -> Result<Vec<String>, String> {
+        value
+            .as_array()
+            .ok_or(MALFORMED)?
+            .iter()
+            .map(|item| item.as_str().map(str::to_owned).ok_or(MALFORMED.to_owned()))
+            .collect()
+    };
+    let object = document.as_object().ok_or(MALFORMED)?;
+    if object.len() != 1 {
+        return Err(MALFORMED.into());
+    }
+    let mut read = vec![];
+    for snapshot in object
+        .get("snapshots")
+        .and_then(serde_json::Value::as_array)
+        .ok_or(MALFORMED)?
+    {
+        let fields = snapshot.as_object().ok_or(MALFORMED)?;
+        let text = |key: &str| fields.get(key).and_then(serde_json::Value::as_str);
+        let (Some(id), Some(version), Some(types), Some(values), 4) = (
+            text("id"),
+            text("version"),
+            fields.get("types"),
+            fields.get("values"),
+            fields.len(),
+        ) else {
+            return Err(MALFORMED.into());
+        };
+        read.push((
+            id.to_owned(),
+            version.to_owned(),
+            strings(types)?,
+            strings(values)?,
+        ));
+    }
+    let mut snapshots = vec![];
+    for (id, version, types, values) in read {
+        let mut table = BTreeMap::new();
+        for (kind, list) in [(Kind::Type, types), (Kind::Value, values)] {
+            for name in list {
+                if table.insert(name, kind).is_some() {
+                    return Err("duplicate snapshot name".into());
+                }
+            }
+        }
+        snapshots.push(Snapshot::new(id, version, table)?);
+    }
+    names::bindings_of(&snapshots)?;
+    Ok(Names {
+        snapshots: snapshots
+            .into_iter()
+            .map(|snapshot| (snapshot.id().to_owned(), snapshot))
+            .collect(),
+    })
+}
+
+/// Every `@namePredicate`, in rule order, needs a snapshot of its id and version.
+pub fn require(file: &UbnfFile, names: &Names) -> Result<(), String> {
+    for rule in file.grammars.iter().flat_map(|grammar| &grammar.rules) {
+        for annotation in &rule.annotations {
+            if let AnnotationKind::NamePredicate {
+                snapshot, version, ..
+            } = &annotation.kind
+            {
+                if names
+                    .snapshots
+                    .get(snapshot)
+                    .is_none_or(|found| found.version() != version)
+                {
+                    return Err(format!(
+                        "missing name snapshot {snapshot}@{version} for {}",
+                        rule.name
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The grammar without `@namePredicate`, to build the candidates that the name table narrows.
+pub fn without_name_predicates(file: &UbnfFile) -> UbnfFile {
+    let mut file = file.clone();
+    for rule in file
+        .grammars
+        .iter_mut()
+        .flat_map(|grammar| &mut grammar.rules)
+    {
+        rule.annotations
+            .retain(|annotation| !matches!(annotation.kind, AnnotationKind::NamePredicate { .. }));
+    }
+    file
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +236,36 @@ pub fn rules(file: &UbnfFile, prefer: &[(String, usize)]) -> Result<Rules, Strin
                 params = Some(names.clone());
             }
         }
+        let predicates: Vec<NameRule> = rule
+            .annotations
+            .iter()
+            .filter_map(|annotation| match &annotation.kind {
+                AnnotationKind::NamePredicate {
+                    snapshot,
+                    version,
+                    name,
+                    kind,
+                } => Some(NameRule {
+                    snapshot: snapshot.clone(),
+                    version: version.clone(),
+                    capture: name.clone(),
+                    kind: kind.clone(),
+                }),
+                _ => None,
+            })
+            .collect();
+        if predicates.len() > 1 {
+            return Err(format!("duplicate @namePredicate in {name}"));
+        }
+        if let Some(predicate) = predicates.into_iter().next() {
+            if !["type", "value", "resolved"].contains(&predicate.kind.as_str()) {
+                return Err(format!("@namePredicate kind in {name}"));
+            }
+            if !name_capture(grammar, &rule.body, &predicate.capture) {
+                return Err(format!("@namePredicate capture in {name}"));
+            }
+            rules.names.insert(name.clone(), predicate);
+        }
         if let Some(params) = params {
             let mut inside = HashSet::new();
             repeated_body(&rule.body, false, &mut inside);
@@ -124,6 +310,30 @@ pub fn rules(file: &UbnfFile, prefer: &[(String, usize)]) -> Result<Rules, Strin
     Ok(rules)
 }
 
+/// Every alternative captures `capture` exactly once, outermost, from a token or a literal.
+fn name_capture(grammar: &GrammarDecl, body: &RuleBody, capture: &str) -> bool {
+    body.alternatives.iter().all(|sequence| {
+        let mut found = sequence
+            .elements
+            .iter()
+            .filter(|element| element.capture.as_deref() == Some(capture));
+        let token = |element: &AnnotatedElement| match &element.element.kind {
+            ElementKind::Terminal(_) => true,
+            ElementKind::RuleRef {
+                namespace: None,
+                name,
+            } => grammar.tokens.iter().any(|token| token.name == *name),
+            _ => false,
+        };
+        let mut nested = HashSet::new();
+        for element in &sequence.elements {
+            repeated(&element.element.kind, None, true, &mut nested);
+        }
+        matches!((found.next(), found.next()), (Some(element), None) if token(element))
+            && !nested.contains(capture)
+    })
+}
+
 fn repeated_body(body: &RuleBody, inside: bool, out: &mut HashSet<String>) {
     for sequence in &body.alternatives {
         for element in &sequence.elements {
@@ -158,9 +368,26 @@ fn repeated(
 
 /// Selects one tree, or reports the outermost places where several remain.
 pub fn select(rules: &Rules, forest: &Forest, limits: Limits) -> Selection {
+    select_named(rules, forest, limits, None, "").0
+}
+
+/// `select` that also drops `@namePredicate` readings whose name has the other kind in `names`.
+/// A tree that reads a name missing from the table is never selected. Returns the names read by
+/// the remaining trees, sorted and without duplicates.
+pub fn select_named(
+    rules: &Rules,
+    forest: &Forest,
+    limits: Limits,
+    names: Option<&Names>,
+    input: &str,
+) -> (Selection, Vec<NameCheck>) {
     Selector {
         rules,
         nodes: &forest.nodes,
+        names,
+        chars: input.chars().collect(),
+        checks: vec![],
+        check_ids: HashMap::new(),
         states: vec![],
         ids: HashMap::new(),
         readings: vec![],
@@ -177,11 +404,17 @@ type State = (usize, i64, u8);
 struct Reading {
     alternative: usize,
     children: Vec<usize>,
+    /// The name it reads, an index into `checks`.
+    check: Option<usize>,
 }
 
 struct Selector<'a> {
     rules: &'a Rules,
     nodes: &'a [Node],
+    names: Option<&'a Names>,
+    chars: Vec<char>,
+    checks: Vec<NameCheck>,
+    check_ids: HashMap<NameCheck, usize>,
     states: Vec<State>,
     ids: HashMap<State, usize>,
     readings: Vec<Vec<Reading>>,
@@ -191,7 +424,7 @@ struct Selector<'a> {
 }
 
 impl Selector<'_> {
-    fn run(mut self, forest_roots: &[usize], limits: Limits) -> Selection {
+    fn run(mut self, forest_roots: &[usize], limits: Limits) -> (Selection, Vec<NameCheck>) {
         let roots: Vec<usize> = forest_roots
             .iter()
             .map(|&root| self.state((root, FREE, NONE)))
@@ -208,16 +441,101 @@ impl Selector<'_> {
             .filter(|&index| self.productive[roots[index]])
             .collect();
         if live.is_empty() {
-            return Selection::Excluded;
+            return (Selection::Excluded, vec![]);
         }
+        let checks = self.checked(&roots, &live);
         let derivations = self.count(&roots, &live);
-        if derivations == Some(1) {
-            return self.picks(roots[live[0]], limits);
+        let selection = if derivations == Some(1) && checks.iter().all(|c| c.found != "unknown") {
+            self.picks(roots[live[0]], limits)
+        } else if derivations == Some(1) {
+            Selection::Ambiguous {
+                derivations,
+                ambiguities: vec![],
+            }
+        } else {
+            Selection::Ambiguous {
+                derivations,
+                ambiguities: self.ambiguities(forest_roots, &roots, &live),
+            }
+        };
+        (selection, checks)
+    }
+
+    /// The names read by the trees under the live roots.
+    fn checked(&self, roots: &[usize], live: &[usize]) -> Vec<NameCheck> {
+        let mut reached = HashSet::new();
+        let mut pending: Vec<usize> = live.iter().map(|&index| roots[index]).collect();
+        let mut found = std::collections::BTreeSet::new();
+        while let Some(id) = pending.pop() {
+            if !reached.insert(id) {
+                continue;
+            }
+            for reading in &self.kept[id] {
+                if let Some(check) = reading.check {
+                    found.insert(&self.checks[check]);
+                }
+                pending.extend(&reading.children);
+            }
         }
-        Selection::Ambiguous {
-            derivations,
-            ambiguities: self.ambiguities(forest_roots, &roots, &live),
+        found.into_iter().cloned().collect()
+    }
+
+    /// The name that an `@namePredicate` reading reads, or `Err` when the table has it with the
+    /// other kind.
+    fn check(
+        &mut self,
+        node: &Node,
+        children: &[crate::forest::Child],
+    ) -> Result<Option<usize>, ()> {
+        let (Some(names), true) = (self.names, node.kind == "rule") else {
+            return Ok(None);
+        };
+        let Some(predicate) = self.rules.names.get(&node.rule) else {
+            return Ok(None);
+        };
+        let spelled = children
+            .iter()
+            .find(|child| child.capture.as_deref() == Some(predicate.capture.as_str()))
+            .and_then(|child| match &child.value {
+                ChildValue::Token { start, end, .. } => {
+                    Some((self.chars[*start..*end].iter().collect(), *start, *end))
+                }
+                ChildValue::Literal { text, start, end } => Some((text.clone(), *start, *end)),
+                ChildValue::Node(_) => None,
+            });
+        let Some((name, start, end)) = spelled else {
+            return Ok(None);
+        };
+        let table = names
+            .snapshots
+            .get(&predicate.snapshot)
+            .filter(|snapshot| snapshot.version() == predicate.version);
+        let found = match table.and_then(|snapshot| snapshot.lookup(&name)) {
+            Some(Kind::Type) => "type",
+            Some(Kind::Value) => "value",
+            None => "unknown",
+        };
+        if matches!(
+            (predicate.kind.as_str(), found),
+            ("type", "value") | ("value", "type")
+        ) {
+            return Err(());
         }
+        let check = NameCheck {
+            start,
+            end,
+            rule: node.rule.clone(),
+            snapshot: predicate.snapshot.clone(),
+            name,
+            required: predicate.kind.clone(),
+            found,
+        };
+        let next = self.checks.len();
+        let id = *self.check_ids.entry(check.clone()).or_insert(next);
+        if id == next {
+            self.checks.push(check);
+        }
+        Ok(Some(id))
     }
 
     fn state(&mut self, state: State) -> usize {
@@ -249,6 +567,9 @@ impl Selector<'_> {
         let mut result = vec![];
         for (index, alternative) in node.alternatives.iter().enumerate() {
             let children = &alternative.children;
+            let Ok(check) = self.check(node, children) else {
+                continue;
+            };
             let last = children.len().saturating_sub(1);
             let is_rule = |at: usize| self.rule_child(&children[at].value).is_some();
             let (mut first, mut end) = (FREE, FREE);
@@ -289,6 +610,7 @@ impl Selector<'_> {
             result.push(Reading {
                 alternative: index,
                 children: states,
+                check,
             });
         }
         result
@@ -355,6 +677,7 @@ impl Selector<'_> {
             .map(|reading| Reading {
                 alternative: reading.alternative,
                 children: reading.children.clone(),
+                check: reading.check,
             })
             .collect()
     }

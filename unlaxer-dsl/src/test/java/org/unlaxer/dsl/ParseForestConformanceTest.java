@@ -36,6 +36,7 @@ public class ParseForestConformanceTest {
         assertEquals(0, build.waitFor());
         Path corpus = repo.resolve("spec-corpus/parse-forest");
         Path input = temporary.newFile().toPath();
+        Path table = temporary.newFile().toPath();
         for (JsonElement element : JsonParser.parseString(Files.readString(corpus.resolve("cases.json"))).getAsJsonArray()) {
             JsonObject expected = element.getAsJsonObject();
             Files.writeString(input, expected.get("input").getAsString());
@@ -45,15 +46,31 @@ public class ParseForestConformanceTest {
             if (expected.has("options")) {
                 for (JsonElement option : expected.getAsJsonArray("options")) args.add(option.getAsString());
             }
+            if (expected.has("names")) {
+                JsonElement names = expected.get("names");
+                Files.writeString(table, names.isJsonPrimitive() ? names.getAsString() : names.toString());
+                args.addAll(List.of("--names", table.toString()));
+            }
             var out = new ByteArrayOutputStream();
+            var err = new ByteArrayOutputStream();
             int code = CodegenMain.run(args.toArray(String[]::new), new PrintStream(out, true, StandardCharsets.UTF_8),
-                new PrintStream(new ByteArrayOutputStream()));
-            check(expected, code, out.toString(StandardCharsets.UTF_8));
+                new PrintStream(err, true, StandardCharsets.UTF_8));
             List<String> command = new ArrayList<>(List.of(repo.resolve("rust/target/debug/unlaxer").toString()));
             command.addAll(args);
-            Process rust = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            Process rust = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.PIPE).start();
             String text = new String(rust.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            check(expected, rust.waitFor(), text);
+            String rustErr = new String(rust.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+            int rustCode = rust.waitFor();
+            if (expected.has("error")) {
+                // An unusable --names table is a usage error with one line on standard error.
+                String line = expected.get("error").getAsString() + System.lineSeparator();
+                assertEquals(expected.toString(), List.of(2, "", line),
+                    List.of(code, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8)));
+                assertEquals(expected.toString(), List.of(2, "", line.strip() + "\n"), List.of(rustCode, text, rustErr));
+                continue;
+            }
+            check(expected, code, out.toString(StandardCharsets.UTF_8));
+            check(expected, rustCode, text);
             assertEquals(expected.toString(), out.toString(StandardCharsets.UTF_8), text);
         }
         for (List<String> args : List.of(List.of("forest"), List.of("forest", "--grammar"),
@@ -64,7 +81,10 @@ public class ParseForestConformanceTest {
                 List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A"),
                 List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "=1"),
                 List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A=1234567890"),
-                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A=1", "--prefer", "A=2"))) {
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A=1", "--prefer", "A=2"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--names", "n.json"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--names", "n.json", "--names", "m.json"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--names"))) {
             var sink = new PrintStream(new ByteArrayOutputStream());
             assertEquals(args.toString(), 2, CodegenMain.run(args.toArray(String[]::new), sink, sink));
             List<String> command = new ArrayList<>(List.of(repo.resolve("rust/target/debug/unlaxer").toString()));
@@ -89,7 +109,14 @@ public class ParseForestConformanceTest {
         boolean select = expected.has("options") && expected.getAsJsonArray("options").asList().stream()
             .anyMatch(option -> option.getAsString().equals("--select"));
         assertEquals(label, select, actual.has("selection"));
-        if (select) selection(label, expected.getAsJsonObject("selection"), actual.getAsJsonObject("selection"));
+        if (select) {
+            JsonObject chosen = actual.getAsJsonObject("selection").deepCopy();
+            JsonElement names = chosen.remove("names");
+            assertEquals(label, expected.has("names"), names != null);
+            JsonObject wanted = expected.getAsJsonObject("selection");
+            if (names != null) assertEquals(label, wanted.get("names"), names(names.getAsJsonArray()));
+            selection(label, wanted, chosen);
+        }
         assertEquals(label, !expected.get("derivations").getAsString().equals("1"), actual.get("ambiguous").getAsBoolean());
         if (!expected.has("trees")) return;
         List<String> trees = new ArrayList<>();
@@ -123,6 +150,18 @@ public class ParseForestConformanceTest {
             case "limit" -> assertEquals(label, expected.get("limit"), actual.get("limit"));
             default -> assertEquals(label, 1, actual.size());
         }
+    }
+
+    /** {@code Rule snapshot name@start:end required=found} for each checked name, in their order. */
+    private static JsonArray names(JsonArray names) {
+        JsonArray shown = new JsonArray();
+        for (JsonElement element : names) {
+            JsonObject name = element.getAsJsonObject();
+            shown.add(name.get("rule").getAsString() + " " + name.get("snapshot").getAsString() + " "
+                + name.get("name").getAsString() + "@" + name.get("start").getAsInt() + ":" + name.get("end").getAsInt()
+                + " " + name.get("required").getAsString() + "=" + name.get("found").getAsString());
+        }
+        return shown;
     }
 
     /** {@code Type:Rule@start:end(field=value ...)}, {@code 'text'@start:end}, {@code [a, b]} or {@code null}. */

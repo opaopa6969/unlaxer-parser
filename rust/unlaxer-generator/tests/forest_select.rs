@@ -37,7 +37,31 @@ fn shared_corpus_selects_the_hand_written_trees() {
         let grammar = root.join(format!("{}.ubnf", case["grammar"].as_str().unwrap()));
         let file = unlaxer_generator::modules::load(&grammar).unwrap();
         let input = case["input"].as_str().unwrap();
-        let outcome = forest::parse(&file, case["entry"].as_str(), input, limits);
+        // `--names`: the table narrows the selection; an unusable table is a usage error.
+        let names = match case.get("names") {
+            Some(table) => {
+                let text = table
+                    .as_str()
+                    .map_or_else(|| table.to_string(), str::to_owned);
+                let read = forest_select::names(&text)
+                    .and_then(|names| forest_select::require(&file, &names).map(|()| names));
+                match (read, case.get("error")) {
+                    (Err(reason), Some(error)) => {
+                        assert_eq!(format!("invalid --names: {reason}"), *error, "{case}");
+                        checked += 1;
+                        continue;
+                    }
+                    (Ok(names), None) => Some(names),
+                    (read, _) => panic!("{case}: {read:?}"),
+                }
+            }
+            None => None,
+        };
+        let candidates = match &names {
+            Some(_) => forest_select::without_name_predicates(&file),
+            None => file.clone(),
+        };
+        let outcome = forest::parse(&candidates, case["entry"].as_str(), input, limits);
         let actual = match (&outcome, forest_select::rules(&file, &prefer)) {
             (Outcome::Unsupported(_) | Outcome::InvalidGrammar, _) => outcome.to_json(),
             (_, Err(subject)) => Outcome::Unsupported(subject).to_json(),
@@ -52,8 +76,31 @@ fn shared_corpus_selects_the_hand_written_trees() {
         }
         if let (Outcome::Accepted(accepted), Some(expected)) = (&outcome, case.get("selection")) {
             let rules = forest_select::rules(&file, &prefer).unwrap();
-            let selection = forest_select::select(&rules, accepted, limits);
+            let (selection, checked_names) =
+                forest_select::select_named(&rules, accepted, limits, names.as_ref(), input);
             let mut json: Value = serde_json::from_str(&selection.to_json(accepted)).unwrap();
+            if names.is_some() {
+                let shown: Vec<String> = checked_names
+                    .iter()
+                    .map(|check| {
+                        format!(
+                            "{} {} {}@{}:{} {}={}",
+                            check.rule,
+                            check.snapshot,
+                            check.name,
+                            check.start,
+                            check.end,
+                            check.required,
+                            check.found
+                        )
+                    })
+                    .collect();
+                json["names"] = json!(shown);
+                let listed: Value =
+                    serde_json::from_str(&forest_select::NameCheck::to_json(&checked_names))
+                        .unwrap();
+                assert_eq!(listed.as_array().unwrap().len(), shown.len(), "{case}");
+            }
             if let Selection::Selected(picks) = &selection {
                 let typed = forest_select::value(&rules, accepted, picks, input);
                 json["value"] = Value::String(typed_value(&typed, typed.root));
@@ -73,11 +120,14 @@ fn shared_corpus_selects_the_hand_written_trees() {
 /// The selection with the selected tree in the corpus notation and ambiguities without node ids.
 fn shown(selection: &Value) -> Value {
     match selection["status"].as_str().unwrap() {
-        "selected" => json!({
-            "status": "selected",
-            "tree": tree(&selection["tree"]),
-            "value": selection["value"],
-        }),
+        "selected" => with_names(
+            selection,
+            json!({
+                "status": "selected",
+                "tree": tree(&selection["tree"]),
+                "value": selection["value"],
+            }),
+        ),
         "ambiguous" => {
             let places: Vec<Value> = selection["ambiguities"]
                 .as_array()
@@ -91,10 +141,21 @@ fn shown(selection: &Value) -> Value {
                     json!({"rule": place["rule"], "start": place["start"], "end": place["end"], "candidates": place["candidates"]})
                 })
                 .collect();
-            json!({"status": "ambiguous", "derivations": selection["derivations"], "ambiguities": places})
+            with_names(
+                selection,
+                json!({"status": "ambiguous", "derivations": selection["derivations"], "ambiguities": places}),
+            )
         }
         _ => selection.clone(),
     }
+}
+
+/// `names` is shown after the other members, as the CLI prints it.
+fn with_names(selection: &Value, mut shown: Value) -> Value {
+    if let Some(names) = selection.get("names") {
+        shown["names"] = names.clone();
+    }
+    shown
 }
 
 /// `Type:Rule@start:end(field=value ...)`, `'text'@start:end`, `[a, b]` or `null`, read from the

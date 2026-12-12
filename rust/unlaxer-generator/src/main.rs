@@ -123,7 +123,7 @@ fn run_impact(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
 fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
     use unlaxer_generator::forest::{self, Outcome};
     use unlaxer_generator::forest_select::{self, Selection};
-    const USAGE: &str = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>] [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]...]";
+    const USAGE: &str = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>] [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]... [--names <file.json>]]";
     if args == [OsString::from("forest"), OsString::from("--help")] {
         return Ok((0, USAGE.into()));
     }
@@ -144,6 +144,7 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
             "--max-nodes",
             "--max-alternatives",
             "--prefer",
+            "--names",
         ];
         let name = known
             .into_iter()
@@ -172,7 +173,7 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
             return Err((2, USAGE.into()));
         }
     }
-    if !select && !prefer.is_empty() {
+    if !select && (!prefer.is_empty() || options.contains_key("--names")) {
         return Err((2, USAGE.into()));
     }
     let text = |name: &str| options.get(name).map(|value| value.to_string_lossy());
@@ -199,9 +200,26 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
     let read = unlaxer_generator::input::read_string;
     read(&grammar).map_err(|error| (4, format!("I/O error: {error}")))?;
     let input = read(Path::new(input)).map_err(|error| (4, format!("I/O error: {error}")))?;
+    let invalid = |reason: String| (2, format!("invalid --names: {reason}"));
+    let names = match options.get("--names") {
+        Some(path) => {
+            let json =
+                read(Path::new(path)).map_err(|_| invalid("cannot read name table".into()))?;
+            Some(forest_select::names(&json).map_err(invalid)?)
+        }
+        None => None,
+    };
     let (file, outcome) = match unlaxer_generator::modules::load(&grammar) {
         Ok(file) => {
-            let outcome = forest::parse(&file, text("--entry").as_deref(), &input, limits);
+            // With a name table, `@namePredicate` narrows the selection, not the candidates.
+            let outcome = match &names {
+                Some(names) => {
+                    forest_select::require(&file, names).map_err(invalid)?;
+                    let candidates = forest_select::without_name_predicates(&file);
+                    forest::parse(&candidates, text("--entry").as_deref(), &input, limits)
+                }
+                None => forest::parse(&file, text("--entry").as_deref(), &input, limits),
+            };
             (Some(file), outcome)
         }
         Err(error) => {
@@ -232,7 +250,8 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
         return Ok((3, outcome.to_json()));
     };
     // The selection is the last member of the forest object; the forest itself is unchanged.
-    let selection = forest_select::select(&rules, accepted, limits);
+    let (selection, checked) =
+        forest_select::select_named(&rules, accepted, limits, names.as_ref(), &input);
     let json = outcome.to_json();
     let code = if matches!(selection, Selection::Selected(_)) {
         0
@@ -240,6 +259,11 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
         3
     };
     let mut chosen = selection.to_json(accepted);
+    if names.is_some() {
+        chosen.pop();
+        let checked = forest_select::NameCheck::to_json(&checked);
+        chosen = format!("{chosen},\"names\":{checked}}}");
+    }
     if let Selection::Selected(picks) = &selection {
         chosen.pop();
         let value = forest_select::value(&rules, accepted, picks, &input);

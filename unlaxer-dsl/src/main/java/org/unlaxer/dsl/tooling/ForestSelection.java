@@ -1,7 +1,18 @@
 package org.unlaxer.dsl.tooling;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -10,6 +21,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import org.unlaxer.context.NameSnapshot;
 import org.unlaxer.dsl.bootstrap.PrecedenceLevels;
 import org.unlaxer.dsl.bootstrap.UBNFAST.*;
 import org.unlaxer.dsl.tooling.ParseForest.Accepted;
@@ -23,6 +37,7 @@ import org.unlaxer.dsl.tooling.ParseForest.TokenChild;
 /**
  * Narrows a parse forest to one tree with {@code @precedence}, {@code @leftAssoc}, {@code @rightAssoc}
  * and explicit preferences, or reports where it stays ambiguous. It never picks the first candidate.
+ * With {@code --names}, {@code @namePredicate} readings are narrowed by a declared name table (#1115).
  * See {@code docs/forest-selection.md}; Rust's {@code unlaxer_generator::forest_select} prints the same JSON.
  */
 public final class ForestSelection {
@@ -42,6 +57,8 @@ public final class ForestSelection {
         /** {@code @mapping} params, and those captured inside a repetition, by rule name. */
         private final Map<String, List<String>> params = new HashMap<>();
         private final Map<String, Set<String>> repeated = new HashMap<>();
+        /** {@code @namePredicate} by rule name. */
+        private final Map<String, NamePredicateAnnotation> names = new HashMap<>();
 
         private Rules(Map<String, Integer> prefer) {
             this.prefer = prefer;
@@ -92,6 +109,21 @@ public final class ForestSelection {
             for (Annotation annotation : rule.annotations()) {
                 if (annotation instanceof MappingAnnotation mapping) rules.params.put(name, mapping.paramNames());
             }
+            List<NamePredicateAnnotation> predicates = new ArrayList<>();
+            for (Annotation annotation : rule.annotations()) {
+                if (annotation instanceof NamePredicateAnnotation predicate) predicates.add(predicate);
+            }
+            if (predicates.size() > 1) throw new UnsupportedException("duplicate @namePredicate in " + name);
+            if (predicates.size() == 1) {
+                NamePredicateAnnotation predicate = predicates.get(0);
+                if (!List.of("type", "value", "resolved").contains(predicate.kind())) {
+                    throw new UnsupportedException("@namePredicate kind in " + name);
+                }
+                if (!nameCapture(grammar, rule.body(), predicate.name())) {
+                    throw new UnsupportedException("@namePredicate capture in " + name);
+                }
+                rules.names.put(name, predicate);
+            }
             if (rules.params.containsKey(name)) {
                 Set<String> inside = new HashSet<>();
                 repeated(rule.body(), false, inside);
@@ -127,6 +159,27 @@ public final class ForestSelection {
         return rules;
     }
 
+    /** Every alternative captures {@code capture} exactly once, outermost, from a token or a literal. */
+    private static boolean nameCapture(GrammarDecl grammar, RuleBody body, String capture) {
+        List<SequenceBody> sequences = body instanceof ChoiceBody choice ? choice.alternatives()
+            : List.of((SequenceBody) body);
+        for (SequenceBody sequence : sequences) {
+            List<AnnotatedElement> found = new ArrayList<>();
+            Set<String> nested = new HashSet<>();
+            for (AnnotatedElement element : sequence.elements()) {
+                if (element.captureName().equals(Optional.of(capture))) found.add(element);
+                repeated(element.element(), Optional.empty(), true, nested);
+            }
+            if (found.size() != 1 || nested.contains(capture)) return false;
+            AtomicElement element = found.get(0).element();
+            boolean token = element instanceof TerminalElement
+                || element instanceof RuleRefElement ref && ref.namespace().isEmpty()
+                    && grammar.tokens().stream().anyMatch(declared -> declared.name().equals(ref.name()));
+            if (!token) return false;
+        }
+        return true;
+    }
+
     private static void repeated(RuleBody body, boolean inside, Set<String> out) {
         List<SequenceBody> sequences = body instanceof ChoiceBody choice ? choice.alternatives()
             : List.of((SequenceBody) body);
@@ -151,6 +204,155 @@ public final class ForestSelection {
         }
     }
 
+    // ---- Name tables (--names) ----
+
+    private static final String MALFORMED = "malformed name table";
+
+    /** The declared name tables of {@code --names}, by snapshot id. */
+    public static final class Names {
+        private final Map<String, NameSnapshot> snapshots;
+
+        private Names(Map<String, NameSnapshot> snapshots) {
+            this.snapshots = snapshots;
+        }
+    }
+
+    /**
+     * A name read by a remaining reading of an {@code @namePredicate} rule. Components are in the order of
+     * {@code selection.names}; {@code found} is {@code type}, {@code value} or {@code unknown}.
+     */
+    public record NameCheck(int start, int end, String rule, String snapshot, String name, String required,
+            String found) {
+        private static final Comparator<String> CODE_POINTS = (left, right) ->
+            Arrays.compare(left.codePoints().toArray(), right.codePoints().toArray());
+        static final Comparator<NameCheck> ORDER = Comparator.comparingInt(NameCheck::start)
+            .thenComparingInt(NameCheck::end).thenComparing(NameCheck::rule, CODE_POINTS)
+            .thenComparing(NameCheck::snapshot, CODE_POINTS).thenComparing(NameCheck::name, CODE_POINTS)
+            .thenComparing(NameCheck::required, CODE_POINTS).thenComparing(NameCheck::found, CODE_POINTS);
+
+        /** {@code [{"rule","snapshot","name","start","end","required","found"}...]}. */
+        public static String toJson(List<NameCheck> checks) {
+            StringBuilder json = new StringBuilder("[");
+            for (int at = 0; at < checks.size(); at++) {
+                NameCheck check = checks.get(at);
+                json.append(at == 0 ? "" : ",").append("{\"rule\":").append(Json.quote(check.rule()))
+                    .append(",\"snapshot\":").append(Json.quote(check.snapshot()))
+                    .append(",\"name\":").append(Json.quote(check.name()))
+                    .append(",\"start\":").append(check.start()).append(",\"end\":").append(check.end())
+                    .append(",\"required\":").append(Json.quote(check.required()))
+                    .append(",\"found\":\"").append(check.found()).append("\"}");
+            }
+            return json.append(']').toString();
+        }
+    }
+
+    /**
+     * Reads {@code {"snapshots":[{"id","version","types","values"}]}} with the runtime snapshot checks.
+     *
+     * @throws IllegalArgumentException with the reason, as Rust's {@code forest_select::names}
+     */
+    public static Names names(String json) {
+        JsonElement document;
+        // Gson skips a byte order mark that Rust's serde_json rejects.
+        if (json.startsWith("\uFEFF")) throw new IllegalArgumentException(MALFORMED);
+        try {
+            JsonReader reader = new JsonReader(new StringReader(json));
+            reader.setStrictness(Strictness.STRICT);
+            document = JsonParser.parseReader(reader);
+            if (reader.peek() != JsonToken.END_DOCUMENT) throw new IllegalArgumentException(MALFORMED);
+        } catch (IOException | JsonParseException | IllegalStateException error) {
+            throw new IllegalArgumentException(MALFORMED);
+        }
+        if (!document.isJsonObject() || document.getAsJsonObject().size() != 1
+                || !(document.getAsJsonObject().get("snapshots") instanceof com.google.gson.JsonArray list)) {
+            throw new IllegalArgumentException(MALFORMED);
+        }
+        List<Object[]> read = new ArrayList<>();
+        for (JsonElement item : list) {
+            if (!(item instanceof JsonObject fields) || fields.size() != 4) throw new IllegalArgumentException(MALFORMED);
+            read.add(new Object[] {text(fields.get("id")), text(fields.get("version")), strings(fields.get("types")),
+                strings(fields.get("values"))});
+        }
+        List<NameSnapshot> snapshots = new ArrayList<>();
+        for (Object[] snapshot : read) {
+            Map<String, NameSnapshot.Kind> table = new LinkedHashMap<>();
+            for (NameSnapshot.Kind kind : NameSnapshot.Kind.values()) {
+                @SuppressWarnings("unchecked")
+                List<String> names = (List<String>) snapshot[kind == NameSnapshot.Kind.TYPE ? 2 : 3];
+                for (String name : names) {
+                    if (table.putIfAbsent(name, kind) != null) {
+                        throw new IllegalArgumentException("duplicate snapshot name");
+                    }
+                }
+            }
+            snapshots.add(new NameSnapshot((String) snapshot[0], (String) snapshot[1], table));
+        }
+        NameSnapshot.bindingsOf(snapshots);
+        Map<String, NameSnapshot> byId = new TreeMap<>();
+        for (NameSnapshot snapshot : snapshots) byId.put(snapshot.id(), snapshot);
+        return new Names(byId);
+    }
+
+    /** A JSON string that is text: unpaired surrogates are malformed, as in Rust. */
+    private static String text(JsonElement value) {
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            throw new IllegalArgumentException(MALFORMED);
+        }
+        String text = value.getAsString();
+        for (int at = 0; at < text.length(); at++) {
+            char ch = text.charAt(at);
+            if (Character.isHighSurrogate(ch) && at + 1 < text.length() && Character.isLowSurrogate(text.charAt(at + 1))) {
+                at++;
+            } else if (Character.isSurrogate(ch)) {
+                throw new IllegalArgumentException(MALFORMED);
+            }
+        }
+        return text;
+    }
+
+    private static List<String> strings(JsonElement value) {
+        if (value == null || !value.isJsonArray()) throw new IllegalArgumentException(MALFORMED);
+        List<String> result = new ArrayList<>();
+        for (JsonElement item : value.getAsJsonArray()) result.add(text(item));
+        return result;
+    }
+
+    /**
+     * Every {@code @namePredicate}, in rule order, needs a snapshot of its id and version.
+     *
+     * @throws IllegalArgumentException naming the first missing snapshot
+     */
+    public static void require(UBNFFile file, Names names) {
+        for (GrammarDecl grammar : file.grammars()) {
+            for (RuleDecl rule : grammar.rules()) {
+                for (Annotation annotation : rule.annotations()) {
+                    if (!(annotation instanceof NamePredicateAnnotation predicate)) continue;
+                    NameSnapshot found = names.snapshots.get(predicate.snapshot());
+                    if (found == null || !found.version().equals(predicate.version())) {
+                        throw new IllegalArgumentException("missing name snapshot " + predicate.snapshot() + "@"
+                            + predicate.version() + " for " + rule.name());
+                    }
+                }
+            }
+        }
+    }
+
+    /** The grammar without {@code @namePredicate}, to build the candidates that the name table narrows. */
+    public static UBNFFile withoutNamePredicates(UBNFFile file) {
+        List<GrammarDecl> grammars = new ArrayList<>();
+        for (GrammarDecl grammar : file.grammars()) {
+            List<RuleDecl> rules = new ArrayList<>();
+            for (RuleDecl rule : grammar.rules()) {
+                rules.add(new RuleDecl(rule.annotations().stream()
+                    .filter(annotation -> !(annotation instanceof NamePredicateAnnotation)).toList(),
+                    rule.name(), rule.body()));
+            }
+            grammars.add(new GrammarDecl(grammar.name(), grammar.imports(), grammar.settings(), grammar.tokens(),
+                List.copyOf(rules)));
+        }
+        return new UBNFFile(List.copyOf(grammars));
+    }
+
     /** A grammar that annotations cannot select with. */
     public static final class UnsupportedException extends Exception {
         private static final long serialVersionUID = 1L;
@@ -164,12 +366,29 @@ public final class ForestSelection {
 
     /** A node read as an operand at {@code side}, under a lower bound on the level of its reading. */
     private record State(int node, long bound, int side) {}
-    /** A reading allowed under the bound: its alternative and the states of its node children. */
-    private record Reading(int alternative, int[] children) {}
+    /**
+     * A reading allowed under the bound: its alternative, the states of its node children and the name it
+     * reads, an index into {@code checks} or {@link #UNCHECKED}.
+     */
+    private record Reading(int alternative, int[] children, int check) {}
+    private static final int UNCHECKED = -1;
+    private static final int DROPPED = -2;
+
+    /** The selection and the names read by its remaining trees, sorted and without duplicates. */
+    public record Named(Selection selection, List<NameCheck> names) {}
 
     /** Selects one tree, or reports the outermost places where several remain. */
     public static Selection select(Rules rules, Accepted forest, ParseForest.Limits limits) {
-        return new Selector(rules, forest).run(limits);
+        return selectNamed(rules, forest, limits, Optional.empty(), "").selection();
+    }
+
+    /**
+     * {@link #select} that also drops {@code @namePredicate} readings whose name has the other kind in
+     * {@code names}. A tree that reads a name missing from the table is never selected.
+     */
+    public static Named selectNamed(Rules rules, Accepted forest, ParseForest.Limits limits, Optional<Names> names,
+            String input) {
+        return new Selector(rules, forest, names, input).run(limits);
     }
 
     private static final class Selector {
@@ -182,14 +401,20 @@ public final class ForestSelection {
         private boolean[] productive;
         /** Readings whose children are all productive, after {@code --prefer}. */
         private final List<List<Reading>> kept = new ArrayList<>();
+        private final Optional<Names> names;
+        private final int[] codePoints;
+        private final List<NameCheck> checks = new ArrayList<>();
+        private final Map<NameCheck, Integer> checkIds = new HashMap<>();
 
-        Selector(Rules rules, Accepted forest) {
+        Selector(Rules rules, Accepted forest, Optional<Names> names, String input) {
             this.rules = rules;
             this.forest = forest;
             this.nodes = forest.nodes();
+            this.names = names;
+            this.codePoints = input.codePoints().toArray();
         }
 
-        Selection run(ParseForest.Limits limits) {
+        Named run(ParseForest.Limits limits) {
             List<Integer> roots = new ArrayList<>();
             for (int root : forest.roots()) roots.add(state(new State(root, FREE, NONE)));
             for (int id = 0; id < states.size(); id++) readings.add(readings(states.get(id)));
@@ -197,10 +422,72 @@ public final class ForestSelection {
             for (int id = 0; id < states.size(); id++) kept.add(keep(id));
             List<Integer> live = new ArrayList<>();
             for (int index = 0; index < roots.size(); index++) if (productive[roots.get(index)]) live.add(index);
-            if (live.isEmpty()) return new Excluded();
+            if (live.isEmpty()) return new Named(new Excluded(), List.of());
+            List<NameCheck> checked = checked(roots, live);
             OptionalLong total = count(roots, live);
-            if (total.equals(OptionalLong.of(1))) return picks(roots.get(live.get(0)), limits);
-            return new Ambiguous(total, ambiguities(roots, live));
+            boolean unknown = checked.stream().anyMatch(check -> check.found().equals("unknown"));
+            Selection selection;
+            if (total.equals(OptionalLong.of(1)) && !unknown) selection = picks(roots.get(live.get(0)), limits);
+            else if (total.equals(OptionalLong.of(1))) selection = new Ambiguous(total, List.of());
+            else selection = new Ambiguous(total, ambiguities(roots, live));
+            return new Named(selection, checked);
+        }
+
+        /** The names read by the trees under the live roots. */
+        private List<NameCheck> checked(List<Integer> roots, List<Integer> live) {
+            Set<Integer> reached = new HashSet<>();
+            ArrayDeque<Integer> pending = new ArrayDeque<>();
+            for (int index : live) pending.push(roots.get(index));
+            TreeSet<NameCheck> found = new TreeSet<>(NameCheck.ORDER);
+            while (!pending.isEmpty()) {
+                int id = pending.pop();
+                if (!reached.add(id)) continue;
+                for (Reading reading : kept.get(id)) {
+                    if (reading.check() >= 0) found.add(checks.get(reading.check()));
+                    for (int child : reading.children()) pending.push(child);
+                }
+            }
+            return List.copyOf(found);
+        }
+
+        /**
+         * The name that an {@code @namePredicate} reading reads, {@link #UNCHECKED}, or {@link #DROPPED} when
+         * the table has it with the other kind.
+         */
+        private int check(Node node, List<Child> children) {
+            if (names.isEmpty() || !node.kind().equals("rule")) return UNCHECKED;
+            NamePredicateAnnotation predicate = rules.names.get(node.rule());
+            if (predicate == null) return UNCHECKED;
+            String name = null;
+            int start = 0;
+            int end = 0;
+            for (Child child : children) {
+                if (!child.capture().equals(Optional.of(predicate.name()))) continue;
+                if (child instanceof TokenChild token) {
+                    name = new String(codePoints, token.start(), token.end() - token.start());
+                    start = token.start();
+                    end = token.end();
+                } else if (child instanceof LiteralChild literal) {
+                    name = literal.text();
+                    start = literal.start();
+                    end = literal.end();
+                }
+                break;
+            }
+            if (name == null) return UNCHECKED;
+            NameSnapshot table = names.get().snapshots.get(predicate.snapshot());
+            Optional<NameSnapshot.Kind> kind = table != null && table.version().equals(predicate.version())
+                ? table.lookup(name) : Optional.empty();
+            String found = kind.map(value -> value == NameSnapshot.Kind.TYPE ? "type" : "value").orElse("unknown");
+            if (predicate.kind().equals("type") && found.equals("value")
+                    || predicate.kind().equals("value") && found.equals("type")) {
+                return DROPPED;
+            }
+            NameCheck check = new NameCheck(start, end, node.rule(), predicate.snapshot(), name, predicate.kind(), found);
+            Integer id = checkIds.putIfAbsent(check, checks.size());
+            if (id != null) return id;
+            checks.add(check);
+            return checks.size() - 1;
         }
 
         private int state(State state) {
@@ -223,6 +510,8 @@ public final class ForestSelection {
             List<Reading> result = new ArrayList<>();
             for (int index = 0; index < node.alternatives().size(); index++) {
                 List<Child> children = node.alternatives().get(index).children();
+                int check = check(node, children);
+                if (check == DROPPED) continue;
                 int last = children.size() - 1;
                 long first = FREE;
                 long end = FREE;
@@ -255,7 +544,7 @@ public final class ForestSelection {
                     }
                     states.add(state(new State(child.node(), bound, side)));
                 }
-                result.add(new Reading(index, states.stream().mapToInt(Integer::intValue).toArray()));
+                result.add(new Reading(index, states.stream().mapToInt(Integer::intValue).toArray(), check));
             }
             return result;
         }
@@ -651,7 +940,7 @@ public final class ForestSelection {
                 .append(",\"end\":").append(end).append('}');
         }
 
-        private static String quote(String value) {
+        static String quote(String value) {
             StringBuilder json = new StringBuilder("\"");
             for (char ch : value.toCharArray()) {
                 if (ch == '"' || ch == '\\') json.append('\\').append(ch);
