@@ -293,3 +293,10 @@ fixture が意図的に指定する `java.io.tmpdir` は後置し、その失敗
 検証は JDK17/21 の関係 conformance と `CiTempDirectoryTest`、Python tests、各プロセスの
 `mkdir` syscall 記録で行う。共有 `/tmp` の全体差分は他 job の作成を誤検知するため gate に
 しない。merge 後の master CI 3連続成功を確認するまで #1045 は close しない。
+
+その後に足されたテストがルートの `/tmp` を名指しで使い始めないよう、`scripts/tests/test_java_tmp.py` の
+`RootTmpPathTest`（CI の `Check Java child temp routing (#1045)` で流れる）が、CI で流れる
+Java / Rust / Python / shell / workflow のソースにある `/tmp` を数え、確かめた 4 ファイルの数とだけ一致させる。
+許すのは、Unix domain socket の path 長（約 108 byte）のために短い `/tmp` 直下を使う
+`NativeDiskReaderTest` と `packages.rs` のテスト（使ったあと消す）、書き込まない option 解析の文字列、
+書き込む前に断る guard の引数だけ。JVM が固定で使う `/tmp/hsperfdata_<user>`（起動中だけの 32 KiB）は対象外。
