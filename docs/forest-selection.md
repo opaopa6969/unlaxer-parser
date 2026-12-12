@@ -94,8 +94,19 @@ node のときである。前置の `-3` を最後の被演算子に置く `2^-3
   [名前 snapshot](versioned-name-snapshots.md)（Java `NameSnapshot`、Rust `names::Snapshot`）の検査をそのまま使う。
   同じ snapshot に同じ名前を二度書くこと（`types` と `values` にまたがる場合も）は誤り。
 - 文法のすべての `@namePredicate` について、同じ `id` で同じ `version` の snapshot が要る（規則の宣言順に調べる）。
-- 表を読めない・形が違う・snapshot がない・version が違う・`--select` がない・`--names` が二つ、は使い方の誤りで、
-  終了コード 2 と標準エラーの 1 行（`invalid --names: …`）になる。
+- `--select` がない・`--names` が二つ・値がない、はほかの option と同じく使い方の表示（終了コード 2）になる。
+- 表が使えないときは、終了コード 2 と標準エラーの 1 行 `invalid --names: <理由>` になる（標準出力には何も出さない）。
+  理由は Java と Rust で同じ文字列で、次の順に調べる。
+
+  | 理由 | いつ |
+  |---|---|
+  | `cannot read name table` | ファイルを読めない（UTF-8 でない場合も） |
+  | `malformed name table` | 厳密な JSON でない（BOM・コメント・引用符のない鍵も不可）、上の形でない、文字列が対になっていない surrogate を含む |
+  | `duplicate snapshot name` | 一つの snapshot に同じ名前が二度ある |
+  | `invalid name snapshot id`・`invalid name snapshot version`・`invalid snapshot name`・`name snapshot exceeds 4096 names` | runtime の snapshot の検査（snapshot ごとに、配列の順） |
+  | `name snapshot count exceeds 64`・`duplicate name snapshot id`・`name snapshots exceed 4096 names` | runtime の snapshot の並びの検査 |
+  | `missing name snapshot <id>@<version> for <規則>` | 文法の `@namePredicate` に合う snapshot がない（規則の宣言順で最初のもの） |
+
 - `--names` を付けたときだけ、forest は `@namePredicate` を受理を変えない annotation として扱って候補を作る（付けないときは
   従来どおり `unsupported`）。`selection` が、候補のうち名前の表と合うものを選ぶ。
 
@@ -114,9 +125,11 @@ snapshot S で引く。
 
 capture `N` は、規則の各選択肢の一番外側に一つだけあり、字句（`token`）の参照か文字列でなければならない（括弧・繰り返し・
 省略の中や、規則の参照は不可）。そうでない文法は `unsupported`（`subject` は `@namePredicate capture in R`）で断る。
+一つの規則に `@namePredicate` が二つあれば `duplicate @namePredicate in R`、`kind` が `type`・`value`・`resolved` のどれでも
+なければ `@namePredicate kind in R` で断る。
 
-`--names` を付けたとき、`selection` には `names` も付く（`value` より前）。残った木（`ambiguous` なら残ったすべての木）で
-照らした名前を、`start`・`end`・`rule`・`snapshot`・`name`・`required` の順（文字列は code point の順）に並べ、同じものは
+`--names` を付けたとき、`selection` には `names` も付く（`value` より前、`excluded` では空の配列）。残った木（`ambiguous` なら
+残ったすべての木）で照らした名前を、`start`・`end`・`rule`・`snapshot`・`name`・`required` の順（文字列は code point の順）に並べ、同じものは
 一つにまとめる。
 
 | 項目 | 意味 |

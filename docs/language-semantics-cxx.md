@@ -58,6 +58,8 @@ C++23 の最終作業草案）。既存の [名前 snapshot](versioned-name-snap
 | 名前空間・修飾名（`std::vector`）、scope、宣言の後方への効果、overload 解決、型推論、template の実体化 | 名前の表に入れた分類だけを使う。表を作ることはこの段の外 |
 | 表に snapshot がない、version が違う、表の形が違う | 使い方の誤り（終了コード 2） |
 | `@namePredicate` の capture が字句・文字列でない、または一つの選択肢に一つでない | `unsupported`（`@namePredicate capture in R`） |
+| 一つの規則に `@namePredicate` が二つ、`kind` が `type`・`value`・`resolved` でない | `unsupported`（`duplicate @namePredicate in R`・`@namePredicate kind in R`） |
+| 表の名前に読み方を捨てられ、どの木も残らない（例: `a` が TYPE のときの `a(d);`） | `excluded`（`names` は空） |
 | `--names` を付けずに `@namePredicate` の文法を調べる | 従来どおり `unsupported`（候補を間違えて出さない） |
 
 ### 第三者のコンパイラに任せる範囲
@@ -72,4 +74,6 @@ C++ のコンパイラの仕事である。この repository には C++ の [外
 共通 corpus [`spec-corpus/parse-forest/cases.json`](../spec-corpus/parse-forest/cases.json) の `select-cxx-names` の行が、
 入力と名前の表と手で書いた期待値（選んだ木、`@mapping` の型の値、曖昧な場所と候補の数、照らした名前と種類、
 未対応の報告）を持つ。Java は `ParseForestConformanceTest`（`-DrustConformance=true` で native の CLI と出力を byte で比べる）、
-Rust は `rust/unlaxer-generator/tests/forest_select.rs` が同じ行を照合する。
+Rust は `rust/unlaxer-generator/tests/forest_select.rs` が同じ行を照合する。表が使えない行（snapshot の version の違い、
+名前の重複、id の誤り、JSON でない、鍵の違い）は、両方の CLI が終了コード 2 と同じ 1 行を標準エラーに出すことを確かめる。
+capture が規則の参照になっている文法は [`select-names-capture.ubnf`](../spec-corpus/parse-forest/select-names-capture.ubnf)。
