@@ -263,7 +263,11 @@ pub(crate) fn expand(
                 continue;
             };
             let parameter = &parameter.name;
-            if declared[index].iter().flatten().any(|p| p.name == *parameter && p.by_value) {
+            if declared[index]
+                .iter()
+                .flatten()
+                .any(|p| p.name == *parameter && p.by_value)
+            {
                 return Err(error(source, rule.span, format!(
                     "E-PARAM-KIND: parameter {parameter} of rule {name} cannot be both a value parameter and a rule parameter"
                 )));

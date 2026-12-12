@@ -386,7 +386,9 @@ fn prescan(source: &str) -> Vec<Region> {
         }
         let last = end.min(words.len());
         let inside = |i: usize, t: &str| i < last && is(i, t);
-        let digit = |i: usize| i < last && words[i].text.len() == 1 && words[i].text.as_bytes()[0].is_ascii_digit();
+        let digit = |i: usize| {
+            i < last && words[i].text.len() == 1 && words[i].text.as_bytes()[0].is_ascii_digit()
+        };
         let mut names = BTreeSet::new();
         let mut locals = vec![];
         for i in t + 3..last {
@@ -422,7 +424,11 @@ fn prescan(source: &str) -> Vec<Region> {
                     while body < last && !is(body, ";") {
                         body += 1;
                     }
-                    let to = if body < last { words[body].start } else { source.len() };
+                    let to = if body < last {
+                        words[body].start
+                    } else {
+                        source.len()
+                    };
                     locals.push((words[j + 1].end, to, rule_parameters));
                 }
             }
