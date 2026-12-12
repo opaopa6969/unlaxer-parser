@@ -63,8 +63,14 @@ public final class ParameterizedRules {
 
     record Call(String name, List<RuleBody> args) {}
 
-    /** One declared parameter; {@code =name} declares a value parameter (#704). */
-    record Param(String name, boolean byValue) {}
+    /**
+     * One declared parameter; {@code =name} declares a value parameter (#704), {@code name/k}
+     * a rule parameter taking k arguments (#1114; k as written, saturated, checked to be 1..255).
+     */
+    record Param(String name, boolean byValue, Integer arity) {}
+
+    /** The largest {@code k} of a rule parameter {@code f/k}. */
+    static final int MAX_RULE_PARAMETER_ARITY = 255;
 
     /**
      * The owned capture name of value parameter {@code param} of {@code rule}. It contains
@@ -113,7 +119,13 @@ public final class ParameterizedRules {
     // =========================================================================
 
     /** A {@code grammar Name { ... }} block in code points and its parameterized rule names. */
-    record Region(int start, int end, Set<String> names) {}
+    record Region(int start, int end, Set<String> names, List<Local> locals) {}
+
+    /**
+     * The body of a definition with rule parameters {@code f/k} (#1114), from after its
+     * {@code ::=} to its {@code ;}: there an adjacent {@code f(} calls the rule parameter.
+     */
+    record Local(int start, int end, Set<String> names) {}
 
     /**
      * For each grammar block in source order, the names defined there as
@@ -176,7 +188,9 @@ public final class ParameterizedRules {
             int last = Math.min(end, tokens.size());
             int from = tokens.get(t)[1];
             int to = end < tokens.size() ? tokens.get(end)[2] : text.length;
-            regions.add(new Region(from, to, definitions(text, tokens.subList(start, last))));
+            List<Local> locals = new ArrayList<>();
+            Set<String> names = definitions(text, tokens.subList(start, last), locals);
+            regions.add(new Region(from, to, names, List.copyOf(locals)));
             t = end + 1;
         }
         return regions;
@@ -187,22 +201,41 @@ public final class ParameterizedRules {
         return false;
     }
 
-    private static Set<String> definitions(int[] text, List<int[]> tokens) {
+    private static boolean digit(int[] token) {
+        return token[0] >= '0' && token[0] <= '9';
+    }
+
+    private static Set<String> definitions(int[] text, List<int[]> tokens, List<Local> locals) {
         Set<String> names = new HashSet<>();
         for (int t = 0; t + 1 < tokens.size(); t++) {
             int[] name = tokens.get(t), open = tokens.get(t + 1);
             if (name[0] != 0 || open[0] != '(' || open[1] != name[2]) continue;
             int j = t + 2;
             boolean ok = true;
+            Set<String> ruleParameters = new HashSet<>();
             while (true) {
                 if (j < tokens.size() && tokens.get(j)[0] == '=') j++;
                 if (j >= tokens.size() || tokens.get(j)[0] != 0) { ok = false; break; }
+                int[] parameter = tokens.get(j);
                 j++;
+                // f/k: a rule parameter (#1114); the native lexer reads the digits as one number.
+                if (j + 1 < tokens.size() && tokens.get(j)[0] == '/' && digit(tokens.get(j + 1))) {
+                    j += 2;
+                    while (j < tokens.size() && digit(tokens.get(j)) && tokens.get(j)[1] == tokens.get(j - 1)[2]) j++;
+                    ruleParameters.add(new String(text, parameter[1], parameter[2] - parameter[1]));
+                }
                 if (j < tokens.size() && tokens.get(j)[0] == ',') j++;
                 else break;
             }
             if (ok && j + 1 < tokens.size() && tokens.get(j)[0] == ')' && tokens.get(j + 1)[0] == 1) {
                 names.add(new String(text, name[1], name[2] - name[1]));
+                if (!ruleParameters.isEmpty()) {
+                    int body = j + 2;
+                    while (body < tokens.size() && tokens.get(body)[0] != ';') body++;
+                    int from = tokens.get(j + 1)[2];
+                    int to = body < tokens.size() ? tokens.get(body)[1] : text.length;
+                    locals.add(new Local(from, to, Set.copyOf(ruleParameters)));
+                }
             }
         }
         return names;
@@ -241,7 +274,13 @@ public final class ParameterizedRules {
      * binding (null for a by-name parameter) and {@code template} is the body
      * {@code CAPTURE_SCOPE(CAPTURE(F(=p), <hidden p>) ... body)} that instances expand.
      */
-    private record Def(int rule, List<String> params, List<String> captures, RuleBody template) {}
+    private record Def(int rule, List<String> params, List<String> captures, RuleBody template, List<Integer> arities) {
+        /** {@code arities}: per parameter, k of a rule parameter {@code f/k} (#1114), 0 for an expression. */
+        boolean higher() {
+            for (int k : arities) if (k > 0) return true;
+            return false;
+        }
+    }
 
     /**
      * A substituted argument with its measured size and nesting (never re-walked).
@@ -329,13 +368,30 @@ public final class ParameterizedRules {
                         + " has the same name as a rule or token");
                 }
                 List<Param> parameters = declared.get(rule);
+                for (Param parameter : parameters) {
+                    if (parameter.arity() == null) continue;
+                    for (Param other : parameters)
+                        if (other.name().equals(parameter.name()) && other.byValue()) throw error(span(rule), "E-PARAM-KIND: parameter "
+                            + parameter.name() + " of rule " + name + " cannot be both a value parameter and a rule parameter");
+                    if (parameter.arity() < 1 || parameter.arity() > MAX_RULE_PARAMETER_ARITY) throw error(span(rule),
+                        "E-PARAM-ARITY: rule parameter " + parameter.name() + " of rule " + name + " must take 1 to "
+                            + MAX_RULE_PARAMETER_ARITY + " argument(s)");
+                }
+                List<Integer> arities = arities(rule);
                 if (parameters.stream().anyMatch(Param::byValue)) {
                     List<String> captures = new ArrayList<>();
                     for (Param parameter : parameters) captures.add(parameter.byValue() ? captureName(name, parameter.name()) : null);
-                    defs.put(name, new Def(index, list, java.util.Collections.unmodifiableList(captures), valueTemplate(rule, captures)));
+                    defs.put(name, new Def(index, list, java.util.Collections.unmodifiableList(captures), valueTemplate(rule, captures), arities));
                 } else {
-                    defs.put(name, new Def(index, list, null, null));
+                    defs.put(name, new Def(index, list, null, null, arities));
                 }
+            }
+            // Value scopes are analysed on the written callees, which a rule parameter hides.
+            for (RuleDecl rule : rules) {
+                if (arities(rule).stream().noneMatch(k -> k > 0)) continue;
+                for (Def def : defs.values()) if (def.captures() != null) throw error(span(rule),
+                    "E-PARAM-KIND: rule parameters cannot be combined with value parameters in grammar " + grammar.name());
+                break;
             }
             known.addAll(tokens);
             for (RuleDecl rule : rules) known.add(rule.name());
@@ -349,8 +405,8 @@ public final class ParameterizedRules {
                 List<String> values = new ArrayList<>();
                 if (owner && def.captures() != null)
                     for (int i = 0; i < def.params().size(); i++) if (def.captures().get(i) != null) values.add(def.params().get(i));
-                checkBody(rule.body(), new Scope(owner ? index : -1, list == null ? List.of() : list, null, span(rule),
-                    index, values));
+                checkBody(rule.body(), new Scope(owner ? index : -1, list == null ? List.of() : list, arities(rule), null,
+                    span(rule), index, values));
             }
             rejectCycles();
             rejectScopedCaptures();
@@ -377,8 +433,62 @@ public final class ParameterizedRules {
         }
 
         /** {@code values}: the value parameter names of the definition being walked (#704). */
-        record Scope(int owner, List<String> params, UBNFSourceSnapshot.Span call, UBNFSourceSnapshot.Span rule,
-                int index, List<String> values) {}
+        record Scope(int owner, List<String> params, List<Integer> arities, UBNFSourceSnapshot.Span call,
+                UBNFSourceSnapshot.Span rule, int index, List<String> values) {
+            /** k when {@code name} is a rule parameter {@code name/k} of the definition being walked. */
+            int ruleParameter(String name) {
+                int index = params.indexOf(name);
+                return index < 0 ? 0 : arities.get(index);
+            }
+        }
+
+        /** Per declared parameter: k of {@code f/k}, 0 for an expression parameter; empty without parameters. */
+        List<Integer> arities(RuleDecl rule) {
+            List<Param> list = declared.get(rule);
+            if (list == null) return List.of();
+            List<Integer> arities = new ArrayList<>();
+            for (Param parameter : list) arities.add(parameter.arity() == null ? 0 : parameter.arity());
+            return arities;
+        }
+
+        /** The name of an argument written as one plain reference, or null. */
+        String bareName(RuleBody argument) {
+            List<SequenceBody> alternatives = alternatives(argument);
+            if (alternatives.size() != 1 || alternatives.get(0).elements().size() != 1) return null;
+            AnnotatedElement element = alternatives.get(0).elements().get(0);
+            if (element.captureName().isPresent() || element.typeofConstraint().isPresent()) return null;
+            if (element.element() instanceof RuleRefElement ref && ref.namespace().isEmpty() && callIndex(ref) < 0)
+                return ref.name();
+            return null;
+        }
+
+        /**
+         * The argument at rule parameter {@code j} (taking {@code arity} arguments) of {@code def}
+         * (#1114): the name of a first-order parameterized rule, or of a rule parameter of the
+         * enclosing definition, taking {@code arity} arguments. Passing a rule adds an edge to it.
+         */
+        void ruleArgument(RuleBody argument, int arity, Def def, int j, Scope scope) {
+            String callee = rules.get(def.rule()).name();
+            String parameter = def.params().get(j);
+            String name = bareName(argument);
+            var at = span(argument);
+            if (name != null) {
+                int own = scope.ruleParameter(name);
+                if (own == arity) return;
+                if (own > 0) throw error(at, "E-PARAM-ARITY: rule parameter " + name + " of rule "
+                    + rules.get(scope.index()).name() + " expects " + own + " argument(s), but parameter " + parameter
+                    + " of rule " + callee + " calls it with " + arity);
+            }
+            Def passed = name == null ? null : defs.get(name);
+            if (passed == null) throw error(at, "E-PARAM-KIND: parameter " + parameter + " of rule " + callee
+                + " takes the name of a first-order parameterized rule with " + arity + " argument(s)");
+            if (passed.higher()) throw error(at, "E-PARAM-KIND: rule " + name
+                + " takes rule parameters; only first-order rules are passed to parameter " + parameter + " of rule " + callee);
+            if (passed.params().size() != arity) throw error(at, "E-PARAM-ARITY: rule " + name + " expects "
+                + passed.params().size() + " argument(s), but parameter " + parameter + " of rule " + callee
+                + " calls it with " + arity + "; defined at " + position(span(rules.get(passed.rule()))));
+            if (scope.owner() >= 0) edges.get(scope.owner()).add(new Object[] {passed.rule(), at});
+        }
 
         /** Undefined references outside parameterized definitions: {rule index, name, span}. */
         final List<Object[]> unknown = new ArrayList<>();
@@ -404,6 +514,16 @@ public final class ParameterizedRules {
                 if (index >= 0) {
                     Call call = calls.get(index);
                     var at = span(ref);
+                    Scope inner = new Scope(scope.owner(), scope.params(), scope.arities(), at, scope.rule(), scope.index(),
+                        scope.values());
+                    int arity = scope.ruleParameter(call.name());
+                    if (arity > 0) {
+                        if (arity != call.args().size()) throw error(at, "E-PARAM-ARITY: rule parameter " + call.name()
+                            + " of rule " + rules.get(scope.index()).name() + " expects " + arity + " argument(s), got "
+                            + call.args().size());
+                        for (RuleBody argument : call.args()) checkBody(argument, inner);
+                        return;
+                    }
                     Def def = defs.get(call.name());
                     if (def == null) throw error(at, "E-PARAM-UNDEFINED: parameterized rule " + call.name()
                         + " is not defined in grammar " + grammar.name());
@@ -411,8 +531,14 @@ public final class ParameterizedRules {
                         + " expects " + def.params().size() + " argument(s), got " + call.args().size()
                         + "; defined at " + position(span(rules.get(def.rule()))));
                     if (scope.owner() >= 0) edges.get(scope.owner()).add(new Object[] {def.rule(), at});
-                    Scope inner = new Scope(scope.owner(), scope.params(), at, scope.rule(), scope.index(), scope.values());
-                    for (RuleBody argument : call.args()) checkBody(argument, inner);
+                    for (int j = 0; j < call.args().size(); j++) {
+                        int k = def.arities().get(j);
+                        if (k == 0) checkBody(call.args().get(j), inner);
+                        else ruleArgument(call.args().get(j), k, def, j, scope);
+                    }
+                } else if (scope.ruleParameter(name) > 0) {
+                    throw error(span(ref), "E-PARAM-KIND: rule parameter " + name + " of rule " + rules.get(scope.index()).name()
+                        + " takes " + scope.ruleParameter(name) + " argument(s) and must be called");
                 } else if (scope.params().contains(name)) {
                     return;
                 } else if (defs.containsKey(name)) {
@@ -690,6 +816,9 @@ public final class ParameterizedRules {
                 int index = callIndex(ref);
                 if (index >= 0) {
                     Call call = calls.get(index);
+                    // A rule parameter calls the rule bound to it (#1114).
+                    Rep bound = env.get(call.name());
+                    String callee = bound != null && bound.element() instanceof RuleRefElement rule ? rule.name() : call.name();
                     // Bound the arguments before materializing them or their key: a shared
                     // callee can still receive exponentially growing arguments.
                     long size = 0, nesting = 0;
@@ -700,11 +829,11 @@ public final class ParameterizedRules {
                     }
                     long inline = level + nesting;
                     if (inline > MAX_EXPANDED_NESTING) throw error(span(ref), "E-PARAM-LIMIT: argument of rule "
-                        + call.name() + " nests " + inline + " levels; the limit is " + MAX_EXPANDED_NESTING);
+                        + callee + " nests " + inline + " levels; the limit is " + MAX_EXPANDED_NESTING);
                     charge(size, span(ref));
                     List<RuleBody> args = new ArrayList<>();
                     for (RuleBody argument : call.args()) args.add(body(argument, env));
-                    return copy(origins, new RuleRefElement(instance(call.name(), args, span(ref))), ref);
+                    return copy(origins, new RuleRefElement(instance(callee, args, span(ref))), ref);
                 }
                 Rep replacement = env.get(ref.name());
                 if (replacement != null && replacement.atUse())

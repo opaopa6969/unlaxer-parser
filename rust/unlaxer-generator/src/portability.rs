@@ -186,6 +186,7 @@ fn parameterized_code(message: &str) -> Option<&'static str> {
         "E-PARAM-DUPLICATE",
         "E-PARAM-RESERVED",
         "E-PARAM-NAME-COLLISION",
+        "E-PARAM-KIND",
     ]
     .into_iter()
     .find(|code| {

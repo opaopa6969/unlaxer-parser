@@ -829,7 +829,7 @@
       "title": "動的字句規則: 字下げ・ASI・TSX の文脈を UBNF で書けるようにする"
     },
     "1114": {
-      "state": "OPEN",
+      "state": "CLOSED",
       "title": "高階の parameterized rule: 引数付き規則を規則の引数に渡す"
     },
     "1115": {
@@ -2324,11 +2324,14 @@
         1114,
         1115
       ],
-      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。残りは段に分けた: 候補の絞り込みと型付きAST（#1112）、動的indent/ASI/完全TSX（#1113）、引数付き規則の高階規則・ラムダ（#1114）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
+      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。#1114で引数付き規則に規則の引数f/kを入れ、一階の引数付き規則を名前で渡して両言語で同じ鍵・同じ診断で単相化する（数・種別の違いと停止しない受け渡しは位置つきで拒否。ラムダは入れない、理由はdocs/parameterized-rules.md）。残りは段に分けた: 候補の絞り込みと型付きAST（#1112）、動的indent/ASI/完全TSX（#1113）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
       "evidence": [
         "docs/language-stages.md",
         "docs/parse-forest.md",
         "spec-corpus/parse-forest/cases.json",
+        "docs/parameterized-rules.md",
+        "spec-corpus/parameterized-rules/cases.json",
+        "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/ParameterizedRuleConformanceTest.java",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/ParseForestConformanceTest.java",
         "docs/language-profiles.md",
         "docs/semantic-model.md",

@@ -7,7 +7,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | 1 | 左再帰と曖昧な文法の、すべての構文木を調べる | 両言語で完了 | [すべての構文木を調べる](parse-forest.md) |
 | 2 | 候補を優先順位で絞り、型付き AST にする | 未着手 | [#1112](https://github.com/opaopa6969/unlaxer-parser/issues/1112) |
 | 3 | 字下げ・自動セミコロン・TSX の字句 | 未着手 | [#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
-| 4 | 引数付き規則を、規則の引数に渡す | 未着手 | [#1114](https://github.com/opaopa6969/unlaxer-parser/issues/1114) |
+| 4 | 引数付き規則を、規則の引数に渡す | 両言語で完了 | [高階の引数](parameterized-rules.md#高階の引数1114)、[#1114](https://github.com/opaopa6969/unlaxer-parser/issues/1114) |
 | 5 | Java・TypeScript・Rust の名前と型、C++ の template | 未着手 | [#1115](https://github.com/opaopa6969/unlaxer-parser/issues/1115) |
 
 段 1 は、Earley や GLR と同じ範囲（左再帰、曖昧、限りない木を含む任意の文脈自由文法）を扱う。生成 parser に組み込まず、調べる道具にした。生成 parser の意味（PEG）と速さを変えないためである。
@@ -21,6 +21,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | 文法が曖昧かどうかを確かめる | [`unlaxer forest`](parse-forest.md) |
 | 規則ごとに字句を切り替える | [文脈で変わる字句](contextual-lexing.md) |
 | 同じ形の規則を、引数を変えて使い回す | [引数付き規則](parameterized-rules.md) |
+| 引数付き規則に、別の引数付き規則を名前で渡す | [高階の引数](parameterized-rules.md#高階の引数1114)（`Apply(f/1, x) ::= f(x)`） |
 | Java・TypeScript・Rust の一部を読む | [言語 profile](language-profiles.md) |
 | 型の検査を、その言語のコンパイラに任せる | [外部の解析器](external-language-providers.md) |
 

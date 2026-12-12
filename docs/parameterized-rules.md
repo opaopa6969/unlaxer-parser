@@ -273,9 +273,10 @@ rank(G) + 1 ≤ rank(O)）か B の要素なので、μ は増えず rank は真
 
 ## 検証
 
-`spec-corpus/parameterized-rules/cases.json` は 10 文法 26 入力の受理例を持つ。受理例には、#699 の
+`spec-corpus/parameterized-rules/cases.json` は 12 文法 33 入力の受理例を持つ。受理例には、#699 の
 `@nestedCaptures` が instance を alias として透過する例と、連鎖の長さと本体の入れ子の積がちょうど 128 段に
-なる 2 例を含む。ほかに、展開後の検査で拒否する 2 例と、位置付きで拒否する 23 例を持つ。
+なる 2 例、規則の引数を受け渡す 2 例（#1114）を含む。ほかに、展開後の検査で拒否する 2 例と、位置付きで
+拒否する 37 例（うち規則の引数の 14 例）を持つ。
 上限の負例の位置は、生成 script が上記の数え方を手で追って求める。期待値はすべて手書きで、受理例は手で展開した等価文法、
 instance 名は手書きの正規形の鍵から独立に計算した FNV 値、入力ごとの受理・拒否、CP 位置、AST を
 持つ。
@@ -289,8 +290,9 @@ instance 名は手書きの正規形の鍵から独立に計算した FNV 値、
   Java host の Rust 生成物と byte 単位で一致し、両 host の生成物から作った consumer が 6 設定で
   期待値どおりになること、native の `generate` / `check` / `impact` の結果。
 - `RustUbnfFrontendConformanceTest`: `tests/fixtures/positive/parameterized-rules.ubnf` と、定義が
-  grammar 単位で効くことを示す `parameterized-rules-two-grammars.ubnf` の展開後の構文木が両 frontend で
-  一致すること、`negative.tsv` の構文エラー 6 例。
+  grammar 単位で効くことを示す `parameterized-rules-two-grammars.ubnf`、規則の引数の呼び出しが宣言した
+  定義の本体だけで効くことを示す `parameterized-rules-higher-order.ubnf`（#1114）の展開後の構文木が両
+  frontend で一致すること、`negative.tsv` の構文エラー（`f/` の書き損じ 6 例を含む）。
 - 展開の入れ子の境界: 平らな連鎖（127 instance で 128 段）と、本体の入れ子 0〜126 段の 8 通りで
   上限ちょうどの文法を Rust は既定の test thread（2 MiB）で、Java は 512 KiB の thread で展開できることと、
   1 段増やすと同じ本文で拒否することを確認する。平らな 127 段の連鎖は、手書きで展開しても既存の Rust

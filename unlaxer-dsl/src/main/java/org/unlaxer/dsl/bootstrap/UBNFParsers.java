@@ -1497,13 +1497,18 @@ public class UBNFParsers {
                 int[] text = syntax.codePoints();
                 int start = context.getConsumedPosition().value(), end = start;
                 java.util.Set<String> names = java.util.Set.of();
-                for (ParameterizedRules.Region region : syntax.regions())
+                java.util.Set<String> locals = java.util.Set.of();
+                for (ParameterizedRules.Region region : syntax.regions()) {
                     if (region.start() <= start && start < region.end()) names = region.names();
+                    // Rule parameters f/k inside the body of their definition (#1114).
+                    for (ParameterizedRules.Local local : region.locals())
+                        if (local.start() <= start && start < local.end()) locals = local.names();
+                }
                 if (end < text.length && text[end] < 128 && (Character.isLetter(text[end]) || text[end] == '_')) {
                     while (end < text.length && identifierPart(text[end])) end++;
                     String name = new String(text, start, end - start);
                     // Builtin spellings keep their own syntax; their definitions are rejected later.
-                    if (end < text.length && text[end] == '(' && names.contains(name)
+                    if (end < text.length && text[end] == '(' && (names.contains(name) || locals.contains(name))
                             && !ParameterizedRules.RESERVED.contains(name)) {
                         return new org.unlaxer.Token(tokenKind,
                             context.peek(tokenKind, new org.unlaxer.CodePointLength(end - start)), this);
@@ -1543,14 +1548,39 @@ public class UBNFParsers {
         }
     }
 
-    /** RuleParameter: [ '=' ] IDENTIFIER; '=' declares a value parameter (#704). */
+    /** The '/' between a rule parameter and its number of arguments (#1114). */
+    public static class RuleParameterSlashParser extends SingleCharacterParser {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public boolean isMatch(char target) {
+            return '/' == target;
+        }
+    }
+
+    /** RuleParameterArity: '/' UNSIGNED_INTEGER (#1114). */
+    public static class RuleParameterArityParser extends UBNFLazyChain {
+        private static final long serialVersionUID = 1L;
+        @Override
+        public Parsers getLazyParsers() {
+            return new Parsers(
+                Parser.get(RuleParameterSlashParser.class),
+                Parser.get(UnsignedIntegerParser.class));
+        }
+    }
+
+    /**
+     * RuleParameter: [ '=' ] IDENTIFIER [ '/' UNSIGNED_INTEGER ]; '=' declares a value
+     * parameter (#704), '/k' a rule parameter taking k arguments (#1114).
+     */
     public static class RuleParameterParser extends UBNFLazyChain {
         private static final long serialVersionUID = 1L;
         @Override
         public Parsers getLazyParsers() {
             return new Parsers(
                 new org.unlaxer.parser.combinator.Optional(Parser.get(ValueParameterMarkerParser.class)),
-                Parser.get(IdentifierParser.class));
+                Parser.get(IdentifierParser.class),
+                new org.unlaxer.parser.combinator.Optional(Parser.get(RuleParameterArityParser.class)));
         }
     }
 

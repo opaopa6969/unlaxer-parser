@@ -14,6 +14,9 @@ pub(super) struct Region {
     start: usize,
     end: usize,
     names: BTreeSet<String>,
+    /// Bodies of definitions with rule parameters `f/k` (#1114), from after `::=` to `;`:
+    /// there an adjacent `f(` is a call.
+    locals: Vec<(usize, usize, BTreeSet<String>)>,
 }
 
 /// Parse one imported module; the error is Java's `getMessage()`.
@@ -383,18 +386,30 @@ fn prescan(source: &str) -> Vec<Region> {
         }
         let last = end.min(words.len());
         let inside = |i: usize, t: &str| i < last && is(i, t);
+        let digit = |i: usize| i < last && words[i].text.len() == 1 && words[i].text.as_bytes()[0].is_ascii_digit();
         let mut names = BTreeSet::new();
+        let mut locals = vec![];
         for i in t + 3..last {
             if !(name(i) && inside(i + 1, "(") && words[i + 1].start == words[i].end) {
                 continue;
             }
             let mut j = i + 2;
+            let mut rule_parameters = BTreeSet::new();
             let closed = loop {
                 j += usize::from(inside(j, "="));
                 if !(j < last && name(j)) {
                     break false;
                 }
+                let parameter = j;
                 j += 1;
+                // `f/k`: a rule parameter (#1114).
+                if inside(j, "/") && digit(j + 1) {
+                    j += 2;
+                    while digit(j) && words[j].start == words[j - 1].end {
+                        j += 1;
+                    }
+                    rule_parameters.insert(words[parameter].text.to_owned());
+                }
                 if !inside(j, ",") {
                     break true;
                 }
@@ -402,12 +417,21 @@ fn prescan(source: &str) -> Vec<Region> {
             };
             if closed && inside(j, ")") && inside(j + 1, "::=") {
                 names.insert(words[i].text.to_owned());
+                if !rule_parameters.is_empty() {
+                    let mut body = j + 2;
+                    while body < last && !is(body, ";") {
+                        body += 1;
+                    }
+                    let to = if body < last { words[body].start } else { source.len() };
+                    locals.push((words[j + 1].end, to, rule_parameters));
+                }
             }
         }
         regions.push(Region {
             start: words[t].start,
             end: words.get(end).map_or(source.len(), |w| w.end),
             names,
+            locals,
         });
         t = end + 1;
     }
@@ -416,10 +440,16 @@ fn prescan(source: &str) -> Vec<Region> {
 
 /// `ParameterizedRuleNameParser`: the end of a call's name at `start`, if it is one.
 pub(super) fn call_name(source: &str, start: usize, regions: &[Region]) -> Option<usize> {
-    let names = &regions
+    let region = regions
         .iter()
-        .rfind(|r| r.start <= start && start < r.end)?
-        .names;
+        .rfind(|r| r.start <= start && start < r.end)?;
+    let names = &region.names;
+    // Rule parameters inside the body of their definition (#1114); the last one wins, as in Java.
+    let locals = region
+        .locals
+        .iter()
+        .rfind(|(from, to, _)| *from <= start && start < *to)
+        .map(|(_, _, names)| names);
     let rest = &source[start..];
     let name = &rest[..rest.find(|c| !text::word(c)).unwrap_or(rest.len())];
     let builtin = matches!(
@@ -428,7 +458,7 @@ pub(super) fn call_name(source: &str, start: usize, regions: &[Region]) -> Optio
     );
     let call = text::identifier(name)
         && rest[name.len()..].starts_with('(')
-        && names.contains(name)
+        && (names.contains(name) || locals.is_some_and(|l| l.contains(name)))
         && !builtin;
     call.then_some(start + name.len())
 }

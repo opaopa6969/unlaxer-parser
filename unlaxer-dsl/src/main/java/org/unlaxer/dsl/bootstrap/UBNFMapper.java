@@ -671,7 +671,18 @@ public class UBNFMapper {
             for (Token parameter : findDescendants(parameterLists.get(0), UBNFParsers.RuleParameterParser.class)) {
                 String parameterName = findDescendants(parameter, UBNFParsers.IdentifierParser.class).get(0).source.toString().trim();
                 boolean byValue = !findDescendants(parameter, UBNFParsers.ValueParameterMarkerParser.class).isEmpty();
-                list.add(new ParameterizedRules.Param(parameterName, byValue));
+                // f/k (#1114): k as written, saturated like the native frontend; the range is checked later.
+                Integer arity = null;
+                List<Token> arities = findDescendants(parameter, UBNFParsers.UnsignedIntegerParser.class);
+                if (!arities.isEmpty()) {
+                    String digits = arities.get(0).source.toString().trim();
+                    long value = 0;
+                    // The token may carry the trivia that follows it; read the digit run only.
+                    for (int i = 0; i < digits.length() && digits.charAt(i) >= '0' && digits.charAt(i) <= '9'
+                            && value <= Integer.MAX_VALUE; i++) value = value * 10 + (digits.charAt(i) - '0');
+                    arity = (int) Math.min(value, Integer.MAX_VALUE);
+                }
+                list.add(new ParameterizedRules.Param(parameterName, byValue, arity));
             }
             ruleParams.put(rule, List.copyOf(list));
         }
