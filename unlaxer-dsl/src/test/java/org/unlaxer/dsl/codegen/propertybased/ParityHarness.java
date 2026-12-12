@@ -172,8 +172,13 @@ final class ParityHarness {
         final List<String> evidence = new ArrayList<>();
         /** ubnfc oracle (#1056): pinned commit, or null when the oracle is disabled. */
         String ubnfcCommit;
-        int ubnfcObservedGrammars, ubnfcInputs;
-        long ubnfcCompileMillis, ubnfcRunMillis;
+        /** Build of the ubnfc tools (cargo; javac of the Java backend, #1156). */
+        long ubnfcBuildMillis;
+        /** Per backend (#1156): grammars observed, inputs compared, generate+compile and driver run time. */
+        final Map<UbnfcOracle.Backend, Integer> ubnfcObservedGrammars = new java.util.EnumMap<>(UbnfcOracle.Backend.class);
+        final Map<UbnfcOracle.Backend, Integer> ubnfcInputs = new java.util.EnumMap<>(UbnfcOracle.Backend.class);
+        final Map<UbnfcOracle.Backend, Long> ubnfcCompileMillis = new java.util.EnumMap<>(UbnfcOracle.Backend.class);
+        final Map<UbnfcOracle.Backend, Long> ubnfcRunMillis = new java.util.EnumMap<>(UbnfcOracle.Backend.class);
         /** Grammars the ubnfc front rejected as unsupported (ubnfc D-085), by code; not observed. */
         final Map<String, Integer> ubnfcUnsupported = new java.util.TreeMap<>();
 
@@ -187,9 +192,18 @@ final class ParityHarness {
                     + " slowestRustInput=" + slowestMillis + "ms:" + slowest
                     + " overBudget=" + overBudget + " maxJavaSteps=" + maxSteps + ":" + maxStepsInput
                     + " features=" + features + " rejections=" + rejections
-                    + (ubnfcCommit == null ? "" : " ubnfc(commit=" + ubnfcCommit + " grammars=" + ubnfcObservedGrammars
-                            + " inputs=" + ubnfcInputs + " unsupported=" + ubnfcUnsupported
-                            + " millis(compile/run)=" + ubnfcCompileMillis + "/" + ubnfcRunMillis + ")");
+                    + (ubnfcCommit == null ? "" : " ubnfc(commit=" + ubnfcCommit + " unsupported=" + ubnfcUnsupported
+                            + " buildMillis=" + ubnfcBuildMillis + ubnfcBackends() + ")");
+        }
+
+        private String ubnfcBackends() {
+            var text = new StringBuilder();
+            for (var b : ubnfcObservedGrammars.keySet())
+                text.append(" ").append(b.kind).append("(grammars=").append(ubnfcObservedGrammars.get(b))
+                        .append(" inputs=").append(ubnfcInputs.getOrDefault(b, 0))
+                        .append(" millis(generate+compile/run)=").append(ubnfcCompileMillis.getOrDefault(b, 0L))
+                        .append("/").append(ubnfcRunMillis.getOrDefault(b, 0L)).append(")");
+            return text.toString();
         }
     }
 
@@ -232,7 +246,11 @@ final class ParityHarness {
     List<Finding> evaluate(List<Case> cases, Stats stats) throws Exception {
         var findings = new ArrayList<Finding>();
         Path dir = Files.createDirectory(work.resolve("batch-" + batches++));
-        if (stats != null && ubnfc != null) stats.ubnfcCommit = ubnfc.commit;
+        if (stats != null && ubnfc != null) {
+            stats.ubnfcCommit = ubnfc.commit;
+            stats.ubnfcBuildMillis = ubnfc.buildMillis;
+            for (var b : ubnfc.backends) stats.ubnfcObservedGrammars.putIfAbsent(b, 0);
+        }
         var prepared = new ArrayList<Prepared>();
         int counter = 0;
         for (Case c : cases) {
@@ -339,18 +357,22 @@ final class ParityHarness {
             if (binary == null) return findings;
         }
         if (stats != null) stats.rustCompileMillis += System.currentTimeMillis() - clock;
-        // ubnfc (#1056): one driver per grammar its front accepted, compiled in parallel.
-        var ubnfcDrivers = new LinkedHashMap<Prepared, Path>();
+        // ubnfc (#1056, #1156): one driver per backend and grammar its front accepted, compiled in parallel.
+        var ubnfcDrivers = new LinkedHashMap<Prepared, Map<UbnfcOracle.Backend, List<String>>>();
         if (ubnfc != null) {
-            clock = System.currentTimeMillis();
             var targets = prepared.stream().filter(Prepared::ubnfcObserved).toList();
-            var compiled = ubnfc.compile(targets.stream().map(Prepared::dir).toList());
+            var millis = new java.util.EnumMap<UbnfcOracle.Backend, Long>(UbnfcOracle.Backend.class);
+            var compiled = ubnfc.compile(targets.stream().map(Prepared::dir).toList(), millis);
             for (Prepared p : targets) {
-                var result = compiled.get(p.dir());
-                if (result.driver() != null) ubnfcDrivers.put(p, result.driver());
-                else findings.add(new Finding(p.source().id(), "ubnfc-rust:" + result.failure(), null, null, tail(result.output())));
+                var drivers = new java.util.EnumMap<UbnfcOracle.Backend, List<String>>(UbnfcOracle.Backend.class);
+                for (var e : compiled.get(p.dir()).entrySet()) {
+                    var result = e.getValue();
+                    if (result.driver() != null) drivers.put(e.getKey(), result.driver());
+                    else findings.add(new Finding(p.source().id(), e.getKey().kind + ":" + result.failure(), null, null, tail(result.output())));
+                }
+                ubnfcDrivers.put(p, drivers);
             }
-            if (stats != null) stats.ubnfcCompileMillis += System.currentTimeMillis() - clock;
+            if (stats != null) millis.forEach((b, m) -> stats.ubnfcCompileMillis.merge(b, m, Long::sum));
         }
         try (URLClassLoader classes = loader) {
             var apis = new LinkedHashMap<Prepared, JavaApi>();
@@ -447,18 +469,17 @@ final class ParityHarness {
             for (Prepared p : prepared) {
                 var api = apis.get(p);
                 boolean anyAccepted = false;
-                UbnfcOracle.Observed ubnfcRows = null;
-                if (ubnfcDrivers.containsKey(p)) {
+                var ubnfcRows = new java.util.EnumMap<UbnfcOracle.Backend, UbnfcOracle.Observed>(UbnfcOracle.Backend.class);
+                for (var e : ubnfcDrivers.getOrDefault(p, Map.of()).entrySet()) {
                     long started = System.currentTimeMillis();
-                    ubnfcRows = ubnfc.observe(ubnfcDrivers.get(p), p.name(), effective.get(p), 120);
+                    var observed = ubnfc.observe(e.getValue(), p.name(), effective.get(p), 120);
                     if (stats != null) {
-                        stats.ubnfcRunMillis += System.currentTimeMillis() - started;
-                        stats.ubnfcObservedGrammars++;
+                        stats.ubnfcRunMillis.merge(e.getKey(), System.currentTimeMillis() - started, Long::sum);
+                        stats.ubnfcObservedGrammars.merge(e.getKey(), 1, Integer::sum);
                     }
-                    if (ubnfcRows.failure() != null) {
-                        findings.add(new Finding(p.source().id(), "ubnfc-rust:driver-failed", null, null, ubnfcRows.failure()));
-                        ubnfcRows = null;
-                    }
+                    if (observed.failure() != null)
+                        findings.add(new Finding(p.source().id(), e.getKey().kind + ":driver-failed", null, null, observed.failure()));
+                    else ubnfcRows.put(e.getKey(), observed);
                 }
                 for (String input : effective.get(p)) {
                     Map<String, JsonObject> java = new LinkedHashMap<>(), native_ = new LinkedHashMap<>();
@@ -493,13 +514,15 @@ final class ParityHarness {
                                 + HexFormat.of().formatHex(input.getBytes(StandardCharsets.UTF_8))));
                         row.add("java", java.get("OFF/AUTO/false"));
                         row.add("rust", native_.get("OFF/AUTO/false"));
-                        if (ubnfcRows != null) row.add("ubnfc", ubnfcRows.rows().get(input).get(UbnfcOracle.CONFIGS.get(0)));
+                        for (var e : ubnfcRows.entrySet())
+                            row.add(e.getKey().kind, e.getValue().rows().get(input).get(UbnfcOracle.CONFIGS.get(0)));
                         stats.evidence.add(row.toString());
                     }
                     compare(p.source().id(), input, java, native_, findings, stats);
-                    if (ubnfcRows != null) {
-                        if (stats != null) stats.ubnfcInputs++;
-                        UbnfcOracle.compare(p.source().id(), input, java.get(UbnfcOracle.CLASSIC), ubnfcRows.rows().get(input), findings);
+                    for (var e : ubnfcRows.entrySet()) {
+                        if (stats != null) stats.ubnfcInputs.merge(e.getKey(), 1, Integer::sum);
+                        UbnfcOracle.compare(p.source().id(), input, java.get(UbnfcOracle.CLASSIC), e.getValue().rows().get(input),
+                                e.getKey(), findings);
                     }
                 }
                 if (stats != null && anyAccepted && p.source().generated()) stats.generatedAcceptingCases++;

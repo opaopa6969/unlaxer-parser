@@ -3,6 +3,7 @@ package org.unlaxer.dsl.codegen.propertybased;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -215,11 +216,27 @@ public class PropertyBasedParityTest {
                 + "\"diagnostics\":[{\"kind\":\"trailing_input\",\"offset\":1}]}").getAsJsonObject());
         var later = UbnfcOracle.normalize(JsonParser.parseString("{\"accepted\":true,\"consumed\":2,\"matched\":2,"
                 + "\"diagnostics\":[]}").getAsJsonObject());
-        UbnfcOracle.compare("c", "ab", classic, Map.of("memo", same, "no-memo", later), findings);
-        assertEquals(1, findings.size());
+        UbnfcOracle.compare("c", "ab", classic, Map.of("memo", same, "no-memo", later), UbnfcOracle.Backend.RUST, findings);
+        UbnfcOracle.compare("c", "ab", classic, Map.of("memo", later, "no-memo", same), UbnfcOracle.Backend.JAVA, findings);
+        assertEquals(2, findings.size());
         assertEquals("ubnfc-rust:pos", findings.get(0).kind());
-        assertEquals("ubnfc/no-memo", findings.get(0).configuration());
-        assertEquals("ubnfc-rust:pos@ubnfc", findings.get(0).signature());
+        assertEquals("ubnfc-rust/no-memo", findings.get(0).configuration());
+        assertEquals("ubnfc-rust:pos@ubnfc-rust", findings.get(0).signature());
+        assertEquals("ubnfc-java:pos", findings.get(1).kind());
+        assertEquals("ubnfc-java/memo", findings.get(1).configuration());
+        // -Dpbt.ubnfc.backends selects backends (#1156); both by default.
+        String backends = System.getProperty(UbnfcOracle.BACKENDS);
+        try {
+            System.clearProperty(UbnfcOracle.BACKENDS);
+            assertEquals(List.of(UbnfcOracle.Backend.RUST, UbnfcOracle.Backend.JAVA), UbnfcOracle.Backend.fromProperty());
+            System.setProperty(UbnfcOracle.BACKENDS, "java, Java");
+            assertEquals(List.of(UbnfcOracle.Backend.JAVA), UbnfcOracle.Backend.fromProperty());
+            System.setProperty(UbnfcOracle.BACKENDS, "go");
+            assertThrows(IllegalArgumentException.class, UbnfcOracle.Backend::fromProperty);
+        } finally {
+            if (backends == null) System.clearProperty(UbnfcOracle.BACKENDS);
+            else System.setProperty(UbnfcOracle.BACKENDS, backends);
+        }
 
         var unsupported = new UbnfcOracle.Front(false, "ubnfc: E-CUT-UNSUPPORTED: R0: 1:3 COMMIT", null);
         assertEquals("E-CUT-UNSUPPORTED", unsupported.unsupported());
