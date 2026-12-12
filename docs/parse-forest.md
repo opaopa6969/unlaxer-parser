@@ -19,8 +19,8 @@ $ unlaxer forest --grammar expr.ubnf --input input.txt
 | 左再帰 | 生成できない | 使える |
 | 字句（`token`） | 一つの長さに決まる | 同じ |
 | 空白とコメント（`@whitespace`） | 字句の前で読み飛ばす | 同じ |
-| `@leftAssoc`・`@rightAssoc`・`@precedence` | 木の形を決める | 効かない（候補は減らない） |
-| `@mapping` | AST の型を作る | 型の名前だけを `type` に出す |
+| `@leftAssoc`・`@rightAssoc`・`@precedence` | 木の形を決める | 効かない（候補は減らない）。`--select` で候補を絞る（[一つの木を選ぶ](forest-selection.md)） |
+| `@mapping` | AST の型を作る | 型の名前を `type` に出す。`--select` で一つに決まれば、型の形をした値を出す（[型付きの値](forest-selection.md#型付きの値selectionvalue)） |
 
 `@recovery`・`@declares`・`@eval` など、受理する入力を変えない annotation は無視する。
 
@@ -81,6 +81,8 @@ node の項目:
 | `--max-alternatives` | 20,000 | すべての node の読み方の合計 |
 
 `--entry <規則>` を付けると、`@root` でない規則から調べる。
+
+`--select`（と `--prefer <規則>=<番号>`）を付けると、注釈で候補を絞り、一つの木（と `@mapping` の型の値）か曖昧な場所を `selection` に出す（[一つの木を選ぶ](forest-selection.md)）。
 
 ## 道具から使う
 

@@ -1,0 +1,6 @@
+grammar SelectNoAssoc {
+  @package: example.forest
+  @ubnf: v2
+  @root @precedence(level=1)
+  Expr ::= Expr '+' Expr | 'a' ;
+}
