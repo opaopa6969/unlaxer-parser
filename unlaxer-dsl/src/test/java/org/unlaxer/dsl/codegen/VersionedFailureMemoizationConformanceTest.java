@@ -254,7 +254,7 @@ public class VersionedFailureMemoizationConformanceTest {
                         .redirectOutput(log.toFile())
                         .start();
         try {
-            assertTrue(command.toString(), p.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(p, 60, TimeUnit.SECONDS, command.toString());
             String result = Files.readString(log);
             assertEquals(result, 0, p.exitValue());
             return result;

@@ -339,7 +339,7 @@ public class NestedAutoEvalConformanceTest {
                         .redirectOutput(log.toFile())
                         .start();
         try {
-            assertTrue("timeout " + args, process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout " + args);
             String output = Files.readString(log);
             assertEquals(args + "\n" + output, 0, process.exitValue());
             return output;

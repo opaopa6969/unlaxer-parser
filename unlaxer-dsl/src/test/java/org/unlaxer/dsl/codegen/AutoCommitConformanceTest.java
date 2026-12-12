@@ -374,7 +374,7 @@ public class AutoCommitConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile());
         builder.environment().put("CARGO_INCREMENTAL", "0");
         var process = builder.start();
-        if (!process.waitFor(300, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("timeout " + command); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 300, TimeUnit.SECONDS, "timeout " + command);
         String output = Files.readString(log);
         if (expected == 0) assertEquals(command + "\n" + output, 0, process.exitValue());
         return output;

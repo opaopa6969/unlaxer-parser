@@ -203,10 +203,7 @@ public class JavaTargetCheckConformanceTest {
             builder.environment().put("JAVA_HOME", "/missing-java");
         }
         Process process = builder.start();
-        if (!process.waitFor(5, TimeUnit.MINUTES)) {
-            process.destroyForcibly();
-            fail("process timeout: " + command);
-        }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 5, TimeUnit.MINUTES, "process timeout: " + command);
         return new Run(process.exitValue(), Files.readString(out), Files.readString(err));
     }
 }

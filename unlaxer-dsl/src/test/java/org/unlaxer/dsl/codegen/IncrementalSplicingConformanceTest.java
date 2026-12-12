@@ -275,7 +275,7 @@ public class IncrementalSplicingConformanceTest {
         var process = org.unlaxer.dsl.TestProcesses.builder(command).directory(directory.toFile())
             .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertTrue("timeout " + command, process.waitFor(240, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 240, TimeUnit.SECONDS, "timeout " + command);
             String output = Files.readString(log);
             assertEquals(command + "\n" + output, 0, process.exitValue());
             return output;

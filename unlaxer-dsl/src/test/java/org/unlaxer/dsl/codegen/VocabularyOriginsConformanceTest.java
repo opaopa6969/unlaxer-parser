@@ -19,7 +19,7 @@ public class VocabularyOriginsConformanceTest {
         Path repository = Path.of("..").toAbsolutePath().normalize();
         Path log = temporary.newFile().toPath();
         Process build = org.unlaxer.dsl.TestProcesses.builder("cargo", "build", "--locked", "--manifest-path", repository.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-generator").redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        assertTrue(build.waitFor(90, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, build.exitValue());
+        org.unlaxer.dsl.TestProcesses.awaitExit(build, 90, TimeUnit.SECONDS); assertEquals(Files.readString(log), 0, build.exitValue());
         String source = "grammar Layout {\n @ubnf: v2\n // 😀\n token GAP ::= ' ' | '#';\n token WORD ::= 'word';\n}\n";
         List<String> report = new ArrayList<>(List.of("fixture\tidentity\tscalar_definitions\tjava_native_json"));
         for (int mode = 0; mode < 3; mode++) {
@@ -36,7 +36,7 @@ public class VocabularyOriginsConformanceTest {
             }
             JsonObject javaResult = VocabularyOrigins.inspect(grammar);
             Process nativeProcess = org.unlaxer.dsl.TestProcesses.builder(repository.resolve("rust/target/debug/unlaxer").toString(), "deps", "inspect", "--grammar", grammar.toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-            assertTrue(nativeProcess.waitFor(20, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, nativeProcess.exitValue());
+            org.unlaxer.dsl.TestProcesses.awaitExit(nativeProcess, 20, TimeUnit.SECONDS); assertEquals(Files.readString(log), 0, nativeProcess.exitValue());
             assertEquals(javaResult.toString() + "\n", Files.readString(log));
             JsonObject module = javaResult.getAsJsonArray("modules").get(0).getAsJsonObject();
             assertEquals(moduleSource, module.get("text").getAsString());
@@ -51,7 +51,7 @@ public class VocabularyOriginsConformanceTest {
             } else assertTrue(module.get("identity").isJsonNull());
             Path output = directory.resolve("playground");
             Process playground = org.unlaxer.dsl.TestProcesses.builder(repository.resolve("rust/target/debug/unlaxer").toString(), "playground", "--grammar", grammar.toString(), "--output", output.toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-            assertTrue(playground.waitFor(20, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, playground.exitValue());
+            org.unlaxer.dsl.TestProcesses.awaitExit(playground, 20, TimeUnit.SECONDS); assertEquals(Files.readString(log), 0, playground.exitValue());
             for (var entry : org.unlaxer.dsl.codegen.rust.PlaygroundGenerator.generate(grammar).entrySet())
                 assertEquals(entry.getKey(), entry.getValue(), Files.readString(output.resolve(entry.getKey())));
             report.add((mode == 2 ? "transitive-package" : packaged ? "pinned-package" : "relative-module") + "\tpass\tpass\tpass");
@@ -61,7 +61,7 @@ public class VocabularyOriginsConformanceTest {
                 Files.writeString(cached, Files.readString(cached) + " ");
                 assertTrue(assertThrows(IllegalArgumentException.class, () -> VocabularyOrigins.inspect(grammar)).getMessage().contains("artifact hash mismatch"));
                 Process rejected = org.unlaxer.dsl.TestProcesses.builder(repository.resolve("rust/target/debug/unlaxer").toString(), "deps", "inspect", "--grammar", grammar.toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-                assertTrue(rejected.waitFor(20, TimeUnit.SECONDS)); assertNotEquals(0, rejected.exitValue()); assertTrue(Files.readString(log).contains("artifact hash mismatch"));
+                org.unlaxer.dsl.TestProcesses.awaitExit(rejected, 20, TimeUnit.SECONDS); assertNotEquals(0, rejected.exitValue()); assertTrue(Files.readString(log).contains("artifact hash mismatch"));
                 report.add("unverified-transitive-origin\trefused\trefused\tpass");
             }
         }
@@ -78,7 +78,7 @@ public class VocabularyOriginsConformanceTest {
         JsonObject snapshot = VocabularyOrigins.inspect(grammar);
         Process inspect = org.unlaxer.dsl.TestProcesses.builder(repository.resolve("rust/target/debug/unlaxer").toString(),
             "deps", "inspect", "--grammar", grammar.toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        assertTrue(inspect.waitFor(20, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, inspect.exitValue());
+        org.unlaxer.dsl.TestProcesses.awaitExit(inspect, 20, TimeUnit.SECONDS); assertEquals(Files.readString(log), 0, inspect.exitValue());
         assertEquals(snapshot.toString() + "\n", Files.readString(log));
         JsonArray modules = snapshot.getAsJsonArray("modules"); assertEquals(3, modules.size());
         assertEquals(List.of("standard", "personal", "project"), modules.asList().stream()

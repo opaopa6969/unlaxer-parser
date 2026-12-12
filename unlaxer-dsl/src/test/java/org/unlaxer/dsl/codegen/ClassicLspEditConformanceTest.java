@@ -279,7 +279,7 @@ public class ClassicLspEditConformanceTest {
         for (String method : List.of("rename", "formatting", "codeAction"))
             assertEquals(-32600, wire.response("textDocument/" + method, parameters("file:///none")).getAsJsonObject("error").get("code").getAsInt());
         wire.notify("exit", null);
-        assertTrue("exit stops without EOF", wire.process.waitFor(5, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, "exit stops without EOF");
         assertEquals(0, wire.process.exitValue());
     }
     private static JsonObject open(Wire wire, String uri, int version, String text) throws Exception {
@@ -298,7 +298,7 @@ public class ClassicLspEditConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true);
         builder.environment().put("CARGO_INCREMENTAL", "0"); builder.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString());
         Path log = temporary.newFile().toPath(); builder.redirectOutput(log.toFile()); var process = builder.start();
-        try { assertTrue("command timeout: " + command, process.waitFor(300, TimeUnit.SECONDS)); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 300, TimeUnit.SECONDS, "command timeout: " + command); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
     }
 }

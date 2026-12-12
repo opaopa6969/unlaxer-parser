@@ -104,7 +104,7 @@ public class NumericCaptureRuntimeTest {
         Process process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             try (var stdin = process.getOutputStream()) { stdin.write(input.getBytes(StandardCharsets.UTF_8)); }
-            assertTrue(command.toString(), process.waitFor(45, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 45, TimeUnit.SECONDS, command.toString());
             String output = Files.readString(log);
             assertEquals(output, 0, process.exitValue());
             return output;

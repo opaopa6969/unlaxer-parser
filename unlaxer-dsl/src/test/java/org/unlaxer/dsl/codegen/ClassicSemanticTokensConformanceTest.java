@@ -199,7 +199,7 @@ public class ClassicSemanticTokensConformanceTest {
                 assertEquals(-32600, wire.response(FULL, document(uri)).getAsJsonObject("error").get("code").getAsInt());
                 assertTrue(wire.pending.isEmpty());
                 wire.notify("exit", null);
-                assertTrue("exit stops without EOF", wire.process.waitFor(5, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, "exit stops without EOF");
                 assertEquals(0, wire.process.exitValue());
             }
             System.out.println("Semantic tokens full oracle: " + backend + "/" + mode + " (30-case corpus, versions/profile/lifecycle)");
@@ -227,7 +227,7 @@ public class ClassicSemanticTokensConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true);
         builder.environment().put("CARGO_INCREMENTAL", "0"); builder.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString());
         Path log = temporary.newFile().toPath(); builder.redirectOutput(log.toFile()); var process = builder.start();
-        try { assertTrue("command timeout: " + command, process.waitFor(180, TimeUnit.SECONDS)); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "command timeout: " + command); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
     }
     private static JavaFileObject source(String name, String body) {

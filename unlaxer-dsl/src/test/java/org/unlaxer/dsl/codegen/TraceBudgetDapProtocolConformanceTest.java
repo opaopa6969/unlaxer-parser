@@ -149,7 +149,7 @@ public class TraceBudgetDapProtocolConformanceTest {
         Files.write(stdin, requests);
         var process = TestProcesses.builder(List.of(binary, "dump")).redirectInput(stdin.toFile())
             .redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
-        try { assertTrue("dump timeout", process.waitFor(60, TimeUnit.SECONDS)); assertEquals(Files.readString(stderr), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "dump timeout"); assertEquals(Files.readString(stderr), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
         var results = Files.readAllLines(stdout); assertEquals(requests.size(), results.size());
         String syntax = null;
@@ -326,7 +326,7 @@ public class TraceBudgetDapProtocolConformanceTest {
         builder.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString());
         builder.environment().put("CARGO_INCREMENTAL", "0");
         var process = builder.start();
-        try { assertTrue("timeout " + command, process.waitFor(180, TimeUnit.SECONDS)); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout " + command); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
     }
 }

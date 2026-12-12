@@ -374,10 +374,7 @@ public class ScopeStoreConformanceTest {
             try (var stdin = process.getOutputStream()) {
                 stdin.write(input.getBytes(StandardCharsets.UTF_8));
             }
-            if (!process.waitFor(120, TimeUnit.SECONDS)) {
-                terminateProcessTree(process);
-                fail("process timed out: " + command);
-            }
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "process timed out: " + command);
             return new ProcessResult(process.exitValue(), Files.readString(log));
         } finally {
             if (process.isAlive()) terminateProcessTree(process);

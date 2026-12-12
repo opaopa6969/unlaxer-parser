@@ -224,7 +224,7 @@ public class IncrementalCacheConformanceTest {
     }
     private String run(List<String> command,Path directory)throws Exception {
         Path log=temporary.newFile().toPath();var process=org.unlaxer.dsl.TestProcesses.builder(command).directory(directory.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        try { assertTrue("timeout "+command,process.waitFor(120,TimeUnit.SECONDS));String output=Files.readString(log);assertEquals(command+"\n"+output,0,process.exitValue());return output; }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "timeout "+command);String output=Files.readString(log);assertEquals(command+"\n"+output,0,process.exitValue());return output; }
         finally { if(process.isAlive()) process.destroyForcibly(); }
     }
     private static JavaFileObject source(String name,String body){return new SimpleJavaFileObject(URI.create("string:///"+name.replace('.','/')+".java"),JavaFileObject.Kind.SOURCE){@Override public CharSequence getCharContent(boolean ignored){return body;}};}

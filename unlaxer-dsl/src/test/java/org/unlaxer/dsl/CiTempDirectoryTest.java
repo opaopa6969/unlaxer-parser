@@ -27,7 +27,7 @@ public class CiTempDirectoryTest {
                 "-cp", System.getProperty("java.class.path"), Probe.class.getName())
                 .redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
             try {
-                assertTrue("child timeout", child.waitFor(20, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(child, 20, TimeUnit.SECONDS, "child timeout");
                 assertEquals(Files.readString(stderr), 0, child.exitValue());
                 assertEquals("", Files.readString(stderr));
                 assertEquals(expected, Path.of(Files.readString(stdout).lines().findFirst().orElseThrow()).toRealPath());
@@ -56,7 +56,7 @@ public class CiTempDirectoryTest {
         child.environment().putAll(TestProcesses.builder("true").environment());
         var process = child.redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
         try {
-            assertTrue("launcher timeout", process.waitFor(20, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 20, TimeUnit.SECONDS, "launcher timeout");
             assertEquals(Files.readString(stderr), 0, process.exitValue());
             assertEquals("", Files.readString(stderr));
             var lines = Files.readString(stdout).lines().toList();
