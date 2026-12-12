@@ -12,6 +12,8 @@ use crate::adapters::AdapterRegistry;
 pub use java_classes::JavaClasses;
 use unlaxer_ubnf::*;
 
+pub(crate) use schema::lowering_families;
+
 /// Bounded source analysis shared by generation and authoring diagnostics.
 pub(crate) fn require_no_left_recursion(grammar: &unlaxer_ubnf::GrammarDecl) -> Result<(), String> {
     if let Some(cycle) = recursion::cycles(grammar, false)?.first() {

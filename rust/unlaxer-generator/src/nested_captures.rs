@@ -166,11 +166,13 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             "@commonField on a nested owner requires one captured group of mapped rules and no fields",
         ));
     }
-    let values = sites(rule)?;
+    // Java `TypeofConstraints.problems` runs before the outer sites are counted (#1136),
+    // against the captures of every site.
     let mut usages = Vec::new();
     crate::lowering::collect_typeof(&rule.body, &mut usages)?;
+    let captured = crate::lowering::capture_names(&rule.body);
     for (_, reference) in &usages {
-        if !values.contains_key(reference) {
+        if !captured.contains(reference.as_str()) {
             return Err(format!("E-TYPEOF-UNKNOWN-CAPTURE: {reference}"));
         }
     }
@@ -180,6 +182,7 @@ fn validate_rule(grammar: &GrammarDecl, rule: &RuleDecl) -> Result<(), String> {
             "@typeof in a nested associative rule is not supported",
         ));
     }
+    let values = sites(rule)?;
     let typeof_names: Vec<String> = usages
         .into_iter()
         .flat_map(|(a, b)| [a, b])
