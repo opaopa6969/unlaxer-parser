@@ -2324,7 +2324,7 @@
         1114,
         1115
       ],
-      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。#1113の第1段の動的indent（INDENT/DEDENT/NEWLINE、tab/space混在・合わないDEDENT・失敗時のindent stackの戻し）は@indentation: enabledとして両言語に実装し、同じcorpusと手で求めた期待値をJava・生成Rust・nativeで照合した（設定のない文法の生成物は変えない）。残りは段に分けた: 候補の絞り込みと型付きAST（#1112）、ASIと完全TSX（#1113の残り）、引数付き規則の高階規則・ラムダ（#1114）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
+      "observation": "左再帰と曖昧な文法のすべての構文木は、#1066でunlaxer forestとして両言語に実装した（生成parserのPEGの意味と左再帰の拒否は変えない）。#1113の第1段の動的indent（INDENT/DEDENT/NEWLINE、tab/space混在・合わないDEDENT・失敗時のindent stackの戻し）は@indentation: enabledとして、第2段のASI（改行・}・入力の終わりで文を終える、改行のあとの続き）は@automaticSemicolon: enabledとして両言語に実装し、それぞれ同じcorpusと手で求めた期待値をJava・生成Rust・nativeで照合した（設定のない文法の生成物は変えない）。残りは段に分けた: 候補の絞り込みと型付きAST（#1112）、完全TSX（#1113の残り）、引数付き規則の高階規則・ラムダ（#1114）、Java/TS/Rust profileの意味規則とC++ template/type inference（#1115）。未知機能をUNSUPPORTEDとして報告することを機能実装と数えない。",
       "evidence": [
         "docs/language-stages.md",
         "docs/parse-forest.md",
@@ -2338,6 +2338,9 @@
         "docs/indentation.md",
         "spec-corpus/indentation/corpus.json",
         "spec-corpus/indentation/invalid.json",
+        "docs/automatic-semicolon.md",
+        "spec-corpus/automatic-semicolon/corpus.json",
+        "spec-corpus/automatic-semicolon/invalid.json",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/codegen/IndentationConformanceTest.java"
       ]
     },

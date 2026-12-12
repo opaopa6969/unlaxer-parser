@@ -23,7 +23,7 @@ ShiftExpression ::= ID SHIFT ID;
 | `>>`、division / regex、文字列 / JSX 本文 | scoped lexical goal の runtime 拡張 | 明示 terminal 集合を切替 |
 | 改行、固定 indent | 既存 BOL / EOL / literal / lexical sequence | 原文の CRLF と CP / UTF-16 位置を保持 |
 | 動的 indent stack / dedent | `@indentation: enabled` の INDENT / DEDENT / NEWLINE（[字下げ](indentation.md)） | `@lexicalContext` とは組み合わせない |
-| ASI | lexer state または文法変換が追加で必要（#1113 の残り） | 自動挿入しない |
+| ASI | `@automaticSemicolon: enabled` の ASI（[自動セミコロン挿入](automatic-semicolon.md)） | `@lexicalContext` とは組み合わせない。文法が `;` の代わりに書いたところだけで効く |
 | TSX の `<T>` の全曖昧性、template substitution | parser と goal の追加文法が必要 | 共通 fixture の明示的な部分集合のみ |
 | grammar import | 既存 lexical module linker | selector の module alias を定義元で解決 |
 | 子言語 | 独立 entry / snapshot | goal/session は境界を越えて継承しない |

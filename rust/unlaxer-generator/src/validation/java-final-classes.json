@@ -6,6 +6,7 @@
 "org.unlaxer.dsl.runtime.GrammarSemanticTokens.Colored",
 "org.unlaxer.dsl.runtime.GrammarSemanticTokens.Visit",
 "org.unlaxer.dsl.runtime.Indentation",
+"org.unlaxer.dsl.runtime.Indentation.AutomaticSemicolonParser",
 "org.unlaxer.dsl.runtime.Indentation.DedentParser",
 "org.unlaxer.dsl.runtime.Indentation.IndentParser",
 "org.unlaxer.dsl.runtime.Indentation.NewlineParser",
