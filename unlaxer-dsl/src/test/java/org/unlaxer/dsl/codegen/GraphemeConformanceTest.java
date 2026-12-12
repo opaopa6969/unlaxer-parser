@@ -174,7 +174,7 @@ public class GraphemeConformanceTest {
         Process process = builder.start();
         try {
             try (var stdin = process.getOutputStream()) { stdin.write(input.getBytes(StandardCharsets.UTF_8)); }
-            assertTrue("process timeout: " + command, process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "process timeout: " + command);
             String result = Files.readString(log);
             assertEquals(result, 0, process.exitValue());
             return result;

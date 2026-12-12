@@ -316,7 +316,7 @@ public class TinyStringTokenConformanceTest {
         Process process = builder.start();
         try {
             try (var stdin = process.getOutputStream()) { stdin.write(input.getBytes(StandardCharsets.UTF_8)); }
-            assertTrue("process timed out: " + command, process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "process timed out: " + command);
             return new ProcessResult(process.exitValue(), Files.readString(log));
         } finally {
             if (process.isAlive()) process.destroyForcibly();

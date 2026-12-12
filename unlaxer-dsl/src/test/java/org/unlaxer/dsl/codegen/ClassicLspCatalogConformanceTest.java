@@ -192,7 +192,7 @@ public class ClassicLspCatalogConformanceTest {
                 }
                 assertFalse(wire.response("shutdown", null).has("error"));
                 wire.notify("exit", null);
-                assertTrue(wire.process.waitFor(5, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS);
                 assertEquals(0, wire.process.exitValue());
             }
         }
@@ -225,7 +225,7 @@ public class ClassicLspCatalogConformanceTest {
         Path log = temporary.newFile().toPath();
         var process = TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertTrue("command timeout: " + command, process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "command timeout: " + command);
             assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue());
         } finally {
             if (process.isAlive()) process.destroyForcibly().waitFor(5, TimeUnit.SECONDS);

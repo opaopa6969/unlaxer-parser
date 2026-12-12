@@ -267,7 +267,7 @@ final class SemanticCardinalityConformance {
         Process process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             try (var stdin = process.getOutputStream()) { stdin.write(input.getBytes(StandardCharsets.UTF_8)); }
-            assertTrue(command.toString(), process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, command.toString());
             return new Result(process.exitValue(), Files.readString(log));
         } finally { if (process.isAlive()) process.destroyForcibly(); }
     }

@@ -294,7 +294,7 @@ public class RuleModuleConformanceTest {
         Process process = TestProcesses.builder(command).redirectOutput(out.toFile()).redirectError(err.toFile()).start();
         try {
             process.getOutputStream().close();
-            assertTrue("timeout: " + command, process.waitFor(300, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 300, TimeUnit.SECONDS, "timeout: " + command);
             return new Result(process.exitValue(), Files.readString(out), Files.readString(err));
         } finally {
             process.destroyForcibly();

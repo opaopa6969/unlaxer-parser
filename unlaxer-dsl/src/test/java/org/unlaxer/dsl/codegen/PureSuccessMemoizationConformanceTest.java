@@ -832,7 +832,7 @@ public class PureSuccessMemoizationConformanceTest {
                     && command.get(0).equals("cargo")
                     && command.get(1).equals("build");
             int seconds = building ? 180 : 60;
-            assertTrue("timeout: " + command, process.waitFor(seconds, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, seconds, TimeUnit.SECONDS, "timeout: " + command);
             String result = Files.readString(log);
             if (success) assertEquals(result, 0, process.exitValue());
             else assertNotEquals(result, 0, process.exitValue());

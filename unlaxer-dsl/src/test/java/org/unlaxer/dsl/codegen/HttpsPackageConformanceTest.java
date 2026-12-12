@@ -30,7 +30,7 @@ public class HttpsPackageConformanceTest {
         ProcessBuilder builder = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile());
         if (credentials != null) builder.environment().put("UBNF_CREDENTIALS_FILE", credentials.toString());
         Process process = builder.start();
-        if (!process.waitFor(seconds, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("HTTPS fixture process timed out"); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, seconds, TimeUnit.SECONDS, "HTTPS fixture process timed out");
         String output = Files.readString(log);
         assertFalse("credential leaked into process output", output.contains(TOKEN));
         return new Run(process.exitValue(), output);
@@ -49,7 +49,7 @@ public class HttpsPackageConformanceTest {
     private void openssl(Path directory, String... args) throws Exception {
         List<String> command = new ArrayList<>(List.of("openssl")); command.addAll(List.of(args));
         Process process = org.unlaxer.dsl.TestProcesses.builder(command).directory(directory.toFile()).redirectErrorStream(true).redirectOutput(directory.resolve("openssl.log").toFile()).start();
-        assertTrue(process.waitFor(30, TimeUnit.SECONDS)); assertEquals(Files.readString(directory.resolve("openssl.log")), 0, process.exitValue());
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 30, TimeUnit.SECONDS); assertEquals(Files.readString(directory.resolve("openssl.log")), 0, process.exitValue());
     }
 
     @Test public void gsonStrictCredentialsAndHttpHeadersAreTheReference() {

@@ -65,7 +65,7 @@ public class GeneratedTokenDapProtocolConformanceTest {
         var build = org.unlaxer.dsl.TestProcesses.builder("cargo", "build", "--offline", "--locked", "--manifest-path", ROOT.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-dap", "--example", "generated_token_dap").redirectErrorStream(true).redirectOutput(log.toFile());
         build.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString());
         var process = build.start();
-        try { assertTrue("Rust build timeout", process.waitFor(180, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "Rust build timeout"); assertEquals(Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
         try (var wire = new Wire(org.unlaxer.dsl.TestProcesses.builder(ROOT.resolve("rust/target/debug/examples/generated_token_dap").toString(), FIXTURES.resolve("cases.json").toString()).redirectError(temporary.newFile()).start())) {
             exercise(wire, "rust", evidence);

@@ -106,7 +106,7 @@ public class ClassicLspLifecycleConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder("cargo", "build", "--quiet", "--offline", "--manifest-path", project.resolve("Cargo.toml").toString()).directory(ROOT.toFile()).redirectErrorStream(true);
         builder.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString()); builder.environment().put("CARGO_INCREMENTAL", "0");
         Path log = temporary.newFile().toPath(); var build = builder.redirectOutput(log.toFile()).start();
-        try { assertTrue(build.waitFor(180, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, build.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(build, 180, TimeUnit.SECONDS); assertEquals(Files.readString(log), 0, build.exitValue()); }
         finally { if (build.isAlive()) build.destroyForcibly(); }
         exercise(List.of(ROOT.resolve("rust/target/debug/lifecycle-wire-fixture").toString()), false);
         Files.writeString(Path.of("target/classic-lsp-lifecycle.tsv"),
@@ -136,7 +136,7 @@ public class ClassicLspLifecycleConformanceTest {
                 }
                 assertTrue("rejected notifications emitted callbacks/diagnostics: " + step, wire.pending.isEmpty());
             }
-            assertTrue(wire.process.waitFor(5, TimeUnit.SECONDS)); assertEquals(oracle.get("exitCode").getAsInt(), wire.process.exitValue());
+            org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS); assertEquals(oracle.get("exitCode").getAsInt(), wire.process.exitValue());
         }
         String countsLine = Files.readAllLines(stderr).stream().filter(line -> line.startsWith("LIFECYCLE_COUNTS ")).findFirst().orElseThrow();
         var counts = JsonParser.parseString(countsLine.substring("LIFECYCLE_COUNTS ".length())).getAsJsonObject();

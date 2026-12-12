@@ -535,7 +535,7 @@ public class NestedTypeofConformanceTest {
         try {
             process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));
             process.getOutputStream().close();
-            assertTrue(command.toString(), process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, command.toString());
             String result = Files.readString(output);
             if (expected == 0) assertEquals(command + "\n" + result, 0, process.exitValue());
             else assertNotEquals(command + "\n" + result, 0, process.exitValue());

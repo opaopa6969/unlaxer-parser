@@ -630,7 +630,7 @@ public class RustPortabilityConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder(args).directory(cwd.toFile()).redirectOutput(out.toFile()).redirectError(err.toFile());
         if (noJava) { builder.environment().put("PATH", ""); builder.environment().put("JAVA_HOME", "/missing-java"); }
         Process process = builder.start();
-        if (!process.waitFor(60, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("process timeout: " + args); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "process timeout: " + args);
         return new Run(process.exitValue(), Files.readString(out), Files.readString(err));
     }
 }

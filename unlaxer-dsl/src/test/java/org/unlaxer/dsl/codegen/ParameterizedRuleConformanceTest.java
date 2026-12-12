@@ -409,7 +409,7 @@ public class ParameterizedRuleConformanceTest {
         try {
             process.getOutputStream().write(input.getBytes(StandardCharsets.UTF_8));
             process.getOutputStream().close();
-            assertTrue(command.toString(), process.waitFor(300, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 300, TimeUnit.SECONDS, command.toString());
             String result = Files.readString(output);
             if (expected < 0) assertNotEquals(command + "\n" + result, 0, process.exitValue());
             else assertEquals(command + "\n" + result, expected, process.exitValue());

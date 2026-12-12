@@ -93,7 +93,7 @@ public class PackageArtifactReaderTest {
         Path pipe = temporary.getRoot().toPath().resolve("pipe");
         Process make = org.unlaxer.dsl.TestProcesses.builder("mkfifo", pipe.toString()).start();
         try {
-            assertTrue(make.waitFor(5, java.util.concurrent.TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(make, 5, java.util.concurrent.TimeUnit.SECONDS);
             assertEquals(0, make.exitValue());
         } finally { make.destroyForcibly(); }
         var executor = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {

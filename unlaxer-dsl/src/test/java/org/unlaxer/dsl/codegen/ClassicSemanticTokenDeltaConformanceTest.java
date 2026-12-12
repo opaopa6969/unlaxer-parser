@@ -219,7 +219,7 @@ public class ClassicSemanticTokenDeltaConformanceTest {
         wire.response("shutdown", null);
         for (String method : List.of("full", "full/delta", "range")) assertEquals(-32600, errorCode(wire, method, request("file:///late", "1")));
         wire.notify("exit", null);
-        assertTrue("exit stops without EOF", wire.process.waitFor(20, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 20, TimeUnit.SECONDS, "exit stops without EOF");
         assertEquals(0, wire.process.exitValue());
     }
     private static int errorCode(Wire wire, String method, JsonObject params) throws Exception {
@@ -293,7 +293,7 @@ public class ClassicSemanticTokenDeltaConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true);
         builder.environment().put("CARGO_INCREMENTAL", "0"); builder.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString());
         Path log = temporary.newFile().toPath(); builder.redirectOutput(log.toFile()); var process = builder.start();
-        try { assertTrue("command timeout: " + command, process.waitFor(300, TimeUnit.SECONDS)); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 300, TimeUnit.SECONDS, "command timeout: " + command); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
     }
 }

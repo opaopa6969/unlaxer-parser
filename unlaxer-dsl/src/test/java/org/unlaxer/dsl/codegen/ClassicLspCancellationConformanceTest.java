@@ -72,7 +72,7 @@ public class ClassicLspCancellationConformanceTest {
         var nativeCommand = org.unlaxer.dsl.TestProcesses.builder("cargo", "run", "--quiet", "--locked", "--offline", "--manifest-path", ROOT.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-generator", "--bin", "unlaxer", "--", "generate", "--target", "rust", "--grammar", grammarFile.toString(), "--output", nativeOutput.toString(), "--lsp");
         Path nativeLog = temporary.newFile().toPath();
         var nativeBuild = nativeCommand.redirectErrorStream(true).redirectOutput(nativeLog.toFile()).start();
-        try { assertTrue(nativeBuild.waitFor(180,TimeUnit.SECONDS)); assertEquals(Files.readString(nativeLog),0,nativeBuild.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(nativeBuild, 180, TimeUnit.SECONDS); assertEquals(Files.readString(nativeLog),0,nativeBuild.exitValue()); }
         finally { if(nativeBuild.isAlive()) nativeBuild.destroyForcibly(); }
         for (var file : new RustBackend().generateWithLsp(grammar)) {
             assertEquals(file.relativePath(),file.content(),Files.readString(nativeOutput.resolve(file.relativePath())));
@@ -121,7 +121,7 @@ public class ClassicLspCancellationConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder("cargo", "build", "--quiet", "--offline", "--manifest-path", project.resolve("Cargo.toml").toString()).directory(ROOT.toFile()).redirectErrorStream(true);
         builder.environment().put("CARGO_TARGET_DIR", Path.of(System.getenv().getOrDefault("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString())).toString()); builder.environment().put("CARGO_INCREMENTAL", "0");
         Path log = temporary.newFile().toPath(); var build = builder.redirectOutput(log.toFile()).start();
-        try { assertTrue(build.waitFor(180, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, build.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(build, 180, TimeUnit.SECONDS); assertEquals(Files.readString(log), 0, build.exitValue()); }
         finally { if (build.isAlive()) build.destroyForcibly(); }
         exercise(List.of(Path.of(System.getenv().getOrDefault("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString())).resolve("debug/cancel-wire-fixture").toString()), false);
         Files.writeString(Path.of("target/classic-lsp-cancellation.tsv"),
@@ -183,7 +183,7 @@ public class ClassicLspCancellationConformanceTest {
             assertEquals(fixture.get("errorRange"),diagnostics.getAsJsonArray("diagnostics").get(0).getAsJsonObject().get("range"));
             assertFalse(wire.response("shutdown",Map.of()).has("error"));
             wire.notify("exit",Map.of());
-            assertTrue(wire.process.waitFor(5,TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS);
             assertEquals(Files.readString(stderr),0,wire.process.exitValue());
             assertTrue("duplicate response: "+wire.pending,wire.pending.isEmpty());
         }
@@ -207,7 +207,7 @@ public class ClassicLspCancellationConformanceTest {
             while (!Files.exists(marker) && System.nanoTime()<deadline && wire.process.isAlive()) Thread.sleep(10);
             assertTrue("provider did not start: "+Files.readString(stderr),Files.exists(marker));
             if(eof) wire.output.close(); else wire.notify("exit",Map.of());
-            assertTrue("cleanup timeout: "+Files.readString(stderr),wire.process.waitFor(10,TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 10, TimeUnit.SECONDS, "cleanup timeout: "+Files.readString(stderr));
             assertEquals(Files.readString(stderr),1,wire.process.exitValue());
         }
     }

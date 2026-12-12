@@ -510,7 +510,7 @@ public class MultiGrammarConformanceTest {
         if (noJava) { builder.environment().put("PATH", ""); builder.environment().put("JAVA_HOME", "/no-java"); }
         var process = builder.start();
         try {
-            assertTrue("timeout: " + args, process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout: " + args);
             return new Run(process.exitValue(), Files.readString(log));
         } finally { if (process.isAlive()) process.destroyForcibly(); }
     }

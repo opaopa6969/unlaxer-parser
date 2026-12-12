@@ -324,7 +324,7 @@ public class ApiImpactConformanceTest {
         Process process = builder.start();
         try {
             process.getOutputStream().close();
-            assertTrue("timeout: " + command, process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "timeout: " + command);
             return new Run(process.exitValue(), Files.readString(stdout), Files.readString(stderr));
         } finally { if (process.isAlive()) process.destroyForcibly(); }
     }

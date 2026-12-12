@@ -285,7 +285,7 @@ public class EmptyLiteralConformanceTest {
         wire.notification("textDocument/publishDiagnostics");
         wire.request("shutdown", null);
         wire.notify("exit", null);
-        assertTrue(backend, wire.process.waitFor(5, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, backend);
     }
 
     private static JavaFileObject source(String name, String body) {
@@ -801,11 +801,7 @@ public class EmptyLiteralConformanceTest {
             try (var stdin = process.getOutputStream()) {
                 stdin.write(input.getBytes(StandardCharsets.UTF_8));
             }
-            if (false == process.waitFor(300, TimeUnit.SECONDS)) {
-                process.descendants().forEach(ProcessHandle::destroyForcibly);
-                process.destroyForcibly();
-                fail("process timed out: " + command);
-            }
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 300, TimeUnit.SECONDS, "process timed out: " + command);
             return new ProcessResult(process.exitValue(), Files.readString(log));
         } finally {
             if (process.isAlive()) process.destroyForcibly();

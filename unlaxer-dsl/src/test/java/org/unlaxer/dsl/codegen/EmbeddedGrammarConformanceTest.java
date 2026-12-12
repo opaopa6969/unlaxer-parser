@@ -201,7 +201,7 @@ public class EmbeddedGrammarConformanceTest {
     private void run(List<String> arguments) throws Exception {
         Path log = temporary.newFile().toPath();
         var process = org.unlaxer.dsl.TestProcesses.builder(arguments).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        if (!process.waitFor(60, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("timeout: " + arguments); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "timeout: " + arguments);
         assertEquals(arguments + "\n" + Files.readString(log), 0, process.exitValue());
     }
 }
