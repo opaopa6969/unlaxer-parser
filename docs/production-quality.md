@@ -300,6 +300,7 @@ Java / Rust / Python / shell / workflow のソースにある `/tmp` を数え�
 許すのは、Unix domain socket の path 長（約 108 byte）のために短い `/tmp` 直下を使う
 `NativeDiskReaderTest` と `packages.rs` のテスト（使ったあと消す）、書き込まない option 解析の文字列、
 書き込む前に断る guard の引数だけ。JVM が固定で使う `/tmp/hsperfdata_<user>`（起動中だけの 32 KiB）は対象外。
+
 ### 外部プロセスの待ち（#1054）
 
 cargo / rustc / javac / node / python / 生成した CLI の終わりを待つテストは、
