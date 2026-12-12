@@ -1,0 +1,6 @@
+grammar SelectBoth {
+  @package: example.forest
+  @ubnf: v2
+  @root @leftAssoc @rightAssoc @precedence(level=1)
+  Expr ::= Expr '+' Expr | 'a' ;
+}

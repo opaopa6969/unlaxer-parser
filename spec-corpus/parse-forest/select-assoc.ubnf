@@ -1,0 +1,12 @@
+grammar SelectAssoc {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token NUM ::= CHAR_RANGE('0','9') ;
+
+  @root
+  Program ::= Expr @value ;
+
+  @mapping(BinaryExpr, params=[left, op, right]) @rightAssoc @precedence(level=10)
+  Expr ::= Expr @left ( '+' | '*' ) @op Expr @right | NUM @value ;
+}
