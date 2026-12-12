@@ -93,9 +93,23 @@ fn lex_points(
     };
     let mut cp = 0;
     let mut tokens = Vec::new();
+    // `/` is a symbol only before a number, after optional trivia (`f/2`, #1114). Any other
+    // `/` is still the first unexpected character, so later input cannot report earlier.
+    let mut slash: Option<(usize, usize)> = None;
+    let slash_error = |(start, cp_start): (usize, usize)| {
+        diagnostic(
+            source,
+            span(start, start + 1, cp_start, cp_start + 1),
+            DiagnosticKind::UnsupportedSyntax,
+            "unexpected character '/'",
+        )
+    };
     while let Some((start, c)) = chars.next() {
         let cp_start = cp;
         cp += 1;
+        if let (Some(at), Err(_)) = (slash, c) {
+            return Err(slash_error(at));
+        }
         let c = c.map_err(|unit| {
             diagnostic(
                 source,
@@ -133,6 +147,9 @@ fn lex_points(
                 star = point == Ok('*');
             }
             if !closed {
+                if let Some(at) = slash {
+                    return Err(slash_error(at));
+                }
                 return Err(diagnostic(
                     source,
                     span(start, start + 2, cp_start, cp_start + 2),
@@ -141,6 +158,11 @@ fn lex_points(
                 ));
             }
             continue;
+        }
+        if let Some(at) = slash.take() {
+            if !c.is_ascii_digit() {
+                return Err(slash_error(at));
+            }
         }
         let kind = if c.is_ascii_alphabetic() || c == '_' {
             while chars
@@ -213,8 +235,10 @@ fn lex_points(
             chars.next();
             cp += 2;
             Kind::Define
-        } else if "@{}[]():;,=.|+?*%/".contains(c) {
-            // `/` only separates a rule parameter from its arity (`f/2`, #1114).
+        } else if c == '/' {
+            slash = Some((start, cp_start));
+            Kind::Symbol(c)
+        } else if "@{}[]():;,=.|+?*%".contains(c) {
             Kind::Symbol(c)
         } else {
             return Err(diagnostic(
@@ -230,6 +254,9 @@ fn lex_points(
             span: span(start, end, cp_start, cp),
             storage: start..end,
         });
+    }
+    if let Some(at) = slash {
+        return Err(slash_error(at));
     }
     tokens.push(Token {
         kind: Kind::Eof,
