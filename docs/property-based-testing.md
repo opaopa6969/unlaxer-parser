@@ -256,14 +256,14 @@ seed は `java.util.Random` で展開する（JDK 仕様で列が固定）。同
 文法と入力になる。既存モードの CI seed 列は fingerprint で維持するが、生成器の将来の変更でも再現できるよう、再現例は seed ではなく
 縮小した文法と入力を `regressions.json` に固定する。
 
-## ubnfc を 3 つ目の oracle にする（#1056）
+## ubnfc を 3 つ目の oracle にする（#1056、#1156）
 
 [ubnfc](https://github.com/opaopa6969/ubnfc) は、同じ UBNF を front → Grammar IR → backend で Classic の
 runtime を使わない parser に落とす別実装である。ubnfc の front は Classic の綴りを受け付ける（ubnfc #158 を
 2026-12-12 に閉じた）ので、上の生成文法・入力をそのまま渡し、Classic（Java と native Rust）と ubnfc の
-Rust backend を比べる。仕組みは上と同じ `ParityHarness.evaluate` の中にあり（`UbnfcOracle`）、finding・
-縮小・`regressions.json` の再生・既知差の仕組みも同じものを使う。新しい依存は無い（ubnfc の build と
-`rustc` だけ）。
+Rust backend・Java backend（#1156）を比べる。仕組みは上と同じ `ParityHarness.evaluate` の中にあり
+（`UbnfcOracle`）、finding・縮小・`regressions.json` の再生・既知差の仕組みも同じものを使う。新しい依存は
+無い（ubnfc の `cargo build` と `rustc`、Java backend は JDK の `javax.tools` だけで、Maven は使わない）。
 
 ### 実行
 
@@ -271,8 +271,11 @@ Rust backend を比べる。仕組みは上と同じ `ParityHarness.evaluate` �
 # CI と同じ seed 1..24（手元で約 2 分。ubnfc の初回 build を除く）
 scripts/pbt-ubnfc.sh
 
-# seed 1000 から 100 文法（手元で 4〜7 分。機械の負荷による）。追加の引数は mvn に渡す
+# seed 1000 から 100 文法（手元で 4〜10 分。機械の負荷による）。追加の引数は mvn に渡す
 scripts/pbt-ubnfc.sh -Dpbt.seed=1000 -Dpbt.grammars=100 -Dpbt.batch=50 -Dpbt.noShrink=true
+
+# ubnfc の backend を 1 つに絞る（既定は rust,java）
+scripts/pbt-ubnfc.sh -Dpbt.ubnfc.backends=java
 ```
 
 スクリプトは `spec-corpus/property-based/ubnfc-pin.env` の commit を `target/ubnfc-oracle/ubnfc` に
@@ -280,28 +283,38 @@ scripts/pbt-ubnfc.sh -Dpbt.seed=1000 -Dpbt.grammars=100 -Dpbt.batch=50 -Dpbt.noS
 `PropertyBasedParityTest#generatedGrammarsAgreeAcrossHostsConfigurationsAndInvariants` を流す。既存の
 checkout を使うなら `UBNFC_DIR` を指定する（取得も checkout もしない）。テストは checkout の HEAD が
 pin と一致し、追跡しているファイルに変更が無いことを確かめ、違えば止まる。ubnfc の `ubnfc`・`ubnfc-rust`
-は `cargo build --locked` で作り、`CARGO_TARGET_DIR`（無ければ checkout の `target/`）に置く。
+は `cargo build --locked` で作り、`CARGO_TARGET_DIR`（無ければ checkout の `target/`）に置く。Java backend
+（`ubnfc-java`）は checkout の `src/main/java` を `javax.tools` で compile し、Maven の build と同じく
+`src/main/resources`・`runtime-template/src/main/java`（→ `runtime/`）・`ir/schema`（→ `schema/`）を
+classpath に並べて、テストの JVM の中で `org.unlaxer.ubnfc.java.Main` を呼ぶ。
 `-Dpbt.ubnfc` を付けないときは、従来どおり Classic の Java と Rust だけを比べる。
 
 ### 何を比べるか
 
-文法ごとに `ubnfc ir` → `ubnfc-rust --emit-driver` で driver 付きの crate を作り、`rustc` で
-lib と driver を compile する（4 並列）。Classic が観測した全入力を driver（JSON Lines）に、memo あり
-（driver の既定）と memo なしの 2 設定で渡し、Classic の `OFF/AUTO/false` の観測と比べる。Classic は
-Java と Rust、12 設定の一致を別に確かめているので、1 つの値で全体を代表させる。
+文法ごとに `ubnfc ir` で IR を作り、backend ごとに driver を作る（4 並列）。
+
+- Rust backend: `ubnfc-rust --emit-driver` で driver 付きの crate を作り、`rustc` で lib と driver を compile する。
+- Java backend: `org.unlaxer.ubnfc.java.Main --emit-driver --package target` で driver 付きの source を作り、
+  `javax.tools` で `--release 17`（ubnfc D-081）で compile して、`java -cp <classes> target.driver.Driver` で動かす。
+
+Classic が観測した全入力を各 driver（JSON Lines。両 backend で同じ形）に、memo あり（driver の既定）と
+memo なしの 2 設定で渡し、Classic の `OFF/AUTO/false` の観測と比べる。Classic は Java と Rust、12 設定の
+一致を別に確かめているので、1 つの値で全体を代表させる。
 
 | 比べるもの | Classic | ubnfc driver | finding の kind |
 |---|---|---|---|
 | frontend の受理 | Java（全生成器）と native | `ubnfc ir` の終了コード | `ubnfc:frontend-acceptance` |
 | 期待する拒否の code | `E-LEFT-RECURSION` など | 拒否の出力に同じ code があるか | `ubnfc:expected-rejection:<code>`（受理した）、`ubnfc:rejection-code:<code>`（別の code で拒否） |
-| prefix の受理と 2 つの cursor | `ok` / `pos` / `matched` | `accepted` / `consumed` / `matched` | `ubnfc-rust:ok` など |
-| 全入力の診断 | `diag` の kind と CP 位置 | `diagnostics[0]` の kind と offset | `ubnfc-rust:diag` |
-| `@mapping` の AST | 正規化した `{type, span, fields}` | 同じ形の `ast`（`mappingError` は `map-error`） | `ubnfc-rust:ast` |
-| 生成と compile、driver の実行 | — | 失敗したら | `ubnfc-rust:generate` / `compile` / `driver-failed` |
+| prefix の受理と 2 つの cursor | `ok` / `pos` / `matched` | `accepted` / `consumed` / `matched` | `ubnfc-rust:ok`・`ubnfc-java:ok` など |
+| 全入力の診断 | `diag` の kind と CP 位置 | `diagnostics[0]` の kind と offset | `ubnfc-rust:diag`・`ubnfc-java:diag` |
+| `@mapping` の AST | 正規化した `{type, span, fields}` | 同じ形の `ast`（`mappingError` は `map-error`） | `ubnfc-rust:ast`・`ubnfc-java:ast` |
+| 生成と compile、driver の実行 | — | 失敗したら | `ubnfc-rust:generate` / `compile` / `driver-failed`（Java backend は `ubnfc-java:…`） |
+
+finding の configuration は `ubnfc-rust/memo`・`ubnfc-java/no-memo` のように backend と設定を並べる。
 
 比べないもの: CST（driver は Classic の形の木を出さない）、`CAPTURE` の束縛（ubnfc の公開 API に無いので、
 `SAME_AS` の受理と cursor として観測する）、rule stack と期待候補の表記（host ごとの表現。ubnfc D-011 /
-D-112）。ubnfc の Java backend はまだ比べていない（[#1156](https://github.com/opaopa6969/unlaxer-parser/issues/1156)）。
+D-112）。
 
 ### 既知の対象外と既知差
 
@@ -312,6 +325,10 @@ D-112）。ubnfc の Java backend はまだ比べていない（[#1156](https://
   同じ形（`kind` / `grammar` / `detail` の正規表現と `condition`）で登録する。この file は `-Dpbt.ubnfc` の
   ときだけ読み、1 件も除外しなかった entry があるとテストは失敗する。Classic の Java / Rust の許可表
   `known-differences.json` は空のまま保つ（[既知差台帳](parity-ledger.md)）。
+- driver の観測の差（kind が `ubnfc-rust:` / `ubnfc-java:`）の entry は、差が出る backend を `backends` に
+  書く（`["rust"]` は Rust backend だけの差、`["rust", "java"]` は両 backend の差。#1156）。使われたかは
+  有効な backend ごとに数え（`excludedKnown` の `[ubnfc-rust]` / `[ubnfc-java]`）、片方の backend でだけ
+  直った差も「1 件も除外しなかった entry」として落ちる。frontend の差（`ubnfc:`）は backend に依らない。
 - 各 entry は、追跡する issue（`issue`）か、ubnfc が意図した差として決めた番号（`decision: "D-NNN"`）を持つ。
   `decision` は、pin した ubnfc の `fixtures/classic/differences.json` の `intentional` の項目の理由に
   その D 番号があることを、実行のたびに checkout から読んで確かめる（写しは持たない）。
@@ -340,7 +357,8 @@ pin は `spec-corpus/property-based/ubnfc-pin.env` の `UBNFC_REPO` と `UBNFC_C
 
 手順書（上のスクリプト）から実行する。CI の job には入れていない。runner は 4 台を共有しており、
 ubnfc を入れると別の repository の取得（network）、ubnfc の `cargo build`（cold で数分）、文法ごとの
-`rustc`（seed `1..24` と corpus の 98 文法で約 1 分）が既存の job に足される。また、ubnfc の差が
+`rustc`（seed `1..24` と corpus の 98 文法で約 1 分）、Java backend の generate・compile・driver の実行
+（同じ 99 文法で約 40 秒）が既存の job に足される。また、ubnfc の差が
 この repository の CI の成否を決めることになる。pin を上げるときと、生成器や Classic の意味を変えたときに
 手で回す。
 
@@ -357,17 +375,35 @@ pin `265fdff3`（2026-12-13）。Classic が受理した文法はすべて ubnfc
 下の表の差を issue・既知差に分類し、縮小例 3 件を corpus（54 件）に足した後は、両範囲とも finding 0
 （seed `1..24` で ubnfc の観測 99 文法・961 入力、seed `1000..1099` で 247 文法・2,986 入力）。
 
+Java backend（#1156、同じ pin）を加えた最初の実行（seed `1..24`）では finding が 12 件あった。どれも
+Rust backend で分類済みの差（#248 の 9 件、D-074 の 2 件、#252 の 1 件）と同じもので、Rust backend
+だけの #249 は出なかった。既知差に `backends` を書いた後は、両範囲・両 backend とも finding 0。
+Java backend の観測は Rust backend と同じ文法・入力（seed `1..24` で 99 文法・961 入力、seed `1000..1099` で
+247 文法・2,986 入力）。
+
+所要時間（2026-12-13、手元。他の作業と共有する 12 コアの機械、load 25〜50）:
+
+| 範囲 | ubnfc の build（cargo と Java backend の javac。2 回目以降） | Rust backend（generate+compile / 実行） | Java backend（generate+compile / 実行） | 全体 |
+|---|---|---|---|---|
+| seed `1..24` | 10 秒 | 92 秒 / 1 秒 | 18 秒 / 19 秒 | 204 秒 |
+| seed `1000..1099` | 5 秒 | 287 秒 / 3 秒 | 36 秒 / 44 秒 | 543 秒 |
+
+Java backend の generate はテストの JVM の中で呼び、生成した約 30 file を `javax.tools` で compile する
+ので、文法ごとに `javac` を起動するより速い（別 process の `javac` では 1 文法に約 16 秒かかった）。driver の
+実行は文法ごとに JVM を 1 つ起こす。初回は ubnfc の cold build（cargo で数分、`ubnfc-java` の javac で約 10〜30 秒）
+が足される。
+
 見つけた差と判断（縮小例は `regressions.json`）:
 
-| 既知差の id | 差 | 判断 | issue |
-|---|---|---|---|
-| `capture-match-only-text` | `CAPTURE` の値に group・規則・Optional・`@f` の中の LOOKAHEAD、EMPTY・UNTIL の先読みが入り、後の `SAME_AS` が消費する（corpus 9 例） | ubnfc（[capture の契約](owned-capture-replay.md)と違う。Java backend も同じ） | [ubnfc#248](https://github.com/opaopa6969/ubnfc/issues/248) |
-| `rust-backend-lookahead-syntax-offset` | 正の LOOKAHEAD の後の syntax の主位置が前にずれる | ubnfc の Rust backend（D-011 の前提が #706 以前の Classic Rust。Java backend は Classic と一致） | [ubnfc#249](https://github.com/opaopa6969/ubnfc/issues/249) |
-| `left-recursion-rejection-code` | 左再帰の拒否 code が `E-LOWER-INDIRECT-LEFT-RECURSION` / `E-LOWER-D016` | ubnfc（differences.json に記録が無い） | [ubnfc#250](https://github.com/opaopa6969/ubnfc/issues/250) |
-| `front-internal-error-field-cardinality` | `R0 ::= (R1 R1) @f1 'b' \| 'c' ; R1 ::= 'a' CAPTURE(w0, R0) ;` で front が内部エラー | ubnfc | [ubnfc#251](https://github.com/opaopa6969/ubnfc/issues/251) |
-| `mixed-list-field-inner-choice-text` | list の field の内側の choice が写像規則を候補に持つとき、字句の値に後ろの字句まで入る | ubnfc（Classic の Java・Rust は一致） | [ubnfc#252](https://github.com/opaopa6969/ubnfc/issues/252) |
-| `classic-rust-nested-container-capture` | `(('a' % ',')) @f` を Classic は `E-NESTED-CONTAINER-CAPTURE` で拒否し、ubnfc は受理（#1155 より前は Classic の Java 生成も受理していた） | ubnfc | [ubnfc#253](https://github.com/opaopa6969/ubnfc/issues/253) |
-| `numeric-capture-text` | `NumberParser` の直接 capture の AST が Classic は整数値（指数などは map-error）、ubnfc は原文字列 | 意図した差 | ubnfc D-074 |
+| 既知差の id | 差 | 出る所 | 判断 | issue |
+|---|---|---|---|---|
+| `capture-match-only-text` | `CAPTURE` の値に group・規則・Optional・`@f` の中の LOOKAHEAD、EMPTY・UNTIL の先読みが入り、後の `SAME_AS` が消費する（corpus 9 例） | 両 backend | ubnfc（[capture の契約](owned-capture-replay.md)と違う） | [ubnfc#248](https://github.com/opaopa6969/ubnfc/issues/248) |
+| `rust-backend-lookahead-syntax-offset` | 正の LOOKAHEAD の後の syntax の主位置が前にずれる | Rust backend だけ | ubnfc の Rust backend（D-011 の前提が #706 以前の Classic Rust。Java backend は Classic と一致） | [ubnfc#249](https://github.com/opaopa6969/ubnfc/issues/249) |
+| `left-recursion-rejection-code` | 左再帰の拒否 code が `E-LOWER-INDIRECT-LEFT-RECURSION` / `E-LOWER-D016` | front | ubnfc（differences.json に記録が無い） | [ubnfc#250](https://github.com/opaopa6969/ubnfc/issues/250) |
+| `front-internal-error-field-cardinality` | `R0 ::= (R1 R1) @f1 'b' \| 'c' ; R1 ::= 'a' CAPTURE(w0, R0) ;` で front が内部エラー | front | ubnfc | [ubnfc#251](https://github.com/opaopa6969/ubnfc/issues/251) |
+| `mixed-list-field-inner-choice-text` | list の field の内側の choice が写像規則を候補に持つとき、字句の値に後ろの字句まで入る | 両 backend | ubnfc（Classic の Java・Rust は一致） | [ubnfc#252](https://github.com/opaopa6969/ubnfc/issues/252) |
+| `classic-rust-nested-container-capture` | `(('a' % ',')) @f` を Classic は `E-NESTED-CONTAINER-CAPTURE` で拒否し、ubnfc は受理（#1155 より前は Classic の Java 生成も受理していた） | front | ubnfc | [ubnfc#253](https://github.com/opaopa6969/ubnfc/issues/253) |
+| `numeric-capture-text` | `NumberParser` の直接 capture の AST が Classic は整数値（指数などは map-error）、ubnfc は原文字列 | 両 backend | 意図した差 | ubnfc D-074 |
 
 ## これまでの結果
 

@@ -18,6 +18,8 @@ repo 全体の host 別期待値・skip・未対応は [既知差台帳](../../d
 - `ubnfc-known-differences.json`: ubnfc を 3 つ目の oracle にしたとき（`scripts/pbt-ubnfc.sh`、#1056）
   だけ読む既知差。形は `known-differences.json` と同じで、`issue` の代わりに ubnfc の意図した差の
   `decision`（`D-NNN`、pin した ubnfc の `fixtures/classic/differences.json` で確かめる）を書ける。
+  driver の観測の差（kind が `ubnfc-rust:` / `ubnfc-java:`）は、差が出る backend を `backends`
+  （`["rust"]`、`["rust", "java"]`）に書く。有効な backend ごとに使われたかを数える（#1156）。
 - `ubnfc-pin.env`: ubnfc の repository と commit の pin。更新手順は
   [docs/property-based-testing.md](../../docs/property-based-testing.md) の「ubnfc を 3 つ目の oracle にする」。
 

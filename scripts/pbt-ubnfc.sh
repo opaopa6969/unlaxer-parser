@@ -3,6 +3,7 @@
 #
 #   scripts/pbt-ubnfc.sh                                  # CI と同じ seed 1..24
 #   scripts/pbt-ubnfc.sh -Dpbt.seed=1000 -Dpbt.grammars=100 -Dpbt.batch=50
+#   scripts/pbt-ubnfc.sh -Dpbt.ubnfc.backends=rust        # ubnfc の backend を絞る（既定 rust,java。#1156）
 #
 # spec-corpus/property-based/ubnfc-pin.env の commit を UBNFC_DIR（既定 target/ubnfc-oracle/ubnfc）へ
 # 取得して detached HEAD にし、-Dpbt.ubnfc でテストに渡す。UBNFC_DIR に既存の checkout を指定した
