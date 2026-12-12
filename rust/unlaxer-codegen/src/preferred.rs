@@ -76,6 +76,7 @@ fn instrument(
         | TriviaScope { child, .. }
         | LexicalTriviaScope { child, .. }
         | LexicalContextScope { child, .. }
+        | IndentationScope(child)
         | NamePredicate { child, .. }
         | SemanticPredicate { child, .. }
         | NameResolutionScope { child, .. }
@@ -128,6 +129,7 @@ pub(crate) fn contains_depth(expr: &Expression) -> bool {
         | TriviaScope { child, .. }
         | LexicalTriviaScope { child, .. }
         | LexicalContextScope { child, .. }
+        | IndentationScope(child)
         | NamePredicate { child, .. }
         | SemanticPredicate { child, .. }
         | NameResolutionScope { child, .. }

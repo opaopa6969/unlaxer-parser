@@ -1,0 +1,123 @@
+[
+ {
+  "name": "setting-value",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: on\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name DEDENT ;\n}\n",
+  "code": "E-INDENTATION-SETTING",
+  "subject": "indentation",
+  "span": [
+   67,
+   83
+  ],
+  "note": "the only value is enabled"
+ },
+ {
+  "name": "duplicate-setting",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name DEDENT ;\n}\n",
+  "code": "E-INDENTATION-SETTING",
+  "subject": "indentation",
+  "span": [
+   90,
+   111
+  ],
+  "note": "the second setting is reported"
+ },
+ {
+  "name": "token-stream",
+  "grammar": "grammar Input {\n @ubnf: v2\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n @tokenStream: enabled\n token NAME ::= ('a' | 'b')+;\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name DEDENT ;\n}\n",
+  "code": "E-INDENTATION-MODE",
+  "subject": "tokenStream",
+  "span": [
+   101,
+   122
+  ],
+  "note": "layout reads raw source, not a token stream"
+ },
+ {
+  "name": "lexical-context",
+  "grammar": "grammar Input {\n @ubnf: v2\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME ::= ('a' | 'b')+;\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n @lexicalContext(tokens=['NAME'])\n Block ::= INDENT NAME @name DEDENT ;\n}\n",
+  "code": "E-INDENTATION-MODE",
+  "subject": "lexicalContext",
+  "span": [
+   237,
+   269
+  ],
+  "note": "layout reads raw source, not a lexical goal"
+ },
+ {
+  "name": "reserved-rule",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name DEDENT ;\n NEWLINE ::= ';' ;\n}\n",
+  "code": "E-INDENTATION-NAME",
+  "subject": "NEWLINE",
+  "span": [
+   290,
+   307
+  ],
+  "note": "the three names are reserved once the setting is present"
+ },
+ {
+  "name": "reserved-token",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token INDENT = org.unlaxer.parser.clang.IdentifierParser\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name DEDENT ;\n}\n",
+  "code": "E-INDENTATION-NAME",
+  "subject": "INDENT",
+  "span": [
+   90,
+   146
+  ],
+  "note": "a token cannot shadow a marker"
+ },
+ {
+  "name": "captured-marker",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT @open NAME @name DEDENT ;\n}\n",
+  "code": "E-INDENTATION-CAPTURE",
+  "subject": "Block",
+  "span": [
+   262,
+   274
+  ],
+  "note": "a marker has no value to capture"
+ },
+ {
+  "name": "nested-marker",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= ( INDENT NAME @name ) DEDENT ;\n}\n",
+  "code": "E-INDENTATION-BLOCK",
+  "subject": "Block",
+  "span": [
+   220,
+   292
+  ],
+  "note": "INDENT and DEDENT are direct elements of the block rule"
+ },
+ {
+  "name": "unpaired",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name ;\n}\n",
+  "code": "E-INDENTATION-BLOCK",
+  "subject": "Block",
+  "span": [
+   220,
+   281
+  ],
+  "note": "every INDENT has one DEDENT"
+ },
+ {
+  "name": "alternatives",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= INDENT NAME @name DEDENT | NAME @name ;\n}\n",
+  "code": "E-INDENTATION-BLOCK",
+  "subject": "Block",
+  "span": [
+   220,
+   301
+  ],
+  "note": "a block rule is one sequence"
+ },
+ {
+  "name": "dedent-first",
+  "grammar": "grammar Input {\n @package: example.indentation\n @whitespace: none\n @indentation: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Module, params=[body])\n Module ::= NAME ':' Block @body ;\n @mapping(Block, params=[name])\n Block ::= DEDENT NAME @name INDENT ;\n}\n",
+  "code": "E-INDENTATION-BLOCK",
+  "subject": "Block",
+  "span": [
+   220,
+   288
+  ],
+  "note": "DEDENT closes the level INDENT opened"
+ }
+]

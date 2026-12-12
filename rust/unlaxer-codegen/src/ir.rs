@@ -170,6 +170,11 @@ pub enum Expression {
         child: Box<Expression>,
         terminals: Vec<(String, bool, crate::lexical::LexicalExpression)>,
     },
+    /// Block rule boundary of an `@indentation: enabled` grammar: restores the caller's
+    /// indentation stack on every exit (#1113).
+    IndentationScope(Box<Expression>),
+    /// INDENT, DEDENT or NEWLINE of an `@indentation: enabled` grammar (#1113).
+    IndentationToken(IndentationMarker),
     LexicalToken {
         name: String,
         expression: crate::lexical::LexicalExpression,
@@ -285,4 +290,23 @@ pub enum Predictor {
     Identifier,
     Quoted(char),
     OneOf(Vec<Predictor>),
+}
+
+/// Layout markers reserved by `@indentation: enabled` (#1113, docs/indentation.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IndentationMarker {
+    Indent,
+    Dedent,
+    Newline,
+}
+
+impl IndentationMarker {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "INDENT" => Some(Self::Indent),
+            "DEDENT" => Some(Self::Dedent),
+            "NEWLINE" => Some(Self::Newline),
+            _ => None,
+        }
+    }
 }

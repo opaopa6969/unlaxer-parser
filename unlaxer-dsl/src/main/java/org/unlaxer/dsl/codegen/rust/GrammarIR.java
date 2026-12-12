@@ -98,7 +98,13 @@ public record GrammarIR(List<Rule> rules, int root, boolean javaWhitespace) {
         CaptureBoundary, OptionalExpr, Repeat, Separated, AnyToken, EofToken, EmptyToken, EmptyLiteralToken, CaseInsensitiveToken, ErrorExpected, CharRangeToken,
         ExceptToken, UntilToken, LookaheadToken, Delimited, IdentifierToken, GraphemeToken, QuotedToken,
         CodeStartToken, CodeEndToken, LongCodeBlockToken, CustomToken, TextValue, ValueBoundary, TriviaScope, RuleEffects,
-        CaptureEquality, NamePredicate, NameResolutionScope, SemanticPredicate, SemanticPredicateScope, Recovery, LexicalToken, LexicalTriviaScope, LexicalContextScope, GeneralBody, Replay, CatchLabels {}
+        CaptureEquality, NamePredicate, NameResolutionScope, SemanticPredicate, SemanticPredicateScope, Recovery, LexicalToken, LexicalTriviaScope, LexicalContextScope, IndentationToken, IndentationScope, GeneralBody, Replay, CatchLabels {}
+    /** INDENT, DEDENT or NEWLINE of an {@code @indentation: enabled} grammar (#1113). */
+    public record IndentationToken(String marker) implements Expression {
+        public IndentationToken { if (!org.unlaxer.dsl.codegen.Indentations.MARKERS.contains(marker)) throw new IllegalArgumentException("indentation marker " + marker); }
+    }
+    /** Block rule boundary: restores the caller's indentation stack on every exit. */
+    public record IndentationScope(Expression child) implements Expression {}
     public record LexicalContextScope(Expression child, List<org.unlaxer.dsl.runtime.Lexing.Terminal> terminals) implements Expression {
         public LexicalContextScope { terminals = List.copyOf(terminals); }
     }

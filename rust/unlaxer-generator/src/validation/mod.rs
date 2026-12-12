@@ -163,6 +163,14 @@ pub fn collect(grammar: &GrammarDecl) -> Vec<Issue> {
             "Select non-nullable declarative tokens and nonempty unique literals.",
         );
     }
+    for issue in crate::indentation::problems(grammar) {
+        add(
+            &mut out,
+            issue.code,
+            format!("{}: {}", issue.code, issue.subject),
+            "Use one @indentation: enabled setting and one INDENT ... DEDENT pair per block rule (docs/indentation.md).",
+        );
+    }
     // Java reports a name-predicate problem before the @predicate refusal. Share source
     // preflight with lowering so unrelated body errors cannot hide it (#858, #1006).
     let predicate = match crate::lowering::validate_name_predicates(grammar) {

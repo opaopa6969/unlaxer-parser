@@ -196,6 +196,7 @@ fn generate_resolved(
     runtime!("provider_process.rs");
     runtime!("pipeline.rs");
     runtime!("lexing.rs");
+    runtime!("layout.rs");
     runtime!("mapping.rs");
     runtime!("mapping_recovered.rs");
     runtime!("scope_environment.rs");
