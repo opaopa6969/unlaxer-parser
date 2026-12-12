@@ -1,0 +1,10 @@
+grammar SelectMixed {
+  @package: example.forest
+  @ubnf: v2
+  @root
+  Expr ::= Add | Pow | 'a' ;
+  @leftAssoc @precedence(level=7)
+  Add ::= Expr '+' Expr ;
+  @rightAssoc @precedence(level=7)
+  Pow ::= Expr '^' Expr ;
+}

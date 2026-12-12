@@ -1,0 +1,33 @@
+grammar SelectPrecedence {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token NUM ::= CHAR_RANGE('0','9') ;
+
+  @root
+  Program ::= Expr @value ;
+
+  Expr ::= Add | Mul | Pow | Neg | NUM | '(' Expr ')' ;
+
+  @mapping(Binary, params=[left, op, right]) @leftAssoc @precedence(level=10)
+  Add ::= Expr @left ( '+' | '-' ) @op Expr @right ;
+
+  @mapping(Binary, params=[left, op, right]) @leftAssoc @precedence(level=20)
+  Mul ::= Expr @left '*' @op Expr @right ;
+
+  @mapping(Unary, params=[op, operand]) @rightAssoc @precedence(level=25)
+  Neg ::= '-' @op Expr @operand ;
+
+  @mapping(Binary, params=[left, op, right]) @rightAssoc @precedence(level=30)
+  Pow ::= Expr @left '^' @op Expr @right ;
+
+  Pair ::= Bare ',' Bare ;
+  Bare ::= Bare '+' Bare | NUM ;
+
+  @leftAssoc @precedence(level=40)
+  Chain ::= 'a' Chain | 'a' 'a' ;
+
+  Wide ::= Half Half ;
+  Half ::= Quarter Quarter ;
+  Quarter ::= [ 'x' ] ;
+}
