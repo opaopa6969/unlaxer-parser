@@ -60,7 +60,7 @@ public class BoundedOverflowConformanceTest {
         var process = org.unlaxer.dsl.TestProcesses.builder("cargo", "test", "--locked", "--manifest-path",
             ROOT.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-generator", "--test", "bounded_overflow")
             .redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        if (!process.waitFor(180, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("native fixture timeout"); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "native fixture timeout");
         assertEquals(Files.readString(log), 0, process.exitValue());
     }
 }

@@ -81,7 +81,7 @@ public class DapLauncherLifecycleConformanceTest {
                         .redirectOutput(buildLog.toFile());
         var process = builder.start();
         try {
-            assertTrue("native build timeout", process.waitFor(120, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "native build timeout");
             assertEquals(Files.readString(buildLog), 0, process.exitValue());
         } finally {
             if (process.isAlive()) process.destroyForcibly();
@@ -154,7 +154,7 @@ public class DapLauncherLifecycleConformanceTest {
         Path errors = temporary.newFile("caller-stderr.log").toPath();
         var process = org.unlaxer.dsl.TestProcesses.builder(command).redirectError(errors.toFile()).start();
         try {
-            assertTrue("library session worker leak", process.waitFor(10, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 10, TimeUnit.SECONDS, "library session worker leak");
             assertEquals(Files.readString(errors), 0, process.exitValue());
             assertEquals(
                     "caller survived",
@@ -226,9 +226,7 @@ public class DapLauncherLifecycleConformanceTest {
                         .redirectError(temporary.newFile("failure-stderr.log"))
                         .start();
         try {
-            assertTrue(
-                    "transport failure must release owned workers",
-                    process.waitFor(15, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 15, TimeUnit.SECONDS, "transport failure must release owned workers");
             assertEquals(0, process.exitValue());
             assertEquals(
                     "caller recovered",
@@ -278,7 +276,7 @@ public class DapLauncherLifecycleConformanceTest {
                         .redirectError(errors.toFile())
                         .start();
         try {
-            assertTrue("half-open failure worker leak", process.waitFor(8, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 8, TimeUnit.SECONDS, "half-open failure worker leak");
             assertEquals(Files.readString(errors), 0, process.exitValue());
             assertEquals(
                     "half-open failure released",
@@ -337,9 +335,7 @@ public class DapLauncherLifecycleConformanceTest {
             assertEquals(initialize, initialized.get("request_seq").getAsInt());
             assertTrue(initialized.toString(), initialized.get("success").getAsBoolean());
             assertTrue(wire.request("disconnect", "{}").get("success").getAsBoolean());
-            assertTrue(
-                    "reverse request left owned threads",
-                    wire.process.waitFor(3, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 3, TimeUnit.SECONDS, "reverse request left owned threads");
             assertEquals(Files.readString(errors), 0, wire.process.exitValue());
             assertEquals("", Files.readString(errors));
         }
@@ -355,10 +351,8 @@ public class DapLauncherLifecycleConformanceTest {
                                 .start())) {
             wire.input.close();
             wire.sendRequest("initialize", "{}");
-            assertTrue(
-                    "owned stdio main must exit when the client closes stdout, even with stdin"
-                        + " open",
-                    wire.process.waitFor(3, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 3, TimeUnit.SECONDS, "owned stdio main must exit when the client closes stdout, even with stdin"
+                        + " open");
             assertEquals(Files.readString(errors), 1, wire.process.exitValue());
             assertFalse(Files.readString(errors).isEmpty());
         }
@@ -449,12 +443,10 @@ public class DapLauncherLifecycleConformanceTest {
                                     > 0);
                 }
                 assertTrue(wire.request("disconnect", "{}").get("success").getAsBoolean());
-                assertTrue(
-                        backend
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 3, TimeUnit.SECONDS, backend
                                 + "/"
                                 + mode
-                                + " must exit after flushed disconnect without client EOF",
-                        wire.process.waitFor(3, TimeUnit.SECONDS));
+                                + " must exit after flushed disconnect without client EOF");
                 assertEquals(0, wire.process.exitValue());
                 assertEquals(-1, wire.input.read());
                 assertEquals("", Files.readString(errors));
@@ -470,9 +462,7 @@ public class DapLauncherLifecycleConformanceTest {
                                     .get("success")
                                     .getAsBoolean());
                 wire.output.close();
-                assertTrue(
-                        backend + " peer EOF must release workers",
-                        wire.process.waitFor(3, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 3, TimeUnit.SECONDS, backend + " peer EOF must release workers");
                 assertEquals(0, wire.process.exitValue());
                 assertEquals(-1, wire.input.read());
                 assertEquals("", Files.readString(errors));
@@ -484,9 +474,7 @@ public class DapLauncherLifecycleConformanceTest {
                     new Wire(org.unlaxer.dsl.TestProcesses.builder(command).redirectError(errors.toFile()).start())) {
                 wire.input.close();
                 wire.sendRequest("initialize", "{}");
-                assertTrue(
-                        "native owned stdio must stop on broken output",
-                        wire.process.waitFor(3, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 3, TimeUnit.SECONDS, "native owned stdio must stop on broken output");
                 assertEquals(Files.readString(errors), 1, wire.process.exitValue());
             }
         }
@@ -580,7 +568,7 @@ public class DapLauncherLifecycleConformanceTest {
             output.close();
             if (process.isAlive()) process.destroyForcibly();
             reader.shutdownNow();
-            assertTrue(process.waitFor(5, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 5, TimeUnit.SECONDS);
         }
     }
 }

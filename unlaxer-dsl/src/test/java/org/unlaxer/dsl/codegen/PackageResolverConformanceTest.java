@@ -145,7 +145,7 @@ public class PackageResolverConformanceTest {
         ProcessBuilder builder = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile());
         if (offline) { builder.environment().put("PATH", ""); builder.environment().put("JAVA_HOME", "/nonexistent"); }
         Process process = builder.start();
-        if (!process.waitFor(180, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("package process timed out"); }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "package process timed out");
         return new Run(process.exitValue(), Files.readString(log));
     }
 }

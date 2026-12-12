@@ -355,7 +355,7 @@ public class ClassicMemoizationConformanceTest {
                         .redirectOutput(log.toFile())
                         .start();
         try {
-            assertTrue(command.toString(), process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, command.toString());
             String output = Files.readString(log);
             assertEquals(output, 0, process.exitValue());
             return output;

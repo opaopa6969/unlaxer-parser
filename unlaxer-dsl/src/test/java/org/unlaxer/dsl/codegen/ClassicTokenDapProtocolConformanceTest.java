@@ -112,6 +112,6 @@ public class ClassicTokenDapProtocolConformanceTest {
   DapArgumentConformance.check(wire, "classic-token", backend, temporary.getRoot().toPath());
   wire.request("disconnect",Map.of());
  }
- private void run(List<String> command)throws Exception{Path log=temporary.newFile().toPath();var b=org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());b.environment().put("CARGO_TARGET_DIR",ROOT.resolve("rust/target").toString());b.environment().put("CARGO_INCREMENTAL","0");var p=b.start();try{assertTrue("timeout "+command,p.waitFor(180,TimeUnit.SECONDS));assertEquals(command+"\n"+Files.readString(log),0,p.exitValue());}finally{if(p.isAlive())p.destroyForcibly();}}
+ private void run(List<String> command)throws Exception{Path log=temporary.newFile().toPath();var b=org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());b.environment().put("CARGO_TARGET_DIR",ROOT.resolve("rust/target").toString());b.environment().put("CARGO_INCREMENTAL","0");var p=b.start();try{org.unlaxer.dsl.TestProcesses.awaitExit(p, 180, TimeUnit.SECONDS, "timeout "+command);assertEquals(command+"\n"+Files.readString(log),0,p.exitValue());}finally{if(p.isAlive())p.destroyForcibly();}}
  private static JavaFileObject source(String name,String body){return new SimpleJavaFileObject(URI.create("string:///"+name.replace('.','/')+".java"),JavaFileObject.Kind.SOURCE){@Override public CharSequence getCharContent(boolean ignore){return body;}};}
 }

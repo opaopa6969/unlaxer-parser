@@ -153,11 +153,8 @@ public class MemoScalingConformanceTest {
                         .redirectOutput(log.toFile());
         builder.environment().putAll(environment);
         Process process = builder.start();
-        if (!process.waitFor(180, TimeUnit.SECONDS)) {
-            process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly();
-            fail("timeout: " + args + "\n" + Files.readString(log));
-        }
+        // The helper adds the tail of log (stdout and stderr) on timeout.
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout: " + args);
         String output = Files.readString(log);
         assertEquals(args + "\n" + output, 0, process.exitValue());
         return output;

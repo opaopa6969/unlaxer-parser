@@ -60,7 +60,7 @@ public class LiveDapProtocolConformanceTest {
         var builder = org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
         builder.environment().put("CARGO_TARGET_DIR", target.toString());
         Process process = builder.start();
-        try { assertTrue(command.toString(), process.waitFor(180, TimeUnit.SECONDS)); assertEquals(Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, command.toString()); assertEquals(Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) { process.destroyForcibly(); process.waitFor(10, TimeUnit.SECONDS); } }
     }
     private void exercise(List<String> command, String backend) throws Exception {
@@ -139,7 +139,7 @@ public class LiveDapProtocolConformanceTest {
             }
             launch(wire,program,Map.of("hold",true)); stop(wire,"entry");
             ok(wire,"continue",Map.of("threadId",1)); event(wire,"continued");
-            ok(wire,"disconnect",Map.of()); assertTrue(wire.process.waitFor(10,TimeUnit.SECONDS)); assertEquals(0,wire.process.exitValue());
+            ok(wire,"disconnect",Map.of()); org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 10, TimeUnit.SECONDS); assertEquals(0,wire.process.exitValue());
         }
         limited(command, program);
     }
@@ -152,7 +152,7 @@ public class LiveDapProtocolConformanceTest {
             for (String unsupported : List.of("next","stepIn","stepOut","pause","evaluate","setVariable","source")) {
                 fail(wire,unsupported,Map.of("threadId",1),"unsupported request");
             }
-            ok(wire,"disconnect",Map.of()); assertTrue(wire.process.waitFor(10,TimeUnit.SECONDS)); assertEquals(0,wire.process.exitValue());
+            ok(wire,"disconnect",Map.of()); org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 10, TimeUnit.SECONDS); assertEquals(0,wire.process.exitValue());
         }
     }
     private static JsonElement ok(ClassicDapProtocolConformanceTest.Wire wire,String command,Object args) throws Exception {

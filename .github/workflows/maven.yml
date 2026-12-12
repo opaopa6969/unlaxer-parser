@@ -782,6 +782,9 @@ jobs:
     - name: Check Java child temp routing (#1045)
       run: python3 scripts/run-required-unittests.py scripts.tests.test_java_tmp
 
+    - name: Check shared external-process waits (#1054)
+      run: python3 scripts/run-required-unittests.py scripts.tests.test_process_waits
+
     - name: Test bounded network retries (#780)
       run: python3 scripts/run-required-unittests.py scripts.tests.test_ci_network_retry
 

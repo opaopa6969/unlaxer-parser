@@ -176,7 +176,7 @@ public class CompleteInputProtocolConformanceTest {
         builder.environment().put("CARGO_TARGET_DIR", ROOT.resolve("rust/target").toString());
         builder.environment().put("CARGO_INCREMENTAL", "0");
         var process = builder.start();
-        try { assertTrue("timeout " + command, process.waitFor(600, TimeUnit.SECONDS)); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 600, TimeUnit.SECONDS, "timeout " + command); assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue()); }
         finally { if (process.isAlive()) process.destroyForcibly(); }
     }
 }

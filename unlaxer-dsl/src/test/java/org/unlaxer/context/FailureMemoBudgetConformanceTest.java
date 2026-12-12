@@ -261,12 +261,12 @@ public class FailureMemoBudgetConformanceTest {
                         .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()))
                         .start();
         try {
-            assertTrue(command.toString(), p.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(p, 60, TimeUnit.SECONDS, command.toString());
             assertEquals(Files.readString(log), 0, p.exitValue());
         } finally {
             if (p.isAlive()) {
                 p.destroyForcibly();
-                assertTrue("process did not terminate: " + command, p.waitFor(10, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(p, 10, TimeUnit.SECONDS, "process did not terminate: " + command);
             }
         }
     }

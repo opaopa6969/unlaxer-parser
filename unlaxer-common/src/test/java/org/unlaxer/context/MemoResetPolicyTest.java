@@ -293,7 +293,7 @@ public class MemoResetPolicyTest {
                         .redirectOutput(log.toFile())
                         .start();
         try {
-            assertTrue(args.toString(), process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, args.toString());
             String text = Files.readString(log);
             assertEquals(text, 0, process.exitValue());
             return text;
