@@ -25,7 +25,7 @@ final class KnownDifferences {
      * {@code classic-syntax-offset-after-ubnfc} — the same shape as the first, for the
      * {@code classic=... ubnfc=...} detail of an ubnfc {@code diag} finding (#1056).
      */
-    private record Entry(String id, Pattern kind, Pattern grammar, Pattern detail, String condition) {}
+    record Entry(String id, Pattern kind, Pattern grammar, Pattern detail, String condition) {}
 
     private static final Pattern DIAG = Pattern.compile("^java=(\\{[^}]*\\}) rust=(\\{[^}]*\\})$");
     private static final Pattern UBNFC_DIAG = Pattern.compile("^classic=(\\{[^}]*\\}) ubnfc=(\\{[^}]*\\})$");
@@ -45,45 +45,56 @@ final class KnownDifferences {
         return load(repo, null);
     }
 
+    /** Classic Java / Rust allowlist; empty by policy (docs/parity-ledger.md scope notes). */
+    static final String FILE = "spec-corpus/property-based/known-differences.json";
+    /** ubnfc oracle allowlist (#1056); loaded only when the ubnfc oracle runs. */
+    static final String UBNFC_FILE = "spec-corpus/property-based/ubnfc-known-differences.json";
+
     /**
-     * Entries with {@code "oracle": "ubnfc"} (#1056) are loaded only when the ubnfc oracle runs, so
-     * they are never reported as unused without it. Instead of an {@code issue} they may name an
-     * intentional ubnfc decision ({@code "decision": "D-NNN"}), which must appear in a reason of an
-     * {@code intentional} entry of the pinned ubnfc's {@code fixtures/classic/differences.json}.
+     * Loads {@value #FILE}, and {@value #UBNFC_FILE} when {@code ubnfc} is not null (#1056). An
+     * entry of the ubnfc file names either an {@code issue} or an intentional ubnfc decision
+     * ({@code "decision": "D-NNN"}), which must appear in a reason of an {@code intentional} entry
+     * of the pinned ubnfc's {@code fixtures/classic/differences.json}.
      */
     static KnownDifferences load(Path repo, UbnfcOracle ubnfc) throws Exception {
         var list = new ArrayList<Entry>();
         if (Boolean.getBoolean("pbt.ignoreKnown")) return new KnownDifferences(list); // report everything
-        var file = repo.resolve("spec-corpus/property-based/known-differences.json");
-        Map<String, List<String>> decisions = null;
+        list.addAll(entries(repo.resolve(FILE), false, null));
+        if (ubnfc != null) list.addAll(entries(repo.resolve(UBNFC_FILE), true, ubnfc.decisions()));
+        return new KnownDifferences(list);
+    }
+
+    /**
+     * Parses one allowlist. {@code decisions} (D-NNN → differences.json keys) checks the
+     * {@code decision} of ubnfc entries; null only validates the shape.
+     */
+    static List<Entry> entries(Path file, boolean ubnfc, Map<String, List<String>> decisions) throws Exception {
+        var list = new ArrayList<Entry>();
         for (var element : JsonParser.parseString(Files.readString(file)).getAsJsonArray()) {
             var o = element.getAsJsonObject();
-            String oracle = o.has("oracle") ? o.get("oracle").getAsString() : null;
-            if (oracle != null && !oracle.equals("ubnfc")) throw new IllegalStateException("unknown oracle " + oracle);
             String tracking = o.has("issue") ? o.get("issue").getAsString() : null;
             if (o.has("decision")) {
-                if (!"ubnfc".equals(oracle)) throw new IllegalStateException("decision needs \"oracle\": \"ubnfc\": " + o);
-                tracking = "ubnfc " + o.get("decision").getAsString();
+                String decision = o.get("decision").getAsString();
+                if (!ubnfc || tracking != null || !decision.matches("D-\\d{3}"))
+                    throw new IllegalStateException("decision is one D-NNN of ubnfc, instead of an issue, in " + UBNFC_FILE + ": " + o);
+                if (decisions != null && !decisions.containsKey(decision))
+                    throw new IllegalStateException(decision + " is not an intentional difference in the pinned ubnfc"
+                            + " fixtures/classic/differences.json: " + o);
+                tracking = "ubnfc " + decision;
             }
             if (tracking == null || !o.has("reason")) throw new IllegalStateException("known difference needs issue (or decision) and reason: " + o);
-            if (oracle != null && ubnfc == null) continue;
-            if (o.has("decision")) {
-                if (decisions == null) decisions = ubnfc.decisions();
-                String decision = o.get("decision").getAsString();
-                if (!decisions.containsKey(decision))
-                    throw new IllegalStateException(decision + " is not an intentional difference of ubnfc " + ubnfc.commit
-                            + " (fixtures/classic/differences.json): " + o);
-            }
             String condition = o.has("condition") ? o.get("condition").getAsString() : null;
             if (condition != null && !CONDITIONS.contains(condition))
                 throw new IllegalStateException("unknown condition " + condition);
-            list.add(new Entry(o.get("id").getAsString() + " (" + tracking + ")",
-                    Pattern.compile(o.get("kind").getAsString()),
+            Pattern kind = Pattern.compile(o.get("kind").getAsString());
+            if (ubnfc != kind.pattern().startsWith("ubnfc"))
+                throw new IllegalStateException(file.getFileName() + ": kind must " + (ubnfc ? "" : "not ") + "start with ubnfc: " + o);
+            list.add(new Entry(o.get("id").getAsString() + " (" + tracking + ")", kind,
                     o.has("grammar") ? Pattern.compile(o.get("grammar").getAsString()) : null,
                     o.has("detail") ? Pattern.compile(o.get("detail").getAsString()) : null,
                     condition));
         }
-        return new KnownDifferences(list);
+        return list;
     }
 
     /** The excluding entry's label, or null when the finding is new. Counts every match. */

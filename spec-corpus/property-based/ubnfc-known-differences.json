@@ -1,0 +1,53 @@
+[
+  {
+    "id": "capture-match-only-text",
+    "issue": "opaopa6969/ubnfc#248",
+    "reason": "ubnfc の CAPTURE の値に、Classic の consumed collector が入れない match-only の部分（Chain・group・規則・Optional・Recovery・@f の中の LOOKAHEAD、EMPTY、UNTIL の先読み）が入り、後の SAME_AS の消費・受理が変わる（docs/owned-capture-replay.md）。",
+    "kind": "ubnfc-rust:(pos|ok)",
+    "grammar": "(?s)^(?=.*CAPTURE\\()(?=.*= (LOOKAHEAD\\(|EMPTY\\b|UNTIL\\())"
+  },
+  {
+    "id": "rust-backend-lookahead-syntax-offset",
+    "issue": "opaopa6969/ubnfc#249",
+    "reason": "正の LOOKAHEAD が matched cursor を進めた後の syntax の主位置。Classic は #706 以後 Java・Rust とも max(consumed, matched) で測り、ubnfc の Java backend も同じ値を返すが、ubnfc の Rust backend は D-011 の旧 Classic Rust（fail_at）の位置を返す。",
+    "kind": "ubnfc-rust:diag",
+    "grammar": "LOOKAHEAD\\(",
+    "condition": "classic-syntax-offset-after-ubnfc"
+  },
+  {
+    "id": "left-recursion-rejection-code",
+    "issue": "opaopa6969/ubnfc#250",
+    "reason": "左再帰の文法を両方が拒否するが、code が違う。Classic は E-LEFT-RECURSION、ubnfc は間接左再帰を E-LOWER-INDIRECT-LEFT-RECURSION、書き換えられない直接左再帰を E-LOWER-D016 で拒否する（D-010・D-016。differences.json に記録が無い）。",
+    "kind": "ubnfc:rejection-code:E-LEFT-RECURSION",
+    "detail": "^ubnfc=rejected \\[E-LOWER-(INDIRECT-LEFT-RECURSION|D016)\\]"
+  },
+  {
+    "id": "front-internal-error-field-cardinality",
+    "issue": "opaopa6969/ubnfc#251",
+    "reason": "Classic が受理する文法で ubnfc の front が「生成 IR が契約に違反しています」（recipe と capture の意味値 cardinality が不一致）の内部エラーで止まる。最小形は R0 ::= (R1 R1) @f1 'b' ; R1 ::= 'a' CAPTURE(w0, R0) ;。",
+    "kind": "ubnfc:frontend-acceptance",
+    "detail": "^classic=accepted ubnfc=rejected \\[\\]: .*recipe と capture の意味値 cardinality が不一致"
+  },
+  {
+    "id": "classic-rust-nested-container-capture",
+    "issue": "#1155",
+    "reason": "field capture を入れ子の container（(('a' % ','))、[['a']] など）に付けた文法を、Classic の Rust 生成（Java host・native）は Rust subset の nested container capture で拒否し、Classic の Java 生成と ubnfc は受理する。差は Classic の Java / Rust の間にある。",
+    "kind": "ubnfc:frontend-acceptance",
+    "detail": "^classic=rejected: .*Rust subset: nested container capture.* ubnfc=accepted$"
+  },
+  {
+    "id": "numeric-capture-text",
+    "decision": "D-074",
+    "reason": "NumberParser の直接 capture の AST の値。Classic は整数値（範囲外・指数は map-error）、ubnfc は元の字句の文字列（ubnfc D-074、fixtures/classic/differences.json の numeric-captures）。",
+    "kind": "ubnfc-rust:ast",
+    "grammar": "NumberParser",
+    "detail": "^classic=.* ubnfc=.*\"f\\d+\":\\[?\"[-+]?\\d"
+  },
+  {
+    "id": "mixed-list-field-inner-choice-text",
+    "issue": "opaopa6969/ubnfc#252",
+    "reason": "list の field で内側の choice が写像規則を候補に持つとき、Classic は内側の choice を値の site にして後ろの字句を値に入れないが、ubnfc は字句の候補を選んだときに後ろの字句まで値に入れる。",
+    "kind": "ubnfc-rust:ast",
+    "detail": "^classic=.*\\[\"([^\"]+)\"[\\],].* ubnfc=.*\\[\"\\1[^\"]+\"[\\],]"
+  }
+]

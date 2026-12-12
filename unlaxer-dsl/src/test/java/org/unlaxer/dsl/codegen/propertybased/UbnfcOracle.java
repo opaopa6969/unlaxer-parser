@@ -79,7 +79,8 @@ final class UbnfcOracle {
             var codes = new java.util.TreeSet<String>();
             var m = CODE.matcher(output);
             while (m.find()) codes.add(m.group());
-            return "rejected " + codes + ": " + output.strip().lines().findFirst().orElse("");
+            String text = String.join(" / ", output.strip().lines().toList());
+            return "rejected " + codes + ": " + (text.length() > 600 ? text.substring(0, 600) + "..." : text);
         }
     }
 

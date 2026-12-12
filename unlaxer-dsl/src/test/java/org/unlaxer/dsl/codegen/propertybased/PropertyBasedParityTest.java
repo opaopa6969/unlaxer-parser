@@ -2,6 +2,7 @@ package org.unlaxer.dsl.codegen.propertybased;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -183,6 +184,61 @@ public class PropertyBasedParityTest {
         assertFalse("Java-only frame not later", KnownDifferences.javaStackStartsAfterRust("java=\"1|0|R0@1>R1@1\" rust=\"1|0|R0@1\"" + tail));
         assertFalse("stack on one side only", KnownDifferences.javaStackStartsAfterRust("java=\"-\" rust=\"1|0|R0@0\"" + tail));
         assertFalse("different omitted", KnownDifferences.javaStackStartsAfterRust("java=\"2|1|R0@0>R1@2\" rust=\"2|0|R0@0>R1@1\"" + tail));
+    }
+
+    /** #1056: the parts of the ubnfc oracle that need neither ubnfc nor Rust. */
+    @Test
+    public void ubnfcOracleNormalizesClassifiesAndIsPinned() throws Exception {
+        var pin = UbnfcOracle.pin(repo);
+        assertEquals("https://github.com/opaopa6969/ubnfc.git", pin.get("UBNFC_REPO"));
+        assertTrue(pin.get("UBNFC_COMMIT"), pin.get("UBNFC_COMMIT").matches("[0-9a-f]{40}"));
+        // The ubnfc allowlist is checked for shape even when the oracle does not run.
+        assertFalse(KnownDifferences.entries(repo.resolve(KnownDifferences.UBNFC_FILE), true, null).isEmpty());
+        assertTrue("the Classic allowlist stays empty (docs/parity-ledger.md)",
+                KnownDifferences.entries(repo.resolve(KnownDifferences.FILE), false, null).isEmpty());
+
+        var row = JsonParser.parseString("{\"id\":\"0/memo\",\"accepted\":true,\"consumed\":1,\"matched\":2,"
+                + "\"diagnostics\":[{\"kind\":\"trailing_input\",\"offset\":1,\"expected\":[\"end of input\"]},"
+                + "{\"kind\":\"syntax\",\"offset\":0}],\"ast\":null,\"mappingError\":null}").getAsJsonObject();
+        var classic = JsonParser.parseString("{\"ok\":true,\"pos\":1,\"matched\":2,"
+                + "\"diag\":{\"kind\":\"trailing_input\",\"offset\":1},\"ast\":null}").getAsJsonObject();
+        assertEquals(classic, UbnfcOracle.normalize(row));
+        row.addProperty("mappingError", "boom");
+        assertEquals("\"map-error\"", UbnfcOracle.normalize(row).get("ast").toString());
+        var ast = JsonParser.parseString("{\"type\":\"N0\",\"span\":[0,1],\"fields\":{\"f\":\"a\"}}");
+        row.add("ast", ast);
+        row.add("mappingError", com.google.gson.JsonNull.INSTANCE);
+        assertEquals(ast, UbnfcOracle.normalize(row).get("ast"));
+
+        var findings = new ArrayList<ParityHarness.Finding>();
+        var same = UbnfcOracle.normalize(JsonParser.parseString("{\"accepted\":true,\"consumed\":1,\"matched\":2,"
+                + "\"diagnostics\":[{\"kind\":\"trailing_input\",\"offset\":1}]}").getAsJsonObject());
+        var later = UbnfcOracle.normalize(JsonParser.parseString("{\"accepted\":true,\"consumed\":2,\"matched\":2,"
+                + "\"diagnostics\":[]}").getAsJsonObject());
+        UbnfcOracle.compare("c", "ab", classic, Map.of("memo", same, "no-memo", later), findings);
+        assertEquals(1, findings.size());
+        assertEquals("ubnfc-rust:pos", findings.get(0).kind());
+        assertEquals("ubnfc/no-memo", findings.get(0).configuration());
+        assertEquals("ubnfc-rust:pos@ubnfc", findings.get(0).signature());
+
+        var unsupported = new UbnfcOracle.Front(false, "ubnfc: E-CUT-UNSUPPORTED: R0: 1:3 COMMIT", null);
+        assertEquals("E-CUT-UNSUPPORTED", unsupported.unsupported());
+        var indirect = new UbnfcOracle.Front(false, "ubnfc: E-LOWER-INDIRECT-LEFT-RECURSION: R0: 間接左再帰", null);
+        assertNull(indirect.unsupported());
+        assertFalse(indirect.rejectedWith("E-LEFT-RECURSION"));
+        assertTrue(indirect.describe().startsWith("rejected [E-LOWER-INDIRECT-LEFT-RECURSION]"));
+        var accepted = new UbnfcOracle.Front(true, "", null);
+        assertNull(accepted.unsupported());
+        assertFalse(accepted.rejectedWith("E-LEFT-RECURSION"));
+
+        assertTrue(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "classic={\"kind\":\"syntax\",\"offset\":2} ubnfc={\"kind\":\"syntax\",\"offset\":1}"));
+        assertFalse(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "classic={\"kind\":\"syntax\",\"offset\":1} ubnfc={\"kind\":\"syntax\",\"offset\":2}"));
+        assertFalse(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "classic={\"kind\":\"commit\",\"offset\":2} ubnfc={\"kind\":\"syntax\",\"offset\":1}"));
+        assertFalse(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "java={\"kind\":\"syntax\",\"offset\":2} rust={\"kind\":\"syntax\",\"offset\":1}"));
     }
 
     /**
