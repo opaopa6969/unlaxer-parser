@@ -2,15 +2,17 @@
   {
     "id": "capture-match-only-text",
     "issue": "opaopa6969/ubnfc#248",
-    "reason": "ubnfc の CAPTURE の値に、Classic の consumed collector が入れない match-only の部分（Chain・group・規則・Optional・Recovery・@f の中の LOOKAHEAD、EMPTY、UNTIL の先読み）が入り、後の SAME_AS の消費・受理が変わる（docs/owned-capture-replay.md）。",
-    "kind": "ubnfc-rust:(pos|ok)",
+    "reason": "ubnfc の CAPTURE の値に、Classic の consumed collector が入れない match-only の部分（Chain・group・規則・Optional・Recovery・@f の中の LOOKAHEAD、EMPTY、UNTIL の先読み）が入り、後の SAME_AS の消費・受理が変わる（docs/owned-capture-replay.md）。Rust・Java の両 backend で出る（Java は #1156 で確認）。",
+    "kind": "ubnfc-(rust|java):(pos|ok)",
+    "backends": ["rust", "java"],
     "grammar": "(?s)^(?=.*CAPTURE\\()(?=.*= (LOOKAHEAD\\(|EMPTY\\b|UNTIL\\())"
   },
   {
     "id": "rust-backend-lookahead-syntax-offset",
     "issue": "opaopa6969/ubnfc#249",
-    "reason": "正の LOOKAHEAD が matched cursor を進めた後の syntax の主位置。Classic は #706 以後 Java・Rust とも max(consumed, matched) で測り、ubnfc の Java backend も同じ値を返すが、ubnfc の Rust backend は D-011 の旧 Classic Rust（fail_at）の位置を返す。",
+    "reason": "正の LOOKAHEAD が matched cursor を進めた後の syntax の主位置。Classic は #706 以後 Java・Rust とも max(consumed, matched) で測り、ubnfc の Java backend も同じ値を返すが、ubnfc の Rust backend は D-011 の旧 Classic Rust（fail_at）の位置を返す。Rust backend だけの差。",
     "kind": "ubnfc-rust:diag",
+    "backends": ["rust"],
     "grammar": "LOOKAHEAD\\(",
     "condition": "classic-syntax-offset-after-ubnfc"
   },
@@ -38,16 +40,18 @@
   {
     "id": "numeric-capture-text",
     "decision": "D-074",
-    "reason": "NumberParser の直接 capture の AST の値。Classic は整数値（範囲外・指数は map-error）、ubnfc は元の字句の文字列（ubnfc D-074、fixtures/classic/differences.json の numeric-captures）。",
-    "kind": "ubnfc-rust:ast",
+    "reason": "NumberParser の直接 capture の AST の値。Classic は整数値（範囲外・指数は map-error）、ubnfc は元の字句の文字列（ubnfc D-074、fixtures/classic/differences.json の numeric-captures）。Rust・Java の両 backend で同じ。",
+    "kind": "ubnfc-(rust|java):ast",
+    "backends": ["rust", "java"],
     "grammar": "NumberParser",
     "detail": "^classic=.* ubnfc=.*\"f\\d+\":\\[?\"[-+]?\\d"
   },
   {
     "id": "mixed-list-field-inner-choice-text",
     "issue": "opaopa6969/ubnfc#252",
-    "reason": "list の field で内側の choice が写像規則を候補に持つとき、Classic は内側の choice を値の site にして後ろの字句を値に入れないが、ubnfc は字句の候補を選んだときに後ろの字句まで値に入れる。",
-    "kind": "ubnfc-rust:ast",
+    "reason": "list の field で内側の choice が写像規則を候補に持つとき、Classic は内側の choice を値の site にして後ろの字句を値に入れないが、ubnfc は字句の候補を選んだときに後ろの字句まで値に入れる。Rust・Java の両 backend で出る（Java は #1156 で確認）。",
+    "kind": "ubnfc-(rust|java):ast",
+    "backends": ["rust", "java"],
     "detail": "^classic=.*\\[\"([^\"]+)\"[\\],].* ubnfc=.*\\[\"\\1[^\"]+\"[\\],]"
   }
 ]

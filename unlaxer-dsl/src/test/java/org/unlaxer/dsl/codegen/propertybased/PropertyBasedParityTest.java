@@ -197,6 +197,27 @@ public class PropertyBasedParityTest {
         assertFalse(KnownDifferences.entries(repo.resolve(KnownDifferences.UBNFC_FILE), true, null).isEmpty());
         assertTrue("the Classic allowlist stays empty (docs/parity-ledger.md)",
                 KnownDifferences.entries(repo.resolve(KnownDifferences.FILE), false, null).isEmpty());
+        // #1156: observation entries name their backends; a Rust-only difference stays Rust-only.
+        var byId = new java.util.HashMap<String, KnownDifferences.Entry>();
+        for (var e : KnownDifferences.entries(repo.resolve(KnownDifferences.UBNFC_FILE), true, null))
+            byId.put(e.id().replaceAll(" \\(.*", ""), e);
+        assertEquals(java.util.Set.of(UbnfcOracle.Backend.RUST), byId.get("rust-backend-lookahead-syntax-offset").backends());
+        assertEquals(java.util.Set.of(UbnfcOracle.Backend.RUST, UbnfcOracle.Backend.JAVA), byId.get("capture-match-only-text").backends());
+        assertEquals(java.util.Set.of(), byId.get("left-recursion-rejection-code").backends());
+        var both = byId.get("numeric-capture-text");
+        var known = KnownDifferences.of(List.of(both, byId.get("rust-backend-lookahead-syntax-offset")));
+        var numeric = new ParityHarness.Case("c", "grammar G { token NUM = org.unlaxer.parser.elementary.NumberParser }",
+                List.of(), Map.of(), null, List.of());
+        String detail = "classic={\"f1\":2} ubnfc={\"f1\":\"2\"}";
+        assertEquals("numeric-capture-text (ubnfc D-074) [ubnfc-rust]",
+                known.match(new ParityHarness.Finding("c", "ubnfc-rust:ast", "2", "ubnfc-rust/memo", detail), numeric));
+        // Each backend must use the entry: the Java half is still unused, and the Rust-only entry
+        // does not exclude a Java finding.
+        assertEquals(List.of("numeric-capture-text (ubnfc D-074) [ubnfc-java]",
+                "rust-backend-lookahead-syntax-offset (opaopa6969/ubnfc#249) [ubnfc-rust]"), known.unused());
+        assertNull(known.match(new ParityHarness.Finding("c", "ubnfc-java:diag", "x", "ubnfc-java/memo",
+                "classic={\"kind\":\"syntax\",\"offset\":2} ubnfc={\"kind\":\"syntax\",\"offset\":1}"),
+                new ParityHarness.Case("c", "grammar G { R ::= LOOKAHEAD('x') }", List.of(), Map.of(), null, List.of())));
 
         var row = JsonParser.parseString("{\"id\":\"0/memo\",\"accepted\":true,\"consumed\":1,\"matched\":2,"
                 + "\"diagnostics\":[{\"kind\":\"trailing_input\",\"offset\":1,\"expected\":[\"end of input\"]},"
