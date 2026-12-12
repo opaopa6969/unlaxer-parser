@@ -213,7 +213,8 @@ fn lex_points(
             chars.next();
             cp += 2;
             Kind::Define
-        } else if "@{}[]():;,=.|+?*%".contains(c) {
+        } else if "@{}[]():;,=.|+?*%/".contains(c) {
+            // `/` only separates a rule parameter from its arity (`f/2`, #1114).
             Kind::Symbol(c)
         } else {
             return Err(diagnostic(

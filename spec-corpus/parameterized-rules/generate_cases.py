@@ -289,6 +289,93 @@ accept("nested-captures-through-instances", "#699 alias transparency for @nested
         {"input": "[😀a😀]", "expected": {"status": "ok", "value": node("Root", (0, 5), value=["😀", "a", "😀"])}},
     ])
 
+# 9. #1114: rule parameters f/k receive first-order parameterized rules by name. A rule
+# parameter passed on (Open -> Apply) and a call through it share the instances of direct calls.
+g9h = HEAD + """  @root @mapping(Root, params=[values])
+  Root ::= Open(Token) Num @values { Apply(Token, ',') Num @values } Close(Tight) ;
+  @mapping(Num, params=[text])
+  Num ::= Digits @text Spacing ;
+  Digits ::= Digit { Digit } ;
+  Digit ::= '0' | '1' | '2' ;
+  Spacing ::= { ' ' } ;
+  Token(p) ::= p Spacing ;
+  Tight(p) ::= p ;
+  Apply(f/1, x) ::= f(x) ;
+  Open(tok / 1) ::= Apply(tok, '[') ;
+  Close(tok/1) ::= tok(']') ;
+}
+"""
+k9h = ["Open(" + r("Token") + ")", "Apply(" + r("Token") + "," + t("[") + ")", "Token(" + t("[") + ")",
+       "Apply(" + r("Token") + "," + t(",") + ")", "Token(" + t(",") + ")",
+       "Close(" + r("Tight") + ")", "Tight(" + t("]") + ")"]
+e9h = HEAD + """  @root @mapping(Root, params=[values])
+  Root ::= {i0} Num @values { {i3} Num @values } {i5} ;
+  @mapping(Num, params=[text])
+  Num ::= Digits @text Spacing ;
+  Digits ::= Digit { Digit } ;
+  Digit ::= '0' | '1' | '2' ;
+  Spacing ::= { ' ' } ;
+  {i0} ::= {i1} ;
+  {i1} ::= {i2} ;
+  {i2} ::= '[' Spacing ;
+  {i3} ::= {i4} ;
+  {i4} ::= ',' Spacing ;
+  {i5} ::= {i6} ;
+  {i6} ::= ']' ;
+}
+"""
+accept("higher-order-rule-parameters", "#1114: rule parameters receive rules by name and pass them on",
+    g9h, k9h, e9h,
+    [(0, "Open(tok / 1) ::= Apply(tok, '[') ;"), (1, "Apply(f/1, x) ::= f(x) ;"), (2, "Token(p) ::= p Spacing ;"),
+     (5, "Close(tok/1) ::= tok(']') ;"), (6, "Tight(p) ::= p ;")],
+    [
+        {"input": "[1, 2]", "expected": {"status": "ok", "value": node("Root", (0, 6),
+            values=[node("Num", (1, 2), text="1"), node("Num", (4, 5), text="2")])}},
+        {"input": "[ 1 ]", "expected": {"status": "ok", "value": node("Root", (0, 5),
+            values=[node("Num", (2, 4), text="1")])}},
+        {"input": "[1 2]", "expected": {"status": "syntax", "offset": 3}},
+    ])
+
+# 10. #1114: a two-argument rule parameter; a call through a rule parameter shares the
+# instance of the same direct call.
+g10h = HEAD + """  @root @mapping(Root, params=[values])
+  Root ::= Num @values Apply(Token, ',') Num @values Token(',') Num @values Twice(Pair, '-') ;
+  @mapping(Num, params=[text])
+  Num ::= Digit @text Spacing ;
+  Digit ::= '0' | '1' | '2' ;
+  Spacing ::= { ' ' } ;
+  Token(p) ::= p Spacing ;
+  Pair(a, b) ::= a b ;
+  Apply(f/1, x) ::= f(x) ;
+  Twice(g/2, x) ::= g(x, x) ;
+}
+"""
+k10h = ["Apply(" + r("Token") + "," + t(",") + ")", "Token(" + t(",") + ")",
+        "Twice(" + r("Pair") + "," + t("-") + ")", "Pair(" + t("-") + "," + t("-") + ")"]
+e10h = HEAD + """  @root @mapping(Root, params=[values])
+  Root ::= Num @values {i0} Num @values {i1} Num @values {i2} ;
+  @mapping(Num, params=[text])
+  Num ::= Digit @text Spacing ;
+  Digit ::= '0' | '1' | '2' ;
+  Spacing ::= { ' ' } ;
+  {i0} ::= {i1} ;
+  {i1} ::= ',' Spacing ;
+  {i2} ::= {i3} ;
+  {i3} ::= '-' '-' ;
+}
+"""
+accept("higher-order-shared-instances", "#1114: f(x) through a rule parameter shares the instance of Token(',')",
+    g10h, k10h, e10h,
+    [(1, "Token(p) ::= p Spacing ;"), (2, "Twice(g/2, x) ::= g(x, x) ;"), (3, "Pair(a, b) ::= a b ;")],
+    [
+        {"input": "1,2,0--", "expected": {"status": "ok", "value": node("Root", (0, 7),
+            values=[node("Num", (0, 1), text="1"), node("Num", (2, 3), text="2"), node("Num", (4, 5), text="0")])}},
+        {"input": "1 , 2, 0 --", "expected": {"status": "ok", "value": node("Root", (0, 11),
+            values=[node("Num", (0, 2), text="1"), node("Num", (4, 5), text="2"), node("Num", (7, 9), text="0")])}},
+        {"input": "1,2,0", "expected": {"status": "syntax", "offset": 5}},
+        {"input": "1;2,0--", "expected": {"status": "syntax", "offset": 1}},
+    ])
+
 # Post-expansion validation (CE-002 and a nullable prefix that only expansion reveals).
 def validate_reject(name, description, grammar, keys, expanded):
     names = {k: inst(k) for k in keys}
@@ -466,6 +553,42 @@ reject_at("limit-argument-nesting", g, g.index("N%d(x) ::= N%d((x));" % (k, k + 
 g = "grammar Bad { Root ::= F(" + "(" * 10 + "'a'" + ")" * 10 + "); F(x) ::= " + "(" * 120 + "x" + ")" * 120 + "; }"
 reject("limit-nesting", g, "E-PARAM-LIMIT", "F(" + "(" * 10, "expansion of rule F nests 132 levels; the limit is 128",
        length=len("F(" + "(" * 10 + "'a'" + ")" * 10 + ")"))
+
+# #1114: rule parameters. Argument errors are positioned at the argument, rule parameter
+# calls at the call, declaration errors at the definition.
+A = "Apply(f/1, x) ::= f(x);"
+g = "grammar Bad { Root ::= Apply(Token, 'a'); Token(p) ::= p; Apply(f/1, x) ::= f(x) f; }"
+reject("kind-bare-rule-parameter", g, "E-PARAM-KIND", "f;", "rule parameter f of rule Apply takes 1 argument(s) and must be called", length=1)
+g = "grammar Bad { Root ::= Apply(Token, 'a'); Token(p) ::= p; Apply(f/1, x) ::= f(x, x); }"
+reject("arity-rule-parameter-call", g, "E-PARAM-ARITY", "f(x, x)", "rule parameter f of rule Apply expects 1 argument(s), got 2")
+g = "grammar Bad { Root ::= Apply(Pair, 'a'); Pair(a, b) ::= a b; " + A + " }"
+reject("arity-passed-rule", g, "E-PARAM-ARITY", "Pair,", "rule Pair expects 2 argument(s), but parameter f of rule Apply calls it with 1; "
+       + defined(g, "Pair(a, b) ::="), length=4)
+g = "grammar Bad { Root ::= Apply(Num, 'a'); @mapping(Num, params=[text]) Num ::= '0' @text; " + A + " }"
+reject("kind-mapping-argument", g, "E-PARAM-KIND", "Num,", "parameter f of rule Apply takes the name of a first-order parameterized rule with 1 argument(s)", length=3)
+g = "grammar Bad { Root ::= Apply('x' 'y', 'a'); " + A + " }"
+reject("kind-expression-argument", g, "E-PARAM-KIND", "'x' 'y'", "parameter f of rule Apply takes the name of a first-order parameterized rule with 1 argument(s)")
+g = "grammar Bad { Root ::= Apply(Apply, 'a'); " + A + " }"
+reject("kind-higher-order-argument", g, "E-PARAM-KIND", "Apply,", "rule Apply takes rule parameters; only first-order rules are passed to parameter f of rule Apply", length=5)
+g = "grammar Bad { Root ::= K('a', 'b'); K(y, x) ::= Apply(y, x); " + A + " }"
+reject("kind-expression-parameter-argument", g, "E-PARAM-KIND", "y, x)", "parameter f of rule Apply takes the name of a first-order parameterized rule with 1 argument(s)", occurrence=1, length=1)
+g = "grammar Bad { Root ::= K(Token, 'a'); Token(p) ::= p; Two(g/2, x) ::= g(x, x); K(f/1, x) ::= Two(f, x); }"
+reject("arity-passed-rule-parameter", g, "E-PARAM-ARITY", "f, x)", "rule parameter f of rule K expects 1 argument(s), but parameter g of rule Two calls it with 2", length=1)
+g = "grammar Bad { Root ::= G('a'); G(x) ::= Apply(G, x) | x; " + A + " }"
+reject("cycle-passed-rule", g, "E-PARAM-CYCLE", "G, x)", "parameterized call cycle G -> G; expansion would not terminate", length=1)
+g = "grammar Bad { Root ::= 'a'; Apply(f/0, x) ::= x; }"
+reject("arity-rule-parameter-zero", g, "E-PARAM-ARITY", "Apply(f/0, x) ::= x;", "rule parameter f of rule Apply must take 1 to 255 argument(s)")
+g = "grammar Bad { Root ::= 'a'; Apply(f/256, x) ::= x; }"
+reject("arity-rule-parameter-too-large", g, "E-PARAM-ARITY", "Apply(f/256, x) ::= x;", "rule parameter f of rule Apply must take 1 to 255 argument(s)")
+g = "grammar Bad { Root ::= 'a'; Apply(=f/1, x) ::= x; }"
+reject("kind-value-rule-parameter", g, "E-PARAM-KIND", "Apply(=f/1, x) ::= x;", "parameter f of rule Apply cannot be both a value parameter and a rule parameter")
+g = "grammar Bad { Root ::= Apply(Token, 'a') V('b'); Token(p) ::= p; V(=v) ::= v; " + A + " }"
+reject("kind-combined-with-value", g, "E-PARAM-KIND", A, "rule parameters cannot be combined with value parameters in grammar Bad")
+# The call through f sits in Root's body and 60 groups (61 open bodies) and Apply's body (62);
+# its argument nests 1 + 66 bodies around 'a' (depth 0): 62 + 67 = 129.
+g = "grammar Bad { Root ::= " + "(" * 60 + "Apply(Wrap, 'a')" + ")" * 60 + "; Wrap(y) ::= y; Apply(f/1, x) ::= f(" + "(" * 66 + "x" + ")" * 66 + "); }"
+reject("limit-through-rule-parameter", g, "E-PARAM-LIMIT", "f(" + "(" * 66, "argument of rule Wrap nests 129 levels; the limit is 128",
+       length=len("f(" + "(" * 66 + "x" + ")" * 66 + ")"))
 
 json.dump(cases, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 open(sys.argv[1], "a").write("\n")

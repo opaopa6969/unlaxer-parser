@@ -43,11 +43,16 @@ const CALL_PREFIX: &str = "\u{0}call";
 /// The hidden by-name parameter that carries a value argument into its CAPTURE.
 const VALUE_PREFIX: &str = "\u{0}value";
 
-/// One declared parameter; `=name` declares a value parameter (#704).
+/// One declared parameter; `=name` declares a value parameter (#704), `name/k` a rule
+/// parameter taking k arguments (#1114; k as written, saturated, checked to be 1..=255).
 pub(crate) struct Param {
     pub name: String,
     pub by_value: bool,
+    pub arity: Option<u32>,
 }
+
+/// The largest `k` of a rule parameter `f/k`.
+const MAX_RULE_PARAMETER_ARITY: u32 = 255;
 
 /// The owned capture name of value parameter `param` of `rule`. It contains `(`, `=`
 /// and `)`, which no CAPTURE / SAME_AS name written in UBNF (an identifier) can contain,
@@ -148,6 +153,12 @@ fn definitions(tokens: &[crate::lexer::Token]) -> HashSet<String> {
                 break;
             }
             j += 1;
+            // `f/k`: a rule parameter (#1114).
+            if tokens.get(j).is_some_and(|t| t.kind == Kind::Symbol('/'))
+                && matches!(tokens.get(j + 1).map(|t| &t.kind), Some(Kind::Number(_)))
+            {
+                j += 2;
+            }
             if tokens.get(j).is_some_and(|t| t.kind == Kind::Symbol(',')) {
                 j += 1;
             } else {
@@ -167,6 +178,8 @@ fn definitions(tokens: &[crate::lexer::Token]) -> HashSet<String> {
 struct Def<'a> {
     rule: usize,
     params: &'a [String],
+    /// Per parameter: k for a rule parameter `f/k` (#1114), 0 for an expression.
+    arities: Vec<usize>,
     /// For a rule with value parameters: the capture names, indexed like `params`, and the
     /// body `CAPTURE_SCOPE(CAPTURE(F(=p), <hidden p>) ... body)` that instances expand.
     values: Option<(Vec<Option<String>>, RuleBody)>,
@@ -187,6 +200,16 @@ pub(crate) fn expand(
         .map(|list| {
             list.as_ref()
                 .map(|l| l.iter().map(|p| p.name.clone()).collect())
+        })
+        .collect();
+    // Valid once the definition checks pass: k of `f/k`, 0 for an expression parameter.
+    let arities: Vec<Vec<usize>> = declared
+        .iter()
+        .map(|list| {
+            list.iter()
+                .flatten()
+                .map(|p| p.arity.map_or(0, |k| k as usize))
+                .collect()
         })
         .collect();
     let rules = &grammar.rules;
@@ -235,6 +258,22 @@ pub(crate) fn expand(
                 )));
             }
         }
+        for parameter in declared[index].iter().flatten() {
+            let Some(arity) = parameter.arity else {
+                continue;
+            };
+            let parameter = &parameter.name;
+            if declared[index].iter().flatten().any(|p| p.name == *parameter && p.by_value) {
+                return Err(error(source, rule.span, format!(
+                    "E-PARAM-KIND: parameter {parameter} of rule {name} cannot be both a value parameter and a rule parameter"
+                )));
+            }
+            if !(1..=MAX_RULE_PARAMETER_ARITY).contains(&arity) {
+                return Err(error(source, rule.span, format!(
+                    "E-PARAM-ARITY: rule parameter {parameter} of rule {name} must take 1 to {MAX_RULE_PARAMETER_ARITY} argument(s)"
+                )));
+            }
+        }
         let values = declared[index]
             .as_deref()
             .filter(|list| list.iter().any(|p| p.by_value))
@@ -244,9 +283,23 @@ pub(crate) fn expand(
             Def {
                 rule: index,
                 params: list,
+                arities: arities[index].clone(),
                 values,
             },
         );
+    }
+    // Value scopes are analysed on the written callees, which a rule parameter hides.
+    if let Some(first) = arities.iter().position(|a| a.iter().any(|&k| k > 0)) {
+        if defs.values().any(|d| d.values.is_some()) {
+            return Err(error(
+                source,
+                rules[first].span,
+                format!(
+                    "E-PARAM-KIND: rule parameters cannot be combined with value parameters in grammar {}",
+                    grammar.name
+                ),
+            ));
+        }
     }
     let mut known: HashSet<&str> = tokens.clone();
     known.extend(rules.iter().map(|r| r.name.as_str()));
@@ -259,6 +312,7 @@ pub(crate) fn expand(
                 rule: owner,
                 params,
                 values: Some((captures, _)),
+                ..
             }) if *owner == index => params
                 .iter()
                 .zip(captures)
@@ -287,6 +341,7 @@ pub(crate) fn expand(
         let scope = Scope {
             owner,
             params: params[index].as_deref().unwrap_or(&[]),
+            arities: &arities[index],
             call: None,
             rule: rule.span,
             index,
@@ -356,6 +411,8 @@ struct Scope<'a> {
     /// Rule index when walking a parameterized definition body.
     owner: Option<usize>,
     params: &'a [String],
+    /// Like `Def::arities`, indexed like `params`.
+    arities: &'a [usize],
     /// Innermost enclosing call, when walking an argument.
     call: Option<Span>,
     rule: Span,
@@ -363,6 +420,34 @@ struct Scope<'a> {
     index: usize,
     /// Value parameter names of the definition being walked.
     values: &'a [&'a str],
+}
+
+impl Scope<'_> {
+    /// k when `name` is a rule parameter `name/k` of the definition being walked.
+    fn rule_parameter(&self, name: &str) -> Option<usize> {
+        let index = self.params.iter().position(|p| p == name)?;
+        Some(self.arities[index]).filter(|&k| k > 0)
+    }
+}
+
+/// The name of an argument written as one plain reference, if it is one.
+fn bare_name(argument: &RuleBody) -> Option<&str> {
+    let [sequence] = argument.alternatives.as_slice() else {
+        return None;
+    };
+    let [element] = sequence.elements.as_slice() else {
+        return None;
+    };
+    if element.capture.is_some() || element.typeof_constraint.is_some() {
+        return None;
+    }
+    match &element.element.kind {
+        ElementKind::RuleRef {
+            namespace: None,
+            name,
+        } if call_index(name).is_none() => Some(name),
+        _ => None,
+    }
 }
 
 struct Check<'a> {
@@ -405,6 +490,28 @@ impl<'a> Check<'a> {
             } => {
                 if let Some(index) = call_index(name) {
                     let call = &self.calls[index];
+                    let inner = Scope {
+                        call: Some(call.span),
+                        ..*scope
+                    };
+                    if let Some(arity) = scope.rule_parameter(&call.name) {
+                        if arity != call.args.len() {
+                            return Err(error(
+                                self.source,
+                                call.span,
+                                format!(
+                                    "E-PARAM-ARITY: rule parameter {} of rule {} expects {arity} argument(s), got {}",
+                                    call.name,
+                                    self.rules[scope.index].name,
+                                    call.args.len()
+                                ),
+                            ));
+                        }
+                        for argument in &call.args {
+                            self.body(argument, &inner)?;
+                        }
+                        return Ok(());
+                    }
                     let Some(def) = self.defs.get(call.name.as_str()) else {
                         return Err(error(
                             self.source,
@@ -431,13 +538,21 @@ impl<'a> Check<'a> {
                     if let Some(owner) = scope.owner {
                         self.edges[owner].push((def.rule, call.span));
                     }
-                    let inner = Scope {
-                        call: Some(call.span),
-                        ..*scope
-                    };
-                    for argument in &call.args {
-                        self.body(argument, &inner)?;
+                    for (j, argument) in call.args.iter().enumerate() {
+                        match def.arities[j] {
+                            0 => self.body(argument, &inner)?,
+                            arity => self.rule_argument(argument, arity, def, j, scope)?,
+                        }
                     }
+                } else if let Some(arity) = scope.rule_parameter(name) {
+                    return Err(error(
+                        self.source,
+                        element.span,
+                        format!(
+                            "E-PARAM-KIND: rule parameter {name} of rule {} takes {arity} argument(s) and must be called",
+                            self.rules[scope.index].name
+                        ),
+                    ));
                 } else if scope.params.contains(name) {
                     return Ok(());
                 } else if let Some(def) = self.defs.get(name.as_str()) {
@@ -496,6 +611,66 @@ impl<'a> Check<'a> {
             }
         }
         Ok(())
+    }
+}
+
+impl<'a> Check<'a> {
+    /// The argument at rule parameter `j` (taking `arity` arguments) of `def` (#1114): the
+    /// name of a first-order parameterized rule, or of a rule parameter of the enclosing
+    /// definition, taking `arity` arguments. Passing a rule adds an edge to it.
+    fn rule_argument(
+        &mut self,
+        argument: &'a RuleBody,
+        arity: usize,
+        def: &Def,
+        j: usize,
+        scope: &Scope,
+    ) -> Result<()> {
+        let callee = &self.rules[def.rule].name;
+        let parameter = &def.params[j];
+        let name = bare_name(argument);
+        if let Some(name) = name {
+            if let Some(own) = scope.rule_parameter(name) {
+                if own == arity {
+                    return Ok(());
+                }
+                return Err(error(self.source, argument.span, format!(
+                    "E-PARAM-ARITY: rule parameter {name} of rule {} expects {own} argument(s), but parameter {parameter} of rule {callee} calls it with {arity}",
+                    self.rules[scope.index].name
+                )));
+            }
+        }
+        match name.and_then(|n| self.defs.get(n).map(|d| (n, d))) {
+            Some((name, passed)) if passed.arities.iter().any(|&k| k > 0) => Err(error(
+                self.source,
+                argument.span,
+                format!(
+                    "E-PARAM-KIND: rule {name} takes rule parameters; only first-order rules are passed to parameter {parameter} of rule {callee}"
+                ),
+            )),
+            Some((name, passed)) if passed.params.len() != arity => Err(error(
+                self.source,
+                argument.span,
+                format!(
+                    "E-PARAM-ARITY: rule {name} expects {} argument(s), but parameter {parameter} of rule {callee} calls it with {arity}; defined at {}",
+                    passed.params.len(),
+                    position(self.source, self.rules[passed.rule].span)
+                ),
+            )),
+            Some((_, passed)) => {
+                if let Some(owner) = scope.owner {
+                    self.edges[owner].push((passed.rule, argument.span));
+                }
+                Ok(())
+            }
+            None => Err(error(
+                self.source,
+                argument.span,
+                format!(
+                    "E-PARAM-KIND: parameter {parameter} of rule {callee} takes the name of a first-order parameterized rule with {arity} argument(s)"
+                ),
+            )),
+        }
     }
 }
 
@@ -618,6 +793,11 @@ impl Expander<'_> {
             } => {
                 if let Some(index) = call_index(name) {
                     let call = &self.calls[index];
+                    // A rule parameter calls the rule bound to it (#1114).
+                    let callee = match env.get(call.name.as_str()).map(|r| &r.element.kind) {
+                        Some(ElementKind::RuleRef { name, .. }) => name.clone(),
+                        _ => call.name.clone(),
+                    };
                     // Bound the arguments before materializing them or their key: a
                     // shared callee can still receive exponentially growing arguments.
                     let (mut size, mut depth) = (0usize, 0usize);
@@ -629,8 +809,7 @@ impl Expander<'_> {
                     let inline = self.level.saturating_add(depth);
                     if inline > MAX_EXPANDED_NESTING {
                         return Err(error(self.source, call.span, format!(
-                            "E-PARAM-LIMIT: argument of rule {} nests {inline} levels; the limit is {MAX_EXPANDED_NESTING}",
-                            call.name
+                            "E-PARAM-LIMIT: argument of rule {callee} nests {inline} levels; the limit is {MAX_EXPANDED_NESTING}"
                         )));
                     }
                     self.charge(size, call.span)?;
@@ -640,7 +819,7 @@ impl Expander<'_> {
                     }
                     ElementKind::RuleRef {
                         namespace: None,
-                        name: self.instance(&call.name, args, call.span)?,
+                        name: self.instance(&callee, args, call.span)?,
                     }
                 } else if let Some(replacement) = env.get(name.as_str()) {
                     if replacement.at_use {

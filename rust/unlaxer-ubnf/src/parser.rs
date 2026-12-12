@@ -22,6 +22,7 @@ pub(crate) fn parse_within(
         source,
         scans: crate::params::prescan(&tokens),
         parameterized: Default::default(),
+        locals: Default::default(),
         tokens,
         pos: 0,
         depth: 0,
@@ -70,6 +71,8 @@ struct Parser<'a> {
     scans: Vec<std::collections::HashSet<String>>,
     /// The entry of `scans` for the grammar being parsed.
     parameterized: std::collections::HashSet<String>,
+    /// Rule parameters (`f/k`, #1114) of the definition whose body is being parsed.
+    locals: std::collections::HashSet<String>,
     calls: Vec<crate::params::Call>,
     rule_params: Vec<Vec<Option<Vec<crate::params::Param>>>>,
     /// First mapper failure, or the first native AST limit until a mapper fails.
@@ -685,7 +688,16 @@ impl Parser<'_> {
             return Err(self.error("expected ::="));
         }
         self.pos += 1;
-        let body = self.body()?;
+        // Inside this body an adjacent `f(` calls rule parameter `f/k` (#1114).
+        self.locals = params
+            .iter()
+            .flatten()
+            .filter(|p| p.arity.is_some())
+            .map(|p| p.name.clone())
+            .collect();
+        let body = self.body();
+        self.locals.clear();
+        let body = body?;
         self.expect(';')?;
         Ok((
             RuleDecl {
@@ -697,19 +709,35 @@ impl Parser<'_> {
             params,
         ))
     }
-    /// `p1, =p2, ...`: a leading `=` marks a value parameter (#704).
+    /// `p1, =p2, f/k, ...`: a leading `=` marks a value parameter (#704), a trailing
+    /// `/k` a rule parameter taking k arguments (#1114).
     fn parameters(&mut self) -> Result<Vec<crate::params::Param>> {
         let mut values = Vec::new();
         loop {
             let by_value = self.eat('=');
+            let name = self.identifier()?;
+            let arity = self.rule_parameter_arity();
             values.push(crate::params::Param {
-                name: self.identifier()?,
+                name,
                 by_value,
+                arity,
             });
             if !self.eat(',') {
                 return Ok(values);
             }
         }
+    }
+    /// `/k` after a parameter name: k as written, saturated (the range is checked later).
+    fn rule_parameter_arity(&mut self) -> Option<u32> {
+        if !self.is('/') {
+            return None;
+        }
+        let Some(Kind::Number(digits)) = self.tokens.get(self.pos + 1).map(|t| &t.kind) else {
+            return None;
+        };
+        let arity = digits.parse().unwrap_or(u32::MAX);
+        self.pos += 2;
+        Some(arity)
     }
     fn named_arg(&mut self, name: &str) -> Result<()> {
         self.word(name)?;
@@ -1229,7 +1257,7 @@ impl Parser<'_> {
     #[inline(never)]
     fn at_parameterized_call(&self) -> bool {
         matches!(&self.current().kind, Kind::Identifier(name)
-        if self.parameterized.contains(name)
+        if (self.parameterized.contains(name) || self.locals.contains(name))
             && !matches!(
                 name.as_str(),
                 "CAPTURE" | "SAME_AS" | "CAPTURE_SCOPE" | "COMMIT" | "LABEL" | "CATCH" | "ERROR"

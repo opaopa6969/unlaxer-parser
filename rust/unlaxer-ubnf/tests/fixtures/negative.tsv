@@ -92,3 +92,9 @@ import-space	grammar G { @ import m from 'm.ubnf' R ::= 'x'; }
 import-comment	grammar G { @/* c */import m from 'm.ubnf' R ::= 'x'; }
 typeof-space	grammar G { R ::= 'x' @a @ typeof(a) 'y' @b; }
 typeof-space-prefix	grammar G { R ::= 'x' @a | @ typeof(a) 'y' @b; }
+param-rule-arity-missing	grammar Bad { Root ::= F('a'); F(f/) ::= 'a'; }
+param-rule-arity-name	grammar Bad { Root ::= F('a'); F(f/g) ::= 'a'; }
+param-rule-arity-before-name	grammar Bad { Root ::= F('a'); F(/1 f) ::= 'a'; }
+param-rule-call-empty	grammar Bad { Root ::= F(T); T(x) ::= x; F(f/1) ::= f(); }
+param-rule-arity-at-call	grammar Bad { Root ::= F(T/1); T(x) ::= x; F(f/1) ::= f('a'); }
+param-rule-slash-in-body	grammar Bad { Root ::= 'a' / 'b'; }

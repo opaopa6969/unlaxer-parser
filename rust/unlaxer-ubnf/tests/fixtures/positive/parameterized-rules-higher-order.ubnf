@@ -1,0 +1,15 @@
+// Rule parameters f/k (#1114): only the body of a definition that declares f/k reads an
+// adjacent f( as a call. Elsewhere f( and x( stay a reference followed by a group.
+grammar Higher {
+  @package: org.example.higher
+  @root
+  Root ::= Apply(Token, 'a') Twice(Pair, 'b') Open(Token) Other ;
+  Other ::= f('c') Wrap('d') ;
+  Token(p) ::= p Spacing ;
+  Spacing ::= { ' ' } ;
+  Pair(a, b) ::= a b ;
+  Wrap(x) ::= x('e') ;
+  Apply(f / 1, x) ::= f(x) ;
+  Twice(g/2, x) ::= g(x, x) ;
+  Open(tok/1 /* trivia */) ::= Apply(tok, '[') ;
+}

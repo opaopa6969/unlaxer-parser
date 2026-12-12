@@ -671,6 +671,311 @@
     ]
   },
   {
+    "name": "higher-order-rule-parameters",
+    "description": "#1114: rule parameters receive rules by name and pass them on",
+    "grammar": "grammar Param {\n  @package: paramprobe\n  @whitespace: none\n  @root @mapping(Root, params=[values])\n  Root ::= Open(Token) Num @values { Apply(Token, ',') Num @values } Close(Tight) ;\n  @mapping(Num, params=[text])\n  Num ::= Digits @text Spacing ;\n  Digits ::= Digit { Digit } ;\n  Digit ::= '0' | '1' | '2' ;\n  Spacing ::= { ' ' } ;\n  Token(p) ::= p Spacing ;\n  Tight(p) ::= p ;\n  Apply(f/1, x) ::= f(x) ;\n  Open(tok / 1) ::= Apply(tok, '[') ;\n  Close(tok/1) ::= tok(']') ;\n}\n",
+    "status": "accept",
+    "instances": [
+      {
+        "key": "Open(r(Token))",
+        "name": "Open_6522cb25af88eccc"
+      },
+      {
+        "key": "Apply(r(Token),t(5b))",
+        "name": "Apply_e16f810920a42568"
+      },
+      {
+        "key": "Token(t(5b))",
+        "name": "Token_ae296f4003623a57"
+      },
+      {
+        "key": "Apply(r(Token),t(2c))",
+        "name": "Apply_62504a01feccc2bc"
+      },
+      {
+        "key": "Token(t(2c))",
+        "name": "Token_2c63160472a433bb"
+      },
+      {
+        "key": "Close(r(Tight))",
+        "name": "Close_0677cef3c3f1e4b7"
+      },
+      {
+        "key": "Tight(t(5d))",
+        "name": "Tight_4e40a0bdef91fe86"
+      }
+    ],
+    "expanded": "grammar Param {\n  @package: paramprobe\n  @whitespace: none\n  @root @mapping(Root, params=[values])\n  Root ::= Open_6522cb25af88eccc Num @values { Apply_62504a01feccc2bc Num @values } Close_0677cef3c3f1e4b7 ;\n  @mapping(Num, params=[text])\n  Num ::= Digits @text Spacing ;\n  Digits ::= Digit { Digit } ;\n  Digit ::= '0' | '1' | '2' ;\n  Spacing ::= { ' ' } ;\n  Open_6522cb25af88eccc ::= Apply_e16f810920a42568 ;\n  Apply_e16f810920a42568 ::= Token_ae296f4003623a57 ;\n  Token_ae296f4003623a57 ::= '[' Spacing ;\n  Apply_62504a01feccc2bc ::= Token_2c63160472a433bb ;\n  Token_2c63160472a433bb ::= ',' Spacing ;\n  Close_0677cef3c3f1e4b7 ::= Tight_4e40a0bdef91fe86 ;\n  Tight_4e40a0bdef91fe86 ::= ']' ;\n}\n",
+    "spans": [
+      {
+        "rule": "Open_6522cb25af88eccc",
+        "span": [
+          407,
+          442
+        ]
+      },
+      {
+        "rule": "Apply_e16f810920a42568",
+        "span": [
+          380,
+          404
+        ]
+      },
+      {
+        "rule": "Token_ae296f4003623a57",
+        "span": [
+          334,
+          358
+        ]
+      },
+      {
+        "rule": "Close_0677cef3c3f1e4b7",
+        "span": [
+          445,
+          472
+        ]
+      },
+      {
+        "rule": "Tight_4e40a0bdef91fe86",
+        "span": [
+          361,
+          377
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "input": "[1, 2]",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Root",
+            "span": [
+              0,
+              6
+            ],
+            "fields": {
+              "values": [
+                {
+                  "type": "Num",
+                  "span": [
+                    1,
+                    2
+                  ],
+                  "fields": {
+                    "text": "1"
+                  }
+                },
+                {
+                  "type": "Num",
+                  "span": [
+                    4,
+                    5
+                  ],
+                  "fields": {
+                    "text": "2"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "input": "[ 1 ]",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Root",
+            "span": [
+              0,
+              5
+            ],
+            "fields": {
+              "values": [
+                {
+                  "type": "Num",
+                  "span": [
+                    2,
+                    4
+                  ],
+                  "fields": {
+                    "text": "1"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "input": "[1 2]",
+        "expected": {
+          "status": "syntax",
+          "offset": 3
+        }
+      }
+    ]
+  },
+  {
+    "name": "higher-order-shared-instances",
+    "description": "#1114: f(x) through a rule parameter shares the instance of Token(',')",
+    "grammar": "grammar Param {\n  @package: paramprobe\n  @whitespace: none\n  @root @mapping(Root, params=[values])\n  Root ::= Num @values Apply(Token, ',') Num @values Token(',') Num @values Twice(Pair, '-') ;\n  @mapping(Num, params=[text])\n  Num ::= Digit @text Spacing ;\n  Digit ::= '0' | '1' | '2' ;\n  Spacing ::= { ' ' } ;\n  Token(p) ::= p Spacing ;\n  Pair(a, b) ::= a b ;\n  Apply(f/1, x) ::= f(x) ;\n  Twice(g/2, x) ::= g(x, x) ;\n}\n",
+    "status": "accept",
+    "instances": [
+      {
+        "key": "Apply(r(Token),t(2c))",
+        "name": "Apply_62504a01feccc2bc"
+      },
+      {
+        "key": "Token(t(2c))",
+        "name": "Token_2c63160472a433bb"
+      },
+      {
+        "key": "Twice(r(Pair),t(2d))",
+        "name": "Twice_10d41a70a6cbe4ea"
+      },
+      {
+        "key": "Pair(t(2d),t(2d))",
+        "name": "Pair_7bf8aa71f066ece4"
+      }
+    ],
+    "expanded": "grammar Param {\n  @package: paramprobe\n  @whitespace: none\n  @root @mapping(Root, params=[values])\n  Root ::= Num @values Apply_62504a01feccc2bc Num @values Token_2c63160472a433bb Num @values Twice_10d41a70a6cbe4ea ;\n  @mapping(Num, params=[text])\n  Num ::= Digit @text Spacing ;\n  Digit ::= '0' | '1' | '2' ;\n  Spacing ::= { ' ' } ;\n  Apply_62504a01feccc2bc ::= Token_2c63160472a433bb ;\n  Token_2c63160472a433bb ::= ',' Spacing ;\n  Twice_10d41a70a6cbe4ea ::= Pair_7bf8aa71f066ece4 ;\n  Pair_7bf8aa71f066ece4 ::= '-' '-' ;\n}\n",
+    "spans": [
+      {
+        "rule": "Token_2c63160472a433bb",
+        "span": [
+          313,
+          337
+        ]
+      },
+      {
+        "rule": "Twice_10d41a70a6cbe4ea",
+        "span": [
+          390,
+          417
+        ]
+      },
+      {
+        "rule": "Pair_7bf8aa71f066ece4",
+        "span": [
+          340,
+          360
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "input": "1,2,0--",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Root",
+            "span": [
+              0,
+              7
+            ],
+            "fields": {
+              "values": [
+                {
+                  "type": "Num",
+                  "span": [
+                    0,
+                    1
+                  ],
+                  "fields": {
+                    "text": "1"
+                  }
+                },
+                {
+                  "type": "Num",
+                  "span": [
+                    2,
+                    3
+                  ],
+                  "fields": {
+                    "text": "2"
+                  }
+                },
+                {
+                  "type": "Num",
+                  "span": [
+                    4,
+                    5
+                  ],
+                  "fields": {
+                    "text": "0"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "input": "1 , 2, 0 --",
+        "expected": {
+          "status": "ok",
+          "value": {
+            "type": "Root",
+            "span": [
+              0,
+              11
+            ],
+            "fields": {
+              "values": [
+                {
+                  "type": "Num",
+                  "span": [
+                    0,
+                    2
+                  ],
+                  "fields": {
+                    "text": "1"
+                  }
+                },
+                {
+                  "type": "Num",
+                  "span": [
+                    4,
+                    5
+                  ],
+                  "fields": {
+                    "text": "2"
+                  }
+                },
+                {
+                  "type": "Num",
+                  "span": [
+                    7,
+                    9
+                  ],
+                  "fields": {
+                    "text": "0"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "input": "1,2,0",
+        "expected": {
+          "status": "syntax",
+          "offset": 5
+        }
+      },
+      {
+        "input": "1;2,0--",
+        "expected": {
+          "status": "syntax",
+          "offset": 1
+        }
+      }
+    ]
+  },
+  {
     "name": "ce002-self-argument",
     "description": "lean4-peg CE-002: F(x)=x; S=F(S) passes pre-expansion checks but diverges",
     "grammar": "grammar LeftRec { @package: paramprobe @root @mapping(Node) Root ::= F(Root); F(x) ::= x; }",
@@ -1176,6 +1481,202 @@
       "line": 1,
       "column": 24,
       "message": "E-PARAM-LIMIT: expansion of rule F nests 132 levels; the limit is 128"
+    }
+  },
+  {
+    "name": "kind-bare-rule-parameter",
+    "grammar": "grammar Bad { Root ::= Apply(Token, 'a'); Token(p) ::= p; Apply(f/1, x) ::= f(x) f; }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 81,
+      "end": 82,
+      "line": 1,
+      "column": 82,
+      "message": "E-PARAM-KIND: rule parameter f of rule Apply takes 1 argument(s) and must be called"
+    }
+  },
+  {
+    "name": "arity-rule-parameter-call",
+    "grammar": "grammar Bad { Root ::= Apply(Token, 'a'); Token(p) ::= p; Apply(f/1, x) ::= f(x, x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-ARITY",
+      "start": 76,
+      "end": 83,
+      "line": 1,
+      "column": 77,
+      "message": "E-PARAM-ARITY: rule parameter f of rule Apply expects 1 argument(s), got 2"
+    }
+  },
+  {
+    "name": "arity-passed-rule",
+    "grammar": "grammar Bad { Root ::= Apply(Pair, 'a'); Pair(a, b) ::= a b; Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-ARITY",
+      "start": 29,
+      "end": 33,
+      "line": 1,
+      "column": 30,
+      "message": "E-PARAM-ARITY: rule Pair expects 2 argument(s), but parameter f of rule Apply calls it with 1; defined at line 1, column 42"
+    }
+  },
+  {
+    "name": "kind-mapping-argument",
+    "grammar": "grammar Bad { Root ::= Apply(Num, 'a'); @mapping(Num, params=[text]) Num ::= '0' @text; Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 29,
+      "end": 32,
+      "line": 1,
+      "column": 30,
+      "message": "E-PARAM-KIND: parameter f of rule Apply takes the name of a first-order parameterized rule with 1 argument(s)"
+    }
+  },
+  {
+    "name": "kind-expression-argument",
+    "grammar": "grammar Bad { Root ::= Apply('x' 'y', 'a'); Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 29,
+      "end": 36,
+      "line": 1,
+      "column": 30,
+      "message": "E-PARAM-KIND: parameter f of rule Apply takes the name of a first-order parameterized rule with 1 argument(s)"
+    }
+  },
+  {
+    "name": "kind-higher-order-argument",
+    "grammar": "grammar Bad { Root ::= Apply(Apply, 'a'); Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 29,
+      "end": 34,
+      "line": 1,
+      "column": 30,
+      "message": "E-PARAM-KIND: rule Apply takes rule parameters; only first-order rules are passed to parameter f of rule Apply"
+    }
+  },
+  {
+    "name": "kind-expression-parameter-argument",
+    "grammar": "grammar Bad { Root ::= K('a', 'b'); K(y, x) ::= Apply(y, x); Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 54,
+      "end": 55,
+      "line": 1,
+      "column": 55,
+      "message": "E-PARAM-KIND: parameter f of rule Apply takes the name of a first-order parameterized rule with 1 argument(s)"
+    }
+  },
+  {
+    "name": "arity-passed-rule-parameter",
+    "grammar": "grammar Bad { Root ::= K(Token, 'a'); Token(p) ::= p; Two(g/2, x) ::= g(x, x); K(f/1, x) ::= Two(f, x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-ARITY",
+      "start": 97,
+      "end": 98,
+      "line": 1,
+      "column": 98,
+      "message": "E-PARAM-ARITY: rule parameter f of rule K expects 1 argument(s), but parameter g of rule Two calls it with 2"
+    }
+  },
+  {
+    "name": "cycle-passed-rule",
+    "grammar": "grammar Bad { Root ::= G('a'); G(x) ::= Apply(G, x) | x; Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-CYCLE",
+      "start": 46,
+      "end": 47,
+      "line": 1,
+      "column": 47,
+      "message": "E-PARAM-CYCLE: parameterized call cycle G -> G; expansion would not terminate"
+    }
+  },
+  {
+    "name": "arity-rule-parameter-zero",
+    "grammar": "grammar Bad { Root ::= 'a'; Apply(f/0, x) ::= x; }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-ARITY",
+      "start": 28,
+      "end": 48,
+      "line": 1,
+      "column": 29,
+      "message": "E-PARAM-ARITY: rule parameter f of rule Apply must take 1 to 255 argument(s)"
+    }
+  },
+  {
+    "name": "arity-rule-parameter-too-large",
+    "grammar": "grammar Bad { Root ::= 'a'; Apply(f/256, x) ::= x; }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-ARITY",
+      "start": 28,
+      "end": 50,
+      "line": 1,
+      "column": 29,
+      "message": "E-PARAM-ARITY: rule parameter f of rule Apply must take 1 to 255 argument(s)"
+    }
+  },
+  {
+    "name": "kind-value-rule-parameter",
+    "grammar": "grammar Bad { Root ::= 'a'; Apply(=f/1, x) ::= x; }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 28,
+      "end": 49,
+      "line": 1,
+      "column": 29,
+      "message": "E-PARAM-KIND: parameter f of rule Apply cannot be both a value parameter and a rule parameter"
+    }
+  },
+  {
+    "name": "kind-combined-with-value",
+    "grammar": "grammar Bad { Root ::= Apply(Token, 'a') V('b'); Token(p) ::= p; V(=v) ::= v; Apply(f/1, x) ::= f(x); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-KIND",
+      "start": 78,
+      "end": 101,
+      "line": 1,
+      "column": 79,
+      "message": "E-PARAM-KIND: rule parameters cannot be combined with value parameters in grammar Bad"
+    }
+  },
+  {
+    "name": "limit-through-rule-parameter",
+    "grammar": "grammar Bad { Root ::= ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((Apply(Wrap, 'a'))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))); Wrap(y) ::= y; Apply(f/1, x) ::= f(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))); }",
+    "status": "reject",
+    "error": {
+      "stage": "frontend",
+      "code": "E-PARAM-LIMIT",
+      "start": 194,
+      "end": 330,
+      "line": 1,
+      "column": 195,
+      "message": "E-PARAM-LIMIT: argument of rule Wrap nests 129 levels; the limit is 128"
     }
   }
 ]
