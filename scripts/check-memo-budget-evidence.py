@@ -11,7 +11,8 @@ UNLAXER_TEST_*_BUDGET_EVIDENCE), never parsed out of libtest stdout. A file pass
 * the key (id, mode, reset, memo, diagnostics) is unique;
 * the keys are the full cartesian product of the required values of each key column
   (the evidence cannot redefine the required coverage);
-* the number of rows is exactly --rows.
+* the number of rows is exactly --rows; without --rows (#1142) it is the number of cases in
+  --cases times the size of one profile's product, so adding a case does not break CI only.
 
 Every problem is printed with the file name before exiting with status 1.
 """
@@ -52,6 +53,13 @@ def case_ids(cases):
     if len(set(ids)) != len(ids):
         raise ValueError(f'{cases}: duplicate case ids')
     return ids
+
+
+def default_rows(cases):
+    """Cases x the product of one profile's key columns (both profiles have the same size)."""
+    sizes = {len(list(product(*profile))) for profile in PROFILES.values()}
+    assert len(sizes) == 1, sizes
+    return len(case_ids(cases)) * sizes.pop()
 
 
 def check(path, cases, rows):
@@ -119,9 +127,12 @@ def check(path, cases, rows):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--cases', type=Path, required=True, help='conformance/*-memo-budget/cases.tsv')
-    parser.add_argument('--rows', type=int, required=True, help='expected number of data rows')
+    parser.add_argument('--rows', type=int,
+                        help='expected number of data rows (default: cases x one profile product)')
     parser.add_argument('evidence', type=Path, nargs='+')
     args = parser.parse_args(argv)
+    if args.rows is None:
+        args.rows = default_rows(args.cases)
     failed = False
     for path in args.evidence:
         problems = check(path, args.cases, args.rows)

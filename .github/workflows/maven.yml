@@ -115,6 +115,9 @@ jobs:
     - name: Check memo budget evidence gate (#789)
       if: matrix.shard == 'core'
       run: python3 scripts/run-required-unittests.py scripts.tests.test_memo_budget_evidence
+    - name: Check corpus-derived evidence row gate (#1142)
+      if: matrix.shard == 'core'
+      run: python3 scripts/run-required-unittests.py scripts.tests.test_evidence_rows
     # Same fixed grammar as downstream; both real Tiny opt-ins must execute here.
     - name: Checkout the pinned Tiny Catalog grammar
       uses: actions/checkout@v4
@@ -205,20 +208,21 @@ jobs:
       run: |
         test -s unlaxer-dsl/target/nested-typeof-java.tsv
         test -s unlaxer-dsl/target/nested-typeof-conformance.tsv
-        awk 'END {exit NR != 361}' unlaxer-dsl/target/nested-typeof-java.tsv
-        awk 'END {exit NR != 721}' unlaxer-dsl/target/nested-typeof-conformance.tsv
+        python3 scripts/check-evidence-rows.py \
+          unlaxer-dsl/target/nested-typeof-java.tsv \
+          unlaxer-dsl/target/nested-typeof-conformance.tsv
     - name: Require bounded failure memo conformance evidence
       if: matrix.shard == 'core'
       run: |
         python3 scripts/check-memo-budget-evidence.py \
-          --cases conformance/failure-memo-budget/cases.tsv --rows 600 \
+          --cases conformance/failure-memo-budget/cases.tsv \
           unlaxer-dsl/target/failure-memo-budget-java.tsv \
           unlaxer-dsl/target/failure-memo-budget-rust.tsv
     - name: Require bounded success memo conformance evidence
       if: matrix.shard == 'core'
       run: |
         python3 scripts/check-memo-budget-evidence.py \
-          --cases conformance/success-memo-budget/cases.tsv --rows 600 \
+          --cases conformance/success-memo-budget/cases.tsv \
           unlaxer-dsl/target/success-memo-budget-java.tsv \
           unlaxer-dsl/target/success-memo-budget-rust.tsv
     # #789: the Rust oracle writes its rows to *-rust.tsv itself; the *-rust.log is libtest
@@ -242,15 +246,17 @@ jobs:
       run: |
         test -s unlaxer-dsl/target/nested-auto-eval-java.tsv
         test -s unlaxer-dsl/target/nested-auto-eval-rust.tsv
-        awk 'END {exit NR != 265}' unlaxer-dsl/target/nested-auto-eval-java.tsv
-        awk 'END {exit NR != 529}' unlaxer-dsl/target/nested-auto-eval-rust.tsv
+        python3 scripts/check-evidence-rows.py \
+          unlaxer-dsl/target/nested-auto-eval-java.tsv \
+          unlaxer-dsl/target/nested-auto-eval-rust.tsv
     - name: Require finite memo scaling evidence
       if: matrix.shard == 'core'
       run: |
         test -s unlaxer-dsl/target/memo-scaling-java.tsv
         test -s unlaxer-dsl/target/memo-scaling-rust.tsv
-        awk 'END {exit NR != 9}' unlaxer-dsl/target/memo-scaling-java.tsv
-        awk 'END {exit NR != 65}' unlaxer-dsl/target/memo-scaling-rust.tsv
+        python3 scripts/check-evidence-rows.py \
+          unlaxer-dsl/target/memo-scaling-java.tsv \
+          unlaxer-dsl/target/memo-scaling-rust.tsv
     - name: Require pure success memo conformance evidence
       if: matrix.shard == 'core'
       run: |
@@ -389,7 +395,7 @@ jobs:
       if: matrix.shard == 'core'
       run: |
         test -s unlaxer-dsl/target/rust-token-stream.tsv
-        awk -F '\t' 'NR > 1 {n[$5]++} END {exit NR != 1233 || n["generated"] != 616 || n["java-generated"] != 616}' unlaxer-dsl/target/rust-token-stream.tsv
+        python3 scripts/check-evidence-rows.py unlaxer-dsl/target/rust-token-stream.tsv
         test -s unlaxer-dsl/target/token-stream-benchmark.tsv
         test -s unlaxer-dsl/target/rust-contextual-lexing.tsv
         test -s unlaxer-dsl/target/rust-contextual-lexing-invalid.tsv
@@ -450,11 +456,7 @@ jobs:
         test "$cases" -gt 0
         awk -v rows="$((1 + 2 * cases))" 'END {exit NR != rows}' unlaxer-dsl/target/rust-adapter-contract-diagnostics.tsv
         test -s unlaxer-dsl/target/rust-feature-lexical-diagnostics.tsv
-        priority_cases=$(python3 -c "import json; print(len(json.load(open('spec-corpus/feature-diagnostics/generate-priority.json'))))")
-        test "$priority_cases" -gt 0
-        recursion_cases=$(python3 -c "import json; print(len(json.load(open('spec-corpus/feature-diagnostics/left-recursion-priority.json'))))")
-        test "$recursion_cases" -eq 13
-        awk -v rows="$((653 + 2 * (priority_cases + recursion_cases)))" 'END {exit NR != rows}' unlaxer-dsl/target/rust-feature-lexical-diagnostics.tsv
+        python3 scripts/check-evidence-rows.py unlaxer-dsl/target/rust-feature-lexical-diagnostics.tsv
         test -s unlaxer-dsl/target/rust-token-adapter-runtime.tsv
         test -s unlaxer-dsl/target/rust-parse-bindings.tsv
     - name: Require declarative token codegen and runtime evidence
@@ -523,13 +525,15 @@ jobs:
     - name: Require parameterized rule conformance evidence
       if: matrix.shard == 'core'
       run: |
-        awk 'END {exit NR != 157}' unlaxer-dsl/target/parameterized-rules-java.tsv
-        awk 'END {exit NR != 46}' unlaxer-dsl/target/parameterized-rules-rust.tsv
+        python3 scripts/check-evidence-rows.py \
+          unlaxer-dsl/target/parameterized-rules-java.tsv \
+          unlaxer-dsl/target/parameterized-rules-rust.tsv
     - name: Require call-by-value conformance evidence
       if: matrix.shard == 'core'
       run: |
-        awk 'END {exit NR != 433}' unlaxer-dsl/target/call-by-value-java.tsv
-        awk 'END {exit NR != 50}' unlaxer-dsl/target/call-by-value-rust.tsv
+        python3 scripts/check-evidence-rows.py \
+          unlaxer-dsl/target/call-by-value-java.tsv \
+          unlaxer-dsl/target/call-by-value-rust.tsv
     - uses: actions/upload-artifact@v4
       with:
         name: rust-conformance-${{ matrix.shard }}
