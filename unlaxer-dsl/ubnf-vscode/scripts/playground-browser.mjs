@@ -30,7 +30,7 @@ try {
     server.once('error', error => { clearTimeout(timer); reject(error); });
     server.once('exit', code => { clearTimeout(timer); reject(new Error(`server exited: ${code}`)); });
   });
-  browser = await chromium.launch();
+  browser = await chromium.launch({args: ["--password-store=basic"]});
   const page = await browser.newPage({viewport: {width: 1400, height: 1000}});
   const errors = []; page.on('pageerror', error => errors.push(String(error)));
   page.on('dialog', () => assert.fail('grammar documentation must never execute HTML'));
