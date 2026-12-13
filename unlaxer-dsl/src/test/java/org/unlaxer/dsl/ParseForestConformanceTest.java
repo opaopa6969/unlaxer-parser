@@ -84,7 +84,12 @@ public class ParseForestConformanceTest {
                 List.of("forest", "--grammar", "x", "--input", "y", "--select", "--prefer", "A=1", "--prefer", "A=2"),
                 List.of("forest", "--grammar", "x", "--input", "y", "--names", "n.json"),
                 List.of("forest", "--grammar", "x", "--input", "y", "--select", "--names", "n.json", "--names", "m.json"),
-                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--names"))) {
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--names"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--claim", "A=<"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--claim", "A"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--claim", "=<"),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--claim", "A="),
+                List.of("forest", "--grammar", "x", "--input", "y", "--select", "--claim", "A=<", "--claim", "A=>"))) {
             var sink = new PrintStream(new ByteArrayOutputStream());
             assertEquals(args.toString(), 2, CodegenMain.run(args.toArray(String[]::new), sink, sink));
             List<String> command = new ArrayList<>(List.of(repo.resolve("rust/target/debug/unlaxer").toString()));

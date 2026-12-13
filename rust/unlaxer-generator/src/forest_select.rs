@@ -25,6 +25,8 @@ pub struct Rules {
     mappings: HashMap<String, (Vec<String>, HashSet<String>)>,
     /// `@namePredicate` by rule name.
     names: HashMap<String, NameRule>,
+    /// `--claim R=L`: rule and literal, in command line order.
+    claims: Vec<(String, String)>,
 }
 
 /// `@namePredicate(snapshot, version, name, kind)` of a rule.
@@ -334,6 +336,34 @@ fn name_capture(grammar: &GrammarDecl, body: &RuleBody, capture: &str) -> bool {
     })
 }
 
+/// Adds `--claim R=L`: where an `R` node reads the literal `L` at a position, readings of other
+/// rules that read `L` there are dropped. `claims` holds rule names and literals in command line
+/// order; a rule that has no outermost literal `L` cannot claim it.
+pub fn claim(
+    mut rules: Rules,
+    file: &UbnfFile,
+    claims: &[(String, String)],
+) -> Result<Rules, String> {
+    let declared = file
+        .grammars
+        .first()
+        .map_or(&[][..], |grammar| &grammar.rules[..]);
+    for (rule, literal) in claims {
+        let found = declared.iter().find(|declared| declared.name == *rule).is_some_and(|declared| {
+            declared.body.alternatives.iter().any(|sequence| {
+                sequence.elements.iter().any(|element| {
+                    matches!(&element.element.kind, ElementKind::Terminal(text) if *text == literal.as_str())
+                })
+            })
+        });
+        if !found {
+            return Err(format!("--claim {rule}={literal}"));
+        }
+        rules.claims.push((rule.clone(), literal.clone()));
+    }
+    Ok(rules)
+}
+
 fn repeated_body(body: &RuleBody, inside: bool, out: &mut HashSet<String>) {
     for sequence in &body.alternatives {
         for element in &sequence.elements {
@@ -388,6 +418,7 @@ pub fn select_named(
         chars: input.chars().collect(),
         checks: vec![],
         check_ids: HashMap::new(),
+        claimed: claimed(rules, forest),
         states: vec![],
         ids: HashMap::new(),
         readings: vec![],
@@ -395,6 +426,33 @@ pub fn select_named(
         kept: vec![],
     }
     .run(&forest.roots, limits)
+}
+
+/// Where the nodes of each claiming rule read the claimed literal, in the whole forest.
+fn claimed<'a>(rules: &'a Rules, forest: &Forest) -> Vec<(&'a str, &'a str, HashSet<usize>)> {
+    rules
+        .claims
+        .iter()
+        .map(|(rule, literal)| {
+            let mut at = HashSet::new();
+            for node in forest
+                .nodes
+                .iter()
+                .filter(|node| node.kind == "rule" && node.rule == *rule)
+            {
+                for alternative in &node.alternatives {
+                    for child in &alternative.children {
+                        if let ChildValue::Literal { text, start, .. } = &child.value {
+                            if text == literal {
+                                at.insert(*start);
+                            }
+                        }
+                    }
+                }
+            }
+            (rule.as_str(), literal.as_str(), at)
+        })
+        .collect()
 }
 
 /// A node read as an operand at a side, under a lower bound on the level of its reading.
@@ -415,6 +473,8 @@ struct Selector<'a> {
     chars: Vec<char>,
     checks: Vec<NameCheck>,
     check_ids: HashMap<NameCheck, usize>,
+    /// `--claim`: the rule, the literal and where nodes of the rule read it.
+    claimed: Vec<(&'a str, &'a str, HashSet<usize>)>,
     states: Vec<State>,
     ids: HashMap<State, usize>,
     readings: Vec<Vec<Reading>>,
@@ -459,6 +519,17 @@ impl Selector<'_> {
             }
         };
         (selection, checks)
+    }
+
+    /// Whether the reading reads a literal at a position that a node of another rule claims.
+    fn claims_away(&self, node: &Node, children: &[crate::forest::Child]) -> bool {
+        self.claimed.iter().any(|(rule, literal, at)| {
+            node.rule != *rule
+                && children.iter().any(|child| {
+                    matches!(&child.value, ChildValue::Literal { text, start, .. }
+                        if text == literal && at.contains(start))
+                })
+        })
     }
 
     /// The names read by the trees under the live roots.
@@ -570,6 +641,9 @@ impl Selector<'_> {
             let Ok(check) = self.check(node, children) else {
                 continue;
             };
+            if self.claims_away(node, children) {
+                continue;
+            }
             let last = children.len().saturating_sub(1);
             let is_rule = |at: usize| self.rule_child(&children[at].value).is_some();
             let (mut first, mut end) = (FREE, FREE);
