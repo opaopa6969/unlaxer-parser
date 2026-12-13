@@ -103,5 +103,15 @@
   {"uri": "jrt:/java.base/main.ubnf", "error": "Provider \"jrt\" not installed"},
   {"uri": "http://example.invalid/main.ubnf", "error": "Provider \"http\" not installed"}
  ],
- "others": ["ubnf-package:/0/m.ubnf", "untitled:m.ubnf", "jar:file:/x.zip!/m.ubnf", "jrt:/java.base/m.ubnf", "http://example.invalid/m.ubnf", "file:///%", "m.ubnf", "file:///"]
+ "others": ["ubnf-package:/0/m.ubnf", "untitled:m.ubnf", "jar:file:/x.zip!/m.ubnf", "jrt:/java.base/m.ubnf", "http://example.invalid/m.ubnf", "file:///%", "m.ubnf", "file:///"],
+ "depths": {
+  "note": "#1137: N levels of a parameterized call. Each source is head + call * levels + tail. Without a closing parenthesis the base parse stops at the first ';' (the calls are references and groups there); with them the file is valid. Past Java's 1,024 parser frames (about 170 unclosed levels) neither server stores or publishes the buffer. Every document and every check must finish within the bound, also under CI load; the exponential replay took 1.3 s at 12 levels and more than 13 minutes at about 60.",
+  "seconds": 30,
+  "cases": [
+   {"id": "unclosed-calls", "head": "grammar M { @root S ::= ", "call": "P(", "tail": "; P(x) ::= x; }", "levels": [1, 12, 40, 100], "codes": ["ULX-PARSE-001"], "at": "; P(x)", "check": "P-SYNTAX"},
+   {"id": "unclosed-calls-with-arguments", "head": "grammar M { @root S ::= ", "call": "P('a', ", "tail": "; P(x, y) ::= x y; }", "levels": [12, 40], "codes": ["ULX-PARSE-001"], "at": ",", "check": "P-SYNTAX"},
+   {"id": "closed-calls", "head": "grammar M { @root S ::= ", "call": "P(", "tail": "'a'{closing}; P(x) ::= x; }", "levels": [12, 40, 100], "codes": []},
+   {"id": "unclosed-calls-frame-limit", "head": "grammar M { @root S ::= ", "call": "P(", "tail": "; P(x) ::= x; }", "levels": [200], "dropped": true}
+  ]
+ }
 }

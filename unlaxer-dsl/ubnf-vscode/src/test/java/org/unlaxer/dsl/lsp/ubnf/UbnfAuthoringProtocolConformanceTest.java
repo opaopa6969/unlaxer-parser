@@ -149,8 +149,8 @@ public class UbnfAuthoringProtocolConformanceTest {
         runProtocol("validator", 139);
     }
 
-    @Test(timeout=240000) public void nativeAndJavaServersShareInputBoundaries() throws Exception {
-        runProtocol("input-boundaries", 149);
+    @Test(timeout=420000) public void nativeAndJavaServersShareInputBoundaries() throws Exception {
+        runProtocol("input-boundaries", 165);
     }
 
     /** The native server has no JDK to ask, so its character categories are pinned here (#902). */
@@ -181,7 +181,7 @@ public class UbnfAuthoringProtocolConformanceTest {
             "--java", org.unlaxer.dsl.TestProcesses.javaLauncher(root()),
             "--classpath", System.getProperty("java.class.path"),
             "--rust", root().resolve("rust/target/debug/ubnf-language-server").toString(), "--suite", suite, "--output", output.toString()).redirectErrorStream(true).redirectOutput(Path.of("target/ubnf-authoring-" + suite + "-wire.log").toFile()).start();
-        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, suite.equals("local-imports") ? 900 : suite.equals("package-json") ? 800 : suite.equals("package-artifacts") ? 600 : (suite.equals("package-documents") || suite.equals("package-artifact-utf8") || suite.equals("jsonrpc")) ? 240 : 100, TimeUnit.SECONDS, "protocol timeout"); assertEquals(0, process.exitValue()); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, suite.equals("local-imports") ? 900 : suite.equals("input-boundaries") ? 280 : suite.equals("package-json") ? 800 : suite.equals("package-artifacts") ? 600 : (suite.equals("package-documents") || suite.equals("package-artifact-utf8") || suite.equals("jsonrpc")) ? 240 : 100, TimeUnit.SECONDS, "protocol timeout"); assertEquals(0, process.exitValue()); }
         finally { process.descendants().forEach(child -> child.destroyForcibly()); process.destroyForcibly(); System.out.print(Files.readString(Path.of("target/ubnf-authoring-" + suite + "-wire.log"))); }
         assertEquals("all authored cases and import/package scenarios executed", count, JsonParser.parseString(Files.readString(output)).getAsJsonArray().size());
     }

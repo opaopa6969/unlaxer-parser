@@ -318,7 +318,7 @@
   {"name":"Chain","children":[337,338],"terminal":false,"hints":[],"kind":"chain"},
   {"name":"CatchLabelParser","children":[2,126,2,4,2],"terminal":false,"hints":[],"kind":"chain"},
   {"name":"","children":[2,126,2,32,2],"terminal":false,"hints":[],"kind":"chain"},
-  {"name":"Choice","children":[339,340,341,342,343,344],"terminal":false,"hints":[],"kind":"choice"},
+  {"name":"Choice","children":[339,340,341,342,343,344,300],"terminal":false,"hints":[],"kind":"choice"},
   {"name":"ZeroOrMore","children":[345],"terminal":false,"hints":[],"kind":"repeat","min":0,"max":2147483647},
   {"name":"PlusParser","children":[],"terminal":true,"hints":["'+'"],"kind":"character","ranges":[[43,43]]},
   {"name":"QuestionMarkParser","children":[],"terminal":true,"hints":["'?'"],"kind":"character","ranges":[[63,63]]},

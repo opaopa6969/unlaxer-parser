@@ -1439,9 +1439,13 @@ public class UBNFParsers {
         @Override
         public Parsers getLazyParsers() {
             return new Parsers(
+                // A parameterized NAME( is only a call (#1137). Its fallback as a reference and a
+                // group would parse the same RuleBody at the same position, fail exactly when the
+                // call failed, and double the work for every unclosed call level.
                 new org.unlaxer.parser.combinator.Not(new Choice(
                     ownedCallStart("CAPTURE"), ownedCallStart("SAME_AS"), ownedCallStart("CAPTURE_SCOPE"),
-                    ownedCallStart("COMMIT"), ownedCallStart("LABEL"), ownedCallStart("CATCH"))),
+                    ownedCallStart("COMMIT"), ownedCallStart("LABEL"), ownedCallStart("CATCH"),
+                    Parser.get(ParameterizedRuleNameParser.class))),
                 Parser.get(RuleRefElementParser.class)
             );
         }
