@@ -25,7 +25,17 @@ final class KnownDifferences {
      * {@code classic-syntax-offset-after-ubnfc} — the same shape as the first, for the
      * {@code classic=... ubnfc=...} detail of an ubnfc {@code diag} finding (#1056).
      */
-    record Entry(String id, Pattern kind, Pattern grammar, Pattern detail, String condition) {}
+    record Entry(String id, Pattern kind, Pattern grammar, Pattern detail, String condition,
+            java.util.Set<UbnfcOracle.Backend> backends) {
+        Entry(String id, Pattern kind, Pattern grammar, Pattern detail, String condition) {
+            this(id, kind, grammar, detail, condition, java.util.Set.of());
+        }
+
+        /** The usage key of one backend (#1156); the entry's own id for frontend and Classic entries. */
+        String key(UbnfcOracle.Backend backend) {
+            return backend == null ? id : id + " [" + backend.kind + "]";
+        }
+    }
 
     private static final Pattern DIAG = Pattern.compile("^java=(\\{[^}]*\\}) rust=(\\{[^}]*\\})$");
     private static final Pattern UBNFC_DIAG = Pattern.compile("^classic=(\\{[^}]*\\}) ubnfc=(\\{[^}]*\\})$");
@@ -38,7 +48,15 @@ final class KnownDifferences {
 
     private KnownDifferences(List<Entry> entries) {
         this.entries = entries;
-        for (Entry e : entries) used.put(e.id(), 0);
+        for (Entry e : entries) {
+            if (e.backends().isEmpty()) used.put(e.id(), 0);
+            for (var b : e.backends()) used.put(e.key(b), 0);
+        }
+    }
+
+    /** The given entries, for tests. */
+    static KnownDifferences of(List<Entry> entries) {
+        return new KnownDifferences(entries);
     }
 
     static KnownDifferences load(Path repo) throws Exception {
@@ -54,13 +72,24 @@ final class KnownDifferences {
      * Loads {@value #FILE}, and {@value #UBNFC_FILE} when {@code ubnfc} is not null (#1056). An
      * entry of the ubnfc file names either an {@code issue} or an intentional ubnfc decision
      * ({@code "decision": "D-NNN"}), which must appear in a reason of an {@code intentional} entry
-     * of the pinned ubnfc's {@code fixtures/classic/differences.json}.
+     * of the pinned ubnfc's {@code fixtures/classic/differences.json}. An entry about driver
+     * observations ({@code ubnfc-rust:} / {@code ubnfc-java:} kinds) lists the backends that show it
+     * in {@code backends} (#1156); it is checked, and must exclude a finding, per enabled backend.
      */
     static KnownDifferences load(Path repo, UbnfcOracle ubnfc) throws Exception {
         var list = new ArrayList<Entry>();
         if (Boolean.getBoolean("pbt.ignoreKnown")) return new KnownDifferences(list); // report everything
         list.addAll(entries(repo.resolve(FILE), false, null));
-        if (ubnfc != null) list.addAll(entries(repo.resolve(UBNFC_FILE), true, ubnfc.decisions()));
+        if (ubnfc != null)
+            for (Entry e : entries(repo.resolve(UBNFC_FILE), true, ubnfc.decisions())) {
+                // An observation entry applies to (and must be used by) each enabled backend it names (#1156).
+                if (e.backends().isEmpty()) list.add(e);
+                else {
+                    var enabled = java.util.EnumSet.noneOf(UbnfcOracle.Backend.class);
+                    for (var b : e.backends()) if (ubnfc.backends.contains(b)) enabled.add(b);
+                    if (!enabled.isEmpty()) list.add(new Entry(e.id(), e.kind(), e.grammar(), e.detail(), e.condition(), enabled));
+                }
+            }
         return new KnownDifferences(list);
     }
 
@@ -89,23 +118,43 @@ final class KnownDifferences {
             Pattern kind = Pattern.compile(o.get("kind").getAsString());
             if (ubnfc != kind.pattern().startsWith("ubnfc"))
                 throw new IllegalStateException(file.getFileName() + ": kind must " + (ubnfc ? "" : "not ") + "start with ubnfc: " + o);
+            var backends = java.util.EnumSet.noneOf(UbnfcOracle.Backend.class);
+            if (o.has("backends"))
+                for (var name : o.getAsJsonArray("backends")) {
+                    var b = java.util.Arrays.stream(UbnfcOracle.Backend.values())
+                            .filter(v -> v.name().equalsIgnoreCase(name.getAsString())).findFirst()
+                            .orElseThrow(() -> new IllegalStateException("unknown backend " + name + ": " + o));
+                    // The kind names each listed backend, as ubnfc-rust:... or ubnfc-(rust|java):...
+                    if (!kind.pattern().startsWith("ubnfc-") || !kind.pattern().contains(b.name().toLowerCase(java.util.Locale.ROOT)))
+                        throw new IllegalStateException("kind does not name backend " + b.kind + ": " + o);
+                    backends.add(b);
+                }
+            // Driver observation kinds name their backends; frontend kinds (ubnfc:) do not.
+            boolean observation = ubnfc && !kind.pattern().startsWith("ubnfc:");
+            if (observation == backends.isEmpty())
+                throw new IllegalStateException(observation ? "an ubnfc observation entry needs backends: " + o
+                        : "backends only belong to ubnfc observation entries: " + o);
             list.add(new Entry(o.get("id").getAsString() + " (" + tracking + ")", kind,
                     o.has("grammar") ? Pattern.compile(o.get("grammar").getAsString()) : null,
                     o.has("detail") ? Pattern.compile(o.get("detail").getAsString()) : null,
-                    condition));
+                    condition, backends));
         }
         return list;
     }
 
     /** The excluding entry's label, or null when the finding is new. Counts every match. */
     String match(ParityHarness.Finding finding, ParityHarness.Case c) {
+        UbnfcOracle.Backend backend = java.util.Arrays.stream(UbnfcOracle.Backend.values())
+                .filter(b -> finding.kind().startsWith(b.kind + ":")).findFirst().orElse(null);
         for (Entry e : entries)
-            if (e.kind().matcher(finding.kind()).matches()
+            if ((e.backends().isEmpty() || e.backends().contains(backend))
+                    && e.kind().matcher(finding.kind()).matches()
                     && (e.grammar() == null || e.grammar().matcher(c.grammar()).find())
                     && (e.detail() == null || e.detail().matcher(String.valueOf(finding.detail())).find())
                     && (e.condition() == null || condition(e.condition(), finding.detail()))) {
-                used.merge(e.id(), 1, Integer::sum);
-                return e.id();
+                String key = e.backends().isEmpty() ? e.id() : e.key(backend);
+                used.merge(key, 1, Integer::sum);
+                return key;
             }
         return null;
     }
