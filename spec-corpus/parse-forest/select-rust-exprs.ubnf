@@ -1,0 +1,69 @@
+// Rust 1.85.0 (edition 2021) の、turbofish・比較・条件の struct 式の読み分けの最小形（#1115）。docs/language-semantics-rust.md
+// Rust は名前ではなく構文で決める。曖昧になる形を文法が持たない（Reference と rustc_parse に合わせた）。
+grammar RustExprs {
+  @package: example.forest
+  @whitespace: SPACE
+  @ubnf: v2
+  // Line terminators and comments are out of scope to keep the subset small.
+  token SPACE ::= ( ' ' )+ ;
+  // One ASCII letter: no identifier can be a keyword.
+  token ID ::= CHAR_RANGE('a','z') | CHAR_RANGE('A','Z') ;
+  // Keywords include the space after them, so `ifa` is not `if a`.
+  token IF ::= 'i' 'f' ' ' ;
+  token ELSE ::= 'e' 'l' 's' 'e' ' ' ;
+
+  @root @mapping(Statements, params=[statements])
+  Statements ::= Statement @statements { Statement @statements } ;
+
+  Statement ::= ExpressionStatement | IfExpression | Block ;
+
+  @mapping(ExpressionStatement, params=[expression])
+  ExpressionStatement ::= Expression @expression ';' ;
+
+  // [expr.if]: the condition is an expression except a struct expression; rustc_parse keeps the
+  // restriction through operators and lifts it inside parentheses and call arguments.
+  @mapping(IfExpression, params=[condition, then, otherwise])
+  IfExpression ::= IF ConditionExpression @condition Block @then [ ELSE ElseBranch @otherwise ] ;
+
+  ElseBranch ::= Block | IfExpression ;
+
+  @mapping(Block, params=[statements, value])
+  Block ::= '{' { Statement @statements } [ Expression @value ] '}' ;
+
+  Expression ::= Comparison | Operand ;
+
+  ConditionExpression ::= ConditionComparison | ConditionOperand ;
+
+  // [expr.cmp]: comparison operators do not chain; `a < b > c` is an error.
+  @mapping(Comparison, params=[left, operator, right])
+  Comparison ::= Operand @left ( '==' | '<' | '>' ) @operator Operand @right ;
+
+  @mapping(Comparison, params=[left, operator, right])
+  ConditionComparison ::= ConditionOperand @left ( '==' | '<' | '>' ) @operator ConditionOperand @right ;
+
+  Operand ::= StructExpression | Call | Path | Parenthesized ;
+
+  ConditionOperand ::= Call | Path | Parenthesized ;
+
+  @mapping(Call, params=[callee, arguments])
+  Call ::= Callee @callee '(' [ Expression @arguments { ',' Expression @arguments } ] ')' ;
+
+  Callee ::= Call | Path | Parenthesized ;
+
+  // [expr.path]: generic arguments of a path expression need the turbofish `::<`.
+  @mapping(Path, params=[name, genericArguments])
+  Path ::= ID @name [ '::' '<' Type @genericArguments { ',' Type @genericArguments } '>' ] ;
+
+  @mapping(StructExpression, params=[path, fields])
+  StructExpression ::= ID @path '{' [ Field @fields { ',' Field @fields } [ ',' ] ] '}' ;
+
+  @mapping(Field, params=[name, value])
+  Field ::= ID @name [ ':' Expression @value ] ;
+
+  @mapping(Parenthesized, params=[expression])
+  Parenthesized ::= '(' Expression @expression ')' ;
+
+  // [paths.type]: in a type, `<` always opens generic arguments; `>>` closes two lists.
+  @mapping(TypePath, params=[name, genericArguments])
+  Type ::= ID @name [ '<' Type @genericArguments { ',' Type @genericArguments } '>' ] ;
+}

@@ -8,7 +8,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | 2 | 候補を優先順位で絞り、型付き AST にする | 両言語で完了 | [一つの木を選ぶ](forest-selection.md)、[#1112](https://github.com/opaopa6969/unlaxer-parser/issues/1112)、[#1154](https://github.com/opaopa6969/unlaxer-parser/issues/1154) |
 | 3 | 字下げ・自動セミコロン・TSX の字句 | 両言語で完了 | [字下げ](indentation.md)・[自動セミコロン](automatic-semicolon.md)・[TSX の要素](tsx.md)・[#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
 | 4 | 引数付き規則を、規則の引数に渡す | 両言語で完了 | [高階の引数](parameterized-rules.md#高階の引数1114)、[#1114](https://github.com/opaopa6969/unlaxer-parser/issues/1114) |
-| 5 | Java・TypeScript・Rust の名前と型、C++ の template | C++ の段（宣言された名前の表で `a * b;` と `f(a<b, c>(d))` を読み分ける）と Java の段（`a.b(c)`・`x = a.b` の `a` が変数か型か）と TypeScript の段（`a < b > (c)`・`f(a<b, c>(d))` を TypeScript の構文の規則で読み分ける。名前は使わない）は両言語で完了。Rust は未着手 | [C++ の名前による読み分け](language-semantics-cxx.md)、[Java の名前による読み分け](language-semantics-java.md)、[TypeScript の構文による読み分け](language-semantics-typescript.md)、[#1115](https://github.com/opaopa6969/unlaxer-parser/issues/1115) |
+| 5 | Java・TypeScript・Rust の名前と型、C++ の template | C++ の段（宣言された名前の表で `a * b;` と `f(a<b, c>(d))` を読み分ける）と Java の段（`a.b(c)`・`x = a.b` の `a` が変数か型か）と TypeScript の段（`a < b > (c)`・`f(a<b, c>(d))` を TypeScript の構文の規則で読み分ける。名前は使わない）と Rust の段（`a < b > (c)` を断り、`h::<T>(c)` と `if x == S {} {}` を rustc と同じに読む。名前は使わない）は両言語で完了 | [C++ の名前による読み分け](language-semantics-cxx.md)、[Java の名前による読み分け](language-semantics-java.md)、[TypeScript の構文による読み分け](language-semantics-typescript.md)、[Rust の構文による読み分け](language-semantics-rust.md)、[#1115](https://github.com/opaopa6969/unlaxer-parser/issues/1115) |
 
 段 1 は、Earley や GLR と同じ範囲（左再帰、曖昧、限りない木を含む任意の文脈自由文法）を扱う。生成 parser に組み込まず、調べる道具にした。生成 parser の意味（PEG）と速さを変えないためである。
 
@@ -23,6 +23,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | C++ の `a * b;` と `f(a<b, c>(d))` を、宣言された名前の表で一つに決める | [`unlaxer forest --select --names`](language-semantics-cxx.md) |
 | Java の `a.b(c)` と `x = a.b` の `a` が変数か型かを、宣言された名前の表で一つに決める | [`unlaxer forest --select --names`](language-semantics-java.md) |
 | TypeScript の `a < b > (c)` と `f(a<b, c>(d))` を、型引数か比較か TypeScript の規則で一つに決める | [`unlaxer forest --select --claim`](language-semantics-typescript.md) |
+| Rust の turbofish・比較・`if` の条件の struct の式を、rustc と同じ一つの木に読む | [`unlaxer forest --select`](language-semantics-rust.md) |
 | 規則ごとに字句を切り替える | [文脈で変わる字句](contextual-lexing.md) |
 | 字下げでブロックを区切る | `@indentation: enabled` の INDENT / DEDENT / NEWLINE（[字下げ](indentation.md)） |
 | `;` を省いた文を、改行・`}`・入力の終わりで終える | `@automaticSemicolon: enabled` の ASI（[自動セミコロン](automatic-semicolon.md)） |
