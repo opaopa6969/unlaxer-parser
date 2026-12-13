@@ -82,8 +82,10 @@ node のときである。前置の `-3` を最後の被演算子に置く `2^-3
 ## 名前の表で選ぶ（`--names`、#1115）
 
 `--names <file.json>` は、`@namePredicate` の規則の読み方を、渡した**宣言された名前の表**で絞る（`--select` と一緒にだけ
-使える）。C++ の `a * b;`（宣言か式か）と `f(a<b, c>(d))`（template か比較か）の読み分けが目的で、対象の構文と規則は
-[C++ の名前による読み分け](language-semantics-cxx.md) に固定した。
+使える）。言語ごとの段で、名前で読み方が変わる場所を読み分けるために使う。対象の構文と規則は、段ごとに固定した。
+
+- C++ の `a * b;`（宣言か式か）と `f(a<b, c>(d))`（template か比較か）: [C++ の名前による読み分け](language-semantics-cxx.md)
+- Java の `a.b(c)` と `x = a.b` の `a`（変数か型か、JLS §6.5.2）: [Java の名前による読み分け](language-semantics-java.md)
 
 ```json
 {"snapshots": [{"id": "cxx23", "version": "n4950", "types": ["a"], "values": ["b", "c", "d", "f"]}]}
