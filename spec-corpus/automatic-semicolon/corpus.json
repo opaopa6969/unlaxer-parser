@@ -1,0 +1,838 @@
+[
+ {
+  "name": "explicit-statements",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: none\n @automaticSemicolon: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[statements])\n Program ::= { Statement @statements } ;\n Statement ::= Block | Simple ;\n @mapping(Block, params=[statements])\n Block ::= '{' { Statement @statements } '}' ;\n @mapping(Simple, params=[value])\n Simple ::= Sum @value End ;\n End ::= ';' | ASI ;\n @mapping(Sum, params=[terms])\n Sum ::= NAME @terms { '+' NAME @terms } ;\n}\n",
+  "cases": [
+   {
+    "name": "line-break",
+    "input": "a\nb",
+    "accepted": true,
+    "note": "the next token starts a later line, so ASI ends the first statement",
+    "sourceLength": 3,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      3
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         2
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           1
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         2,
+         3
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           2,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "explicit-semicolons",
+    "input": "a;b;",
+    "accepted": true,
+    "note": "an explicit ';' is tried before ASI",
+    "sourceLength": 4,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      4
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         2
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           1
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         2,
+         4
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           2,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "crlf",
+    "input": "a\r\nb\r\n",
+    "accepted": true,
+    "note": "CR LF is one line break; ASI at the end of input ends the last statement",
+    "sourceLength": 6,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      6
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         3
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           1
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         3,
+         6
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           3,
+           4
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "closing-brace",
+    "input": "{a}",
+    "accepted": true,
+    "note": "ASI ends the statement before '}' without a line break",
+    "sourceLength": 3,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      3
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Block",
+        "span": [
+         0,
+         3
+        ],
+        "fields": {
+         "statements": [
+          {
+           "type": "Simple",
+           "span": [
+            1,
+            2
+           ],
+           "fields": {
+            "value": {
+             "type": "Sum",
+             "span": [
+              1,
+              2
+             ],
+             "fields": {
+              "terms": [
+               "a"
+              ]
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "end-of-input",
+    "input": "a+b",
+    "accepted": true,
+    "note": "ASI ends the last statement at the end of input",
+    "sourceLength": 3,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      3
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         3
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "a",
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "blank-lines",
+    "input": "a\n\n  \nb\n",
+    "accepted": true,
+    "note": "blank and whitespace-only lines are one break",
+    "sourceLength": 8,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      8
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         6
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           1
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         6,
+         8
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           6,
+           7
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "same-line",
+    "input": "a b",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 1,
+    "note": "no ';', no line break, no '}' and not the end of input",
+    "sourceLength": 3
+   },
+   {
+    "name": "unclosed-block",
+    "input": "{a\nb",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 4,
+    "note": "ASI ends b at the end of input, but '}' is missing",
+    "sourceLength": 4
+   },
+   {
+    "name": "continuation-after-newline",
+    "input": "a+b\n+c",
+    "accepted": false,
+    "consumed": 4,
+    "farthest": 4,
+    "note": "without a delimiter the next line cannot continue the sum, so ASI ends it and '+c' starts no statement",
+    "sourceLength": 6
+   }
+  ]
+ },
+ {
+  "name": "delimited-statements",
+  "grammar": "grammar Input {\n @package: example.asi\n @whitespace: javaStyle\n @automaticSemicolon: enabled\n token NAME = org.unlaxer.parser.clang.IdentifierParser\n @root @mapping(Program, params=[statements])\n Program ::= { Statement @statements } ;\n Statement ::= Block | Simple ;\n @mapping(Block, params=[statements])\n Block ::= '{' { Statement @statements } '}' ;\n @mapping(Simple, params=[value])\n Simple ::= Sum @value End ;\n End ::= ';' | ASI ;\n @mapping(Sum, params=[terms])\n Sum ::= NAME @terms { '+' NAME @terms } ;\n}\n",
+  "cases": [
+   {
+    "name": "line-break",
+    "input": "a\nb",
+    "accepted": true,
+    "note": "the next token starts a later line, so ASI ends the first statement",
+    "sourceLength": 3,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      3
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         2
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           2
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         2,
+         3
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           2,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "explicit-semicolons",
+    "input": "a;b;",
+    "accepted": true,
+    "note": "an explicit ';' is tried before ASI",
+    "sourceLength": 4,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      4
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         2
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           1
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         2,
+         4
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           2,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "crlf",
+    "input": "a\r\nb\r\n",
+    "accepted": true,
+    "note": "CR LF is one line break; ASI at the end of input ends the last statement",
+    "sourceLength": 6,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      6
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         3
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         3,
+         6
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           3,
+           6
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "closing-brace",
+    "input": "{a}",
+    "accepted": true,
+    "note": "ASI ends the statement before '}' without a line break",
+    "sourceLength": 3,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      3
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Block",
+        "span": [
+         0,
+         3
+        ],
+        "fields": {
+         "statements": [
+          {
+           "type": "Simple",
+           "span": [
+            1,
+            2
+           ],
+           "fields": {
+            "value": {
+             "type": "Sum",
+             "span": [
+              1,
+              2
+             ],
+             "fields": {
+              "terms": [
+               "a"
+              ]
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "end-of-input",
+    "input": "a+b",
+    "accepted": true,
+    "note": "ASI ends the last statement at the end of input",
+    "sourceLength": 3,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      3
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         3
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           3
+          ],
+          "fields": {
+           "terms": [
+            "a",
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "blank-lines",
+    "input": "a\n\n  \nb\n",
+    "accepted": true,
+    "note": "blank and whitespace-only lines are one break",
+    "sourceLength": 8,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      8
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         6
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           6
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         6,
+         8
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           6,
+           8
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "same-line",
+    "input": "a b",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 2,
+    "note": "no ';', no line break, no '}' and not the end of input",
+    "sourceLength": 3
+   },
+   {
+    "name": "unclosed-block",
+    "input": "{a\nb",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 4,
+    "note": "ASI ends b at the end of input, but '}' is missing",
+    "sourceLength": 4
+   },
+   {
+    "name": "continuation-after-newline",
+    "input": "a+b\n+c",
+    "accepted": true,
+    "note": "the javaStyle delimiter skips the break and '+' continues the sum, so no ASI is needed",
+    "sourceLength": 6,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      6
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         6
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           6
+          ],
+          "fields": {
+           "terms": [
+            "a",
+            "b",
+            "c"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "line-comment",
+    "input": "a // x\nb",
+    "accepted": true,
+    "note": "the line comment is trivia and its line break counts",
+    "sourceLength": 8,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      8
+     ],
+     "fields": {
+      "statements": [
+       {
+        "type": "Simple",
+        "span": [
+         0,
+         7
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           0,
+           7
+          ],
+          "fields": {
+           "terms": [
+            "a"
+           ]
+          }
+         }
+        }
+       },
+       {
+        "type": "Simple",
+        "span": [
+         7,
+         8
+        ],
+        "fields": {
+         "value": {
+          "type": "Sum",
+          "span": [
+           7,
+           8
+          ],
+          "fields": {
+           "terms": [
+            "b"
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "block-comment-same-line",
+    "input": "a /* x */ b",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 10,
+    "note": "the comment hides no line break",
+    "sourceLength": 11
+   },
+   {
+    "name": "block-comment-with-break",
+    "input": "a /* x\n */ b",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 11,
+    "note": "a line break inside a comment does not count: ASI looks back only over spaces, tabs and line breaks",
+    "sourceLength": 12
+   }
+  ]
+ }
+]

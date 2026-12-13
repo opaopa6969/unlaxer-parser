@@ -207,7 +207,7 @@ public final class RustGrammarLowering {
                         ? "memoSafeToken alias must name a Simple or built-in Adapter token " + alias
                         : "memoSafeToken alias must name a Simple token " + alias);
                 }
-            } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package") && !setting.key().equals("indentation")
+            } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package") && !setting.key().equals("indentation") && !setting.key().equals("automaticSemicolon")
                 && !(setting.key().equals("ubnf") && value.value().matches("v[12]"))) {
                 throw unsupported("setting " + setting.key());
             }
@@ -218,8 +218,7 @@ public final class RustGrammarLowering {
             if (tokens.putIfAbsent(token.name(), value) != null) throw unsupported("duplicate token " + token.name());
         }
         // Reserved only when opted in; validation rejects same-named rules and tokens (#1113).
-        if (org.unlaxer.dsl.codegen.Indentations.enabled(grammar))
-            for (String marker : List.of("INDENT", "DEDENT", "NEWLINE")) tokens.put(marker, new IndentationToken(marker));
+        for (String marker : org.unlaxer.dsl.codegen.Indentations.reserved(grammar)) tokens.put(marker, new IndentationToken(marker));
         int root = -1;
         boolean hasScope = grammar.rules().stream().flatMap(rule -> rule.annotations().stream())
             .anyMatch(annotation -> annotation instanceof ScopeTreeAnnotation);

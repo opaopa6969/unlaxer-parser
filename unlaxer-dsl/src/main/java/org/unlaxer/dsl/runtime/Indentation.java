@@ -25,6 +25,9 @@ import org.unlaxer.parser.combinator.NoneChildParser;
  * marks the memoization state so that a result computed at one level is never reused at another.
  * The three markers read the raw source: horizontal whitespace is space and tab, a line break is
  * CR or LF, and an indentation level is the exact leading whitespace string.
+ *
+ * <p>{@link AutomaticSemicolonParser} is the stateless ASI marker of {@code @automaticSemicolon:
+ * enabled} grammars (docs/automatic-semicolon.md); it shares the raw-source marker base.
  */
 public final class Indentation {
     private Indentation() {}
@@ -90,6 +93,20 @@ public final class Indentation {
         return start;
     }
 
+    /**
+     * ASI: the statement ends here when the next token starts a later line, is a closing brace,
+     * or is the end of input. Consumes the spaces, tabs and line breaks up to that token.
+     */
+    static int automaticSemicolon(CharSequence source, int start) {
+        int end = skip(source, start);
+        if (end >= source.length() || source.charAt(end) == '}') return end;
+        for (int at = end; at > 0 && isLayout(source.charAt(at - 1)); at--) {
+            char c = source.charAt(at - 1);
+            if (c == '\n' || c == '\r') return end;
+        }
+        return -1;
+    }
+
     /** Atomic marker over raw source; a failure is reported at its start position. */
     abstract static class Marker extends NoneChildParser implements TerminalSymbol, DiagnosticsAgnostic {
         private static final long serialVersionUID = 1L;
@@ -153,6 +170,13 @@ public final class Indentation {
         public NewlineParser() { super("NEWLINE"); }
         @Override int end(ParseContext context, CharSequence source, int start, boolean apply) {
             return newline(levels(context), source, start);
+        }
+    }
+    public static final class AutomaticSemicolonParser extends Marker {
+        private static final long serialVersionUID = 1L;
+        public AutomaticSemicolonParser() { super("ASI"); }
+        @Override int end(ParseContext context, CharSequence source, int start, boolean apply) {
+            return automaticSemicolon(source, start);
         }
     }
 }

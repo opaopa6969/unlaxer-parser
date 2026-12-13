@@ -96,9 +96,18 @@ def feature_lexical_rows(root):
                    for name in FEATURE_DIAGNOSTICS)
 
 
+# #1113 layout stages that share IndentationConformanceTest and its evidence files.
+LAYOUT_STAGES = ('indentation', 'automatic-semicolon')
+
+
 def indentation_rows(root):
     # One row per input; both memoization settings must agree before the row is written.
-    return sum(len(f['cases']) for f in load(root, 'spec-corpus/indentation/corpus.json'))
+    return sum(len(f['cases']) for stage in LAYOUT_STAGES
+               for f in load(root, f'spec-corpus/{stage}/corpus.json'))
+
+
+def indentation_invalid_rows(root):
+    return sum(len(load(root, f'spec-corpus/{stage}/invalid.json')) for stage in LAYOUT_STAGES)
 
 
 # Evidence file name -> (data rows from the corpus, {column index: {value: data rows}}).
@@ -119,7 +128,7 @@ EVIDENCE = {
     'call-by-value-rust.tsv': lambda r: (call_by_value_rust_rows(r), {}),
     'rust-feature-lexical-diagnostics.tsv': lambda r: (feature_lexical_rows(r), {}),
     'rust-indentation.tsv': lambda r: (indentation_rows(r), {}),
-    'rust-indentation-invalid.tsv': lambda r: (len(load(r, 'spec-corpus/indentation/invalid.json')), {}),
+    'rust-indentation-invalid.tsv': lambda r: (indentation_invalid_rows(r), {}),
 }
 
 

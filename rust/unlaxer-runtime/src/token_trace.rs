@@ -515,6 +515,7 @@ impl ParseContext<'_> {
                     crate::Indentation::Indent => "IndentParser",
                     crate::Indentation::Dedent => "DedentParser",
                     crate::Indentation::Newline => "NewlineParser",
+                    crate::Indentation::AutomaticSemicolon => "AutomaticSemicolonParser",
                 },
                 TokenKind::Consumed,
                 start,

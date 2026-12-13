@@ -496,7 +496,7 @@ public final class RustBackend {
         }
         if (expression instanceof IndentationToken marker) {
             return "Expr::Indentation(unlaxer_runtime::Indentation::" + switch (marker.marker()) {
-                case "INDENT" -> "Indent"; case "DEDENT" -> "Dedent"; default -> "Newline"; } + ")";
+                case "INDENT" -> "Indent"; case "DEDENT" -> "Dedent"; case "ASI" -> "AutomaticSemicolon"; default -> "Newline"; } + ")";
         }
         if (expression instanceof EmptyToken ignored) {
             return "Expr::JavaEmpty";

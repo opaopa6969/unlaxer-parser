@@ -500,6 +500,7 @@ org.unlaxer.dsl.codegen.GrammarValidator
 org.unlaxer.dsl.codegen.GrammarValidator.ValidationIssue
 org.unlaxer.dsl.codegen.Indentations
 org.unlaxer.dsl.codegen.Indentations.Problem
+org.unlaxer.dsl.codegen.Indentations.Profile
 org.unlaxer.dsl.codegen.IndentedWriter
 org.unlaxer.dsl.codegen.JavaCodeBuilderExample
 org.unlaxer.dsl.codegen.LSPCatalogEmitter
@@ -713,6 +714,7 @@ org.unlaxer.dsl.lsp.ubnf.UbnfEditorIndex.Use
 org.unlaxer.dsl.provider.JavacProvider
 org.unlaxer.dsl.provider.JavacProvider.SourceFile
 org.unlaxer.dsl.runtime.Indentation
+org.unlaxer.dsl.runtime.Indentation.AutomaticSemicolonParser
 org.unlaxer.dsl.runtime.Indentation.DedentParser
 org.unlaxer.dsl.runtime.Indentation.IndentParser
 org.unlaxer.dsl.runtime.Indentation.NewlineParser

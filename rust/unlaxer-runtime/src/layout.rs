@@ -73,6 +73,22 @@ pub(crate) fn dedent(levels: &[Box<str>], input: &str, start: usize) -> Option<u
     (level.is_empty() || outer.iter().any(|candidate| &**candidate == level)).then_some(start)
 }
 
+/// ASI: the statement ends here when the next token starts a later line, is `}` or is the end of
+/// input. Consumes the spaces, tabs and line breaks up to that token; reads no parse state.
+pub(crate) fn automatic_semicolon(input: &str, start: usize) -> Option<usize> {
+    let bytes = input.as_bytes();
+    let end = skip(input, start);
+    if end >= bytes.len() || bytes[end] == b'}' {
+        return Some(end);
+    }
+    bytes[..end]
+        .iter()
+        .rev()
+        .take_while(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+        .any(|byte| matches!(byte, b'\r' | b'\n'))
+        .then_some(end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,6 +125,25 @@ mod tests {
         assert_eq!(newline(&[], "a\n", 1), Some(2));
         assert_eq!(newline(&levels(&["  "]), "a\n", 1), None);
         assert_eq!(newline(&[], "a b", 1), None);
+    }
+
+    #[test]
+    fn automatic_semicolon_ends_before_a_line_break_a_brace_or_the_end() {
+        assert_eq!(automatic_semicolon("a\n  b", 1), Some(4));
+        assert_eq!(
+            automatic_semicolon("a\n  b", 4),
+            Some(4),
+            "break before the cursor"
+        );
+        assert_eq!(automatic_semicolon("a\r\nb", 1), Some(3));
+        assert_eq!(automatic_semicolon("a }", 1), Some(2));
+        assert_eq!(automatic_semicolon("a  ", 1), Some(3));
+        assert_eq!(automatic_semicolon("a b", 1), None);
+        assert_eq!(
+            automatic_semicolon("a /*\n*/ b", 8),
+            None,
+            "comment hides the break"
+        );
     }
 
     #[test]

@@ -173,7 +173,8 @@ pub enum Expression {
     /// Block rule boundary of an `@indentation: enabled` grammar: restores the caller's
     /// indentation stack on every exit (#1113).
     IndentationScope(Box<Expression>),
-    /// INDENT, DEDENT or NEWLINE of an `@indentation: enabled` grammar (#1113).
+    /// INDENT, DEDENT or NEWLINE of an `@indentation: enabled` grammar, or ASI of an
+    /// `@automaticSemicolon: enabled` grammar (#1113).
     IndentationToken(IndentationMarker),
     LexicalToken {
         name: String,
@@ -292,12 +293,15 @@ pub enum Predictor {
     OneOf(Vec<Predictor>),
 }
 
-/// Layout markers reserved by `@indentation: enabled` (#1113, docs/indentation.md).
+/// Layout markers reserved by `@indentation: enabled` (docs/indentation.md) and
+/// `@automaticSemicolon: enabled` (docs/automatic-semicolon.md) (#1113).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IndentationMarker {
     Indent,
     Dedent,
     Newline,
+    /// ASI of an `@automaticSemicolon: enabled` grammar (docs/automatic-semicolon.md).
+    AutomaticSemicolon,
 }
 
 impl IndentationMarker {
@@ -306,6 +310,7 @@ impl IndentationMarker {
             "INDENT" => Some(Self::Indent),
             "DEDENT" => Some(Self::Dedent),
             "NEWLINE" => Some(Self::Newline),
+            "ASI" => Some(Self::AutomaticSemicolon),
             _ => None,
         }
     }

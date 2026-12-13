@@ -466,7 +466,8 @@ impl Inventory {
         for setting in &grammar.settings {
             match (&*setting.key, &setting.value) {
                 (
-                    "package" | "memoSafeToken" | "tokenStream" | "embedding" | "indentation",
+                    "package" | "memoSafeToken" | "tokenStream" | "embedding" | "indentation"
+                    | "automaticSemicolon",
                     SettingValue::String(_),
                 ) => {}
                 // Java scanGrammar leaves ubnf/feature validation to structural lowering.
