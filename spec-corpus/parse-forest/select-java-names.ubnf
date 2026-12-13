@@ -1,0 +1,46 @@
+// Java SE 21 (JLS 21) の、文脈であいまいな名前の読み分けの最小形（#1115）。docs/language-semantics-java.md
+grammar JavaNames {
+  @package: example.forest
+  @whitespace: javaStyle
+  @ubnf: v2
+  token ID ::= ( CHAR_RANGE('a','z') | CHAR_RANGE('A','Z') )+ ;
+
+  @root @mapping(Statements, params=[statements])
+  Statements ::= Statement @statements { Statement @statements } ;
+
+  Statement ::= Assignment | ExpressionStatement ;
+
+  @mapping(Assignment, params=[target, value])
+  Assignment ::= Variable @target '=' Expression @value ';' ;
+
+  @mapping(ExpressionStatement, params=[expression])
+  ExpressionStatement ::= Invocation @expression ';' ;
+
+  Expression ::= Invocation | FieldAccess | StaticField | Variable ;
+
+  Invocation ::= InstanceCall | StaticCall ;
+
+  // [6.5.2] [15.12.1]: the qualifier of a method name is an ExpressionName when it is a variable in scope.
+  @mapping(InstanceCall, params=[receiver, method, arguments])
+  InstanceCall ::= Variable @receiver '.' ID @method '(' [ Expression @arguments { ',' Expression @arguments } ] ')' ;
+
+  // [6.5.2] [15.12.1]: otherwise a TypeName when it is a type in scope.
+  @mapping(StaticCall, params=[type, method, arguments])
+  StaticCall ::= TypeName @type '.' ID @method '(' [ Expression @arguments { ',' Expression @arguments } ] ')' ;
+
+  // [6.5.2] [6.5.6.2] [15.11.1]: a.b is a field of the variable a.
+  @mapping(FieldAccess, params=[object, field])
+  FieldAccess ::= Variable @object '.' ID @field ;
+
+  // [6.5.2] [6.5.6.2]: a.b is a static field of the type a.
+  @mapping(StaticField, params=[type, field])
+  StaticField ::= TypeName @type '.' ID @field ;
+
+  @namePredicate(snapshot='java21', version='jls-se21', name='name', kind='value')
+  @mapping(Variable, params=[name])
+  Variable ::= ID @name ;
+
+  @namePredicate(snapshot='java21', version='jls-se21', name='name', kind='type')
+  @mapping(TypeName, params=[name])
+  TypeName ::= ID @name ;
+}
