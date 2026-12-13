@@ -26,7 +26,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** The same MCP messages get the same answers from both real servers, over stdio and over HTTP. */
+/**
+ * The same MCP messages get the same answers from both real servers, over stdio and over HTTP.
+ * Cases marked {@code root} run against servers started with {@code --output-root}; every such
+ * server must leave the same files behind (#1117).
+ */
 public class AnalysisServiceConformanceTest {
     private static final String PING = "{\"jsonrpc\":\"2.0\",\"id\":\"sync\",\"method\":\"ping\"}";
     private static final JsonElement PONG = JsonParser.parseString("{\"jsonrpc\":\"2.0\",\"id\":\"sync\",\"result\":{}}");
@@ -51,22 +55,63 @@ public class AnalysisServiceConformanceTest {
         hosts.put("java", List.of(TestProcesses.javaExecutable(), "--enable-preview", "-cp",
             System.getProperty("java.class.path"), "org.unlaxer.dsl.CodegenMain"));
         hosts.put("rust", List.of(repo.resolve("rust/target/debug/unlaxer").toString()));
+        Map<String, Path> roots = new LinkedHashMap<>();
         for (var host : hosts.entrySet()) {
-            stdio(host.getKey(), host.getValue(), cases);
-            http(host.getKey(), host.getValue(), cases);
+            stdio(host.getKey(), host.getValue(), cases, null);
+            http(host.getKey(), host.getValue(), cases, null);
+            Path stdioRoot = temporary.newFolder().toPath();
+            Path httpRoot = temporary.newFolder().toPath();
+            stdio(host.getKey(), host.getValue(), cases, stdioRoot);
+            http(host.getKey(), host.getValue(), cases, httpRoot);
+            roots.put(host.getKey() + " stdio", stdioRoot);
+            roots.put(host.getKey() + " http", httpRoot);
             commands(host.getKey(), host.getValue());
-            for (List<String> arguments : List.of(List.<String>of(), List.of("--http", "65536"), List.of("--http", "x"))) {
+            String missing = temporary.getRoot().toPath().resolve("missing").toString();
+            String file = temporary.newFile().toString();
+            for (List<String> arguments : List.of(List.<String>of(), List.of("--http", "65536"), List.of("--http", "x"),
+                    List.of("--stdio", "--output-root"), List.of("--stdio", "--output-root", ""),
+                    List.of("--stdio", "--output-root", missing), List.of("--stdio", "--output-root", file),
+                    List.of("--stdio", "--root", missing), List.of("--output-root", missing))) {
                 Process usage = start(host.getValue(), Stream.concat(Stream.of("serve"), arguments.stream()).toArray(String[]::new));
                 assertEquals(host.getKey(), 2, usage.waitFor());
             }
         }
         assertTrue("started: " + (Files.exists(launched) ? Files.readString(launched) : ""), !Files.exists(launched));
+        Map<String, String> expected = null;
+        for (var root : roots.entrySet()) {
+            Map<String, String> written = tree(root.getValue());
+            assertTrue(root.getKey(), written.containsKey("word/parser.rs") && written.containsKey("two_grammars/mod.rs"));
+            if (expected == null) expected = written;
+            else assertEquals(root.getKey(), expected, written);
+        }
     }
 
-    private void stdio(String host, List<String> command, List<JsonObject> cases) throws Exception {
-        Process server = start(command, "serve", "--stdio");
+    /** Every file under {@code root}, by relative path. */
+    private static Map<String, String> tree(Path root) throws Exception {
+        Map<String, String> files = new java.util.TreeMap<>();
+        try (Stream<Path> paths = Files.walk(root)) {
+            for (Path path : paths.filter(Files::isRegularFile).toList()) {
+                files.put(root.relativize(path).toString().replace('\\', '/'), Files.readString(path));
+            }
+        }
+        return files;
+    }
+
+    private static List<JsonObject> selected(List<JsonObject> cases, Path root) {
+        return cases.stream().filter(value -> value.has("root") == (root != null)).toList();
+    }
+
+    private static String[] serve(Path root, String... arguments) {
+        List<String> all = new ArrayList<>(List.of("serve"));
+        all.addAll(List.of(arguments));
+        if (root != null) all.addAll(List.of("--output-root", root.toString()));
+        return all.toArray(String[]::new);
+    }
+
+    private void stdio(String host, List<String> command, List<JsonObject> all, Path root) throws Exception {
+        Process server = start(command, serve(root, "--stdio"));
         try (var in = server.outputWriter(StandardCharsets.UTF_8); var out = reader(server)) {
-            for (JsonObject value : cases) {
+            for (JsonObject value : selected(all, root)) {
                 String label = host + " stdio " + value.get("name").getAsString();
                 // The ping shows that a notification has no answer.
                 in.write("\n" + value.get("message").getAsString() + "\n" + PING + "\n");
@@ -90,12 +135,12 @@ public class AnalysisServiceConformanceTest {
         }
     }
 
-    private void http(String host, List<String> command, List<JsonObject> cases) throws Exception {
-        Process server = start(command, "serve", "--http", "0");
+    private void http(String host, List<String> command, List<JsonObject> all, Path root) throws Exception {
+        Process server = start(command, serve(root, "--http", "0"));
         try (var out = reader(server)) {
             String url = out.readLine();
             assertTrue(host + url, url.matches("http://127\\.0\\.0\\.1:[0-9]+"));
-            for (JsonObject value : cases) {
+            for (JsonObject value : selected(all, root)) {
                 String label = host + " http " + value.get("name").getAsString();
                 var answer = send(url, "POST", "/mcp", value.get("message").getAsString(), null);
                 if (value.has("response") && value.get("response").isJsonNull()) {
@@ -107,6 +152,7 @@ public class AnalysisServiceConformanceTest {
                     check(label, value, answer.body());
                 }
             }
+            if (root != null) return;
             var health = send(url, "GET", "/healthz", "", null);
             assertEquals(host, 200, health.statusCode());
             assertEquals(host, "{\"name\":\"unlaxer\",\"ok\":true}", health.body());
@@ -151,8 +197,19 @@ public class AnalysisServiceConformanceTest {
             "--output", temporary.newFolder().toString()).waitFor());
     }
 
-    private static void check(String label, JsonObject expected, String actual) {
+    private void check(String label, JsonObject expected, String actual) throws Exception {
         JsonObject answer = JsonParser.parseString(actual).getAsJsonObject();
+        if (expected.has("resource")) {
+            // The skill text is one file in the repository, read by both hosts.
+            JsonObject content = answer.getAsJsonObject("result").getAsJsonArray("contents").get(0).getAsJsonObject();
+            String uri = JsonParser.parseString(expected.get("message").getAsString()).getAsJsonObject()
+                .getAsJsonObject("params").get("uri").getAsString();
+            assertEquals(label, uri, content.get("uri").getAsString());
+            assertEquals(label, "text/markdown", content.get("mimeType").getAsString());
+            assertEquals(label, Files.readString(repo.resolve(expected.get("resource").getAsString())),
+                content.get("text").getAsString());
+            return;
+        }
         if (!expected.has("text")) {
             assertEquals(label, expected.get("response"), answer);
             return;

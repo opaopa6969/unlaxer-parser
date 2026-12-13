@@ -64,6 +64,7 @@
 
 1. tinyexpression の MCP 化完了後、`unlaxer__validate → tinyexpr__compile` の協調を確定（issue-hub #277 で対応中）
 2. onigiri-parser, fraud-alert も同様（Maven artifact 依存のみ、MCP 入口としては未接続）
+3. Node から `unlaxer serve`（Java / Rust）への切り替え（#1117）。載せる tool・resource と切り替えの案は [`docs/aot-and-services.md`](../aot-and-services.md) にある。切り替えは運用者の確認待ち
 
 ## 持ち主への質問
 

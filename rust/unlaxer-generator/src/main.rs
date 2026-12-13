@@ -292,15 +292,41 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
 }
 
 fn run_serve(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
-    const USAGE: &str = "Usage: unlaxer serve (--stdio | --http <port>)";
-    let args: Vec<_> = args[1..].iter().map(|arg| arg.to_string_lossy()).collect();
+    const USAGE: &str =
+        "Usage: unlaxer serve (--stdio | --http <port>) [--output-root <directory>]";
+    if args == [OsString::from("serve"), OsString::from("--help")] {
+        return Ok((0, USAGE.into()));
+    }
+    let mut args = &args[1..];
+    let mut root = None;
+    // The only directory a request may write into is chosen here, by the operator (#1117).
+    if let [rest @ .., option, directory] = args {
+        if matches!(rest.len(), 1 | 2) {
+            if option != "--output-root" || directory.is_empty() {
+                return Err((2, USAGE.into()));
+            }
+            if !Path::new(directory).is_dir() {
+                return Err((
+                    2,
+                    format!(
+                        "output root must be an existing directory: {}",
+                        directory.to_string_lossy()
+                    ),
+                ));
+            }
+            root = Some(
+                fs::canonicalize(directory).map_err(|error| (4, format!("I/O error: {error}")))?,
+            );
+            args = rest;
+        }
+    }
+    let args: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
     let args: Vec<_> = args.iter().map(|arg| arg.as_ref()).collect();
     let served = match args[..] {
-        ["--help"] => return Ok((0, USAGE.into())),
-        ["--stdio"] => unlaxer_generator::service::stdio(),
+        ["--stdio"] => unlaxer_generator::service::stdio(root),
         ["--http", port] if !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()) => {
             let port = port.parse().map_err(|_| (2, USAGE.to_owned()))?;
-            unlaxer_generator::service::http(port)
+            unlaxer_generator::service::http(port, root)
         }
         _ => return Err((2, USAGE.into())),
     };
