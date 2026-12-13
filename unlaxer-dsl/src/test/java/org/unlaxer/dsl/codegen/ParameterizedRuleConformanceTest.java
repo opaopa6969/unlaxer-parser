@@ -123,7 +123,7 @@ public class ParameterizedRuleConformanceTest {
             }
             accepted++;
         }
-        assertEquals(List.of(10, 2, 23), List.of(accepted, validated, rejected));
+        assertEquals(List.of(12, 2, 37), List.of(accepted, validated, rejected));
     }
 
     /**

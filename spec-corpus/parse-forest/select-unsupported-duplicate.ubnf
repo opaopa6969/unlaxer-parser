@@ -1,0 +1,6 @@
+grammar SelectDuplicate {
+  @package: example.forest
+  @ubnf: v2
+  @root @leftAssoc @precedence(level=1) @precedence(level=2)
+  Expr ::= Expr '+' Expr | 'a' ;
+}

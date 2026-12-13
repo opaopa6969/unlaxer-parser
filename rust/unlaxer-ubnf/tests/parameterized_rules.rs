@@ -106,7 +106,7 @@ fn corpus_expansions_equal_hand_written_grammars() {
         }
         accepted += 1;
     }
-    assert_eq!(accepted, 12);
+    assert_eq!(accepted, 14);
 }
 
 #[test]
