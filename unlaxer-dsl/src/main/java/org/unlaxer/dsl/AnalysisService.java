@@ -313,14 +313,9 @@ final class AnalysisService {
             return result;
         }
         List<org.unlaxer.dsl.codegen.rust.RustBackend.GeneratedFile> files;
+        // The check rejects @import (P-IMPORT) without reading it, so nothing below names a file.
         try {
             var snapshot = UBNFMapper.parseWithSource(grammar);
-            // Imports name files, and a request must not read any.
-            if (snapshot.ast().grammars().stream().anyMatch(g -> !g.imports().isEmpty())) {
-                result.addProperty("status", "unsupported");
-                result.addProperty("subject", "imports");
-                return result;
-            }
             files = new org.unlaxer.dsl.codegen.rust.RustBackend().generateFile(snapshot.ast(), false, false, snapshot);
         } catch (RuntimeException error) {
             result.addProperty("status", "failed");

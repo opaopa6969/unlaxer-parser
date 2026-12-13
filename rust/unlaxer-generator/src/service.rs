@@ -173,14 +173,7 @@ fn generate(grammar: &str, root: &Path, output: &str) -> Result<Value, (i32, Str
         return Ok(json!({"schemaVersion": 1, "status": "rejected", "check": check}));
     }
     let failed = json!({"schemaVersion": 1, "status": "failed"});
-    match unlaxer_ubnf::parse(grammar) {
-        // Imports name files, and a request must not read any.
-        Ok(file) if file.grammars.iter().any(|g| !g.imports.is_empty()) => {
-            return Ok(json!({"schemaVersion": 1, "status": "unsupported", "subject": "imports"}));
-        }
-        Ok(_) => {}
-        Err(_) => return Ok(failed),
-    }
+    // The check rejects @import (P-IMPORT) without reading it, so nothing below names a file.
     let Ok(files) = crate::generate(grammar) else {
         return Ok(failed);
     };
