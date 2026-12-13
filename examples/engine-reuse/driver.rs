@@ -2,7 +2,7 @@
 use std::{
     fs,
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -12,9 +12,36 @@ struct Request<'a> {
     text: String,
     grammar: &'a str,
     snapshot: &'a str,
-    deadline: Instant,
+    clock: Clock,
+    deadline: Duration,
     oracle: String,
     input_limit: usize,
+}
+/// Test clock (#1176): a file holding elapsed milliseconds; unset means the monotonic clock.
+struct Clock {
+    file: Option<PathBuf>,
+    start: Instant,
+}
+impl Clock {
+    fn new() -> Self {
+        Clock {
+            file: std::env::var_os("ENGINE_REUSE_TEST_CLOCK").map(PathBuf::from),
+            start: Instant::now(),
+        }
+    }
+    fn now(&self) -> Result<Duration, &'static str> {
+        let Some(file) = &self.file else {
+            return Ok(self.start.elapsed());
+        };
+        let text = fs::read_to_string(file).map_err(|_| "CLOCK")?;
+        match text.trim_end_matches('\n').parse::<u64>() {
+            Ok(ms) if ms <= 1_000_000_000_000 => Ok(Duration::from_millis(ms)),
+            _ => Err("CLOCK"),
+        }
+    }
+}
+fn expired(r: &Request<'_>) -> Result<bool, &'static str> {
+    Ok(r.clock.now()? >= r.deadline)
 }
 fn read_bounded(path: &Path, limit: usize, exceeded: &'static str) -> Result<String, &'static str> {
     if !fs::metadata(path).map_err(|_| "IO")?.is_file() {
@@ -32,7 +59,7 @@ fn read_bounded(path: &Path, limit: usize, exceeded: &'static str) -> Result<Str
     String::from_utf8(bytes).map_err(|_| "UTF8")
 }
 fn invoke(executable: &str, r: &Request<'_>, attempt: &mut usize) -> Result<String, &'static str> {
-    if Instant::now() >= r.deadline {
+    if expired(r)? {
         return Err("DEADLINE");
     }
     if read_bounded(r.source, r.input_limit, "INPUT_LIMIT")? != r.text {
@@ -51,14 +78,15 @@ fn invoke(executable: &str, r: &Request<'_>, attempt: &mut usize) -> Result<Stri
         let oversized = fs::metadata(&output)
             .map(|m| m.len() > 65536)
             .unwrap_or(true);
-        if Instant::now() >= r.deadline || oversized {
+        let expired = expired(r);
+        if oversized || expired != Ok(false) {
             let _ = child.kill();
             let _ = child.wait();
             let _ = fs::remove_file(&output);
             return Err(if oversized {
                 "OUTPUT_LIMIT"
             } else {
-                "DEADLINE"
+                expired.err().unwrap_or("DEADLINE")
             });
         }
         match child.try_wait() {
@@ -75,7 +103,7 @@ fn invoke(executable: &str, r: &Request<'_>, attempt: &mut usize) -> Result<Stri
         let _ = fs::remove_file(&output);
         return Err("ENGINE_ERROR");
     }
-    if Instant::now() >= r.deadline {
+    if expired(r)? {
         return Err("DEADLINE");
     }
     if read_bounded(r.source, r.input_limit, "INPUT_LIMIT")? != r.text {
@@ -135,13 +163,15 @@ fn main() {
         if limit > 4096 || ms > 30000 {
             return Err("INVALID_LIMIT");
         }
-        let deadline = Instant::now() + Duration::from_millis(ms);
+        let clock = Clock::new();
+        let deadline = clock.now()? + Duration::from_millis(ms);
         let text = read_bounded(Path::new(&a[1]), limit, "INPUT_LIMIT")?;
         let r = Request {
             source: Path::new(&a[1]),
             text,
             grammar: &a[2],
             snapshot: &a[3],
+            clock,
             deadline,
             input_limit: limit,
             oracle: read_bounded(Path::new(&a[7]), 65536, "ORACLE_LIMIT")?

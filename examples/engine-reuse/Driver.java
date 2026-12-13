@@ -38,8 +38,33 @@ public final class Driver {
     record Request(Path source, String text, String grammar, String snapshot, long deadline, String oracle,
         int inputLimit) {}
 
-    static boolean expired(long deadline) {
-        return System.nanoTime() - deadline >= 0;
+    /** Test clock (#1176): a file holding elapsed milliseconds; unset means the monotonic clock. */
+    static final String CLOCK = System.getenv("ENGINE_REUSE_TEST_CLOCK");
+    static final BigInteger CLOCK_MAX = BigInteger.valueOf(1_000_000_000_000L);
+
+    /** Nanoseconds on the monotonic clock, or on the test clock when {@code ENGINE_REUSE_TEST_CLOCK} is set. */
+    static long now() throws Failure {
+        if (CLOCK == null) {
+            return System.nanoTime();
+        }
+        String text;
+        try {
+            text = Files.readString(Path.of(CLOCK), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException failure) {
+            throw new Failure("CLOCK");
+        }
+        while (text.endsWith("\n")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        BigInteger milliseconds = unsigned(text);
+        if (milliseconds == null || milliseconds.compareTo(CLOCK_MAX) > 0) {
+            throw new Failure("CLOCK");
+        }
+        return milliseconds.longValueExact() * 1_000_000L;
+    }
+
+    static boolean expired(long deadline) throws Failure {
+        return now() - deadline >= 0;
     }
 
     static String readBounded(Path path, int limit, String exceeded) throws Failure {
@@ -137,11 +162,19 @@ public final class Driver {
         int status;
         while (true) {
             boolean oversized = oversized(output);
-            if (expired(request.deadline()) || oversized) {
+            String stop = oversized ? "OUTPUT_LIMIT" : null;
+            if (stop == null) {
+                try {
+                    stop = expired(request.deadline()) ? "DEADLINE" : null;
+                } catch (Failure failure) {
+                    stop = failure.name;
+                }
+            }
+            if (stop != null) {
                 child.destroyForcibly();
                 waitQuietly(child);
                 deleteQuietly(output);
-                throw new Failure(oversized ? "OUTPUT_LIMIT" : "DEADLINE");
+                throw new Failure(stop);
             }
             if (false == child.isAlive()) {
                 status = child.exitValue();
@@ -240,7 +273,7 @@ public final class Driver {
         if (limit.compareTo(BigInteger.valueOf(4096)) > 0 || milliseconds.compareTo(BigInteger.valueOf(30000)) > 0) {
             throw new Failure("INVALID_LIMIT");
         }
-        long deadline = System.nanoTime() + milliseconds.longValueExact() * 1_000_000L;
+        long deadline = now() + milliseconds.longValueExact() * 1_000_000L;
         int inputLimit = limit.intValueExact();
         Path source = Path.of(arguments[0]);
         String text = readBounded(source, inputLimit, "INPUT_LIMIT");
