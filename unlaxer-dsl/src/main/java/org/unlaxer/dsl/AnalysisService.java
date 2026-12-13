@@ -24,6 +24,10 @@ import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -35,10 +39,12 @@ import org.unlaxer.dsl.bootstrap.UBNFMapper;
 import org.unlaxer.dsl.tooling.ParseForest;
 
 /**
- * Read-only MCP service over stdio and loopback HTTP: grammar analysis of text in the request.
+ * MCP service over stdio and loopback HTTP: grammar analysis of text in the request.
  *
- * <p>No request reads or writes a file, resolves an import or starts a process. See
- * {@code docs/aot-and-services.md}; Rust's {@code unlaxer_generator::service} answers the same.
+ * <p>No request reads a file, resolves an import or starts a process. Only {@code generate} writes,
+ * and only when the operator named an output root at startup: a new directory directly under that
+ * root (#1117). See {@code docs/aot-and-services.md}; Rust's {@code unlaxer_generator::service}
+ * answers the same.
  */
 final class AnalysisService {
     /** Longest accepted message, in bytes. */
@@ -50,6 +56,9 @@ final class AnalysisService {
     private static final Pattern INTEGER = Pattern.compile("0|-?[1-9][0-9]*");
     private static final Pattern LOCAL = Pattern.compile("http://(127\\.0\\.0\\.1|localhost)(:[0-9]+)?");
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+    private static final Pattern OUTPUT = Pattern.compile("[A-Za-z0-9_-]{1,64}");
+    /** Skills that volta reads as resources, with the tools they need; the text is shared with Rust. */
+    private static final List<String> SKILLS = List.of("build_dsl_with_unlaxer", "write_ubnf_grammar");
 
     private AnalysisService() {}
 
@@ -58,8 +67,18 @@ final class AnalysisService {
         Invalid(String message) { super(message, null, false, false); }
     }
 
+    private static final class Missing extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        Missing(String message) { super(message, null, false, false); }
+    }
+
     /** The response to one JSON-RPC message, or empty for a notification. */
     static Optional<String> respond(byte[] message) {
+        return respond(message, null);
+    }
+
+    /** As {@link #respond(byte[])}; {@code root}, when not null, enables {@code generate} under it. */
+    static Optional<String> respond(byte[] message, Path root) {
         JsonElement value;
         try {
             value = parse(message);
@@ -83,15 +102,19 @@ final class AnalysisService {
             switch (method) {
                 case "initialize" -> response.add("result", initialize(arguments));
                 case "ping" -> response.add("result", new JsonObject());
-                case "tools/list" -> response.add("result", tools());
-                case "tools/call" -> response.add("result", call(arguments));
+                case "tools/list" -> response.add("result", tools(root));
+                case "tools/call" -> response.add("result", call(arguments, root));
+                case "resources/list" -> response.add("result", resources(root));
+                case "resources/read" -> response.add("result", read(arguments, root));
                 default -> {
                     return Optional.of(failure(id, -32601, "Method not found"));
                 }
             }
         } catch (Invalid error) {
             return Optional.of(failure(id, -32602, error.getMessage()));
-        } catch (StackOverflowError | RuntimeException error) {
+        } catch (Missing error) {
+            return Optional.of(failure(id, -32002, error.getMessage()));
+        } catch (StackOverflowError | RuntimeException | IOException error) {
             return Optional.of(failure(id, -32603, "Internal error"));
         }
         return Optional.of(GSON.toJson(response));
@@ -162,6 +185,7 @@ final class AnalysisService {
         String requested = string(params.get("protocolVersion"));
         JsonObject capabilities = new JsonObject();
         capabilities.add("tools", new JsonObject());
+        capabilities.add("resources", new JsonObject());
         JsonObject info = new JsonObject();
         info.addProperty("name", "unlaxer");
         info.addProperty("version", "1");
@@ -172,7 +196,7 @@ final class AnalysisService {
         return result;
     }
 
-    private static JsonObject tools() {
+    private static JsonObject tools(Path root) {
         JsonObject target = new JsonObject();
         JsonArray targets = new JsonArray();
         targets.add("java");
@@ -191,6 +215,22 @@ final class AnalysisService {
             check, List.of("grammar", "target")));
         tools.add(tool("forest", "List every parse tree of an input, reading a UBNF grammar as context-free.",
             forest, List.of("grammar", "input")));
+        if (root != null) {
+            JsonObject generate = new JsonObject();
+            generate.add("grammar", text("UBNF source text"));
+            JsonObject output = text("Name of a new directory under the server's output root");
+            output.addProperty("pattern", "^" + OUTPUT.pattern() + "$");
+            generate.add("output", output);
+            JsonObject tool = tool("generate", "Generate a Rust parser module from a UBNF grammar into a new directory"
+                + " under the server's output root.", generate, List.of("grammar", "output"));
+            JsonObject annotations = new JsonObject();
+            annotations.addProperty("readOnlyHint", false);
+            annotations.addProperty("destructiveHint", false);
+            annotations.addProperty("idempotentHint", false);
+            annotations.addProperty("openWorldHint", false);
+            tool.add("annotations", annotations);
+            tools.add(tool);
+        }
         JsonObject result = new JsonObject();
         result.add("tools", tools);
         return result;
@@ -222,11 +262,12 @@ final class AnalysisService {
         return tool;
     }
 
-    private static JsonObject call(JsonObject params) {
+    private static JsonObject call(JsonObject params, Path root) throws IOException {
         String name = string(params.get("name"));
-        Set<String> allowed = switch (name == null ? "" : name) {
+        Set<String> allowed = switch (name == null || name.equals("generate") && root == null ? "" : name) {
             case "check" -> Set.of("grammar", "target");
             case "forest" -> Set.of("grammar", "input", "entry");
+            case "generate" -> Set.of("grammar", "output");
             default -> throw new Invalid("Unknown tool: " + (name == null ? "" : name));
         };
         JsonElement value = params.has("arguments") ? params.get("arguments") : new JsonObject();
@@ -243,6 +284,10 @@ final class AnalysisService {
             if (!Set.of("java", "rust").contains(target)) throw new Invalid("Invalid argument: target");
             text = PortabilityCheckCommand.toJson(target, PortabilityCheck.check(grammar,
                 target.equals("java") ? PortabilityCheck.Target.JAVA : PortabilityCheck.Target.RUST));
+        } else if (name.equals("generate")) {
+            String output = required(arguments, "output");
+            if (!OUTPUT.matcher(output).matches()) throw new Invalid("Invalid argument: output");
+            text = GSON.toJson(generate(grammar, root, output));
         } else {
             text = forest(grammar, required(arguments, "input"), Optional.ofNullable(string(arguments.get("entry")))).toJson();
         }
@@ -254,6 +299,117 @@ final class AnalysisService {
         JsonObject result = new JsonObject();
         result.add("content", contents);
         result.addProperty("isError", false);
+        return result;
+    }
+
+    /** Checks, generates in memory, then writes a new directory; nothing is written unless all succeed so far. */
+    private static JsonObject generate(String grammar, Path root, String output) throws IOException {
+        JsonObject result = new JsonObject();
+        result.addProperty("schemaVersion", 1);
+        PortabilityCheck.Result check = PortabilityCheck.check(grammar, PortabilityCheck.Target.RUST);
+        if (!check.portable()) {
+            result.addProperty("status", "rejected");
+            result.add("check", JsonParser.parseString(PortabilityCheckCommand.toJson("rust", check)));
+            return result;
+        }
+        List<org.unlaxer.dsl.codegen.rust.RustBackend.GeneratedFile> files;
+        try {
+            var snapshot = UBNFMapper.parseWithSource(grammar);
+            // Imports name files, and a request must not read any.
+            if (snapshot.ast().grammars().stream().anyMatch(g -> !g.imports().isEmpty())) {
+                result.addProperty("status", "unsupported");
+                result.addProperty("subject", "imports");
+                return result;
+            }
+            files = new org.unlaxer.dsl.codegen.rust.RustBackend().generateFile(snapshot.ast(), false, false, snapshot);
+        } catch (RuntimeException error) {
+            result.addProperty("status", "failed");
+            return result;
+        }
+        List<byte[]> contents = new java.util.ArrayList<>();
+        for (var file : files) {
+            try {
+                ByteBuffer bytes = StandardCharsets.UTF_8.newEncoder().encode(java.nio.CharBuffer.wrap(file.content()));
+                byte[] content = new byte[bytes.remaining()];
+                bytes.get(content);
+                contents.add(content);
+            } catch (CharacterCodingException error) {
+                result.addProperty("status", "failed");
+                return result;
+            }
+        }
+        Path directory = root.resolve(output);
+        try {
+            Files.createDirectory(directory);
+        } catch (FileAlreadyExistsException error) {
+            result.addProperty("status", "exists");
+            result.addProperty("output", output);
+            return result;
+        }
+        JsonArray names = new JsonArray();
+        TreeSet<String> sorted = new TreeSet<>();
+        for (int index = 0; index < files.size(); index++) {
+            Path destination = directory.resolve(files.get(index).relativePath()).normalize();
+            if (!destination.startsWith(directory) || destination.equals(directory)) throw new IOException("outside");
+            Files.createDirectories(destination.getParent());
+            Files.write(destination, contents.get(index), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            sorted.add(files.get(index).relativePath());
+        }
+        sorted.forEach(names::add);
+        result.addProperty("status", "generated");
+        result.addProperty("output", output);
+        result.add("files", names);
+        return result;
+    }
+
+    private static List<String> skills(Path root) {
+        return root == null ? List.of("write_ubnf_grammar") : SKILLS;
+    }
+
+    private static String skill(String name) {
+        try (InputStream stream = AnalysisService.class.getResourceAsStream("/service-skills/" + name + ".md")) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
+    }
+
+    /** The {@code description} line of a skill's front matter. */
+    private static String description(String text) {
+        for (String line : text.split("\n")) {
+            if (line.startsWith("description: ")) return line.substring("description: ".length());
+        }
+        return "";
+    }
+
+    private static JsonObject resources(Path root) {
+        JsonArray resources = new JsonArray();
+        for (String name : skills(root)) {
+            JsonObject resource = new JsonObject();
+            resource.addProperty("uri", "skill://" + name);
+            resource.addProperty("name", name);
+            resource.addProperty("description", description(skill(name)));
+            resource.addProperty("mimeType", "text/markdown");
+            resources.add(resource);
+        }
+        JsonObject result = new JsonObject();
+        result.add("resources", resources);
+        return result;
+    }
+
+    private static JsonObject read(JsonObject params, Path root) {
+        String uri = string(params.get("uri"));
+        if (uri == null) throw new Invalid("Invalid argument: uri");
+        String name = uri.startsWith("skill://") ? uri.substring("skill://".length()) : "";
+        if (!skills(root).contains(name)) throw new Missing("Resource not found: " + uri);
+        JsonObject content = new JsonObject();
+        content.addProperty("uri", uri);
+        content.addProperty("mimeType", "text/markdown");
+        content.addProperty("text", skill(name));
+        JsonArray contents = new JsonArray();
+        contents.add(content);
+        JsonObject result = new JsonObject();
+        result.add("contents", contents);
         return result;
     }
 
@@ -276,7 +432,7 @@ final class AnalysisService {
     }
 
     /** One message per line until the end of input. */
-    static void stdio(InputStream in, PrintStream out) throws IOException {
+    static void stdio(InputStream in, PrintStream out, Path root) throws IOException {
         InputStream input = new BufferedInputStream(in);
         while (true) {
             var line = new java.io.ByteArrayOutputStream();
@@ -290,7 +446,7 @@ final class AnalysisService {
             Optional<String> response;
             if (large) response = Optional.of(failure(JsonNull.INSTANCE, -32600, "Message too large"));
             else if (blank(line.toByteArray())) response = Optional.empty();
-            else response = respond(line.toByteArray());
+            else response = respond(line.toByteArray(), root);
             if (response.isPresent()) {
                 out.write((response.get() + "\n").getBytes(StandardCharsets.UTF_8));
                 out.flush();
@@ -304,17 +460,17 @@ final class AnalysisService {
     }
 
     /** Serves until the process ends. Binds loopback only; port 0 picks a free port. */
-    static void http(int port, PrintStream out) throws IOException {
+    static void http(int port, PrintStream out, Path root) throws IOException {
         InetSocketAddress address = new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port);
         HttpServer server = HttpServer.create(address, 0);
         server.setExecutor(Executors.newFixedThreadPool(CONNECTIONS, task -> new Thread(null, task, "unlaxer-serve", STACK)));
-        server.createContext("/", AnalysisService::handle);
+        server.createContext("/", exchange -> handle(exchange, root));
         server.start();
         out.println("http://127.0.0.1:" + server.getAddress().getPort());
         out.flush();
     }
 
-    private static void handle(HttpExchange exchange) throws IOException {
+    private static void handle(HttpExchange exchange, Path root) throws IOException {
         try (exchange) {
             String origin = exchange.getRequestHeaders().getFirst("Origin");
             String path = exchange.getRequestURI().getRawPath();
@@ -326,7 +482,7 @@ final class AnalysisService {
             else if ("/healthz".equals(path) && method.equals("GET")) {
                 reply(exchange, 200, "{\"name\":\"unlaxer\",\"ok\":true}");
             } else if ("/mcp".equals(path) && method.equals("POST")) {
-                Optional<String> response = respond(body);
+                Optional<String> response = respond(body, root);
                 reply(exchange, response.isPresent() ? 200 : 202, response.orElse(""));
             } else {
                 reply(exchange, "/healthz".equals(path) || "/mcp".equals(path) ? 405 : 404, "");
