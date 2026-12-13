@@ -387,7 +387,7 @@ navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven�
 
 ## 入力の境界（#902）
 
-手書きの149件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
+手書きの165件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
 両版の JSON の一致を確かめる。期待値は Java のソースと Unicode 15 の文字分類から書き、応答から作らない。
 
 ### 位置と文字
@@ -433,6 +433,27 @@ native は IPv6 の表記を解析せず、`URI has an authority component` と�
 探索として、位置・文字を散らした文書 400 件（要求 35,200 件）と URI 1,500 件を両 server へ送り、上の残る差だけで
 あることを確かめた（独立 oracle の代わりにはしない）。19種の変異（位置・文字分類・語の境界・行の区切り・
 URI の各規則・`@` の後の空白）を、この suite がすべて検出する。
+
+### 閉じていない引数付きの呼び出しの段数（#1137）
+
+`P(P(P(…` のように、閉じていない引数付きの呼び出しが N 段ある文書は、以前は両版とも N に対して指数時間かかった
+（native の server で 12 段 1.3 秒、60 段あまりで 13 分以上。Java の `check` も 120 段で 8 分以上）。
+
+- **原因**: Java の `UBNFParsers` の `AtomicElement` は、引数付きの名前に続く `(` をまず呼び出し（`ParameterizedCall`）として
+  読み、失敗すると、同じ名前を参照（`QuantifiedRef`）として読み直し、続く `(` を group として読む。呼び出しの引数と
+  group の本体は、同じ位置から同じ `RuleBody` を読むので、呼び出しが失敗したときは group も必ず失敗する。それでも
+  段ごとに 2 回ずつ読むので、閉じていない段が 1 つ増えるたびに仕事が倍以上になる。native の server は、Java の
+  mapper の受理と診断を同じ parser の graph（`bootstrap-graph.json`）で再生するので、同じだけ遅かった。native の
+  `unlaxer check` は自前の frontend で読むので速かった。
+- **直し**: `QuantifiedRef` の先頭の否定の先読み（`CAPTURE(` などの組み込みの呼び出しを除く）に、「引数付きの名前の直後の `(`」を
+  足した。引数付きの名前の直後に `(` があれば呼び出しとしてだけ読み、参照と group には読み直さない。読み直しは必ず失敗
+  していたので、受理する文書は変わらない。読み直しが記録していた失敗は、呼び出しが同じ位置・同じ深さで先に記録して
+  いるので、`ULX-PARSE-001` の位置・文面・期待の一覧も変わらない。native は graph を Java から作り直しただけで、再生の
+  コードは変えていない。
+- **確かめ**: `input-boundaries.json` の `depths` は、閉じていない呼び出し（1・12・40・100 段）、引数のある閉じていない
+  呼び出し（12・40 段）、閉じた呼び出し（12・40・100 段）、Java の parser の frame の上限を超える 200 段を、両版の server に
+  送り、診断と時間の上限（`seconds`、CI の負荷でも落ちないよう 30 秒）を確かめる。`check` を持つ例は、両版の
+  `check --target rust --format json` も同じ上限で流し、同じ出力（`P-SYNTAX`、終了コード 3）を確かめる。
 
 ## #890: local import の有限読取り
 

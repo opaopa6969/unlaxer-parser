@@ -497,7 +497,8 @@ def main():
             elif args.suite == 'input-boundaries':
                 from ubnf_authoring_boundaries import run_boundaries
                 initialize(java, native)
-                evidence = run_boundaries([java, native], Path(directory))
+                evidence = run_boundaries([java, native], Path(directory),
+                    [java_command + ['org.unlaxer.dsl.CodegenMain'], [str(Path(args.rust).with_name('unlaxer'))]])
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')

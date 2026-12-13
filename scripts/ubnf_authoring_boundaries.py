@@ -4,6 +4,8 @@ categories, never copied from a response.
 """
 import json
 import os
+import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -202,7 +204,57 @@ def other_documents(clients, folder, others):
     return [both(clients, f'other-document-{i}', check(other)) for i, other in enumerate(others)]
 
 
-def run_boundaries(clients, directory):
+def depths(clients, uri, fixture, checks, directory):
+    """N levels of a parameterized call finish within the bound on both hosts (#1137)."""
+    bound = fixture['seconds']
+    evidence = []
+    for case in fixture['cases']:
+        for levels in case['levels']:
+            source = case['head'] + case['call'] * levels + case['tail'].replace('{closing}', ')' * levels)
+
+            def run(client):
+                started = time.monotonic()
+                if case.get('dropped'):
+                    # Java raises at its parser-frame limit before it stores or publishes the buffer.
+                    client.send('textDocument/didOpen', {'textDocument': {
+                        'uri': uri, 'languageId': 'ubnf', 'version': 1, 'text': source}})
+                    assert query(client, 'hover', uri, 0, 0) is None
+                    assert not client.pending, client.pending
+                    result = None
+                else:
+                    diagnostics = opened(client, uri, source)
+                    assert [item['code'] for item in diagnostics] == case['codes'], diagnostics
+                    if 'at' in case:
+                        at = source.index(case['at'])
+                        assert diagnostics[0]['range'] == span(0, at, at + 1), diagnostics
+                    result = diagnostics
+                elapsed = time.monotonic() - started
+                assert elapsed < bound, (client.fixture, elapsed)
+                closed(client, uri)
+                return result
+            evidence.append(both(clients, f'depth-{case["id"]}-{levels}', run))
+            if 'check' not in case:
+                continue
+            grammar = directory / f'depth-{case["id"]}-{levels}.ubnf'
+            grammar.write_text(source)
+            outputs = []
+            for command in checks:
+                started = time.monotonic()
+                done = subprocess.run(command + ['check', '--target', 'rust', '--grammar', str(grammar), '--format', 'json'],
+                                      capture_output=True, text=True, timeout=bound, stdin=subprocess.DEVNULL)
+                elapsed = time.monotonic() - started
+                assert elapsed < bound, (command[-1], case['id'], levels, elapsed)
+                report = json.loads(done.stdout)
+                assert done.returncode == 3, (command[-1], done.returncode, done.stdout, done.stderr)
+                assert [item['code'] for item in report['diagnostics']] == [case['check']], report
+                outputs.append((done.returncode, report, done.stderr))
+            assert outputs[0] == outputs[1], outputs
+            grammar.unlink()
+            evidence.append({'case': f'depth-check-{case["id"]}-{levels}', 'boundaryContract': 'bounded-time-and-equal-check'})
+    return evidence
+
+
+def run_boundaries(clients, directory, checks):
     fixture = json.loads((ROOT / 'spec-corpus/ubnf-authoring-lsp/input-boundaries.json').read_text())
     uri = (directory / 'document.ubnf').as_uri()
     evidence = positions(clients, uri, fixture['cursors'])
@@ -214,6 +266,7 @@ def run_boundaries(clients, directory):
     folder.mkdir()
     evidence += uris(clients, folder, fixture['uris'])
     evidence += other_documents(clients, folder, fixture['others'])
+    evidence += depths(clients, (directory / 'depth.ubnf').as_uri(), fixture['depths'], checks, directory)
     # Three modules in three folders: the servers have not written anything.
     assert len(list(directory.rglob('*'))) == 6, sorted(directory.rglob('*'))
     return evidence
