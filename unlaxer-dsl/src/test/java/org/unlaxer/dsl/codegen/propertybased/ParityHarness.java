@@ -170,6 +170,12 @@ final class ParityHarness {
         final Map<String, Integer> rejections = new java.util.TreeMap<>();
         /** One line per input: case, input and the Java observation of the default configuration. */
         final List<String> evidence = new ArrayList<>();
+        /** ubnfc oracle (#1056): pinned commit, or null when the oracle is disabled. */
+        String ubnfcCommit;
+        int ubnfcObservedGrammars, ubnfcInputs;
+        long ubnfcCompileMillis, ubnfcRunMillis;
+        /** Grammars the ubnfc front rejected as unsupported (ubnfc D-085), by code; not observed. */
+        final Map<String, Integer> ubnfcUnsupported = new java.util.TreeMap<>();
 
         @Override
         public String toString() {
@@ -180,7 +186,10 @@ final class ParityHarness {
                     + " millis(javac/rustc/rust-run/java-run)=" + javaCompileMillis + "/" + rustCompileMillis + "/" + rustRunMillis + "/" + javaRunMillis
                     + " slowestRustInput=" + slowestMillis + "ms:" + slowest
                     + " overBudget=" + overBudget + " maxJavaSteps=" + maxSteps + ":" + maxStepsInput
-                    + " features=" + features + " rejections=" + rejections;
+                    + " features=" + features + " rejections=" + rejections
+                    + (ubnfcCommit == null ? "" : " ubnfc(commit=" + ubnfcCommit + " grammars=" + ubnfcObservedGrammars
+                            + " inputs=" + ubnfcInputs + " unsupported=" + ubnfcUnsupported
+                            + " millis(compile/run)=" + ubnfcCompileMillis + "/" + ubnfcRunMillis + ")");
         }
     }
 
@@ -188,9 +197,16 @@ final class ParityHarness {
     private final Path work;
     private final Path runtime;
     private final Path generator;
+    /** Third oracle (#1056), enabled by {@code -Dpbt.ubnfc}; null otherwise. */
+    private final UbnfcOracle ubnfc;
     private int batches;
 
     ParityHarness(Path repo, Path work) throws Exception {
+        this(repo, work, false);
+    }
+
+    /** @param withUbnfc whether {@code -Dpbt.ubnfc} may add the ubnfc oracle (#1056) */
+    ParityHarness(Path repo, Path work, boolean withUbnfc) throws Exception {
         this.repo = repo;
         this.work = work;
         runtime = work.resolve("libunlaxer_runtime.rlib");
@@ -200,16 +216,23 @@ final class ParityHarness {
         run(List.of("cargo", "build", "--locked", "--quiet", "--manifest-path",
                 repo.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-generator"), "", 600);
         generator = repo.resolve("rust/target/debug/unlaxer");
+        ubnfc = withUbnfc ? UbnfcOracle.fromProperty(repo, work) : null;
+    }
+
+    UbnfcOracle ubnfc() {
+        return ubnfc;
     }
 
     // ------------------------------------------------------------------ batch evaluation
 
-    private record Prepared(int index, Case source, String name, String pkg, String text, GrammarDecl grammar) {}
+    private record Prepared(int index, Case source, String name, String pkg, String text, GrammarDecl grammar, Path dir,
+            boolean ubnfcObserved) {}
 
     /** Evaluates all cases; findings are reported, never thrown. */
     List<Finding> evaluate(List<Case> cases, Stats stats) throws Exception {
         var findings = new ArrayList<Finding>();
         Path dir = Files.createDirectory(work.resolve("batch-" + batches++));
+        if (stats != null && ubnfc != null) stats.ubnfcCommit = ubnfc.commit;
         var prepared = new ArrayList<Prepared>();
         int counter = 0;
         for (Case c : cases) {
@@ -238,6 +261,7 @@ final class ParityHarness {
             Result nativeRun = execute(List.of(generator.toString(), "generate", "--grammar", g.resolve("grammar.ubnf").toString(),
                     "--output", g.resolve("native").toString()), "", 60);
             boolean nativeRejected = nativeRun.code() != 0;
+            UbnfcOracle.Front ubnfcFront = ubnfc == null ? null : ubnfc.front(g);
             if (c.expectedRejection() != null) {
                 String code = c.expectedRejection();
                 boolean javaOk = javaRejection != null && javaRejection.contains(code);
@@ -247,6 +271,10 @@ final class ParityHarness {
                 } else findings.add(new Finding(c.id(), "expected-rejection:" + code, null, null,
                         "java=" + (javaRejection == null ? "accepted" : javaRejection)
                                 + " native=" + (nativeRejected ? nativeRun.output().strip() : "accepted")));
+                // An ubnfc rejection with another code is a code difference, not an acceptance difference.
+                if (ubnfcFront != null && !ubnfcFront.rejectedWith(code) && !unsupported(ubnfcFront, stats))
+                    findings.add(new Finding(c.id(), (ubnfcFront.accepted() ? "ubnfc:expected-rejection:" : "ubnfc:rejection-code:") + code,
+                            null, null, "ubnfc=" + ubnfcFront.describe()));
                 continue;
             }
             if (javaRejection != null || nativeRejected) {
@@ -254,7 +282,10 @@ final class ParityHarness {
                     findings.add(new Finding(c.id(), "frontend-acceptance", null, null,
                             "java=" + (javaRejection == null ? "accepted" : "rejected: " + javaRejection)
                                     + " native=" + (nativeRejected ? "rejected: " + nativeRun.output().strip() : "accepted")));
-                else if (stats != null) {
+                else if (ubnfcFront != null && ubnfcFront.accepted())
+                    findings.add(new Finding(c.id(), "ubnfc:frontend-acceptance", null, null,
+                            "classic=rejected: " + javaRejection + " ubnfc=accepted"));
+                if (javaRejection != null && nativeRejected && stats != null) {
                     stats.rejected++;
                     var code = Pattern.compile("E-[A-Z-]+").matcher(javaRejection);
                     stats.rejections.merge(code.find() ? code.group() : javaRejection.substring(0, Math.min(60, javaRejection.length())), 1, Integer::sum);
@@ -262,6 +293,9 @@ final class ParityHarness {
                 }
                 continue;
             }
+            boolean ubnfcObserved = ubnfcFront != null && ubnfcFront.accepted();
+            if (ubnfcFront != null && !ubnfcFront.accepted() && !unsupported(ubnfcFront, stats))
+                findings.add(new Finding(c.id(), "ubnfc:frontend-acceptance", null, null, "classic=accepted ubnfc=" + ubnfcFront.describe()));
             boolean identical = true;
             for (var file : rust) {
                 Path nativeFile = g.resolve("native").resolve(file.relativePath());
@@ -271,7 +305,7 @@ final class ParityHarness {
                 }
             }
             if (!identical) continue;
-            prepared.add(new Prepared(index, c, name, pkg, text, grammar));
+            prepared.add(new Prepared(index, c, name, pkg, text, grammar, g, ubnfcObserved));
         }
         if (prepared.isEmpty()) return findings;
 
@@ -305,6 +339,19 @@ final class ParityHarness {
             if (binary == null) return findings;
         }
         if (stats != null) stats.rustCompileMillis += System.currentTimeMillis() - clock;
+        // ubnfc (#1056): one driver per grammar its front accepted, compiled in parallel.
+        var ubnfcDrivers = new LinkedHashMap<Prepared, Path>();
+        if (ubnfc != null) {
+            clock = System.currentTimeMillis();
+            var targets = prepared.stream().filter(Prepared::ubnfcObserved).toList();
+            var compiled = ubnfc.compile(targets.stream().map(Prepared::dir).toList());
+            for (Prepared p : targets) {
+                var result = compiled.get(p.dir());
+                if (result.driver() != null) ubnfcDrivers.put(p, result.driver());
+                else findings.add(new Finding(p.source().id(), "ubnfc-rust:" + result.failure(), null, null, tail(result.output())));
+            }
+            if (stats != null) stats.ubnfcCompileMillis += System.currentTimeMillis() - clock;
+        }
         try (URLClassLoader classes = loader) {
             var apis = new LinkedHashMap<Prepared, JavaApi>();
             var effective = new LinkedHashMap<Prepared, List<String>>();
@@ -400,6 +447,19 @@ final class ParityHarness {
             for (Prepared p : prepared) {
                 var api = apis.get(p);
                 boolean anyAccepted = false;
+                UbnfcOracle.Observed ubnfcRows = null;
+                if (ubnfcDrivers.containsKey(p)) {
+                    long started = System.currentTimeMillis();
+                    ubnfcRows = ubnfc.observe(ubnfcDrivers.get(p), p.name(), effective.get(p), 120);
+                    if (stats != null) {
+                        stats.ubnfcRunMillis += System.currentTimeMillis() - started;
+                        stats.ubnfcObservedGrammars++;
+                    }
+                    if (ubnfcRows.failure() != null) {
+                        findings.add(new Finding(p.source().id(), "ubnfc-rust:driver-failed", null, null, ubnfcRows.failure()));
+                        ubnfcRows = null;
+                    }
+                }
                 for (String input : effective.get(p)) {
                     Map<String, JsonObject> java = new LinkedHashMap<>(), native_ = new LinkedHashMap<>();
                     for (String memo : MEMO)
@@ -433,9 +493,14 @@ final class ParityHarness {
                                 + HexFormat.of().formatHex(input.getBytes(StandardCharsets.UTF_8))));
                         row.add("java", java.get("OFF/AUTO/false"));
                         row.add("rust", native_.get("OFF/AUTO/false"));
+                        if (ubnfcRows != null) row.add("ubnfc", ubnfcRows.rows().get(input).get(UbnfcOracle.CONFIGS.get(0)));
                         stats.evidence.add(row.toString());
                     }
                     compare(p.source().id(), input, java, native_, findings, stats);
+                    if (ubnfcRows != null) {
+                        if (stats != null) stats.ubnfcInputs++;
+                        UbnfcOracle.compare(p.source().id(), input, java.get(UbnfcOracle.CLASSIC), ubnfcRows.rows().get(input), findings);
+                    }
                 }
                 if (stats != null && anyAccepted && p.source().generated()) stats.generatedAcceptingCases++;
                 position++;
@@ -753,6 +818,14 @@ final class ParityHarness {
             return result;
         }
         return canonical(value, mapped);
+    }
+
+    /** Counts an ubnfc {@code E-*-UNSUPPORTED} rejection (ubnfc D-085) as known out of scope. */
+    private static boolean unsupported(UbnfcOracle.Front front, Stats stats) {
+        String code = front.unsupported();
+        if (code == null) return false;
+        if (stats != null) stats.ubnfcUnsupported.merge(code, 1, Integer::sum);
+        return true;
     }
 
     private static GrammarDecl withoutWhitespaceNone(GrammarDecl grammar) {

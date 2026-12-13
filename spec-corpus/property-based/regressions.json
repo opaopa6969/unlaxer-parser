@@ -669,5 +669,39 @@
       "q",
       "xx"
     ]
+  },
+  {
+    "id": "ubnfc-front-field-cardinality",
+    "issue": "opaopa6969/ubnfc#251",
+    "note": "#1056 の ubnfc oracle が seed 1059・1063 で見つけた差の縮小例。Classic は Java・native とも受理するが、ubnfc 265fdff3 の front は「生成 IR が契約に違反しています（recipe と capture の意味値 cardinality が不一致）」の内部エラーで止まる。Classic の Java / Rust の比較では通常の文法として観測する。",
+    "grammar": "grammar Pbt { @package: pbt.corpus @whitespace: none @root @mapping(N0, params=[f1]) R0 ::= (R1 R1) @f1 'b' | 'c' ; R1 ::= 'a' CAPTURE(w0, R0) ; }",
+    "inputs": [
+      "c",
+      "acacb",
+      "acb",
+      ""
+    ]
+  },
+  {
+    "id": "nested-container-capture-rust-subset",
+    "issue": "#1155",
+    "note": "#1056 の ubnfc oracle が seed 1082・1095 で見つけた差の縮小例。Classic の Java 生成は受理するが、Rust 生成（Java host・native）は Rust subset の nested container capture で拒否するので、Classic の比較では両 frontend の拒否として数える。ubnfc 265fdff3 は受理する。",
+    "grammar": "grammar Pbt { @package: pbt.corpus @whitespace: none @root @mapping(N0, params=[f]) R0 ::= (('a' % ',')) @f ; }",
+    "inputs": [
+      "a",
+      "a,a",
+      ""
+    ]
+  },
+  {
+    "id": "mixed-list-field-inner-choice-text",
+    "issue": "opaopa6969/ubnfc#252",
+    "note": "#1056 の ubnfc oracle が seed 1065 で見つけた差の縮小例。list の field で、内側の choice が写像規則を候補に持つとき、Classic は Java・Rust とも内側の choice を値の site にし、xy界 の f2 は [\"xy\"]（後ろの 界 を含めない）。ubnfc 265fdff3 は [\"xy界\"] を返す。",
+    "grammar": "grammar Pbt { @package: pbt.corpus @whitespace: none @root @mapping(N0, params=[f2]) R0 ::= (R1 R1 | ('x' 'y' | R1) '界') @f2 ; @mapping(N1) R1 ::= 'a' ; }",
+    "inputs": [
+      "xy界",
+      "a界",
+      "aa"
+    ]
   }
 ]

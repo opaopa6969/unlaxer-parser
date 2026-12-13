@@ -15,6 +15,11 @@ repo 全体の host 別期待値・skip・未対応は [既知差台帳](../../d
 - `known-differences.json`: 既知差。各 entry は追跡 issue と理由を必須とし、
   finding の種別（`kind`）と、任意で文法・詳細の正規表現で対象を限定する。除外件数は
   テストの `[pbt] ... excludedKnown=` に毎回出る。修正したら entry を削除する。
+- `ubnfc-known-differences.json`: ubnfc を 3 つ目の oracle にしたとき（`scripts/pbt-ubnfc.sh`、#1056）
+  だけ読む既知差。形は `known-differences.json` と同じで、`issue` の代わりに ubnfc の意図した差の
+  `decision`（`D-NNN`、pin した ubnfc の `fixtures/classic/differences.json` で確かめる）を書ける。
+- `ubnfc-pin.env`: ubnfc の repository と commit の pin。更新手順は
+  [docs/property-based-testing.md](../../docs/property-based-testing.md) の「ubnfc を 3 つ目の oracle にする」。
 
 期待値は持たない。比べるのは Java と native Rust の観測値どうし、設定どうし、および
-docs に書いた不変条件である。
+docs に書いた不変条件である（ubnfc の oracle では、Classic の観測値と ubnfc の観測値）。
