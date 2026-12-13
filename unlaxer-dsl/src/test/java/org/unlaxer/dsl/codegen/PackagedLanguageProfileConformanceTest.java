@@ -200,7 +200,7 @@ public class PackagedLanguageProfileConformanceTest {
     private Run run(List<String> command, boolean offline) throws Exception {
         Path log = temporary.newFile().toPath(); var builder = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile());
         if (offline) { builder.environment().put("PATH", ""); builder.environment().put("JAVA_HOME", "/nonexistent"); }
-        var process = builder.start(); if (!process.waitFor(180, TimeUnit.SECONDS)) { process.destroyForcibly(); fail("process timeout"); }
+        var process = builder.start(); org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "process timeout");
         return new Run(process.exitValue(), Files.readString(log));
     }
 }

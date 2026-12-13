@@ -148,7 +148,7 @@ public class NameSnapshotConformanceTest {
         var process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             process.getOutputStream().close();
-            assertTrue(command.toString(), process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, command.toString());
             String output = Files.readString(log); assertEquals(output, 0, process.exitValue()); return output;
         } finally { if (process.isAlive()) process.destroyForcibly(); }
     }

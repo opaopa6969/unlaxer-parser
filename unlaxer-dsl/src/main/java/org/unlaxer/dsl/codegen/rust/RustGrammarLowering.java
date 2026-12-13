@@ -160,6 +160,7 @@ public final class RustGrammarLowering {
             org.unlaxer.dsl.codegen.GlobalComment.requireValid(grammar);
         }
         org.unlaxer.dsl.codegen.LexicalContexts.requireValid(grammar);
+        org.unlaxer.dsl.codegen.Indentations.requireValid(grammar);
         org.unlaxer.dsl.codegen.NamePredicates.requireValid(grammar);
         org.unlaxer.dsl.codegen.SemanticPredicates.requireValid(grammar);
         var lexical = org.unlaxer.dsl.bootstrap.LexicalCompiler.compile(grammar);
@@ -206,7 +207,7 @@ public final class RustGrammarLowering {
                         ? "memoSafeToken alias must name a Simple or built-in Adapter token " + alias
                         : "memoSafeToken alias must name a Simple token " + alias);
                 }
-            } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package")
+            } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package") && !setting.key().equals("indentation") && !setting.key().equals("automaticSemicolon")
                 && !(setting.key().equals("ubnf") && value.value().matches("v[12]"))) {
                 throw unsupported("setting " + setting.key());
             }
@@ -216,6 +217,8 @@ public final class RustGrammarLowering {
                 ? new LexicalToken(token.name(), lexical.get(token.name())) : token(token);
             if (tokens.putIfAbsent(token.name(), value) != null) throw unsupported("duplicate token " + token.name());
         }
+        // Reserved only when opted in; validation rejects same-named rules and tokens (#1113).
+        for (String marker : org.unlaxer.dsl.codegen.Indentations.reserved(grammar)) tokens.put(marker, new IndentationToken(marker));
         int root = -1;
         boolean hasScope = grammar.rules().stream().flatMap(rule -> rule.annotations().stream())
             .anyMatch(annotation -> annotation instanceof ScopeTreeAnnotation);
@@ -488,6 +491,7 @@ public final class RustGrammarLowering {
                     .noneMatch(a -> a instanceof WhitespaceAnnotation || a instanceof InterleaveAnnotation));
             for (var annotation : grammar.rules().get(i).annotations()) if (annotation instanceof LexicalContextAnnotation context)
                 expression = new LexicalContextScope(expression, org.unlaxer.dsl.codegen.LexicalContexts.terminals(grammar, context));
+            if (org.unlaxer.dsl.codegen.Indentations.isBlock(grammar, grammar.rules().get(i))) expression = new IndentationScope(expression);
             if (ruleEffects.get(i) != null) expression = new RuleEffects(expression, ruleEffects.get(i));
             if (comparisons.get(i) != null) expression = new CaptureEquality(expression, comparisons.get(i));
             if (recoveries.get(i) != null) {
@@ -908,14 +912,14 @@ public final class RustGrammarLowering {
     }
 
     // A capture on a quantifier denotes its elements, not the concatenated text of the wrapper.
+    // FlatContainerCaptures mirrors the rejection below on the source tree for the validator.
     private Expression capture(String name, Expression expression) {
         if (expression instanceof Sequence sequence && sequence.elements().size() == 1) {
             Expression inner = sequence.elements().get(0);
             while (inner instanceof Sequence nested && nested.elements().size() == 1) inner = nested.elements().get(0);
             if (inner instanceof OptionalExpr || inner instanceof Repeat || inner instanceof Separated) {
-                throw unsupported(
-                        "nested container capture; name the inner element or a mapped wrapper"
-                            + " rule");
+                // Not a Rust subset limit: every generator rejects it (#1155).
+                throw new IllegalArgumentException(org.unlaxer.dsl.codegen.FlatContainerCaptures.message(name));
             }
         }
         if (expression instanceof Delimited delimited) {
@@ -1057,6 +1061,9 @@ public final class RustGrammarLowering {
         if (expression instanceof EofToken ignored) {
             return true;
         }
+        // Layout markers may consume nothing when a delimiter already skipped the line break (#1113).
+        if (expression instanceof IndentationToken ignored) return true;
+        if (expression instanceof IndentationScope scope) return nullable(scope.child());
         if (expression instanceof LookaheadToken ignored) {
             return true;
         }

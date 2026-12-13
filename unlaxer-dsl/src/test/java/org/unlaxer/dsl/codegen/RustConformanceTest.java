@@ -961,7 +961,7 @@ public class RustConformanceTest {
         Process process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             try (var stdin = process.getOutputStream()) { stdin.write(input.getBytes(StandardCharsets.UTF_8)); }
-            assertTrue(command.toString(), process.waitFor(45, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 45, TimeUnit.SECONDS, command.toString());
             return new ProcessResult(process.exitValue(), Files.readString(log));
         } finally { if (process.isAlive()) process.destroyForcibly(); }
     }

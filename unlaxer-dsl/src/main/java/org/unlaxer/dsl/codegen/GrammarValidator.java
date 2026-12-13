@@ -125,6 +125,7 @@ public final class GrammarValidator {
                 "Rewrite using repetition or input-consuming right recursion."));
         }
         errors.addAll(NestedCaptures.problems(grammar));
+        errors.addAll(FlatContainerCaptures.problems(grammar));
         validateScalarRanges(grammar, errors);
         errors.addAll(validateCaseInsensitiveTokens(grammar));
 
@@ -164,6 +165,12 @@ public final class GrammarValidator {
         catch (IllegalArgumentException error) {
             String code = error.getMessage().startsWith("E-LEXICAL-CONTEXT-") ? error.getMessage().split(":",2)[0] : "E-LEXICAL-CONTEXT";
             errors.add(new ValidationIssue(code, error.getMessage(), "Select non-nullable declarative tokens and nonempty unique literals."));
+        }
+        for (var issue : Indentations.problems(grammar)) {
+            errors.add(new ValidationIssue(issue.code(), issue.code() + ": " + issue.subject(),
+                issue.code().startsWith("E-ASI-")
+                    ? "Use one @automaticSemicolon: enabled setting and reference ASI without a capture (docs/automatic-semicolon.md)."
+                    : "Use one @indentation: enabled setting and one INDENT ... DEDENT pair per block rule (docs/indentation.md)."));
         }
         try { NamePredicates.requireValid(grammar); }
         catch (IllegalArgumentException error) {
@@ -1531,6 +1538,7 @@ public final class GrammarValidator {
         for (TokenDecl token : grammar.tokens()) {
             definedNames.add(token.name());
         }
+        definedNames.addAll(Indentations.reserved(grammar));
         // import エイリアスを収集: alias.* 形式の参照はバリデーションをスキップ
         Set<String> importAliases = new LinkedHashSet<>();
         for (UBNFAST.ImportDecl imp : grammar.imports()) {

@@ -179,7 +179,7 @@ public class RuleStackLspConformanceTest {
         }
         wire.response("shutdown", null);
         wire.notify("exit", null);
-        assertTrue(backend, wire.process.waitFor(5, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, backend);
         assertEquals(backend, 0, wire.process.exitValue());
     }
     /** LSP position of a UTF-16 offset; CRLF, LF and CR each end a line. */
@@ -200,7 +200,7 @@ public class RuleStackLspConformanceTest {
         Path log = temporary.newFile().toPath();
         var process = builder.redirectOutput(log.toFile()).start();
         try {
-            assertTrue("command timeout: " + command, process.waitFor(180, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "command timeout: " + command);
             assertEquals(command + "\n" + Files.readString(log), 0, process.exitValue());
         } finally { if (process.isAlive()) process.destroyForcibly(); }
     }

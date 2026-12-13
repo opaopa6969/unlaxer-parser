@@ -96,6 +96,22 @@ def feature_lexical_rows(root):
                    for name in FEATURE_DIAGNOSTICS)
 
 
+# #1113 layout stages that share IndentationConformanceTest and its evidence files.
+LAYOUT_STAGES = ('indentation', 'automatic-semicolon', 'tsx')
+
+
+def indentation_rows(root):
+    # One row per input; both memoization settings must agree before the row is written.
+    return sum(len(f['cases']) for stage in LAYOUT_STAGES
+               for f in load(root, f'spec-corpus/{stage}/corpus.json'))
+
+
+def indentation_invalid_rows(root):
+    # TSX adds no grammar setting, so it has no invalid-grammar corpus.
+    return sum(len(load(root, f'spec-corpus/{stage}/invalid.json')) for stage in LAYOUT_STAGES
+               if (root / f'spec-corpus/{stage}/invalid.json').is_file())
+
+
 # Evidence file name -> (data rows from the corpus, {column index: {value: data rows}}).
 EVIDENCE = {
     'nested-typeof-java.tsv': lambda r: (nested_typeof_inputs(r) * MEMO * DIAGNOSTICS, {}),
@@ -113,6 +129,8 @@ EVIDENCE = {
     'call-by-value-java.tsv': lambda r: (call_by_value_java_rows(r), {}),
     'call-by-value-rust.tsv': lambda r: (call_by_value_rust_rows(r), {}),
     'rust-feature-lexical-diagnostics.tsv': lambda r: (feature_lexical_rows(r), {}),
+    'rust-indentation.tsv': lambda r: (indentation_rows(r), {}),
+    'rust-indentation-invalid.tsv': lambda r: (indentation_invalid_rows(r), {}),
 }
 
 

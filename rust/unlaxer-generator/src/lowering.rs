@@ -386,6 +386,7 @@ fn validate_declarations(
         .iter()
         .map(|r| r.name.as_str())
         .chain(grammar.tokens.iter().map(|t| t.name.as_str()))
+        .chain(crate::indentation::reserved(grammar))
         .collect();
     for rule in &grammar.rules {
         // Match GrammarValidator.collectReferencedRuleNames: transparent bodies,
@@ -862,6 +863,7 @@ impl Lowering<'_> {
             return Err(format!("{}: {}", issue.code, issue.subject));
         }
         crate::lexical_contexts::validate(self.grammar)?;
+        crate::indentation::validate(self.grammar)?;
         let name_versions = validate_name_predicates(self.grammar)?;
         crate::semantic_predicates::validate(self.grammar)?;
         crate::embedded::validate(self.grammar)?;
@@ -952,7 +954,7 @@ impl Lowering<'_> {
                     whitespace = named_whitespace_style(value, &whitespace_definitions)
                         .map_err(|_| format!("unsupported setting whitespace: {value}"))?
                 }
-                "package" | "tokenStream" => {}
+                "package" | "tokenStream" | "indentation" | "automaticSemicolon" => {}
                 "memoSafeToken" => {
                     let alias = value.trim();
                     if !memo_safe_tokens.insert(alias) {
@@ -995,6 +997,12 @@ impl Lowering<'_> {
             if self.tokens.insert(token.name.clone(), expression).is_some() {
                 return Err(format!("duplicate token {}", token.name));
             }
+        }
+        // Reserved only when opted in; validation rejects same-named rules and tokens (#1113).
+        for name in crate::indentation::reserved(self.grammar) {
+            let marker = IndentationMarker::from_name(name).expect("layout marker");
+            self.tokens
+                .insert(name.into(), Expression::IndentationToken(marker));
         }
         let mut root = None;
         let has_scope = self.grammar.rules.iter().any(|rule| {
@@ -1622,6 +1630,9 @@ impl Lowering<'_> {
                     };
                 }
             }
+            if crate::indentation::is_block(self.grammar, &self.grammar.rules[i]) {
+                rule.body = Expression::IndentationScope(Box::new(rule.body.clone()));
+            }
             if rule_effects[i] != RuleEffects::default() {
                 rule.body = Expression::RuleEffects {
                     child: Box::new(rule.body.clone()),
@@ -2015,6 +2026,8 @@ impl Lowering<'_> {
             | Expression::EmptyToken
             | Expression::EmptyLiteralToken
             | Expression::EofToken
+            // Layout markers may consume nothing when a delimiter already skipped the line break.
+            | Expression::IndentationToken(_)
             | Expression::LookaheadToken { .. }
             | Expression::UntilToken(_)
             | Expression::CustomToken(_)
@@ -2035,6 +2048,7 @@ impl Lowering<'_> {
                 child: expression, ..
             }
             | Expression::Delimited(expression)
+            | Expression::IndentationScope(expression)
             | Expression::CaptureEquality {
                 child: expression, ..
             } => self.is_nullable(expression),
@@ -3266,6 +3280,7 @@ fn typeof_names(body: &ast::RuleBody) -> HashSet<String> {
         .collect()
 }
 
+// validation::flat_container mirrors the rejection below on the source tree.
 fn capture(name: &str, expression: Expression) -> Result<Expression> {
     if let Expression::Sequence(elements) = &expression {
         if elements.len() == 1 {
@@ -3282,10 +3297,8 @@ fn capture(name: &str, expression: Expression) -> Result<Expression> {
                     | Expression::Repeat { .. }
                     | Expression::Separated { .. }
             ) {
-                return Err(
-                    "nested container capture; name the inner element or a mapped wrapper rule"
-                        .into(),
-                );
+                // Not a Rust subset limit: every generator rejects it (#1155).
+                return Err(crate::validation::capture_message(name));
             }
         }
     }

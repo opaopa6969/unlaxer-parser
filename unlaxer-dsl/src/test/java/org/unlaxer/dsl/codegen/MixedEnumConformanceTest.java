@@ -600,9 +600,7 @@ public class MixedEnumConformanceTest {
             process.getOutputStream()
                     .write(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             process.getOutputStream().close();
-            assertTrue(
-                    command.toString(),
-                    process.waitFor(180, java.util.concurrent.TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, java.util.concurrent.TimeUnit.SECONDS, command.toString());
             String text = Files.readString(output);
             assertEquals(command + "\n" + text, 0, process.exitValue());
             return text;

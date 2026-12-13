@@ -509,6 +509,18 @@ impl ParseContext<'_> {
                 start,
                 self.position,
             ),
+            // Java's Indentation markers are atomic terminals of their own class (#1113).
+            Expr::Indentation(marker) => (
+                match marker {
+                    crate::Indentation::Indent => "IndentParser",
+                    crate::Indentation::Dedent => "DedentParser",
+                    crate::Indentation::Newline => "NewlineParser",
+                    crate::Indentation::AutomaticSemicolon => "AutomaticSemicolonParser",
+                },
+                TokenKind::Consumed,
+                start,
+                self.position,
+            ),
             Expr::Eof => (
                 "EndOfSourceParser",
                 TokenKind::Consumed,

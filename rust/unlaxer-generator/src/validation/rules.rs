@@ -569,7 +569,9 @@ pub(super) fn collect(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
             .rules
             .iter()
             .map(|r| r.name.as_str())
-            .chain(grammar.tokens.iter().map(|t| t.name.as_str())),
+            .chain(grammar.tokens.iter().map(|t| t.name.as_str()))
+            // Reserved only by @indentation / @automaticSemicolon: enabled (#1113).
+            .chain(crate::indentation::reserved(grammar)),
     );
     for rule in &grammar.rules {
         for reference in refs(&rule.body) {

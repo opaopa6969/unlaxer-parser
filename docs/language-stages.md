@@ -6,7 +6,7 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 |---|---|---|---|
 | 1 | 左再帰と曖昧な文法の、すべての構文木を調べる | 両言語で完了 | [すべての構文木を調べる](parse-forest.md) |
 | 2 | 候補を優先順位で絞り、型付き AST にする | 両言語で完了 | [一つの木を選ぶ](forest-selection.md)、[#1112](https://github.com/opaopa6969/unlaxer-parser/issues/1112)、[#1154](https://github.com/opaopa6969/unlaxer-parser/issues/1154) |
-| 3 | 字下げ・自動セミコロン・TSX の字句 | 未着手 | [#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
+| 3 | 字下げ・自動セミコロン・TSX の字句 | 両言語で完了 | [字下げ](indentation.md)・[自動セミコロン](automatic-semicolon.md)・[TSX の要素](tsx.md)・[#1113](https://github.com/opaopa6969/unlaxer-parser/issues/1113) |
 | 4 | 引数付き規則を、規則の引数に渡す | 両言語で完了 | [高階の引数](parameterized-rules.md#高階の引数1114)、[#1114](https://github.com/opaopa6969/unlaxer-parser/issues/1114) |
 | 5 | Java・TypeScript・Rust の名前と型、C++ の template | C++ の段（宣言された名前の表で `a * b;` と `f(a<b, c>(d))` を読み分ける）は両言語で完了。Java・TypeScript・Rust は未着手 | [C++ の名前による読み分け](language-semantics-cxx.md)、[#1115](https://github.com/opaopa6969/unlaxer-parser/issues/1115) |
 
@@ -22,6 +22,9 @@ UBNF でプログラミング言語を扱うために、何ができて、何が
 | 曖昧な文法の候補を、優先順位と結合で一つに絞り、`@mapping` の型の値にする | [`unlaxer forest --select`](forest-selection.md) |
 | C++ の `a * b;` と `f(a<b, c>(d))` を、宣言された名前の表で一つに決める | [`unlaxer forest --select --names`](language-semantics-cxx.md) |
 | 規則ごとに字句を切り替える | [文脈で変わる字句](contextual-lexing.md) |
+| 字下げでブロックを区切る | `@indentation: enabled` の INDENT / DEDENT / NEWLINE（[字下げ](indentation.md)） |
+| `;` を省いた文を、改行・`}`・入力の終わりで終える | `@automaticSemicolon: enabled` の ASI（[自動セミコロン](automatic-semicolon.md)） |
+| TSX の要素の本文を `{` まで文字列にし、閉じタグを開きタグと照合する | 規則の `@whitespace(none)` と `CAPTURE_SCOPE` / `CAPTURE` / `SAME_AS`（[TSX の要素](tsx.md)） |
 | 同じ形の規則を、引数を変えて使い回す | [引数付き規則](parameterized-rules.md) |
 | 引数付き規則に、別の引数付き規則を名前で渡す | [高階の引数](parameterized-rules.md#高階の引数1114)（`Apply(f/1, x) ::= f(x)`） |
 | Java・TypeScript・Rust の一部を読む | [言語 profile](language-profiles.md) |

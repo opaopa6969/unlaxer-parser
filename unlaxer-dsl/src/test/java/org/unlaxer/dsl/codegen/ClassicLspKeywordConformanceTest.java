@@ -84,13 +84,13 @@ public class ClassicLspKeywordConformanceTest {
             assertEquals(0,wire.notification("textDocument/publishDiagnostics").getAsJsonArray("diagnostics").size());
         }
         var shutdown=wire.response("shutdown",null);assertFalse(shutdown.toString(),shutdown.has("error"));wire.notify("exit",null);
-        assertTrue(backend,wire.process.waitFor(5,TimeUnit.SECONDS));assertEquals(backend,0,wire.process.exitValue());return labels;
+        org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, backend);assertEquals(backend,0,wire.process.exitValue());return labels;
     }
     private void run(List<String> command)throws Exception {
         var builder=org.unlaxer.dsl.TestProcesses.builder(command).directory(ROOT.toFile()).redirectErrorStream(true);
         builder.environment().put("CARGO_INCREMENTAL","0");builder.environment().put("CARGO_TARGET_DIR",ROOT.resolve("rust/target").toString());
         Path log=temporary.newFile().toPath();var process=builder.redirectOutput(log.toFile()).start();
-        try {assertTrue("timeout "+command,process.waitFor(180,TimeUnit.SECONDS));assertEquals(command+"\n"+Files.readString(log),0,process.exitValue());}
+        try {org.unlaxer.dsl.TestProcesses.awaitExit(process, 180, TimeUnit.SECONDS, "timeout "+command);assertEquals(command+"\n"+Files.readString(log),0,process.exitValue());}
         finally {if(process.isAlive())process.destroyForcibly();}
     }
     private static JavaFileObject source(String name,String body){return new SimpleJavaFileObject(URI.create("string:///"+name.replace('.','/')+".java"),JavaFileObject.Kind.SOURCE){@Override public CharSequence getCharContent(boolean ignored){return body;}};}

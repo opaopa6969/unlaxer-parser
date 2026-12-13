@@ -166,7 +166,7 @@ public class LanguageProfileConformanceTest {
     private String run(List<String> command) throws Exception {
         Path log = temporary.newFile().toPath();
         Process process = org.unlaxer.dsl.TestProcesses.builder(command).redirectError(ProcessBuilder.Redirect.INHERIT).redirectOutput(log.toFile()).start();
-        assertTrue("timeout " + command, process.waitFor(120, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "timeout " + command);
         String output = Files.readString(log);
         assertEquals(command + "\n" + output, 0, process.exitValue()); return output;
     }

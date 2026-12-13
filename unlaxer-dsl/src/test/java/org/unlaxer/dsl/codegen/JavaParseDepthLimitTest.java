@@ -37,7 +37,7 @@ public class JavaParseDepthLimitTest {
             classes + File.pathSeparator + System.getProperty("java.class.path"), Probe.class.getName())
             .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertTrue("recursion probe timeout", process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "recursion probe timeout");
             assertEquals(Files.readString(log), 0, process.exitValue());
             assertTrue(Files.readString(log), Files.readString(log).contains("controlled recursion cases=8"));
         } finally {

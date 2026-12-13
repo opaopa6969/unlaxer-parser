@@ -1,0 +1,461 @@
+[
+ {
+  "name": "tsx-elements",
+  "grammar": "grammar Input {\n @ubnf: v2\n @package: example.tsx\n @whitespace: javaStyle\n token NAME ::= (CHAR_RANGE('a','z') | CHAR_RANGE('A','Z'))+;\n token CHARACTERS ::= NEGATION('<>{}')+;\n @root @mapping(Program, params=[name, value])\n Program ::= 'const' NAME @name '=' Expression @value ';' ;\n Expression ::= Element | Sum ;\n @mapping(Sum, params=[terms])\n Sum ::= NAME @terms { '+' NAME @terms } ;\n @whitespace(none) @mapping(Element, params=[open, children, close])\n Element ::= CAPTURE_SCOPE('<' CAPTURE(tag, NAME) @open '>' { Child @children } '</' SAME_AS(tag) @close '>') ;\n @whitespace(none)\n Child ::= Text | Element | Embedded ;\n @whitespace(none) @mapping(Text, params=[value])\n Text ::= CHARACTERS @value ;\n @whitespace(none) @mapping(Embedded, params=[value])\n Embedded ::= Open Expression @value '}' ;\n Open ::= '{' ;\n}\n",
+  "cases": [
+   {
+    "name": "element",
+    "input": "const a = <p>hi</p>;",
+    "accepted": true,
+    "note": "an element whose body is text",
+    "sourceLength": 20,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      20
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        19
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Text",
+          "span": [
+           13,
+           15
+          ],
+          "fields": {
+           "value": "hi"
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "text-keeps-spaces",
+    "input": "const a = <p> x  y </p>;",
+    "accepted": true,
+    "note": "the body keeps its spaces; the grammar's javaStyle trivia does not apply in the body",
+    "sourceLength": 24,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      24
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        23
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Text",
+          "span": [
+           13,
+           19
+          ],
+          "fields": {
+           "value": "x  y"
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "comment-is-text",
+    "input": "const a = <p>// t</p>;",
+    "accepted": true,
+    "note": "'//' in the body is text, not a comment",
+    "sourceLength": 22,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      22
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        21
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Text",
+          "span": [
+           13,
+           17
+          ],
+          "fields": {
+           "value": "// t"
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "multiline-text",
+    "input": "const a = <p>\n  x\n</p>;",
+    "accepted": true,
+    "note": "line breaks in the body are text",
+    "sourceLength": 23,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      23
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        22
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Text",
+          "span": [
+           13,
+           18
+          ],
+          "fields": {
+           "value": "x"
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "embedded-expression",
+    "input": "const a = <p>x {b + c} y</p>;",
+    "accepted": true,
+    "note": "'{' ends the text; inside the braces the ordinary trivia returns; the text after '}' keeps its leading space",
+    "sourceLength": 29,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      29
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        28
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Text",
+          "span": [
+           13,
+           15
+          ],
+          "fields": {
+           "value": "x"
+          }
+         },
+         {
+          "type": "Embedded",
+          "span": [
+           15,
+           22
+          ],
+          "fields": {
+           "value": {
+            "type": "Sum",
+            "span": [
+             16,
+             21
+            ],
+            "fields": {
+             "terms": [
+              "b",
+              "c"
+             ]
+            }
+           }
+          }
+         },
+         {
+          "type": "Text",
+          "span": [
+           22,
+           24
+          ],
+          "fields": {
+           "value": "y"
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "embedded-trivia",
+    "input": "const a = <p>{ /* c */ b }</p>;",
+    "accepted": true,
+    "note": "spaces and comments inside the braces are trivia",
+    "sourceLength": 31,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      31
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        30
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Embedded",
+          "span": [
+           13,
+           26
+          ],
+          "fields": {
+           "value": {
+            "type": "Sum",
+            "span": [
+             23,
+             25
+            ],
+            "fields": {
+             "terms": [
+              "b"
+             ]
+            }
+           }
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "nested-element",
+    "input": "const a = <p><b>c</b> d</p>;",
+    "accepted": true,
+    "note": "a nested element restores the outer tag for the closing tag",
+    "sourceLength": 28,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      28
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        27
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Element",
+          "span": [
+           13,
+           21
+          ],
+          "fields": {
+           "open": "b",
+           "children": [
+            {
+             "type": "Text",
+             "span": [
+              16,
+              17
+             ],
+             "fields": {
+              "value": "c"
+             }
+            }
+           ],
+           "close": "b"
+          }
+         },
+         {
+          "type": "Text",
+          "span": [
+           21,
+           23
+          ],
+          "fields": {
+           "value": "d"
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "element-in-expression",
+    "input": "const a = <p>{<b>c</b>}</p>;",
+    "accepted": true,
+    "note": "an element inside an expression inside an element",
+    "sourceLength": 28,
+    "ast": {
+     "type": "Program",
+     "span": [
+      0,
+      28
+     ],
+     "fields": {
+      "name": "a",
+      "value": {
+       "type": "Element",
+       "span": [
+        10,
+        27
+       ],
+       "fields": {
+        "open": "p",
+        "children": [
+         {
+          "type": "Embedded",
+          "span": [
+           13,
+           23
+          ],
+          "fields": {
+           "value": {
+            "type": "Element",
+            "span": [
+             14,
+             22
+            ],
+            "fields": {
+             "open": "b",
+             "children": [
+              {
+               "type": "Text",
+               "span": [
+                17,
+                18
+               ],
+               "fields": {
+                "value": "c"
+               }
+              }
+             ],
+             "close": "b"
+            }
+           }
+          }
+         }
+        ],
+        "close": "p"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "mismatched-close",
+    "input": "const a = <p>x</b>;",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 16,
+    "note": "the closing tag must repeat the opening tag",
+    "sourceLength": 19
+   },
+   {
+    "name": "unclosed-element",
+    "input": "const a = <p>x;",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 15,
+    "note": "the input ends before the closing tag",
+    "sourceLength": 15
+   },
+   {
+    "name": "unclosed-nested",
+    "input": "const a = <p><b>x</p>;",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 19,
+    "note": "the inner element is not closed before the outer closing tag",
+    "sourceLength": 22
+   },
+   {
+    "name": "unclosed-expression",
+    "input": "const a = <p>{b</p>;",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 15,
+    "note": "the braces are not closed before the closing tag",
+    "sourceLength": 20
+   },
+   {
+    "name": "brace-in-text",
+    "input": "const a = <p>}</p>;",
+    "accepted": false,
+    "consumed": 0,
+    "farthest": 13,
+    "note": "'}' cannot appear in the body text",
+    "sourceLength": 19
+   }
+  ]
+ }
+]

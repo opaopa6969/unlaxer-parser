@@ -394,6 +394,7 @@ fn transparent_constraint_projection(root: &Expression) -> bool {
             | LexicalContextScope {
                 child: expression, ..
             }
+            | IndentationScope(expression)
             | LexicalTriviaScope {
                 child: expression, ..
             }
@@ -474,6 +475,7 @@ fn root_reaches_projection_boundary(ir: &GrammarIr) -> bool {
                 | LexicalContextScope {
                     child: expression, ..
                 }
+                | IndentationScope(expression)
                 | LexicalTriviaScope {
                     child: expression, ..
                 } => pending.push(expression),
@@ -648,7 +650,8 @@ fn expression(
         | TextValue(child)
         | ValueBoundary(child)
         | CaptureBoundary { child, .. }
-        | TriviaScope { child, .. } => expression(child, count, captures)?,
+        | TriviaScope { child, .. }
+        | IndentationScope(child) => expression(child, count, captures)?,
         CatchLabels {
             child,
             alternative,
@@ -742,6 +745,7 @@ fn enum_body_literals<'a>(expression: &'a Expression, out: &mut Vec<&'a str>) ->
         | Expression::TriviaScope { child, .. }
         | Expression::LexicalTriviaScope { child, .. }
         | Expression::LexicalContextScope { child, .. }
+        | Expression::IndentationScope(child)
         | Expression::RuleEffects { child, .. }
         | Expression::NameResolutionScope { child, .. }
         | Expression::SemanticPredicateScope { child, .. }

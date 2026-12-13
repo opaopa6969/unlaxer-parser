@@ -103,7 +103,7 @@ public class PackageGrammarBaseConformanceTest {
     private static void run(List<String> command, Path log, int seconds) throws Exception {
         Process process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertTrue("process timeout: " + command, process.waitFor(seconds, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, seconds, TimeUnit.SECONDS, "process timeout: " + command);
             assertEquals(Files.readString(log), 0, process.exitValue());
         } finally {
             process.descendants().forEach(child -> child.destroyForcibly());

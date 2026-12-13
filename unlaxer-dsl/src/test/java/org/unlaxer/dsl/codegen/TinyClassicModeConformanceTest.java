@@ -319,10 +319,7 @@ public class TinyClassicModeConformanceTest {
                         .redirectErrorStream(true)
                         .redirectOutput(log.toFile())
                         .start();
-        if (!process.waitFor(120, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            fail("timeout " + args);
-        }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "timeout " + args);
         assertEquals(Files.readString(log), 0, process.exitValue());
     }
 }

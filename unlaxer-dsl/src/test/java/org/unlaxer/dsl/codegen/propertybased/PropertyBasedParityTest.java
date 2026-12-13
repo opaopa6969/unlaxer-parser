@@ -2,6 +2,8 @@ package org.unlaxer.dsl.codegen.propertybased;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -185,6 +187,98 @@ public class PropertyBasedParityTest {
         assertFalse("different omitted", KnownDifferences.javaStackStartsAfterRust("java=\"2|1|R0@0>R1@2\" rust=\"2|0|R0@0>R1@1\"" + tail));
     }
 
+    /** #1056: the parts of the ubnfc oracle that need neither ubnfc nor Rust. */
+    @Test
+    public void ubnfcOracleNormalizesClassifiesAndIsPinned() throws Exception {
+        var pin = UbnfcOracle.pin(repo);
+        assertEquals("https://github.com/opaopa6969/ubnfc.git", pin.get("UBNFC_REPO"));
+        assertTrue(pin.get("UBNFC_COMMIT"), pin.get("UBNFC_COMMIT").matches("[0-9a-f]{40}"));
+        // The ubnfc allowlist is checked for shape even when the oracle does not run.
+        assertFalse(KnownDifferences.entries(repo.resolve(KnownDifferences.UBNFC_FILE), true, null).isEmpty());
+        assertTrue("the Classic allowlist stays empty (docs/parity-ledger.md)",
+                KnownDifferences.entries(repo.resolve(KnownDifferences.FILE), false, null).isEmpty());
+        // #1156: observation entries name their backends; a Rust-only difference stays Rust-only.
+        var byId = new java.util.HashMap<String, KnownDifferences.Entry>();
+        for (var e : KnownDifferences.entries(repo.resolve(KnownDifferences.UBNFC_FILE), true, null))
+            byId.put(e.id().replaceAll(" \\(.*", ""), e);
+        assertEquals(java.util.Set.of(UbnfcOracle.Backend.RUST), byId.get("rust-backend-lookahead-syntax-offset").backends());
+        assertEquals(java.util.Set.of(UbnfcOracle.Backend.RUST, UbnfcOracle.Backend.JAVA), byId.get("capture-match-only-text").backends());
+        assertEquals(java.util.Set.of(), byId.get("left-recursion-rejection-code").backends());
+        var both = byId.get("numeric-capture-text");
+        var known = KnownDifferences.of(List.of(both, byId.get("rust-backend-lookahead-syntax-offset")));
+        var numeric = new ParityHarness.Case("c", "grammar G { token NUM = org.unlaxer.parser.elementary.NumberParser }",
+                List.of(), Map.of(), null, List.of());
+        String detail = "classic={\"f1\":2} ubnfc={\"f1\":\"2\"}";
+        assertEquals("numeric-capture-text (ubnfc D-074) [ubnfc-rust]",
+                known.match(new ParityHarness.Finding("c", "ubnfc-rust:ast", "2", "ubnfc-rust/memo", detail), numeric));
+        // Each backend must use the entry: the Java half is still unused, and the Rust-only entry
+        // does not exclude a Java finding.
+        assertEquals(List.of("numeric-capture-text (ubnfc D-074) [ubnfc-java]",
+                "rust-backend-lookahead-syntax-offset (opaopa6969/ubnfc#249) [ubnfc-rust]"), known.unused());
+        assertNull(known.match(new ParityHarness.Finding("c", "ubnfc-java:diag", "x", "ubnfc-java/memo",
+                "classic={\"kind\":\"syntax\",\"offset\":2} ubnfc={\"kind\":\"syntax\",\"offset\":1}"),
+                new ParityHarness.Case("c", "grammar G { R ::= LOOKAHEAD('x') }", List.of(), Map.of(), null, List.of())));
+
+        var row = JsonParser.parseString("{\"id\":\"0/memo\",\"accepted\":true,\"consumed\":1,\"matched\":2,"
+                + "\"diagnostics\":[{\"kind\":\"trailing_input\",\"offset\":1,\"expected\":[\"end of input\"]},"
+                + "{\"kind\":\"syntax\",\"offset\":0}],\"ast\":null,\"mappingError\":null}").getAsJsonObject();
+        var classic = JsonParser.parseString("{\"ok\":true,\"pos\":1,\"matched\":2,"
+                + "\"diag\":{\"kind\":\"trailing_input\",\"offset\":1},\"ast\":null}").getAsJsonObject();
+        assertEquals(classic, UbnfcOracle.normalize(row));
+        row.addProperty("mappingError", "boom");
+        assertEquals("\"map-error\"", UbnfcOracle.normalize(row).get("ast").toString());
+        var ast = JsonParser.parseString("{\"type\":\"N0\",\"span\":[0,1],\"fields\":{\"f\":\"a\"}}");
+        row.add("ast", ast);
+        row.add("mappingError", com.google.gson.JsonNull.INSTANCE);
+        assertEquals(ast, UbnfcOracle.normalize(row).get("ast"));
+
+        var findings = new ArrayList<ParityHarness.Finding>();
+        var same = UbnfcOracle.normalize(JsonParser.parseString("{\"accepted\":true,\"consumed\":1,\"matched\":2,"
+                + "\"diagnostics\":[{\"kind\":\"trailing_input\",\"offset\":1}]}").getAsJsonObject());
+        var later = UbnfcOracle.normalize(JsonParser.parseString("{\"accepted\":true,\"consumed\":2,\"matched\":2,"
+                + "\"diagnostics\":[]}").getAsJsonObject());
+        UbnfcOracle.compare("c", "ab", classic, Map.of("memo", same, "no-memo", later), UbnfcOracle.Backend.RUST, findings);
+        UbnfcOracle.compare("c", "ab", classic, Map.of("memo", later, "no-memo", same), UbnfcOracle.Backend.JAVA, findings);
+        assertEquals(2, findings.size());
+        assertEquals("ubnfc-rust:pos", findings.get(0).kind());
+        assertEquals("ubnfc-rust/no-memo", findings.get(0).configuration());
+        assertEquals("ubnfc-rust:pos@ubnfc-rust", findings.get(0).signature());
+        assertEquals("ubnfc-java:pos", findings.get(1).kind());
+        assertEquals("ubnfc-java/memo", findings.get(1).configuration());
+        // -Dpbt.ubnfc.backends selects backends (#1156); both by default.
+        String backends = System.getProperty(UbnfcOracle.BACKENDS);
+        try {
+            System.clearProperty(UbnfcOracle.BACKENDS);
+            assertEquals(List.of(UbnfcOracle.Backend.RUST, UbnfcOracle.Backend.JAVA), UbnfcOracle.Backend.fromProperty());
+            System.setProperty(UbnfcOracle.BACKENDS, "java, Java");
+            assertEquals(List.of(UbnfcOracle.Backend.JAVA), UbnfcOracle.Backend.fromProperty());
+            System.setProperty(UbnfcOracle.BACKENDS, "go");
+            assertThrows(IllegalArgumentException.class, UbnfcOracle.Backend::fromProperty);
+        } finally {
+            if (backends == null) System.clearProperty(UbnfcOracle.BACKENDS);
+            else System.setProperty(UbnfcOracle.BACKENDS, backends);
+        }
+
+        var unsupported = new UbnfcOracle.Front(false, "ubnfc: E-CUT-UNSUPPORTED: R0: 1:3 COMMIT", null);
+        assertEquals("E-CUT-UNSUPPORTED", unsupported.unsupported());
+        var indirect = new UbnfcOracle.Front(false, "ubnfc: E-LOWER-INDIRECT-LEFT-RECURSION: R0: 間接左再帰", null);
+        assertNull(indirect.unsupported());
+        assertFalse(indirect.rejectedWith("E-LEFT-RECURSION"));
+        assertTrue(indirect.describe().startsWith("rejected [E-LOWER-INDIRECT-LEFT-RECURSION]"));
+        var accepted = new UbnfcOracle.Front(true, "", null);
+        assertNull(accepted.unsupported());
+        assertFalse(accepted.rejectedWith("E-LEFT-RECURSION"));
+
+        assertTrue(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "classic={\"kind\":\"syntax\",\"offset\":2} ubnfc={\"kind\":\"syntax\",\"offset\":1}"));
+        assertFalse(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "classic={\"kind\":\"syntax\",\"offset\":1} ubnfc={\"kind\":\"syntax\",\"offset\":2}"));
+        assertFalse(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "classic={\"kind\":\"commit\",\"offset\":2} ubnfc={\"kind\":\"syntax\",\"offset\":1}"));
+        assertFalse(KnownDifferences.classicSyntaxOffsetAfterUbnfc(
+                "java={\"kind\":\"syntax\",\"offset\":2} rust={\"kind\":\"syntax\",\"offset\":1}"));
+    }
+
     /**
      * #739: inputs above {@link ParityHarness#STEP_BUDGET} finish in bounded time and exactly the
      * declared ones are left unobserved, both as corpus inputs and on the reserve path where seed 81
@@ -220,13 +314,37 @@ public class PropertyBasedParityTest {
     @Test(timeout = 60_000)
     public void executeTimeoutCoversAChildThatStopsReading() throws Exception {
         String child = "dd bs=8192 count=1 of=/dev/null 2>/dev/null; printf '#\\t7\\t78\\n'; exec sleep 30";
-        long started = System.nanoTime();
-        var result = ParityHarness.execute(temporary.getRoot().toPath(), List.of("sh", "-c", child), "x".repeat(1 << 20), 1);
-        long millis = (System.nanoTime() - started) / 1_000_000;
+        // The wait goes through TestProcesses (#1157); pin it to the 1 s base for this test.
+        String scale = System.getProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY);
+        String absolute = System.getProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY);
+        ParityHarness.Result result;
+        long millis;
+        try {
+            System.setProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY, "1");
+            System.clearProperty(org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY);
+            long started = System.nanoTime();
+            result = ParityHarness.execute(temporary.getRoot().toPath(), List.of("sh", "-c", child), "x".repeat(1 << 20), 1);
+            millis = (System.nanoTime() - started) / 1_000_000;
+        } finally {
+            restore(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY, scale);
+            restore(org.unlaxer.dsl.TestProcesses.TIMEOUT_SECONDS_PROPERTY, absolute);
+        }
         assertEquals(result.output(), -1, result.code());
+        assertTrue(result.output(), result.timedOut());
         assertTrue(result.output(), result.output().startsWith("#\t7\t78\n"));
-        assertTrue(result.output(), result.output().endsWith("timeout after 1s: [sh, -c, " + child + "]"));
+        assertTrue(result.output(), result.output().endsWith("timeout after 1s (base 1s): [sh, -c, " + child + "]"));
         assertTrue("returned after " + millis + " ms", millis < 10_000);
+        // #1157: a timed-out run is inconclusive, never an observation (acceptance, probe or driver failure).
+        var timeout = assertThrows(ParityHarness.ProcessTimeout.class, () -> ParityHarness.finished(result, "seed-1", "x"));
+        assertEquals("seed-1", timeout.caseId);
+        assertTrue(timeout.getMessage(), timeout.getMessage().contains(org.unlaxer.dsl.TestProcesses.TIMEOUT_SCALE_PROPERTY));
+        var exited = new ParityHarness.Result(1, "error");
+        assertEquals(exited, ParityHarness.finished(exited, "seed-1", "x"));
+    }
+
+    private static void restore(String key, String value) {
+        if (value == null) System.clearProperty(key);
+        else System.setProperty(key, value);
     }
 
     @Test
@@ -238,8 +356,9 @@ public class PropertyBasedParityTest {
         long first = longProperty("pbt.seed", CI_FIRST_SEED);
         int grammars = (int) longProperty("pbt.grammars", CI_GRAMMARS);
         int batch = (int) longProperty("pbt.batch", CI_BATCH);
-        var harness = new ParityHarness(repo, temporary.getRoot().toPath());
-        var known = KnownDifferences.load(repo);
+        // -Dpbt.ubnfc=<checkout> adds ubnfc as the third oracle (#1056, scripts/pbt-ubnfc.sh).
+        var harness = new ParityHarness(repo, temporary.getRoot().toPath(), true);
+        var known = KnownDifferences.load(repo, harness.ubnfc());
         var stats = new ParityHarness.Stats();
         var models = new LinkedHashMap<String, GrammarModel>();
         var reported = new ArrayList<JsonObject>();
@@ -270,11 +389,16 @@ public class PropertyBasedParityTest {
         Files.createDirectories(Path.of("target"));
         var raw = new ArrayList<JsonObject>();
         var pending = new ArrayList<Object[]>(); // {finding, case, entry}
+        var timeouts = new ArrayList<String>(); // #1157: inconclusive batches, not differences
         for (int from = 0; from < cases.size(); from += batch) {
             var slice = cases.subList(from, Math.min(cases.size(), from + batch));
             var findings = harness.evaluate(slice, stats);
             var seen = new java.util.HashSet<String>();
             for (var finding : findings) {
+                if (finding.kind().equals(ParityHarness.PROCESS_TIMEOUT)) {
+                    timeouts.add(finding.caseId() + (finding.input() == null ? "" : " input=" + finding.input()) + ": " + finding.detail());
+                    continue;
+                }
                 String reason = known.match(finding, caseOf(slice, finding.caseId()));
                 if (reason != null) {
                     excluded.merge(reason, 1, Integer::sum);
@@ -315,12 +439,15 @@ public class PropertyBasedParityTest {
         }
         long seconds = (System.nanoTime() - started) / 1_000_000_000L;
         System.out.println("[pbt] seeds " + first + ".." + (first + grammars - 1) + " corpus=" + corpus.size()
-                + " " + stats + " excludedKnown=" + excluded + " findings=" + reported.size() + " shrunk=" + shrunk
+                + " " + stats + " excludedKnown=" + excluded + " findings=" + reported.size() + " processTimeouts=" + timeouts.size() + " shrunk=" + shrunk
                 + " seconds=" + seconds);
         Files.writeString(Path.of("target/property-based-parity.json"), gson.toJson(reported));
         Files.write(Path.of("target/property-based-parity-observations.jsonl"), stats.evidence);
         Files.writeString(Path.of("target/property-based-parity-stats.txt"), stats + "\nexcluded=" + excluded + "\nseconds=" + seconds + "\n");
         assertTrue("findings (minimized, corpus form) in target/property-based-parity.json:\n" + gson.toJson(reported), reported.isEmpty());
+        // A timeout is not a difference, but the batch went unobserved, so the run is incomplete.
+        assertTrue("external processes outlived their waits; the batches are inconclusive, not different (#1157):\n"
+                + String.join("\n", timeouts), timeouts.isEmpty());
         assertTrue("both hosts must exercise success memo replay", stats.javaSuccessHits > 0 && stats.rustSuccessHits > 0);
         assertTrue("both hosts must exercise failure memo replay", stats.javaFailureHits > 0 && stats.rustFailureHits > 0);
         assertTrue("known differences that excluded nothing are stale or too narrow: " + known.unused(), known.unused().isEmpty());

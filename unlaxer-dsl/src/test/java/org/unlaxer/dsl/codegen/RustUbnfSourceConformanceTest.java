@@ -113,10 +113,7 @@ public class RustUbnfSourceConformanceTest {
     private String run(List<String> command) throws Exception {
         Path log = temporary.newFile().toPath();
         var process = org.unlaxer.dsl.TestProcesses.builder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        if (!process.waitFor(60, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            fail("process timed out: " + command);
-        }
+        org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, "process timed out: " + command);
         String output = Files.readString(log);
         assertEquals(command + "\n" + output, 0, process.exitValue());
         return output;

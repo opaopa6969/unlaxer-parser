@@ -199,7 +199,7 @@ public class RegexRetirementConformanceTest {
                     new String(
                             process.getInputStream().readAllBytes(),
                             java.nio.charset.StandardCharsets.UTF_8);
-            assertTrue(process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS);
             assertNotEquals(error, 0, process.exitValue());
             assertTrue(error, error.contains(RegexRetirement.CODE));
             assertFalse(Files.exists(output));
@@ -268,7 +268,7 @@ public class RegexRetirementConformanceTest {
                         .redirectOutput(log.toFile())
                         .start();
         try {
-            assertTrue(command.toString(), process.waitFor(60, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, command.toString());
             String text = Files.readString(log);
             if (failure) assertNotEquals(text, 0, process.exitValue());
             else assertEquals(text, 0, process.exitValue());

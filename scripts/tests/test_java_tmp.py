@@ -1,5 +1,6 @@
 """Exercise real Java launches with a path that cannot be safely word-split."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -65,6 +66,39 @@ class TempProbe {
                 self.assertEqual('', result.stderr)
                 self.assertEqual([str(Path(directory).resolve().parent)] + expected,
                                  result.stdout.split('|')[:-1])
+
+
+# Tracked sources that CI runs and that may name the root /tmp (#1045). Everything else must use
+# TMPDIR / java.io.tmpdir / tempfile, which CI points at the job's runner.temp.
+ROOT_TMP_ALLOWED = {
+    # Unix domain socket paths must stay under ~108 bytes; runner.temp is too deep for them
+    # (one comment and one short directory each, removed by the test).
+    'unlaxer-dsl/src/test/java/org/unlaxer/dsl/bootstrap/NativeDiskReaderTest.java': 2,
+    'rust/unlaxer-generator/src/packages.rs': 2,
+    # Option parsing only; nothing is written there.
+    'unlaxer-dsl/src/test/java/org/unlaxer/dsl/init/InitCliParserTest.java': 2,
+    # Guard arguments; the script refuses /nonexistent-tiny before creating any repository.
+    'scripts/tests/test_maven_job_repository.py': 5,
+}
+
+
+class RootTmpPathTest(unittest.TestCase):
+    def test_ci_sources_do_not_name_the_root_tmp_beyond_the_reviewed_cases(self):
+        listed = subprocess.run(['git', 'ls-files', '-z', '--', '*.java', '*.rs', '*.py', '*.sh', '.github/*.yml',
+                                 '.github/**/*.js'], cwd=ROOT, capture_output=True, check=True).stdout
+        pattern = re.compile(r'(?<![\w.~$])/tmp(?=[/"\'\s)]|$)', re.M)
+        counts = {}
+        for name in filter(None, listed.decode().split('\0')):
+            if name.startswith(('mcp/', 'docs/', 'paper/', 'story/')) or name == 'scripts/tests/test_java_tmp.py':
+                continue  # not run by CI, or this check itself
+            path = ROOT / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            hits = len(pattern.findall(path.read_text(encoding='utf-8', errors='replace')))
+            if hits:
+                counts[name] = hits
+        self.assertEqual(ROOT_TMP_ALLOWED, counts,
+                         'use TMPDIR / java.io.tmpdir / tempfile instead of the shared root /tmp (#1045)')
 
 
 if __name__ == '__main__':

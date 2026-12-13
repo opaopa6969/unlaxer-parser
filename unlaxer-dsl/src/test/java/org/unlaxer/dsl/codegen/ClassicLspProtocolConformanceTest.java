@@ -77,7 +77,7 @@ public class ClassicLspProtocolConformanceTest {
         }
         var embeddedCommand = new ArrayList<>(javaCommand); embeddedCommand.add("embedded"); embeddedCommand.add(embeddedFrames.toString());
         var embedded = org.unlaxer.dsl.TestProcesses.builder(embeddedCommand).redirectError(temporary.newFile("embedded-stderr.log")).start();
-        assertTrue("embedded process returned", embedded.waitFor(5, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(embedded, 5, TimeUnit.SECONDS, "embedded process returned");
         assertEquals(0, embedded.exitValue());
         assertEquals("embedded host alive", new String(embedded.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim());
         if (!Boolean.getBoolean("rustConformance")) {
@@ -112,7 +112,7 @@ public class ClassicLspProtocolConformanceTest {
             try (var wire = new Wire(org.unlaxer.dsl.TestProcesses.builder(command).redirectError(temporary.newFile()).start())) {
                 if (initialize) wire.request("initialize", Map.of("capabilities", Map.of()));
                 wire.notify("exit", null);
-                assertTrue(backend + " exit before shutdown must stop without EOF", wire.process.waitFor(5, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, backend + " exit before shutdown must stop without EOF");
                 assertEquals(backend + " exit without shutdown", 1, wire.process.exitValue());
             }
         }
@@ -121,7 +121,7 @@ public class ClassicLspProtocolConformanceTest {
                 wire.request("initialize", Map.of("capabilities", Map.of()));
                 if (shutdown) wire.response("shutdown", null);
                 wire.output.close();
-                assertTrue(backend + " EOF must release workers", wire.process.waitFor(5, TimeUnit.SECONDS));
+                org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, backend + " EOF must release workers");
                 assertEquals(backend + " EOF without exit", 1, wire.process.exitValue());
             }
         }
@@ -199,13 +199,13 @@ public class ClassicLspProtocolConformanceTest {
         }
         assertTrue("notifications after shutdown must be ignored", wire.pending.isEmpty());
         wire.notify("exit", null);
-        assertTrue("exit must stop the server without client EOF", wire.process.waitFor(5, TimeUnit.SECONDS));
+        org.unlaxer.dsl.TestProcesses.awaitExit(wire.process, 5, TimeUnit.SECONDS, "exit must stop the server without client EOF");
         assertEquals("shutdown/exit status", 0, wire.process.exitValue());
     }
     private void run(List<String> command,Path directory)throws Exception {
         ProcessBuilder builder=org.unlaxer.dsl.TestProcesses.builder(command).directory(directory.toFile()).redirectErrorStream(true);builder.environment().put("CARGO_INCREMENTAL","0");builder.environment().put("CARGO_TARGET_DIR",ROOT.resolve("rust/target").toString());
         Path log=temporary.newFile().toPath();builder.redirectOutput(log.toFile());var process=builder.start();
-        try { assertTrue("command timeout: "+command,process.waitFor(120,TimeUnit.SECONDS));assertEquals(command+"\n"+Files.readString(log),0,process.exitValue()); } finally { if (process.isAlive()) process.destroyForcibly(); }
+        try { org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "command timeout: "+command);assertEquals(command+"\n"+Files.readString(log),0,process.exitValue()); } finally { if (process.isAlive()) process.destroyForcibly(); }
     }
     static JavaFileObject source(String name,String body){return new SimpleJavaFileObject(URI.create("string:///"+name.replace('.','/')+".java"),JavaFileObject.Kind.SOURCE){@Override public CharSequence getCharContent(boolean ignore){return body;}};}
     static final class Wire implements AutoCloseable {

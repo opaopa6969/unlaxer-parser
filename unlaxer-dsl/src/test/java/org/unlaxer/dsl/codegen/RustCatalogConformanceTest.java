@@ -267,7 +267,7 @@ public class RustCatalogConformanceTest {
         Process process = builder.start();
         try {
             process.getOutputStream().close();
-            assertTrue("process timed out: " + command, process.waitFor(120, TimeUnit.SECONDS));
+            org.unlaxer.dsl.TestProcesses.awaitExit(process, 120, TimeUnit.SECONDS, "process timed out: " + command);
             return new Result(process.exitValue(), Files.readString(log));
         } finally {
             if (process.isAlive()) {
