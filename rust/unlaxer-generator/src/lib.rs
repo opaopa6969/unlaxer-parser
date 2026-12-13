@@ -11,6 +11,7 @@ pub mod forest;
 pub mod global_comment;
 mod grammar_files;
 pub mod impact;
+mod indentation;
 pub mod input;
 mod java_target;
 mod lexical;

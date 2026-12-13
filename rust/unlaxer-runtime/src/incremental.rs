@@ -588,7 +588,10 @@ fn dependency_margin(grammar: &[crate::Rule], root: usize) -> Option<usize> {
                 | Expr::LongCodeBlock
                 | Expr::Lexical(_, _)
                 | Expr::LexicalTriviaScope { .. }
-                | Expr::LexicalContextScope { .. } => return Visit::Leaf(false),
+                | Expr::LexicalContextScope { .. }
+                // A layout marker reads the enclosing levels and the preceding line break.
+                | Expr::Indentation(_)
+                | Expr::IndentationScope(_) => return Visit::Leaf(false),
                 // A predictor looks past trivia.
                 Expr::PredictiveChoice { .. } => return Visit::Leaf(false),
                 // The attempt limit counts the trials of every enclosing rule.

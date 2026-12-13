@@ -569,7 +569,13 @@ pub(super) fn collect(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
             .rules
             .iter()
             .map(|r| r.name.as_str())
-            .chain(grammar.tokens.iter().map(|t| t.name.as_str())),
+            .chain(grammar.tokens.iter().map(|t| t.name.as_str()))
+            // Reserved only by @indentation: enabled (#1113).
+            .chain(
+                crate::indentation::MARKERS
+                    .into_iter()
+                    .filter(|_| crate::indentation::enabled(grammar)),
+            ),
     );
     for rule in &grammar.rules {
         for reference in refs(&rule.body) {

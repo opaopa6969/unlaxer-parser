@@ -498,6 +498,8 @@ org.unlaxer.dsl.codegen.GrammarFileLayout
 org.unlaxer.dsl.codegen.GrammarFileLayout.Collision
 org.unlaxer.dsl.codegen.GrammarValidator
 org.unlaxer.dsl.codegen.GrammarValidator.ValidationIssue
+org.unlaxer.dsl.codegen.Indentations
+org.unlaxer.dsl.codegen.Indentations.Problem
 org.unlaxer.dsl.codegen.IndentedWriter
 org.unlaxer.dsl.codegen.JavaCodeBuilderExample
 org.unlaxer.dsl.codegen.LSPCatalogEmitter
@@ -606,6 +608,8 @@ org.unlaxer.dsl.codegen.rust.GrammarIR.Field
 org.unlaxer.dsl.codegen.rust.GrammarIR.GraphemeToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.IdentifierPredictor
 org.unlaxer.dsl.codegen.rust.GrammarIR.IdentifierToken
+org.unlaxer.dsl.codegen.rust.GrammarIR.IndentationScope
+org.unlaxer.dsl.codegen.rust.GrammarIR.IndentationToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.Kind
 org.unlaxer.dsl.codegen.rust.GrammarIR.Label
 org.unlaxer.dsl.codegen.rust.GrammarIR.LexicalContextScope
@@ -708,6 +712,10 @@ org.unlaxer.dsl.lsp.ubnf.UbnfEditorIndex.Symbol
 org.unlaxer.dsl.lsp.ubnf.UbnfEditorIndex.Use
 org.unlaxer.dsl.provider.JavacProvider
 org.unlaxer.dsl.provider.JavacProvider.SourceFile
+org.unlaxer.dsl.runtime.Indentation
+org.unlaxer.dsl.runtime.Indentation.DedentParser
+org.unlaxer.dsl.runtime.Indentation.IndentParser
+org.unlaxer.dsl.runtime.Indentation.NewlineParser
 org.unlaxer.dsl.runtime.LexicalExpression
 org.unlaxer.dsl.runtime.LexicalExpression.Op
 org.unlaxer.dsl.runtime.Lexing

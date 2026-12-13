@@ -188,6 +188,7 @@ fn first_out_of_range(expression: &Expr, rules: usize) -> Option<usize> {
             | Expr::CaptureEquality { child, .. }
             | Expr::LexicalTriviaScope { child, .. }
             | Expr::LexicalContextScope { child, .. }
+            | Expr::IndentationScope(child)
             | Expr::TriviaScope { child, .. }
             | Expr::Optional(child)
             | Expr::JavaOptional(child)
@@ -213,6 +214,7 @@ fn first_out_of_range(expression: &Expr, rules: usize) -> Option<usize> {
                 pending.push(terminator);
             }
             Expr::Lexical(..)
+            | Expr::Indentation(_)
             | Expr::Literal(_)
             | Expr::JavaLiteral(_)
             | Expr::CaseInsensitive(_)

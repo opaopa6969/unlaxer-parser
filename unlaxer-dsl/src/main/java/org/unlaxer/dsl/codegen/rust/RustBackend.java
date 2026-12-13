@@ -494,6 +494,10 @@ public final class RustBackend {
         if (expression instanceof EofToken ignored) {
             return "Expr::Eof";
         }
+        if (expression instanceof IndentationToken marker) {
+            return "Expr::Indentation(unlaxer_runtime::Indentation::" + switch (marker.marker()) {
+                case "INDENT" -> "Indent"; case "DEDENT" -> "Dedent"; default -> "Newline"; } + ")";
+        }
         if (expression instanceof EmptyToken ignored) {
             return "Expr::JavaEmpty";
         }
@@ -571,6 +575,7 @@ public final class RustBackend {
         if (expression instanceof LexicalContextScope scope) return expression(scope.child()) + ".lexical_context_scope(vec![" + scope.terminals().stream().map(terminal ->
             "unlaxer_runtime::lexing::Terminal { name: " + quote(terminal.name()) + ", literal: " + terminal.literal() + ", expression: " + lexicalExpression(terminal.expression()) + " }")
             .collect(java.util.stream.Collectors.joining(", ")) + "])";
+        if (expression instanceof IndentationScope scope) return expression(scope.child()) + ".indentation_scope()";
         if (expression instanceof LexicalTriviaScope scope) return expression(scope.child()) + ".lexical_trivia_scope(" + lexicalExpression(scope.definition()) + ")";
         if (expression instanceof TriviaScope scope) {
             if (scope.lineComments()) return expression(scope.child()) + ".line_comment_scope()";
@@ -933,6 +938,7 @@ public final class RustBackend {
             else if (expression instanceof Recovery value) children = List.of(value.child());
             else if (expression instanceof LexicalTriviaScope value) children = List.of(value.child());
             else if (expression instanceof LexicalContextScope value) children = List.of(value.child());
+            else if (expression instanceof IndentationScope value) children = List.of(value.child());
             else children = List.of();
             for (Expression child : children) pending.push(new Visit(child, captured));
         }
@@ -956,6 +962,7 @@ public final class RustBackend {
         if (expression instanceof SemanticPredicateScope value) return List.of(value.child());
         if (expression instanceof TriviaScope value) return List.of(value.child());
         if (expression instanceof LexicalContextScope value) return List.of(value.child());
+        if (expression instanceof IndentationScope value) return List.of(value.child());
         if (expression instanceof TextValue value) return List.of(value.child());
         if (expression instanceof ValueBoundary value) return List.of(value.child());
         if (expression instanceof CaptureBoundary value) return List.of(value.child());

@@ -451,6 +451,9 @@ impl Inventory {
         for issue in crate::token_stream::problems(grammar) {
             self.add(issue.code, issue.subject, issue.span);
         }
+        for issue in crate::indentation::problems(grammar) {
+            self.add(issue.code, issue.subject, issue.span);
+        }
         for problem in crate::raising::problems(grammar) {
             self.add(problem.code, problem.subject, problem.span);
         }
@@ -463,7 +466,7 @@ impl Inventory {
         for setting in &grammar.settings {
             match (&*setting.key, &setting.value) {
                 (
-                    "package" | "memoSafeToken" | "tokenStream" | "embedding",
+                    "package" | "memoSafeToken" | "tokenStream" | "embedding" | "indentation",
                     SettingValue::String(_),
                 ) => {}
                 // Java scanGrammar leaves ubnf/feature validation to structural lowering.

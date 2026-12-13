@@ -96,6 +96,11 @@ def feature_lexical_rows(root):
                    for name in FEATURE_DIAGNOSTICS)
 
 
+def indentation_rows(root):
+    # One row per input; both memoization settings must agree before the row is written.
+    return sum(len(f['cases']) for f in load(root, 'spec-corpus/indentation/corpus.json'))
+
+
 # Evidence file name -> (data rows from the corpus, {column index: {value: data rows}}).
 EVIDENCE = {
     'nested-typeof-java.tsv': lambda r: (nested_typeof_inputs(r) * MEMO * DIAGNOSTICS, {}),
@@ -113,6 +118,8 @@ EVIDENCE = {
     'call-by-value-java.tsv': lambda r: (call_by_value_java_rows(r), {}),
     'call-by-value-rust.tsv': lambda r: (call_by_value_rust_rows(r), {}),
     'rust-feature-lexical-diagnostics.tsv': lambda r: (feature_lexical_rows(r), {}),
+    'rust-indentation.tsv': lambda r: (indentation_rows(r), {}),
+    'rust-indentation-invalid.tsv': lambda r: (len(load(r, 'spec-corpus/indentation/invalid.json')), {}),
 }
 
 

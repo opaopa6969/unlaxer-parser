@@ -404,6 +404,8 @@ fn within_query_budget<'a>(expressions: impl IntoIterator<Item = &'a Expr>) -> b
                 | Expr::SemanticPredicateScope { .. }
                 | Expr::LexicalTriviaScope { .. }
                 | Expr::LexicalContextScope { .. }
+                | Expr::Indentation(_)
+                | Expr::IndentationScope(_)
                 | Expr::TriviaScope {
                     line_comments: true,
                     ..
@@ -551,6 +553,8 @@ pub(crate) fn of(expression: &Expr, rules: &[FirstSet], budget: usize) -> FirstS
         | Expr::RuleEffects { child, .. }
         | Expr::CaptureEquality { child, .. } => of(child, rules, budget),
         Expr::LexicalTriviaScope { .. } | Expr::LexicalContextScope { .. } => FirstSet::UNKNOWN,
+        // Layout markers read the line structure around the cursor (#1113).
+        Expr::Indentation(_) | Expr::IndentationScope(_) => FirstSet::UNKNOWN,
         // Comment-only trivia may start with `/`; never exclude a candidate under it.
         Expr::TriviaScope {
             line_comments: true,
