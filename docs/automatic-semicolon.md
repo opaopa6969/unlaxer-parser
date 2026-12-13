@@ -82,4 +82,4 @@ cargo test --manifest-path rust/Cargo.toml -p unlaxer-runtime --lib layout
 
 ## 残り
 
-#1113 の残りの段（TSX の字句）は、#1113 に残す。
+第 3 段の TSX の字句は [TSX の要素](tsx.md)。

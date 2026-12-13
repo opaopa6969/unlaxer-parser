@@ -97,7 +97,7 @@ def feature_lexical_rows(root):
 
 
 # #1113 layout stages that share IndentationConformanceTest and its evidence files.
-LAYOUT_STAGES = ('indentation', 'automatic-semicolon')
+LAYOUT_STAGES = ('indentation', 'automatic-semicolon', 'tsx')
 
 
 def indentation_rows(root):
@@ -107,7 +107,9 @@ def indentation_rows(root):
 
 
 def indentation_invalid_rows(root):
-    return sum(len(load(root, f'spec-corpus/{stage}/invalid.json')) for stage in LAYOUT_STAGES)
+    # TSX adds no grammar setting, so it has no invalid-grammar corpus.
+    return sum(len(load(root, f'spec-corpus/{stage}/invalid.json')) for stage in LAYOUT_STAGES
+               if (root / f'spec-corpus/{stage}/invalid.json').is_file())
 
 
 # Evidence file name -> (data rows from the corpus, {column index: {value: data rows}}).

@@ -39,13 +39,13 @@ import org.unlaxer.dsl.codegen.rust.RustBackend;
 import org.unlaxer.parser.Parser;
 
 /**
- * #1113 layout stages: the same inputs against hand-derived oracles (spec-corpus/indentation and
- * spec-corpus/automatic-semicolon) in generated Java, generated Rust and native Rust emission,
- * under both memoization settings.
+ * #1113 layout stages: the same inputs against hand-derived oracles (spec-corpus/indentation,
+ * spec-corpus/automatic-semicolon and spec-corpus/tsx) in generated Java, generated Rust and
+ * native Rust emission, under both memoization settings.
  */
 public class IndentationConformanceTest {
     /** Corpus directories of the layout stages, in evidence order. */
-    private static final List<String> STAGES = List.of("indentation", "automatic-semicolon");
+    private static final List<String> STAGES = List.of("indentation", "automatic-semicolon", "tsx");
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
     private final Path repo = Path.of("..").toAbsolutePath().normalize();
 
@@ -54,7 +54,8 @@ public class IndentationConformanceTest {
     }
     private JsonArray corpus(String file) throws Exception {
         var all = new JsonArray();
-        for (String stage : STAGES) all.addAll(corpus(stage, file));
+        // TSX adds no grammar setting, so it has no invalid-grammar corpus.
+        for (String stage : STAGES) if (Files.exists(repo.resolve("spec-corpus/" + stage + "/" + file))) all.addAll(corpus(stage, file));
         return all;
     }
     private static String packageOf(GrammarDecl grammar) {
