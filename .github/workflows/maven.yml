@@ -53,7 +53,9 @@ jobs:
     # #1035: successful master jobs take up to 40 min; under shared-host load
     # both shards were cut off at 50 min and completed runs took up to 49.2 min.
     # 75 min keeps 1.5x that loaded completion.
-    timeout-minutes: 75
+    # 2026-12-13: with 4 agents and 6 PR runs on the same host, both shards of
+    # #1158 and #1161 were cut off at 75 min (cancelled, not failed). 120 min.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 2
