@@ -1,12 +1,13 @@
 # 候補の forest から一つの木を選ぶ（`unlaxer forest --select`）
 
 [`unlaxer forest`](parse-forest.md) は、入力のすべての構文木を出す。`--select` を付けると、そこから
-`@precedence`・`@leftAssoc`・`@rightAssoc` と、明示した絞り込み（`--prefer`）で候補を絞り、
+`@precedence`・`@leftAssoc`・`@rightAssoc` と、明示した絞り込み（`--prefer`・`--claim`）で候補を絞り、
 一つに決まればその木と `@mapping` の型の形をした値を、決まらなければ曖昧な場所を出す（#1112、#1154）。**最初の候補を黙って選ぶことはしない。**
 
 ```console
 $ unlaxer forest --grammar expr.ubnf --input input.txt --select
 $ unlaxer forest --grammar stmt.ubnf --input input.txt --select --prefer Stmt=1
+$ unlaxer forest --grammar calls.ubnf --input call.ts --select --claim GenericCall='<'
 $ unlaxer forest --grammar cxx.ubnf --input stmt.cpp --select --names names.json
 ```
 
@@ -36,6 +37,7 @@ $ unlaxer forest --grammar cxx.ubnf --input stmt.cpp --select --names names.json
 | `@precedence` だけで結合の注釈がない | `@precedence without @leftAssoc or @rightAssoc in R` |
 | 同じ level に `@leftAssoc` と `@rightAssoc` の規則がある | `mixed associativity at level N` |
 | `--prefer` の規則がない、または選択肢の番号が範囲の外 | `--prefer R=N` |
+| `--claim` の規則がない、またはその規則の選択肢の一番外側に文字列 L がない | `--claim R=L` |
 
 同じ level で結合の注釈がない、という場合は作れない（上の表で断る）。結合を決めずに同じ level の演算子を並べると、
 `1+2+3` の二つの木から一つを選ぶ根拠がない。黙って左を選ばず、文法の誤りとして断る。
@@ -79,11 +81,30 @@ node のときである。前置の `-3` を最後の被演算子に置く `2^-3
 一つの規則の中で同じ選択肢を違う形で読む曖昧さ（`Expr ::= Expr '+' Expr` の `1+2+3`、else を `[ 'else' Stmt ]` と書いたぶら下がり else）は、
 `--prefer` では選べず、曖昧のまま報告する。
 
+## 記号の読み手を決める（`--claim`、#1115）
+
+`--claim R=L` は、文字列 L を規則 R に先に読ませる。forest の中に、位置 p の L を一番外側の子として読む R の node が
+一つでもあれば、R でない規則（その規則の範囲や繰り返しの node を含む）の読み方のうち、位置 p の L を子として読むものを捨てる。
+R の node が残るかどうかは問わない。
+
+- L は、R のどれかの選択肢の一番外側に書いた文字列でなければならない（違えば `unsupported`、`subject` は `--claim R=L`）。
+- 規則ごとに一つ、何度でも書ける。同じ規則を二度書く・`=` がない・規則か L が空、は使い方の誤り（終了コード 2）。
+- `--select` と一緒にだけ使える。L に `=` を含めるときは、最初の `=` の後ろがすべて L になる（`--claim R==` の L は `=`）。
+
+TypeScript は `f(a<b, c>(d))` を、`<b, c>` が型引数として読めて `(` が続くなら、型引数つきの呼び出しと読み、比較の読み方を捨てる。
+これは「型引数を開く `<` を、呼び出しの規則に先に読ませる」ことで、`--claim GenericCall='<'` に当たる
+（[TypeScript の構文による読み分け](language-semantics-typescript.md)）。`--prefer` は一つの node の選択肢しか選べないので、
+引数の区切り方が違う読み方（`f(e, a<b, c>(d), g)` の二つ目の引数）は選べない。`--claim` は位置で決めるので、引数の数が違う読み方も捨てられる。
+
 ## 名前の表で選ぶ（`--names`、#1115）
 
 `--names <file.json>` は、`@namePredicate` の規則の読み方を、渡した**宣言された名前の表**で絞る（`--select` と一緒にだけ
-使える）。C++ の `a * b;`（宣言か式か）と `f(a<b, c>(d))`（template か比較か）の読み分けが目的で、対象の構文と規則は
-[C++ の名前による読み分け](language-semantics-cxx.md) に固定した。
+使える）。言語ごとの段で、名前で読み方が変わる場所を読み分けるために使う。対象の構文と規則は、段ごとに固定した。
+
+- C++ の `a * b;`（宣言か式か）と `f(a<b, c>(d))`（template か比較か）: [C++ の名前による読み分け](language-semantics-cxx.md)
+- Java の `a.b(c)` と `x = a.b` の `a`（変数か型か、JLS §6.5.2）: [Java の名前による読み分け](language-semantics-java.md)
+- TypeScript は名前で読み方を変えないので、`--names` を使わない。型引数と比較は `--claim` で決める: [TypeScript の構文による読み分け](language-semantics-typescript.md)
+- Rust も名前で読み方を変えないので、`--names` も `--claim` も使わない。turbofish・続けて書けない比較・条件の中の struct の式を文法に書けば、読み方は一つに決まる: [Rust の構文による読み分け](language-semantics-rust.md)
 
 ```json
 {"snapshots": [{"id": "cxx23", "version": "n4950", "types": ["a"], "values": ["b", "c", "d", "f"]}]}

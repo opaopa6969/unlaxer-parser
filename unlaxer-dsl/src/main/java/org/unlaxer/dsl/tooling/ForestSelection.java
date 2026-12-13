@@ -59,6 +59,8 @@ public final class ForestSelection {
         private final Map<String, Set<String>> repeated = new HashMap<>();
         /** {@code @namePredicate} by rule name. */
         private final Map<String, NamePredicateAnnotation> names = new HashMap<>();
+        /** {@code --claim R=L}: rule name to literal, in command line order. */
+        private final Map<String, String> claims = new LinkedHashMap<>();
 
         private Rules(Map<String, Integer> prefer) {
             this.prefer = prefer;
@@ -155,6 +157,35 @@ public final class ForestSelection {
             if (count == null || entry.getValue() >= count) {
                 throw new UnsupportedException("--prefer " + entry.getKey() + "=" + entry.getValue());
             }
+        }
+        return rules;
+    }
+
+    /**
+     * Adds {@code --claim R=L}: where an {@code R} node reads the literal {@code L} at a position, readings of
+     * other rules that read {@code L} there are dropped. A rule without an outermost literal {@code L} cannot
+     * claim it.
+     *
+     * @param claims rule name to literal, in command line order
+     */
+    public static Rules claim(Rules rules, UBNFFile file, Map<String, String> claims) throws UnsupportedException {
+        List<RuleDecl> declared = file.grammars().isEmpty() ? List.of() : file.grammars().get(0).rules();
+        for (Map.Entry<String, String> claim : claims.entrySet()) {
+            boolean found = false;
+            for (RuleDecl rule : declared) {
+                if (!rule.name().equals(claim.getKey())) continue;
+                List<SequenceBody> sequences = rule.body() instanceof ChoiceBody choice ? choice.alternatives()
+                    : List.of((SequenceBody) rule.body());
+                for (SequenceBody sequence : sequences) {
+                    for (AnnotatedElement element : sequence.elements()) {
+                        found |= element.element() instanceof TerminalElement terminal
+                            && terminal.value().equals(claim.getValue());
+                    }
+                }
+                break;
+            }
+            if (!found) throw new UnsupportedException("--claim " + claim.getKey() + "=" + claim.getValue());
+            rules.claims.put(claim.getKey(), claim.getValue());
         }
         return rules;
     }
@@ -405,6 +436,8 @@ public final class ForestSelection {
         private final int[] codePoints;
         private final List<NameCheck> checks = new ArrayList<>();
         private final Map<NameCheck, Integer> checkIds = new HashMap<>();
+        /** {@code --claim}: by rule, where nodes of the rule read the claimed literal, in the whole forest. */
+        private final Map<String, Set<Integer>> claimed = new LinkedHashMap<>();
 
         Selector(Rules rules, Accepted forest, Optional<Names> names, String input) {
             this.rules = rules;
@@ -412,6 +445,35 @@ public final class ForestSelection {
             this.nodes = forest.nodes();
             this.names = names;
             this.codePoints = input.codePoints().toArray();
+            for (Map.Entry<String, String> claim : rules.claims.entrySet()) {
+                Set<Integer> at = new HashSet<>();
+                for (Node node : nodes) {
+                    if (!node.kind().equals("rule") || !node.rule().equals(claim.getKey())) continue;
+                    for (Alternative alternative : node.alternatives()) {
+                        for (Child child : alternative.children()) {
+                            if (child instanceof LiteralChild literal && literal.text().equals(claim.getValue())) {
+                                at.add(literal.start());
+                            }
+                        }
+                    }
+                }
+                claimed.put(claim.getKey(), at);
+            }
+        }
+
+        /** Whether the reading reads a literal at a position that a node of another rule claims. */
+        private boolean claimsAway(Node node, List<Child> children) {
+            for (Map.Entry<String, Set<Integer>> claim : claimed.entrySet()) {
+                if (node.rule().equals(claim.getKey())) continue;
+                String literal = rules.claims.get(claim.getKey());
+                for (Child child : children) {
+                    if (child instanceof LiteralChild text && text.text().equals(literal)
+                            && claim.getValue().contains(text.start())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         Named run(ParseForest.Limits limits) {
@@ -511,7 +573,7 @@ public final class ForestSelection {
             for (int index = 0; index < node.alternatives().size(); index++) {
                 List<Child> children = node.alternatives().get(index).children();
                 int check = check(node, children);
-                if (check == DROPPED) continue;
+                if (check == DROPPED || claimsAway(node, children)) continue;
                 int last = children.size() - 1;
                 long first = FREE;
                 long end = FREE;
