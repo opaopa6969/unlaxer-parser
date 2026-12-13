@@ -104,6 +104,7 @@ TypeScript は `f(a<b, c>(d))` を、`<b, c>` が型引数として読めて `(`
 - C++ の `a * b;`（宣言か式か）と `f(a<b, c>(d))`（template か比較か）: [C++ の名前による読み分け](language-semantics-cxx.md)
 - Java の `a.b(c)` と `x = a.b` の `a`（変数か型か、JLS §6.5.2）: [Java の名前による読み分け](language-semantics-java.md)
 - TypeScript は名前で読み方を変えないので、`--names` を使わない。型引数と比較は `--claim` で決める: [TypeScript の構文による読み分け](language-semantics-typescript.md)
+- Rust も名前で読み方を変えないので、`--names` も `--claim` も使わない。turbofish・続けて書けない比較・条件の中の struct の式を文法に書けば、読み方は一つに決まる: [Rust の構文による読み分け](language-semantics-rust.md)
 
 ```json
 {"snapshots": [{"id": "cxx23", "version": "n4950", "types": ["a"], "values": ["b", "c", "d", "f"]}]}
