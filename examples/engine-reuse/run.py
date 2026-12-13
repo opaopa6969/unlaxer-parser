@@ -27,8 +27,8 @@ UBNFC_PIN = '95fd2a54e0769949d88f5be11d86eeae66a1ce25'
 ENV = dict(os.environ, CARGO_INCREMENTAL='0')
 
 
-def run(args, cwd=ROOT, timeout=300):
-    process = subprocess.run(list(map(str, args)), cwd=cwd, env=ENV,
+def run(args, cwd=ROOT, timeout=300, env=None):
+    process = subprocess.run(list(map(str, args)), cwd=cwd, env=env or ENV,
                              text=True, encoding='utf-8', capture_output=True, timeout=timeout)
     if process.returncode:
         raise RuntimeError(f'{args[0]} exit {process.returncode}\n{process.stdout}\n{process.stderr}')
@@ -138,9 +138,14 @@ def drivers():
 def driver_checks(commands, grammar, driver):
     rows=[]
     source=OUT/'driver-input.txt'; expected_file=OUT/'expected.txt'
-    def execute(name, text, lean, rich, purity='PURE', deadline=5000, limit=4096):
+    clock=OUT/'clock.txt'
+    def execute(name, text, lean, rich, purity='PURE', deadline=5000, limit=4096, test_clock=False):
         source.write_bytes(text.encode()); expected_file.write_text(oracle(text)+'\n')
-        actual=run([*driver,source,grammar,'snapshot-1',purity,lean,rich,expected_file,deadline,limit],timeout=35).strip('\n')
+        # A test clock (#1176) starts at 0 and advances only when a fake engine says so, so a
+        # shared deadline is crossed at the same request however slowly processes start.
+        clock.write_text('0\n')
+        env=dict(ENV,ENGINE_REUSE_TEST_CLOCK=str(clock)) if test_clock else None
+        actual=run([*driver,source,grammar,'snapshot-1',purity,lean,rich,expected_file,deadline,limit],timeout=35,env=env).strip('\n')
         rows.append(name+'\t'+actual)
         return actual
     # Native failure routing and native AST projection, not mocked engines.
@@ -151,13 +156,16 @@ def driver_checks(commands, grammar, driver):
             prefix='OK\t1\tLEAN\tACCEPT\t' if oracle(case['source']).startswith('ACCEPT') else 'OK\t2\tRICH_FAILURE\tREJECT\t'
             if not actual.startswith(prefix):raise AssertionError(actual)
     counter=OUT/'calls.log'
-    def fake(name,body,delay=0,mutation='',binding='normal',exit_code=0,oversized=False):
+    def fake(name,body,delay=0,mutation='',binding='normal',exit_code=0,oversized=False,advance=0):
         path=OUT/(name+'.py')
         # All scripts below are newly written experiment fixtures, never engine copies.
         program='''#!/usr/bin/env python3
 import pathlib,sys,time
 p=pathlib.Path(sys.argv[1]);source=p.read_bytes()
 with pathlib.Path(COUNTER).open('a') as log:log.write(NAME+'\\n')
+if ADVANCE:
+    clock=pathlib.Path(CLOCK);elapsed=int(clock.read_text())+ADVANCE
+    pathlib.Path(CLOCK+'.next').write_text(str(elapsed)+'\\n');pathlib.Path(CLOCK+'.next').replace(clock)
 time.sleep(DELAY)
 if MUTATION:p.write_text(MUTATION)
 if EXIT:raise SystemExit(EXIT)
@@ -168,7 +176,7 @@ if BINDING=='source':source=b'other-source'
 print('SNAPSHOT\\t'+grammar+'\\t'+snapshot+'\\t'+source.hex())
 print('x'*70000 if OVERSIZED else BODY)
 '''
-        values=dict(COUNTER=str(counter),NAME=name,DELAY=delay,MUTATION=mutation,EXIT=exit_code,BINDING=binding,OVERSIZED=oversized,BODY=body)
+        values=dict(COUNTER=str(counter),CLOCK=str(clock),ADVANCE=advance,NAME=name,DELAY=delay,MUTATION=mutation,EXIT=exit_code,BINDING=binding,OVERSIZED=oversized,BODY=body)
         # json literals are Python-compatible for these values except booleans.
         program=program.replace('import pathlib,sys,time','import pathlib,sys,time\n'+ '\n'.join(k+'='+repr(v) for k,v in values.items()))
         path.write_text(program);path.chmod(0o700);return path
@@ -186,8 +194,12 @@ print('x'*70000 if OVERSIZED else BODY)
         ('mutated-source','p<a><b>[]!',fake('mutated-source',accepted,mutation='changed'),good,'PURE',5000,4096,'ERROR\t1\tSNAPSHOT_MISMATCH'),
         ('grown-source','p<a><b>[]!',fake('grown-source',accepted,mutation='x'*4097),good,'PURE',5000,4096,'ERROR\t1\tINPUT_LIMIT'),
         ('deadline-before-start','p<a><b>[]!',good,good,'PURE',0,4096,'ERROR\t0\tDEADLINE'),
-        ('deadline-in-engine','p<a><b>[]!',fake('slow',accepted,delay=1),good,'PURE',60,4096,'ERROR\t1\tDEADLINE'),
-        ('shared-deadline','',fake('slow-reject',rejected,delay=.25),fake('slow-rich',rejected,delay=.25),'PURE',450,4096,'ERROR\t2\tDEADLINE'),
+        # The engine passes the deadline on the test clock, then would run for 30 seconds unless stopped.
+        ('deadline-in-engine','p<a><b>[]!',fake('slow',accepted,delay=30,advance=1000),good,'PURE',60,4096,'ERROR\t1\tDEADLINE'),
+        # One 450ms deadline for both requests: each request alone fits, both do not.
+        ('shared-deadline','',fake('slow-reject',rejected,advance=250),fake('slow-rich',rejected,advance=250),'PURE',450,4096,'ERROR\t2\tDEADLINE'),
+        ('shared-deadline-exact','',fake('slow-reject',rejected,advance=250),fake('exact-rich',rejected,advance=200),'PURE',450,4096,'ERROR\t2\tDEADLINE'),
+        ('shared-deadline-remaining','',fake('slow-reject',rejected,advance=250),fake('quick-rich',rejected,advance=199),'PURE',450,4096,'OK\t2\tRICH_FAILURE\t'+rejected),
         ('input-limit','p<a><b>[]!',good,good,'PURE',5000,4,'ERROR\t0\tINPUT_LIMIT'),
         ('output-limit','p<a><b>[]!',fake('large-output',accepted,oversized=True),good,'PURE',5000,4096,'ERROR\t1\tOUTPUT_LIMIT'),
         ('engine-resource-exit','p<a><b>[]!',fake('resource-exit',accepted,exit_code=3),good,'PURE',5000,4096,'ERROR\t1\tENGINE_ERROR'),
@@ -195,9 +207,12 @@ print('x'*70000 if OVERSIZED else BODY)
         ('unsafe-provider','p<a><b>[]!',bad,good,'UNKNOWN',5000,4096,'OK\t1\tRICH_ONCE\t'+accepted),
         ('unsafe-callback','p<a><b>[]!',bad,good,'UNKNOWN',5000,4096,'OK\t1\tRICH_ONCE\t'+accepted),
     ]
+    # Fake engines run on the test clock (#1176), so a loaded host cannot move a deadline to
+    # another request. Only a zero deadline, which has expired before any request, uses real time.
+    real_clock={'deadline-before-start'}
     for name,text,lean,rich,purity,deadline,limit,expected in cases:
         counter.write_text('')
-        actual=execute(name,text,lean,rich,purity,deadline,limit)
+        actual=execute(name,text,lean,rich,purity,deadline,limit,name not in real_clock)
         if actual!=expected:raise AssertionError(f'{name}: {actual} != {expected}')
         calls=counter.read_text().splitlines()
         attempts=int(actual.split('\t')[1])

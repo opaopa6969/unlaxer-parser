@@ -95,6 +95,27 @@ custom / state` に対する保守的検査であり、UBNF frontend ではな�
   engine 呼び出し最大2回、通常の fixture は5秒。Java probe は `-Xmx256m`。
 - provider / callback の再実行安全性が不明な場合は generated 経路を呼ばず、Classic の1回だけ。
 
+偽の engine を使う故障注入の期限は、試験の時計で進める（#1176）。
+- 前は、450ms の期限で、0.25 秒ずつ眠る偽の engine を 2 回呼んでいた。
+  - 期限は driver の中で、1 つ目の呼び出しより前に始まる。
+  - 負荷が高いと、1 つ目の process の起動だけで期限を使い切った。
+  - そのため、2 つ目の要求の前に `ERROR 1 DEADLINE` になって落ちた。
+- いまは、両 driver に環境変数 `ENGINE_REUSE_TEST_CLOCK` で時計の file を渡す。
+  - driver は、経過時間（ミリ秒の整数）をその file から読む。
+  - 偽の engine が、file の値を進める。
+- 期限を超える時点は、process の起動の遅さに関わらず、常に 2 つ目の呼び出しの中になる。
+  - 250 + 250ms は `ERROR 2 DEADLINE` になる。
+  - 250 + 200ms は、期限ちょうどで `ERROR 2 DEADLINE` になる。
+  - 250 + 199ms は、期限の内に収まる。
+  - 呼び出しごとに期限を作り直す実装は、この 3 行で見分けられる。
+- `deadline-in-engine` も同じ形で落ちていた（60ms の実時間の期限が、Java では 1 つ目の呼び出しの前に切れた）。
+  - いまは、偽の engine が時計を 1000ms 進めてから 30 秒眠る。
+  - driver が期限を見て子を止め、`ERROR 1 DEADLINE` を返すことを確かめる。
+- 時計を進めない行（通常の 5000ms の期限）は、実時間に関わらず期限が来ない。
+- 期限 0 の `deadline-before-start` だけは、単調時計のまま流す。どの要求の前にも期限が切れているので、負荷に左右されない。
+- 時計の file が読めない・値が数でないときは、`ERROR <回数> CLOCK` になる。
+- 環境変数がなければ、今までどおり単調時計を使う。実 engine の 36 件も単調時計で流す。
+
 [driver raw結果](reports/engine-reuse-435/driver.tsv)は **59件**。
 実 engine の18入力 × Java / Rust = 36件と、23件の故障注入を実行した。
 故障注入は AST field・CP・UTF-16・元 text の相違、grammar / snapshot / source の取り違え、

@@ -768,6 +768,10 @@
       "state": "CLOSED",
       "title": "入れ子の container への field capture（(('a' % ',')) @f）を Rust 生成だけが拒否し、Java 生成は受理する（台帳に無い）"
     },
+    "1176": {
+      "state": "OPEN",
+      "title": "test: engine-reuse-experiment の shared-deadline が負荷の高いときに 1 件だけ DEADLINE になって落ちる"
+    },
     "1059": {
       "state": "CLOSED",
       "title": "実験用の既存 engine 再利用を Java/Rust 共通の facade で検証する"
@@ -2074,9 +2078,10 @@
       "issues": [
         111,
         197,
-        1059
+        1059,
+        1176
       ],
-      "observation": "#1059: 固定文法の隔離driverを Java（examples/engine-reuse/Driver.java）にも置き、Rust driver.rs と同じ capability/proof 規則・engine 選択・明示 fallback・binding 検査・上限で、run.py が同じ fixture（実 engine の18入力×Java/Rust probe と故障注入）を両 driver に通して全行の一致を求める。既存の製品入口には導入しない（固定1文法の認定、生成IRからの proof 抽出なし、性能は #197 で凍結）。共通製品 API の完成とはしない。",
+      "observation": "#1059: 固定文法の隔離driverを Java（examples/engine-reuse/Driver.java）にも置き、Rust driver.rs と同じ capability/proof 規則・engine 選択・明示 fallback・binding 検査・上限で、run.py が同じ fixture（実 engine の18入力×Java/Rust probe と故障注入）を両 driver に通して全行の一致を求める。既存の製品入口には導入しない（固定1文法の認定、生成IRからの proof 抽出なし、性能は #197 で凍結）。共通製品 API の完成とはしない。#1176: 共通期限の故障注入（shared-deadline）は、負荷の高いときに1つ目の偽 engine の起動だけで実時間の期限を使い切り、ERROR 1 DEADLINE で落ちた。両 driver に試験の時計（環境変数 ENGINE_REUSE_TEST_CLOCK の file の経過ミリ秒、偽 engine が進める）を入れ、偽 engine の故障注入を試験の時計で流す。250+250・250+200（期限ちょうど）・250+199 の3行で、期限を越えるのが常に2つ目の呼び出しの中であり、呼び出しごとに作り直さないことを確かめる。同じ形で落ちていた deadline-in-engine は、時計を1000ms進めてから30秒眠る engine を driver が止めることで確かめる。期限0の deadline-before-start と実 engine の行は単調時計のまま。",
       "evidence": [
         "docs/engine-reuse-experiment-ja.md",
         "docs/parser-execution-design-qa-ja.md",
