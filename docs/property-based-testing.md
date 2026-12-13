@@ -366,7 +366,7 @@ pin `265fdff3`（2026-12-13）。Classic が受理した文法はすべて ubnfc
 | `left-recursion-rejection-code` | 左再帰の拒否 code が `E-LOWER-INDIRECT-LEFT-RECURSION` / `E-LOWER-D016` | ubnfc（differences.json に記録が無い） | [ubnfc#250](https://github.com/opaopa6969/ubnfc/issues/250) |
 | `front-internal-error-field-cardinality` | `R0 ::= (R1 R1) @f1 'b' \| 'c' ; R1 ::= 'a' CAPTURE(w0, R0) ;` で front が内部エラー | ubnfc | [ubnfc#251](https://github.com/opaopa6969/ubnfc/issues/251) |
 | `mixed-list-field-inner-choice-text` | list の field の内側の choice が写像規則を候補に持つとき、字句の値に後ろの字句まで入る | ubnfc（Classic の Java・Rust は一致） | [ubnfc#252](https://github.com/opaopa6969/ubnfc/issues/252) |
-| `classic-rust-nested-container-capture` | `(('a' % ',')) @f` を Classic の Rust 生成だけが拒否し、Classic の Java 生成と ubnfc は受理 | Classic（Java / Rust の差） | [#1155](https://github.com/opaopa6969/unlaxer-parser/issues/1155) |
+| `classic-rust-nested-container-capture` | `(('a' % ',')) @f` を Classic は `E-NESTED-CONTAINER-CAPTURE` で拒否し、ubnfc は受理（#1155 より前は Classic の Java 生成も受理していた） | ubnfc | [ubnfc#253](https://github.com/opaopa6969/ubnfc/issues/253) |
 | `numeric-capture-text` | `NumberParser` の直接 capture の AST が Classic は整数値（指数などは map-error）、ubnfc は原文字列 | 意図した差 | ubnfc D-074 |
 
 ## これまでの結果
@@ -431,10 +431,14 @@ raising の拒否6件。4組をそれぞれ生成しない mutation はすべて
   （CI の seed には出ない）。
 - 数値 field（`NumberParser` の capture）の AST を Java 側の oracle が正規化できなかった。これは
   テスト側の不具合で、修正後に `numeric-field-mapping` として固定した。
-- 両版とも同じ理由で拒否した文法（入れ子 container への field capture、#583 の範囲）は不一致
-  ではない。生成器はこの形を低い確率でだけ作り、拒否の一致を確かめる。ただし拒否しているのは
-  Classic の Rust 生成（Java host・native）だけで、Java 生成は受理する（#1056 の ubnfc の比較で判明。
-  [#1155](https://github.com/opaopa6969/unlaxer-parser/issues/1155)）。
+- 両版とも同じ理由で拒否した文法（入れ子 container への flat な field capture）は不一致
+  ではない。生成器はこの形を低い確率でだけ作り、拒否の一致を確かめる。#1056 の ubnfc の比較で、
+  拒否していたのは Classic の Rust 生成（Java host・native）だけで、Java 生成は受理していたことが
+  分かった。差分テストの「Java frontend」は Java host の Rust 生成も含むので、両方の拒否に見えていた。
+  [#1155](https://github.com/opaopa6969/unlaxer-parser/issues/1155) で validator と Java 生成も
+  `E-NESTED-CONTAINER-CAPTURE` で拒否するように揃え、corpus の
+  `nested-container-capture-rust-subset` を `expectedRejection` にした
+  （[入れ子の container への flat な capture](nested-capture-migration.md#入れ子の-container-への-flat-な-capture1155)）。
 
 memo の hit 数は host ごとに大きく異なる（seed `1000..1399` で Java 成功 56,590 / 失敗 222,004、
 Rust 成功 630 / 失敗 1,816）。memo の対象範囲の実装差で、観測値には現れない。性能は範囲外なので

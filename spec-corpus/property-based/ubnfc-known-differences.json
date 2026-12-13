@@ -30,10 +30,10 @@
   },
   {
     "id": "classic-rust-nested-container-capture",
-    "issue": "#1155",
-    "reason": "field capture を入れ子の container（(('a' % ','))、[['a']] など）に付けた文法を、Classic の Rust 生成（Java host・native）は Rust subset の nested container capture で拒否し、Classic の Java 生成と ubnfc は受理する。差は Classic の Java / Rust の間にある。",
-    "kind": "ubnfc:frontend-acceptance",
-    "detail": "^classic=rejected: .*Rust subset: nested container capture.* ubnfc=accepted$"
+    "issue": "opaopa6969/ubnfc#253",
+    "reason": "field capture を入れ子の container（(('a' % ','))、[['a']] など）に付けた flat な規則を、Classic は #1155 から validator・Java 生成・Rust 生成のすべてで E-NESTED-CONTAINER-CAPTURE で拒否し、ubnfc は受理する。#1155 より前は Classic の Java 生成だけが受理していた。差は ubnfc 側にある。corpus の nested-container-capture-rust-subset は expected-rejection、生成文法は frontend-acceptance の finding になる。",
+    "kind": "ubnfc:(expected-rejection:E-NESTED-CONTAINER-CAPTURE|frontend-acceptance)",
+    "detail": "^(ubnfc=accepted|classic=rejected: E-NESTED-CONTAINER-CAPTURE: .* ubnfc=accepted)$"
   },
   {
     "id": "numeric-capture-text",

@@ -13,7 +13,8 @@
   "E-NAME-PREDICATE-CAPTURE": "Use one versioned name predicate over a required scalar text capture.",
   "E-NAME-PREDICATE-VERSION": "Use one versioned name predicate over a required scalar text capture.",
   "E-NAME-PREDICATE-LIMIT": "Use one versioned name predicate over a required scalar text capture.",
-  "E-NAME-PREDICATE-LEFT-RECURSION": "Use one versioned name predicate over a required scalar text capture."
+  "E-NAME-PREDICATE-LEFT-RECURSION": "Use one versioned name predicate over a required scalar text capture.",
+  "E-NESTED-CONTAINER-CAPTURE": "Capture the inner element, capture a mapped wrapper rule, or use @nestedCaptures to keep the structure."
  },
  "cases": [
   {
@@ -1315,6 +1316,11 @@
    ],
    "expected": [
     {
+     "code": "E-NESTED-CONTAINER-CAPTURE",
+     "rule": "B",
+     "message": "E-NESTED-CONTAINER-CAPTURE: B: nested container capture @v; name the inner element or a mapped wrapper rule"
+    },
+    {
      "code": "E-COMMONFIELD-MISMATCH",
      "message": "Mapped semantic separator is unsupported"
     }
@@ -1630,6 +1636,11 @@
     "}"
    ],
    "expected": [
+    {
+     "code": "E-NESTED-CONTAINER-CAPTURE",
+     "rule": "R",
+     "message": "E-NESTED-CONTAINER-CAPTURE: R: nested container capture @w; name the inner element or a mapped wrapper rule"
+    },
     {
      "code": "E-NAME-PREDICATE-CAPTURE",
      "message": "Mapped semantic separator is unsupported"

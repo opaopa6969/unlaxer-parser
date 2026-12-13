@@ -125,6 +125,7 @@ public final class GrammarValidator {
                 "Rewrite using repetition or input-consuming right recursion."));
         }
         errors.addAll(NestedCaptures.problems(grammar));
+        errors.addAll(FlatContainerCaptures.problems(grammar));
         validateScalarRanges(grammar, errors);
         errors.addAll(validateCaseInsensitiveTokens(grammar));
 

@@ -685,8 +685,9 @@
   {
     "id": "nested-container-capture-rust-subset",
     "issue": "#1155",
-    "note": "#1056 の ubnfc oracle が seed 1082・1095 で見つけた差の縮小例。Classic の Java 生成は受理するが、Rust 生成（Java host・native）は Rust subset の nested container capture で拒否するので、Classic の比較では両 frontend の拒否として数える。ubnfc 265fdff3 は受理する。",
+    "note": "#1056 の ubnfc oracle が seed 1082・1095 で見つけた差の縮小例。以前は Classic の Java 生成だけが受理し（field を Object で型付け）、Rust 生成（Java host・native）が拒否していた。#1155 で validator・Java 生成・Rust 生成のすべてが E-NESTED-CONTAINER-CAPTURE で拒否するように揃えた。ubnfc 265fdff3 は受理する（opaopa6969/ubnfc#253）。",
     "grammar": "grammar Pbt { @package: pbt.corpus @whitespace: none @root @mapping(N0, params=[f]) R0 ::= (('a' % ',')) @f ; }",
+    "expectedRejection": "E-NESTED-CONTAINER-CAPTURE",
     "inputs": [
       "a",
       "a,a",
