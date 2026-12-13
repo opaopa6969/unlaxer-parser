@@ -22,6 +22,7 @@ fn shared_corpus_selects_the_hand_written_trees() {
         }
         let mut limits = Limits::default();
         let mut prefer = vec![];
+        let mut claims = vec![];
         let mut rest = options.iter().filter(|option| **option != "--select");
         while let Some(&name) = rest.next() {
             let value = *rest.next().unwrap();
@@ -29,6 +30,10 @@ fn shared_corpus_selects_the_hand_written_trees() {
                 "--prefer" => {
                     let (rule, choice) = value.split_once('=').unwrap();
                     prefer.push((rule.to_owned(), choice.parse().unwrap()));
+                }
+                "--claim" => {
+                    let (rule, literal) = value.split_once('=').unwrap();
+                    claims.push((rule.to_owned(), literal.to_owned()));
                 }
                 "--max-alternatives" => limits.alternatives = value.parse().unwrap(),
                 other => panic!("{other}"),
@@ -62,9 +67,11 @@ fn shared_corpus_selects_the_hand_written_trees() {
             None => file.clone(),
         };
         let outcome = forest::parse(&candidates, case["entry"].as_str(), input, limits);
-        let actual = match (&outcome, forest_select::rules(&file, &prefer)) {
+        let rules = forest_select::rules(&file, &prefer)
+            .and_then(|rules| forest_select::claim(rules, &file, &claims));
+        let actual = match (&outcome, &rules) {
             (Outcome::Unsupported(_) | Outcome::InvalidGrammar, _) => outcome.to_json(),
-            (_, Err(subject)) => Outcome::Unsupported(subject).to_json(),
+            (_, Err(subject)) => Outcome::Unsupported(subject.clone()).to_json(),
             _ => outcome.to_json(),
         };
         let actual: Value = serde_json::from_str(&actual).unwrap();
@@ -75,7 +82,7 @@ fn shared_corpus_selects_the_hand_written_trees() {
             }
         }
         if let (Outcome::Accepted(accepted), Some(expected)) = (&outcome, case.get("selection")) {
-            let rules = forest_select::rules(&file, &prefer).unwrap();
+            let rules = rules.unwrap();
             let (selection, checked_names) =
                 forest_select::select_named(&rules, accepted, limits, names.as_ref(), input);
             let mut json: Value = serde_json::from_str(&selection.to_json(accepted)).unwrap();

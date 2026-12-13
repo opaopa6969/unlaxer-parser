@@ -1,0 +1,53 @@
+// TypeScript 5.9.3 の、型引数つきの呼び出しと比較の読み分けの最小形（#1115）。docs/language-semantics-typescript.md
+// TypeScript は名前ではなく構文で決める: --claim GenericCall=< で読む。
+grammar TypeScriptCalls {
+  @package: example.forest
+  @whitespace: SPACE
+  @ubnf: v2
+  // Line terminators and comments are out of scope: after `a<b>` a line break changes the reading.
+  token SPACE ::= ( ' ' )+ ;
+  token ID ::= ( CHAR_RANGE('a','z') | CHAR_RANGE('A','Z') )+ ;
+
+  @root @mapping(Statements, params=[statements])
+  Statements ::= Statement @statements { Statement @statements } ;
+
+  @mapping(ExpressionStatement, params=[expression])
+  Statement ::= Expression @expression ';' ;
+
+  Expression ::= AsExpression | Relational ;
+
+  @mapping(AsExpression, params=[expression, type])
+  AsExpression ::= Operand @expression 'as' Type @type ;
+
+  Relational ::= Compare | Operand ;
+
+  @mapping(Compare, params=[left, operator, right])
+  Compare ::= Relational @left ( '<' | '>' ) @operator Operand @right ;
+
+  Operand ::= GenericCall | Call | TypeAssertion | Parenthesized | Variable ;
+
+  Callee ::= GenericCall | Call | Parenthesized | Variable ;
+
+  @mapping(Call, params=[callee, arguments])
+  Call ::= Callee @callee '(' [ Expression @arguments { ',' Expression @arguments } ] ')' ;
+
+  @mapping(GenericCall, params=[callee, typeArguments, arguments])
+  GenericCall ::= Callee @callee '<' Type @typeArguments { ',' Type @typeArguments } '>' '(' [ Expression @arguments { ',' Expression @arguments } ] ')' ;
+
+  @mapping(TypeAssertion, params=[type, expression])
+  TypeAssertion ::= '<' Type @type '>' Operand @expression ;
+
+  @mapping(Parenthesized, params=[expression])
+  Parenthesized ::= '(' Expression @expression ')' ;
+
+  @mapping(Variable, params=[name])
+  Variable ::= ID @name ;
+
+  Type ::= TypeReference | ParenthesizedType ;
+
+  @mapping(TypeReference, params=[name])
+  TypeReference ::= ID @name ;
+
+  @mapping(ParenthesizedType, params=[type])
+  ParenthesizedType ::= '(' Type @type ')' ;
+}

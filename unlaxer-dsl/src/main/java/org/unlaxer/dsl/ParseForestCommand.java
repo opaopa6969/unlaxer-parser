@@ -18,7 +18,7 @@ import org.unlaxer.dsl.tooling.ParseForest;
 /** CLI for the general context-free analysis. */
 final class ParseForestCommand {
     private static final String USAGE = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>]"
-        + " [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]... [--names <file.json>]]";
+        + " [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]... [--claim <rule>=<literal>]... [--names <file.json>]]";
     private static final Set<String> OPTIONS = Set.of("--grammar", "--input", "--entry",
         "--max-steps", "--max-nodes", "--max-alternatives", "--names");
 
@@ -31,6 +31,7 @@ final class ParseForestCommand {
         }
         Map<String, String> options = new HashMap<>();
         Map<String, Integer> prefer = new LinkedHashMap<>();
+        Map<String, String> claims = new LinkedHashMap<>();
         boolean select = false;
         ParseForest.Limits limits;
         try {
@@ -40,14 +41,15 @@ final class ParseForestCommand {
                     i--;
                     continue;
                 }
-                if (!(OPTIONS.contains(args[i]) || args[i].equals("--prefer")) || i + 1 == args.length
-                        || args[i + 1].isEmpty() || args[i + 1].startsWith("--")) {
+                boolean known = OPTIONS.contains(args[i]) || args[i].equals("--prefer") || args[i].equals("--claim");
+                if (!known || i + 1 == args.length || args[i + 1].isEmpty() || args[i + 1].startsWith("--")) {
                     throw new IllegalArgumentException();
                 }
                 if (args[i].equals("--prefer")) prefer(prefer, args[i + 1]);
+                else if (args[i].equals("--claim")) claim(claims, args[i + 1]);
                 else if (options.put(args[i], args[i + 1]) != null) throw new IllegalArgumentException();
             }
-            if (!options.containsKey("--grammar") || !options.containsKey("--input") || !select && (!prefer.isEmpty() || options.containsKey("--names"))) {
+            if (!options.containsKey("--grammar") || !options.containsKey("--input") || !select && (!prefer.isEmpty() || !claims.isEmpty() || options.containsKey("--names"))) {
                 throw new IllegalArgumentException();
             }
             limits = new ParseForest.Limits(limit(options, "--max-steps", ParseForest.Limits.DEFAULT.steps()),
@@ -99,7 +101,7 @@ final class ParseForestCommand {
             }
             ForestSelection.Rules rules;
             try {
-                rules = ForestSelection.rules(file.get(), prefer);
+                rules = ForestSelection.claim(ForestSelection.rules(file.get(), prefer), file.get(), claims);
             } catch (ForestSelection.UnsupportedException error) {
                 out.println(new ParseForest.Unsupported(error.subject()).toJson());
                 return CodegenMain.EXIT_VALIDATION_ERROR;
@@ -145,6 +147,14 @@ final class ParseForestCommand {
         String number = value.substring(at + 1);
         if (at < 1 || number.isEmpty() || number.length() > 9 || !number.chars().allMatch(c -> c >= '0' && c <= '9')
                 || prefer.put(value.substring(0, at), Integer.parseInt(number)) != null) {
+            throw new IllegalArgumentException();
+        }
+    }
+
+    /** {@code rule=literal}, once per rule. */
+    private static void claim(Map<String, String> claims, String value) {
+        int at = value.indexOf('=');
+        if (at < 1 || at == value.length() - 1 || claims.put(value.substring(0, at), value.substring(at + 1)) != null) {
             throw new IllegalArgumentException();
         }
     }

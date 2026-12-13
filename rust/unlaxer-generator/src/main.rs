@@ -123,12 +123,13 @@ fn run_impact(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
 fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
     use unlaxer_generator::forest::{self, Outcome};
     use unlaxer_generator::forest_select::{self, Selection};
-    const USAGE: &str = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>] [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]... [--names <file.json>]]";
+    const USAGE: &str = "Usage: unlaxer forest --grammar <file.ubnf> --input <file> [--entry <rule>] [--max-steps <n>] [--max-nodes <n>] [--max-alternatives <n>] [--select [--prefer <rule>=<n>]... [--claim <rule>=<literal>]... [--names <file.json>]]";
     if args == [OsString::from("forest"), OsString::from("--help")] {
         return Ok((0, USAGE.into()));
     }
     let mut options = std::collections::HashMap::new();
     let mut prefer: Vec<(String, usize)> = vec![];
+    let mut claims: Vec<(String, String)> = vec![];
     let mut select = false;
     let mut rest = args[1..].iter();
     while let Some(name) = rest.next() {
@@ -144,6 +145,7 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
             "--max-nodes",
             "--max-alternatives",
             "--prefer",
+            "--claim",
             "--names",
         ];
         let name = known
@@ -169,11 +171,23 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
                 }
                 _ => return Err((2, USAGE.into())),
             }
+        } else if name == "--claim" {
+            let value = value.to_string_lossy();
+            match value.split_once('=') {
+                Some((rule, literal))
+                    if !rule.is_empty()
+                        && !literal.is_empty()
+                        && !claims.iter().any(|(known, _)| known == rule) =>
+                {
+                    claims.push((rule.to_owned(), literal.to_owned()));
+                }
+                _ => return Err((2, USAGE.into())),
+            }
         } else if options.insert(name, value).is_some() {
             return Err((2, USAGE.into()));
         }
     }
-    if !select && (!prefer.is_empty() || options.contains_key("--names")) {
+    if !select && (!prefer.is_empty() || !claims.is_empty() || options.contains_key("--names")) {
         return Err((2, USAGE.into()));
     }
     let text = |name: &str| options.get(name).map(|value| value.to_string_lossy());
@@ -242,7 +256,9 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
             return Ok((code, outcome.to_json()));
         }
     };
-    let rules = match forest_select::rules(&file, &prefer) {
+    let rules = match forest_select::rules(&file, &prefer)
+        .and_then(|rules| forest_select::claim(rules, &file, &claims))
+    {
         Ok(rules) => rules,
         Err(subject) => return Ok((3, Outcome::Unsupported(subject).to_json())),
     };
