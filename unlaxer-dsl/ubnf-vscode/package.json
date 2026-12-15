@@ -164,7 +164,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "node scripts/prepare-help.mjs && tsc -p ./",
-    "test:help": "npm run compile && node --test scripts/help.test.mjs scripts/playground.test.mjs && node scripts/help-browser.mjs",
+    "test:help": "npm run compile && node --test scripts/help.test.mjs scripts/playground.test.mjs scripts/launch-failure.test.mjs && node scripts/help-browser.mjs",
     "test:vsix": "node scripts/vsix-smoke.mjs",
     "watch": "tsc -watch -p ./"
   },

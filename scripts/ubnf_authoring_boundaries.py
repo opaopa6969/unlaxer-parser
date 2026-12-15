@@ -5,6 +5,7 @@ categories, never copied from a response.
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -181,7 +182,12 @@ def uris(clients, folder, cases):
                 assert use(client, uri) == [], uri
             closed(client, uri)
         return run
-    for name in ('.', 'あ', os.fsdecode(b'\xe9')):
+    names = ['.', 'あ', os.fsdecode(b'\xe9')]
+    if sys.platform == 'darwin':
+        # Its volumes hold UTF-8 names only.
+        names.pop()
+        cases = [case for case in cases if '%e9' not in case['uri']]
+    for name in names:
         (folder / name).mkdir(exist_ok=True)
         (folder / name / 'm.ubnf').write_text(MODULE)
     return [both(clients, f'uri-{i}', check(case)) for i, case in enumerate(cases)]
@@ -325,7 +331,7 @@ def run_boundaries(clients, directory, checks):
     evidence += spellings(clients, uri, fixture['spellings'])
     folder = directory / 'documents'
     folder.mkdir()
-    if os.name == 'nt':
+    if sys.platform == 'win32':
         # Nothing is read from disk there, so every module is an open document.
         evidence += windows(clients, fixture['windows']['cases'])
     else:
@@ -336,5 +342,6 @@ def run_boundaries(clients, directory, checks):
             evidence += entries(clients, Path(volume).resolve() / 'entries', fixture['entries'])
     evidence += depths(clients, (directory / 'depth.ubnf').as_uri(), fixture['depths'], checks, directory)
     # Three modules in three folders: the servers have not written anything.
-    assert len(list(directory.rglob('*'))) == (1 if os.name == 'nt' else 6), sorted(directory.rglob('*'))
+    files = {'win32': 1, 'darwin': 4}.get(sys.platform, 6)
+    assert len(list(directory.rglob('*'))) == files, sorted(directory.rglob('*'))
     return evidence

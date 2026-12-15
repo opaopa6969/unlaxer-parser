@@ -467,16 +467,25 @@ def packages(clients, directory):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--java', required=True)
-    parser.add_argument('--classpath', required=True)
+    parser.add_argument('--java')
+    parser.add_argument('--classpath')
     parser.add_argument('--rust', required=True)
     parser.add_argument('--output', required=True)
     parser.add_argument('--suite', choices=['baseline', 'navigation', 'editing', 'local-imports', 'package-documents', 'package-artifacts', 'package-artifact-utf8', 'package-grammar-paths', 'package-json', 'configuration', 'jsonrpc', 'syntax-status', 'validator', 'input-boundaries'], default='baseline')
+    parser.add_argument('--rust-only', action='store_true',
+                        help='a host without Java: check input-boundaries of the native server against the authored expectations')
     args = parser.parse_args()
+    if args.rust_only != (args.java is None) or args.rust_only != (args.classpath is None):
+        parser.error('give both --java and --classpath, or --rust-only')
+    if args.rust_only and args.suite != 'input-boundaries':
+        parser.error('--rust-only supports input-boundaries')
     # The 64 MiB boundary needs more than 4 GiB; bound each test JVM instead of
     # letting host-wide ergonomics reserve ~22 GiB per concurrently live JVM.
-    java_command = java_with_tmpdir(args.java) + ['-Xmx8g', '--enable-preview', '-cp', args.classpath]
-    java = Client(java_command + ['org.unlaxer.dsl.lsp.ubnf.UBNFLspLauncherExt'])
+    if args.rust_only:
+        java = Client([args.rust], native=True)
+    else:
+        java_command = java_with_tmpdir(args.java) + ['-Xmx8g', '--enable-preview', '-cp', args.classpath]
+        java = Client(java_command + ['org.unlaxer.dsl.lsp.ubnf.UBNFLspLauncherExt'])
     native = Client([args.rust], native=True)
     try:
         with tempfile.TemporaryDirectory(prefix='ubnf-authoring-', dir=os.environ.get('TMPDIR')) as directory:
@@ -497,8 +506,9 @@ def main():
             elif args.suite == 'input-boundaries':
                 from ubnf_authoring_boundaries import run_boundaries
                 initialize(java, native)
+                checker = [str(Path(args.rust).with_name('unlaxer'))]
                 evidence = run_boundaries([java, native], Path(directory),
-                    [java_command + ['org.unlaxer.dsl.CodegenMain'], [str(Path(args.rust).with_name('unlaxer'))]])
+                    [checker if args.rust_only else java_command + ['org.unlaxer.dsl.CodegenMain'], checker])
                 for client in [java, native]:
                     assert client.result('shutdown') is None
                     client.send('exit')
@@ -564,7 +574,7 @@ def main():
             else:
                 evidence = run(java, native, Path(directory))
         Path(args.output).write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + '\n')
-        print(f'Java/Rust authoring stdio: {len(evidence)} shared cases passed')
+        print(f'{"Rust-only" if args.rust_only else "Java/Rust"} authoring stdio: {len(evidence)} shared cases passed')
     finally:
         java.close()
         native.close()
