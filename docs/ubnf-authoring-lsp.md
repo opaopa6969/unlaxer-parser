@@ -388,15 +388,15 @@ navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven�
 
 ### 実機で確かめたこと（#1116）
 
-2026-12-16 に、commit `{COMMIT}` を次の 2 台で確かめた。CI は Linux x64 のままなので、この 2 つは手で流した結果である。
+2026-12-16 に、commit `d0e3df61` を次の 2 台で確かめた。CI は Linux x64 のままなので、この 2 つは手で流した結果である。
 
 | | Windows x64 | macOS arm64 |
 |---|---|---|
 | OS | Windows 11（10.0.26300.9457）、NTFS | macOS 26.6.2（25G83）、APFS（大文字小文字を区別しない） |
-| toolchain | rustc 1.99.1、`x86_64-pc-windows-msvc` | cargo 1.98.1、`aarch64-apple-darwin` |
+| toolchain | rustc 1.99.1、`x86_64-pc-windows-msvc` | rustc 1.98.1、`aarch64-apple-darwin` |
 | `cargo test --locked -p unlaxer-ubnf-lsp` | 8件成功 | 8件成功 |
 | `input-boundaries` の実 stdio | Java（Temurin 25.0.3）と 190件が一致 | Java がないので、native だけを手書きの期待値と 173件照合（`--rust-only`） |
-| 乱数の比較 | URI・import・開いている文書の組 6,000件が Java と一致 | — |
+| 乱数の比較 | URI・import・開いている文書の組 3,000件が Java と一致 | — |
 | 「実行できない rustPath」 | 下の6種類すべてで同じ表示（Node 24.16.0） | — |
 
 - Windows の Java server は、common と dsl の jar を Linux で、拡張の 6 ファイルを JDK 25 で build した。JDK 25 は Unicode 16 で
