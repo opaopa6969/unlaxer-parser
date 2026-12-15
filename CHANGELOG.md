@@ -10,6 +10,9 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- UBNF authoring LSP は、大文字小文字や NFC / NFD を区別しない volume（macOS の既定など）で、開いている文書と import の綴りがそこだけ違っても、disk の古い内容ではなく開いている文書を使う（#1116）。Java / Rust 共通。symbolic link と hard link は別のファイルのまま。
+- Rust UBNF authoring LSP は、Windows の文書 URI と import（drive・UNC・`\`・大文字小文字）を Java と同じ規則で読む（#1116）。import できるのは、Java と同じく開いている文書だけ。[Windows の path](docs/ubnf-authoring-lsp.md#windows-の-path1116)。
+- Java の disk reader は、対応する native library がない環境（Windows など）では、path を調べる前に `native disk reader is unavailable for …` で断る（#1116）。Windows の `C:name`・別の drive の `d:name` のように、process の作業 directory で意味が変わる文書 URI と import は、両版とも断る。
 - `check` の native 側は、文法を Java の `UBNFMapper` と同じく読む（#1146）。`tokenA ::= 'a';` を `token A` と読むなど、語の境界のない keyword を authoring LSP と同じ認識器で区切る。`E-REGEX-RETIRED` の範囲も Java と同じく、空白とコメントを除いた class 名の綴りの長さで終える。認識器は `unlaxer-ubnf-lsp` から `unlaxer-generator` の `authoring` へ移した。
 - `check` の CLI の答えを Java と native で揃えた（#1136）。`check --target java` は、写像つきの区切りを Java の生成と同じ条件で拒否する。`check --target rust` は、nested の規則の `@typeof` の誤りと、Java の型で食い違う `@commonField` を Java と同じ段で報告する（`P-STRUCTURE` / `P-NESTED-SHAPE` / `P-COMMONFIELD` が入れ替わらない）。native の Rust 生成も、family の型を IR の前に Java の型で比べ、Rust の field は IR の後で比べるようになった。
 - `@declares` のある文法から生成した LSP は、その位置で見える宣言を補完の候補に加え、名前から宣言への移動（`definitionProvider`）に対応する。DAP は変数の scope に `Bindings` を足す。評価器は `ScopeTree` と `Environment` で、解析時の scope と評価時の closure を使える（#1067）。[契約](docs/generated-scope-effects.md)。

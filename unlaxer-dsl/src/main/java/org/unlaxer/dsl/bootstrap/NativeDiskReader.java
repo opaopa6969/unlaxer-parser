@@ -16,19 +16,17 @@ import java.util.Locale;
 final class NativeDiskReader {
     private NativeDiskReader() {}
 
-    /** The library of one OS and CPU; no resource means that the disk is never touched there. */
-    private static final class Resource {
-        static final String PLATFORM = platform(), SUFFIX = PLATFORM.startsWith("darwin") ? ".dylib" : ".so";
-        static final java.net.URL LOCATION = NativeDiskReader.class.getResource(
-            "native/" + PLATFORM + "/libunlaxer_disk_reader" + SUFFIX);
+    /** The library of one OS and CPU; without a resource the disk is never touched. */
+    private static final String PLATFORM = platform(), SUFFIX = PLATFORM.startsWith("darwin") ? ".dylib" : ".so";
+    private static final java.net.URL RESOURCE = NativeDiskReader.class.getResource(
+        "native/" + PLATFORM + "/libunlaxer_disk_reader" + SUFFIX);
 
-        private static String platform() {
-            String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-            String arch = System.getProperty("os.arch");
-            if (arch.equals("x86_64")) arch = "amd64";
-            if (arch.equals("arm64")) arch = "aarch64";
-            return (os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported") + "-" + arch;
-        }
+    private static String platform() {
+        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        String arch = System.getProperty("os.arch");
+        if (arch.equals("x86_64")) arch = "amd64";
+        if (arch.equals("arm64")) arch = "aarch64";
+        return (os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported") + "-" + arch;
     }
 
     /**
@@ -36,15 +34,15 @@ final class NativeDiskReader {
      * would contact the host of a UNC path or connect to a named pipe (#1116).
      */
     static void requireAvailable() throws IOException {
-        if (Resource.LOCATION == null)
-            throw new IOException("native disk reader is unavailable for " + Resource.PLATFORM);
+        if (RESOURCE == null)
+            throw new IOException("native disk reader is unavailable for " + PLATFORM);
     }
 
     private static final class Library {
         static final IOException FAILURE = load();
         private static IOException load() {
             try { requireAvailable(); } catch (IOException unavailable) { return unavailable; }
-            var location = Resource.LOCATION;
+            var location = RESOURCE;
             try {
                 if (location.getProtocol().equals("file")) {
                     // 展開済みの classpath（target/classes など）は、その場所から読み込む。
@@ -54,7 +52,7 @@ final class NativeDiskReader {
                     return null;
                 }
                 try (var input = location.openStream()) {
-                    Path library = Files.createTempFile("unlaxer-disk-reader-", Resource.SUFFIX);
+                    Path library = Files.createTempFile("unlaxer-disk-reader-", SUFFIX);
                     try {
                         // createTempFile の所有者専用 permission を置換copyで失わない。
                         try (var output = Files.newOutputStream(library)) { input.transferTo(output); }

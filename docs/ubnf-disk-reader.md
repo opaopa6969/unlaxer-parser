@@ -34,6 +34,8 @@ native library は jar 内の OS・CPU 別 resource に入り、初回 disk acce
 Linux/macOS・x86_64/ARM64 の build 分岐はあるが、Linux x86_64 以外は未検証。
 Windows と非default filesystem provider はこの disk 経路のサポート対象外。
 resource がない環境では旧 reader へ fallback せず disk access を失敗させる。
+その環境では、path の型やサイズを調べる前に断る（#1116）。Windows では、調べるだけで UNC の host や named pipe に
+つながるためである。`UnavailableDiskReaderTest` が、ある path・ない path・directory で同じ答えになることを確かめる。
 通常parserとSourceReader/FileSystemPortへの注入はnative libraryを必要としない。
 公開済み3.3.0を再配布・上書きしない。将来の配布では対象ABIごとにビルドしたjarを用意する。
 
