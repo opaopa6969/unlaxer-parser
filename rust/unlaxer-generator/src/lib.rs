@@ -35,6 +35,7 @@ pub mod simple_annotations;
 mod token_stream;
 pub mod validation;
 pub mod warnings;
+pub mod windows_path;
 
 /// Parse and validate the complete grammar before producing any artifacts.
 pub fn generate(source: &str) -> Result<Vec<unlaxer_codegen::GeneratedFile>, String> {

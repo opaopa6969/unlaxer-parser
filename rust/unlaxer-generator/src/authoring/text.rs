@@ -222,6 +222,10 @@ pub fn scan(text: &str) -> Vec<Lexeme<'_>> {
 /// Java `UnixPath.toUri()` (UnixUriUtils): RFC 2396 path characters, i.e. unreserved
 /// `-_.!~*'()` plus `:@&=+$,;/`, stay literal; every other byte is `%XX` (#886).
 pub fn file_uri(path: &std::path::Path) -> String {
+    #[cfg(windows)]
+    if let Some(path) = path.to_str() {
+        return crate::windows_path::uri(path);
+    }
     let mut uri = String::from("file://");
     for &b in path.as_os_str().as_encoded_bytes() {
         if b.is_ascii_alphanumeric() || b"/-_.!~*'():@&=+$,;".contains(&b) {

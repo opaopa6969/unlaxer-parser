@@ -19,6 +19,7 @@ public final class UBNFPackageResolver {
 
     /** Disk reader for local imports. Custom SourceReaders may still supply in-memory documents. */
     public static String readLocalSource(Path path) throws IOException {
+        NativeDiskReader.requireAvailable();
         return readLocalSource(path, UBNFPackageResolver::openSource);
     }
 
@@ -105,6 +106,7 @@ public final class UBNFPackageResolver {
 
     private static String readPackageSource(Path path, String subject) throws IOException {
         try {
+            NativeDiskReader.requireAvailable();
             return readSource(path, MAX_BYTES, "E-PACKAGE: " + subject + " is not a regular file",
                 "E-PACKAGE: " + subject + " exceeds 8 MiB", UBNFPackageResolver::openSource);
         } catch (IOException exception) { throw documentError(subject, exception); }
@@ -407,6 +409,9 @@ public final class UBNFPackageResolver {
             return virtualRoot.resolve(string(pinned(name), "sha256")).resolve(string(value, "entry"));
         }
         Path target = current.getParent().resolve(reference).normalize();
+        // Windows "D:name" next to a file of another drive: never depend on the state of the process.
+        if (target.getRoot() != null && target.getRoot().toString().endsWith(":"))
+            throw error("import depends on a current directory: " + reference);
         if (owner != null && !target.startsWith(virtualRoot.resolve(string(pinned(owner), "sha256"))))
             throw error("relative import escapes package boundary");
         return target;

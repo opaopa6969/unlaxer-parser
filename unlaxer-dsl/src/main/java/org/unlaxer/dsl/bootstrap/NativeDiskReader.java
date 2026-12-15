@@ -16,18 +16,35 @@ import java.util.Locale;
 final class NativeDiskReader {
     private NativeDiskReader() {}
 
-    private static final class Library {
-        static final IOException FAILURE = load();
-        private static IOException load() {
+    /** The library of one OS and CPU; no resource means that the disk is never touched there. */
+    private static final class Resource {
+        static final String PLATFORM = platform(), SUFFIX = PLATFORM.startsWith("darwin") ? ".dylib" : ".so";
+        static final java.net.URL LOCATION = NativeDiskReader.class.getResource(
+            "native/" + PLATFORM + "/libunlaxer_disk_reader" + SUFFIX);
+
+        private static String platform() {
             String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-            String platform = os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported";
             String arch = System.getProperty("os.arch");
             if (arch.equals("x86_64")) arch = "amd64";
             if (arch.equals("arm64")) arch = "aarch64";
-            String suffix = platform.equals("darwin") ? ".dylib" : ".so";
-            String resource = "native/" + platform + "-" + arch + "/libunlaxer_disk_reader" + suffix;
-            var location = NativeDiskReader.class.getResource(resource);
-            if (location == null) return new IOException("native disk reader is unavailable for " + platform + "-" + arch);
+            return (os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported") + "-" + arch;
+        }
+    }
+
+    /**
+     * Fails where no library exists, before a caller stats the path: on Windows a stat alone
+     * would contact the host of a UNC path or connect to a named pipe (#1116).
+     */
+    static void requireAvailable() throws IOException {
+        if (Resource.LOCATION == null)
+            throw new IOException("native disk reader is unavailable for " + Resource.PLATFORM);
+    }
+
+    private static final class Library {
+        static final IOException FAILURE = load();
+        private static IOException load() {
+            try { requireAvailable(); } catch (IOException unavailable) { return unavailable; }
+            var location = Resource.LOCATION;
             try {
                 if (location.getProtocol().equals("file")) {
                     // 展開済みの classpath（target/classes など）は、その場所から読み込む。
@@ -37,7 +54,7 @@ final class NativeDiskReader {
                     return null;
                 }
                 try (var input = location.openStream()) {
-                    Path library = Files.createTempFile("unlaxer-disk-reader-", suffix);
+                    Path library = Files.createTempFile("unlaxer-disk-reader-", Resource.SUFFIX);
                     try {
                         // createTempFile の所有者専用 permission を置換copyで失わない。
                         try (var output = Files.newOutputStream(library)) { input.transferTo(output); }

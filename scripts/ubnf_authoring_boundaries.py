@@ -5,6 +5,7 @@ categories, never copied from a response.
 import json
 import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -186,6 +187,66 @@ def uris(clients, folder, cases):
     return [both(clients, f'uri-{i}', check(case)) for i, case in enumerate(cases)]
 
 
+def windows(clients, cases):
+    """Windows paths of open documents. No module is on disk, and neither server would read it."""
+    def check(case):
+        drive = Path.cwd().drive
+        uri, buffer = case['uri'], case.get('buffer', '').replace('{DRIVE}', drive)
+        reference = case.get('import', 'm.ubnf').replace('\\', '\\\\')
+        text = MAIN.replace("'m.ubnf'", f"'{reference}'")
+
+        def run(client):
+            if buffer:
+                assert opened(client, buffer, MODULE) == [], buffer
+            diagnostics = opened(client, uri, text)
+            if 'module' in case:
+                assert diagnostics == [], diagnostics
+                assert use(client, uri) == [case['module'].replace('{DRIVE}', drive)], use(client, uri)
+            else:
+                expected = module_error(case['error'])
+                if case['error'].startswith('import m: '):
+                    expected[0]['range']['end']['character'] += units(reference) - units('m.ubnf')
+                assert diagnostics == expected, (uri, reference, diagnostics)
+                assert use(client, uri) == [], uri
+            for document in filter(None, (uri, buffer)):
+                closed(client, document)
+        return run
+    return [both(clients, f'windows-{i}', check(case)) for i, case in enumerate(cases)]
+
+
+def entries(clients, folder, cases):
+    """An open document wins over the disk under every spelling of its directory entry (#1116)."""
+    folder.mkdir()
+    uri = (folder / 'main.ubnf').as_uri()
+
+    def check(case):
+        disk, imported = folder / case['disk'], folder / case['import']
+        disk.parent.mkdir(exist_ok=True)
+        disk.write_text(MODULE)
+        for link, create in (('symlink', os.symlink), ('hardlink', os.link)):
+            if link in case:
+                create(disk, folder / case[link])
+        # The volume decides which spellings are one entry. A link is always its own.
+        alias = imported.exists() and (folder / case['open']).exists() and not {'symlink', 'hardlink'} & set(case)
+        text = MAIN.replace("'m.ubnf'", f"'{case['import']}'").replace('m.T', 'm.OPEN')
+
+        def run(client):
+            opened(client, (folder / case['open']).as_uri(), MODULE.replace('token T', 'token OPEN'))
+            messages = [item['message'] for item in opened(client, uri, text)]
+            stale = 'import を解決できません。保存場所・alias・token 名を確認してください: E-MODULE: undefined imported token: m.OPEN'
+            assert messages == ([] if alias or case['open'] == case['import'] else
+                                [stale] if imported.exists() else [f'import m: {imported}']), messages
+            closed(client, uri)
+            closed(client, (folder / case['open']).as_uri())
+            return messages
+        return run, alias
+    evidence = []
+    for case in cases:
+        run, alias = check(case)
+        evidence.append({**both(clients, 'entry-' + case['id'], run), 'sameEntry': alias})
+    return evidence
+
+
 def other_documents(clients, folder, others):
     """A document that names no local file never becomes, hides or breaks an import."""
     uri = (folder / 'main.ubnf').as_uri()
@@ -264,9 +325,16 @@ def run_boundaries(clients, directory, checks):
     evidence += spellings(clients, uri, fixture['spellings'])
     folder = directory / 'documents'
     folder.mkdir()
-    evidence += uris(clients, folder, fixture['uris'])
-    evidence += other_documents(clients, folder, fixture['others'])
+    if os.name == 'nt':
+        # Nothing is read from disk there, so every module is an open document.
+        evidence += windows(clients, fixture['windows']['cases'])
+    else:
+        evidence += uris(clients, folder, fixture['uris'])
+        evidence += other_documents(clients, folder, fixture['others'])
+        # A separate volume can be named, for example one that ignores case.
+        with tempfile.TemporaryDirectory(dir=os.environ.get('UBNF_ENTRY_VOLUME', directory)) as volume:
+            evidence += entries(clients, Path(volume).resolve() / 'entries', fixture['entries'])
     evidence += depths(clients, (directory / 'depth.ubnf').as_uri(), fixture['depths'], checks, directory)
     # Three modules in three folders: the servers have not written anything.
-    assert len(list(directory.rglob('*'))) == 6, sorted(directory.rglob('*'))
+    assert len(list(directory.rglob('*'))) == (1 if os.name == 'nt' else 6), sorted(directory.rglob('*'))
     return evidence

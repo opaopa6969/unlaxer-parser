@@ -193,11 +193,15 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
         }
         var editor = new UbnfEditorIndex(uri, content, new org.unlaxer.dsl.bootstrap.UBNFModuleLoader.SourceReader() {
             @Override public String read(java.nio.file.Path path) throws java.io.IOException {
+                String alias = null;
                 for (var state : documents.values()) {
                     try {
-                        if (UbnfEditorIndex.localPath(state.uri()).equals(path)) return state.content();
+                        var open = UbnfEditorIndex.localPath(state.uri());
+                        if (open.equals(path)) return state.content();
+                        if (alias == null && UbnfEditorIndex.sameEntry(open, path)) alias = state.content();
                     } catch (IllegalArgumentException ignored) { /* Non-file editor. */ }
                 }
+                if (alias != null) return alias;
                 return org.unlaxer.dsl.bootstrap.UBNFPackageResolver.readLocalSource(path);
             }
             @Override public String readPackage(java.nio.file.Path path) throws java.io.IOException {
