@@ -350,8 +350,9 @@ Java 既定、Rust は明示選択のままとする。Rust 選択時に Java �
 |---|---|---|
 | Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | **検証済み**: build、実 stdio、外部 path での packaged IDE、起動失敗 |
 | Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約で target triple を置換 | 未提供・未検証（#1116）。URI の規則は同じ |
-| macOS arm64/x64 / `aarch64-apple-darwin`, `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証（#1116）。URI の規則は同じ Unix だが、大文字小文字と NFD の扱いは未確認 |
-| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | 非対応（#1116）。file URI を path に変えず、import を E-MODULE で断る。Java server を使う |
+| macOS arm64 / `aarch64-apple-darwin` | 同じ規約 | **検証済み**（未提供）: build、`cargo test`、実 stdio の入力の境界。packaged IDE は未検証（#1116） |
+| macOS x64 / `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証（#1116）。URI の規則は同じ |
+| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | **検証済み**（未提供）: build、`cargo test`、Java server との実 stdio の比較、起動失敗の表示。import は開いている文書だけ（[下](#windows-の-path1116)）。packaged IDE は未検証（#1116） |
 
 確定した扱いは次のとおり。
 
@@ -385,9 +386,39 @@ package snapshotの欠落、namespace回復の除去、CRLF foldingの変更、r
 navigation必須メソッドの `@Test` を除く変異も、残り3件のMaven成功後にopt-in契約が失敗する。
 復元後、4必須メソッドと両suiteを再実行する。これらは既存parserの性能作業ではない。
 
+### 実機で確かめたこと（#1116）
+
+2026-12-16 に、commit `d0e3df61` を次の 2 台で確かめた。CI は Linux x64 のままなので、この 2 つは手で流した結果である。
+
+| | Windows x64 | macOS arm64 |
+|---|---|---|
+| OS | Windows 11（10.0.26300.9457）、NTFS | macOS 26.6.2（25G83）、APFS（大文字小文字を区別しない） |
+| toolchain | rustc 1.99.1、`x86_64-pc-windows-msvc` | rustc 1.98.1、`aarch64-apple-darwin` |
+| `cargo test --locked -p unlaxer-ubnf-lsp` | 8件成功 | 8件成功 |
+| `input-boundaries` の実 stdio | Java（Temurin 25.0.3）と 190件が一致 | Java がないので、native だけを手書きの期待値と 173件照合（`--rust-only`） |
+| 乱数の比較 | URI・import・開いている文書の組 3,000件が Java と一致 | — |
+| 「実行できない rustPath」 | 下の6種類すべてで同じ表示（Node 24.16.0） | — |
+
+- Windows の Java server は、common と dsl の jar を Linux で、拡張の 6 ファイルを JDK 25 で build した。JDK 25 は Unicode 16 で
+  文字を数えるので、JDK 21（Unicode 15）の表で書いた3件（`ᲊ`・`Ɤ`・`ᲊgrammar`）だけ外した。
+- 起動失敗は、拡張の本体と `vscode-languageclient` を VS Code の代わりの API の上で動かして確かめる
+  （`scripts/launch-failure.test.mjs`。`npm run test:help` に入っている）。Windows には実行 bit がないので、存在しない path・directory・
+  ふつうのファイル・中身がプログラムでない `.exe`・空の `.exe`・`.cmd` を使う。どれも上の表示になり、子 process は残らず、
+  Java へ切り替わらない。原因の欄だけが違う（`ENOENT`・`spawn UNKNOWN`・`EFTYPE`・`EINVAL`）。
+
+Java のない機械での流し方:
+
+```sh
+(cd rust && cargo build --locked -p unlaxer-ubnf-lsp -p unlaxer-generator)
+python3 scripts/check-ubnf-authoring-lsp.py --rust-only --suite input-boundaries \
+  --rust "$PWD/rust/target/debug/ubnf-language-server" --output /dev/null
+```
+
+Windows では `--java`・`--classpath`・`--rust …\ubnf-language-server.exe` を渡し、`PYTHONUTF8=1` にして `JAVA_TOOL_OPTIONS` を外す。
+
 ## 入力の境界（#902）
 
-手書きの165件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
+手書きの174件（`spec-corpus/ubnf-authoring-lsp/input-boundaries.json`）を両実 stdio へ送り、独立した期待値と、
 両版の JSON の一致を確かめる。期待値は Java のソースと Unicode 15 の文字分類から書き、応答から作らない。
 
 ### 位置と文字
@@ -433,6 +464,48 @@ native は IPv6 の表記を解析せず、`URI has an authority component` と�
 探索として、位置・文字を散らした文書 400 件（要求 35,200 件）と URI 1,500 件を両 server へ送り、上の残る差だけで
 あることを確かめた（独立 oracle の代わりにはしない）。19種の変異（位置・文字分類・語の境界・行の区切り・
 URI の各規則・`@` の後の空白）を、この suite がすべて検出する。
+
+### Windows の path（#1116）
+
+Windows では、文書 URI と import を JDK の `WindowsUriSupport`・`WindowsPath` と同じ規則で読む。規則は文字列だけの関数
+（`rust/unlaxer-generator/src/windows_path.rs`）にし、`input-boundaries.json` の `windows` の75件を、どの OS でも Rust の単体試験が、
+Windows では実 stdio の比較が使う。
+
+| 入力 | 両版の扱い |
+|---|---|
+| `file:///c%3A/a/main.ubnf`・`file:///C:/…`・`file:/C:/…` | drive の path。書いた綴りのまま表示し、比べるときは大文字小文字を区別しない |
+| `file://server/share/…`・`file:////server/share/…` | UNC。host 名でない authority・port・user info は、それぞれの理由で断る |
+| `file:///a/main.ubnf`、import `'/a/m.ubnf'` | 作業 directory の drive、または文書と同じ drive・share |
+| import の `\`・`/`・`.`・`..` | どちらも区切り。root より上には出ない |
+| `<` `>` `:` `"` `\|` `?` `*`、制御文字、名前の末尾の空白 | `Illegal char <…>`・`Trailing char < >` と位置。`m.ubnf:名前`（別の stream）・`//?/` も入る |
+| `NUL`・`COM1`・`con.ubnf`・`//./pipe/…` | ふつうの名前として比べる。開いている文書でなければ読まない |
+| 別の drive・share の import | 文書を開いていても `'other' has different root` など |
+| `file:///C:main.ubnf`、別の drive の `'d:m.ubnf'` | process の作業 directory で意味が変わるので断る。以前の Java は、drive がないと文書を黙って捨てた |
+| 定義の URI | Java と同じく、ASCII でない文字を escape しない（`file:///C:/あ/m.ubnf`） |
+
+**disk は読まない。** Java の disk reader は Windows に対応していない（[disk reader](ubnf-disk-reader.md)）ので、Java server も
+disk の import を読めない。開いていない module は、両版とも `native disk reader is unavailable for unsupported-amd64` になる。
+package（`pkg:`）も同じ理由で使えない。native だけが読めるようにはしない。以前の Java は、断る前に path の有無と種類を調べていた。
+Windows ではそれだけで UNC の host や named pipe につながるので、両版とも調べる前に断る。native の CLI（`unlaxer`）の読取りは変えない。
+
+**残る差**: IPv6 の host（`file://[::1]/share/…`）を native は断る。Java の JDK 25 は `\\?\C:\…` の import を受け入れるが、
+native は断る。大文字小文字の対応は native が Unicode 16 で、JDK 21 とは5文字（U+019B・U+0264・U+1C8A・U+A7CD・U+A7DB）が違う。
+
+### 同じファイルの別の綴り（#1116）
+
+macOS の既定の volume は、大文字と小文字、NFC と NFD を区別しない。以前は両版とも、開いている文書と import の綴りが
+そこだけ違うと、開いている文書ではなく disk の古い内容を読んだ。今は、綴りが違っても同じ directory の項目なら、開いている文書を使う。
+
+- 同じ項目かどうかは、名前の違う段だけ、リンクをたどらずに device と inode を比べて決める。名前の規則は推測しないので、
+  大文字小文字を区別する volume では別のファイルのままになる。
+- symbolic link と hard link は、それぞれ別の項目として扱う（以前と同じ）。
+- まだ disk にない文書は、綴りが一致したときだけ使う。
+- 同じ綴りの文書が開いていれば、それを優先する。
+
+`input-boundaries.json` の `entries` の9件で確かめる。volume が区別するかどうかは、検査がその場で調べて期待値を選ぶ。
+macOS arm64 の APFS では、大文字小文字の3件と NFC / NFD の3件が、どれも開いている文書になった（native）。
+Java は、大文字小文字を区別しない NTFS を Linux から見た volume で、大文字小文字の3件を native と照合した
+（`UBNF_ENTRY_VOLUME` で場所を指定する）。Mac に Java がないので、Java の NFC / NFD は確かめていない。
 
 ### 閉じていない引数付きの呼び出しの段数（#1137）
 

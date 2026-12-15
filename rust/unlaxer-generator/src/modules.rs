@@ -249,7 +249,7 @@ fn link_root(
         parse,
         modules: Vec::new(),
         cache: BTreeMap::new(),
-        stack: BTreeSet::from([path.to_owned()]),
+        stack: BTreeSet::from([crate::packages::identity_key(path)]),
         next_base: source.len() + 1,
         sources: vec![LinkedSource {
             id: path
@@ -297,7 +297,10 @@ pub fn import_specifier(source: &SourceText) -> Result<&str, String> {
     let units = match source {
         // java.nio.file.Path rejects NUL; a network or package reference fails earlier.
         SourceText::Scalar(text)
-            if text.contains('\0') && !text.contains("://") && !text.starts_with("pkg:") =>
+            if !cfg!(windows)
+                && text.contains('\0')
+                && !text.contains("://")
+                && !text.starts_with("pkg:") =>
         {
             return Err(format!("Nul character not allowed: {text}"));
         }
@@ -374,20 +377,21 @@ struct Loader<'a> {
 impl Loader<'_> {
     fn module(&mut self, path: &Path) -> Result<usize, FileError> {
         let path = normalize(path)?;
-        if self.stack.contains(&path) {
+        let key = crate::packages::identity_key(&path);
+        if self.stack.contains(&key) {
             return Err(error(format!("cyclic import: {}", path.display())).into());
         }
-        if let Some(module) = self.cache.get(&path) {
+        if let Some(module) = self.cache.get(&key) {
             return Ok(*module);
         }
         if self.stack.len() >= 64 {
             return Err(error("import depth exceeds 64").into());
         }
-        self.stack.insert(path.clone());
+        self.stack.insert(key.clone());
         let result = self.read_module(&path);
-        self.stack.remove(&path);
+        self.stack.remove(&key);
         let index = result?;
-        self.cache.insert(path, index);
+        self.cache.insert(key, index);
         Ok(index)
     }
 
@@ -472,7 +476,7 @@ impl Loader<'_> {
                 field("file")
             ));
         }
-        Ok(relative(&self.root, path))
+        relative(&self.root, path)
     }
 
     /// Names visible as `alias.Name`, in a module or in the root grammar.
@@ -1080,20 +1084,25 @@ fn references(
 }
 
 /// `path` relative to the directory `root`, with `/` separators. Both are normalized.
-fn relative(root: &Path, path: &Path) -> String {
+fn relative(root: &Path, path: &Path) -> Result<String, String> {
+    let same = |left: &Path, right: &Path| {
+        crate::packages::identity_key(left) == crate::packages::identity_key(right)
+    };
+    #[cfg(windows)]
+    crate::windows_path::same_root(&root.to_string_lossy(), &path.to_string_lossy())?;
     let root: Vec<_> = root.components().collect();
     let path: Vec<_> = path.components().collect();
     let common = root
         .iter()
         .zip(&path)
-        .take_while(|(left, right)| left == right)
+        .take_while(|(left, right)| same(left.as_ref(), right.as_ref()))
         .count();
-    std::iter::repeat_n("..".into(), root.len() - common)
+    Ok(std::iter::repeat_n("..".into(), root.len() - common)
         .chain(
             path[common..]
                 .iter()
                 .map(|part| part.as_os_str().to_string_lossy().into_owned()),
         )
         .collect::<Vec<String>>()
-        .join("/")
+        .join("/"))
 }

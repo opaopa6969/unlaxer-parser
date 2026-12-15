@@ -19,6 +19,11 @@ const MAX_BYTES: usize = 8 * 1024 * 1024;
 const MAX_LOCAL_BYTES: usize = 64 * 1024 * 1024;
 const NOT_REGULAR: &str = "E-MODULE: local import is not a regular file";
 const TOO_LARGE: &str = "E-MODULE: local import exceeds 64 MiB";
+const NO_DISK: &str = if cfg!(target_arch = "aarch64") {
+    "native disk reader is unavailable for unsupported-aarch64"
+} else {
+    "native disk reader is unavailable for unsupported-amd64"
+};
 
 pub(crate) fn read_local_source(path: &Path) -> Result<String, String> {
     read_local_with(path, open_local)
@@ -575,6 +580,8 @@ pub struct Resolver {
     artifacts: BTreeMap<String, Value>,
     loaded_bytes: usize,
     sources: BTreeMap<PathBuf, String>,
+    /// False where the reference reads no file from disk.
+    disk: bool,
 }
 pub(crate) fn normalize(path: &Path) -> PathBuf {
     let mut result = PathBuf::new();
@@ -589,6 +596,34 @@ pub(crate) fn normalize(path: &Path) -> PathBuf {
     }
     result
 }
+/// The key under which two spellings are the same path: on Windows, case does not matter.
+pub(crate) fn identity_key(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(text) = path.to_str() {
+        return crate::windows_path::identity(text).into();
+    }
+    path.to_owned()
+}
+
+/// Whether two spellings name one directory entry, as case or NFC/NFD variants do on a volume
+/// that ignores them (#1116). Symbolic links and hard links are entries of their own.
+#[cfg(unix)]
+fn same_entry(left: &Path, right: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let entry = |path: &Path| {
+        let data = std::fs::symlink_metadata(path).ok()?;
+        (data.is_dir() || data.nlink() == 1).then(|| (data.dev(), data.ino()))
+    };
+    left.components().count() == right.components().count()
+        && left
+            .ancestors()
+            .zip(right.ancestors())
+            .all(|(left, right)| {
+                left.file_name() == right.file_name()
+                    || entry(left).is_some_and(|left| entry(right) == Some(left))
+            })
+}
+
 impl Resolver {
     pub fn new(grammar: &Path) -> Self {
         // Callers supply absolute paths; fold before taking the parent, including LSP URIs.
@@ -601,6 +636,7 @@ impl Resolver {
             artifacts: BTreeMap::new(),
             loaded_bytes: 0,
             sources: BTreeMap::new(),
+            disk: true,
         }
     }
     /// Read-only editor snapshots for local modules. Verified package sources
@@ -609,13 +645,29 @@ impl Resolver {
         Self {
             sources: sources
                 .into_iter()
-                .map(|(p, s)| (normalize(&p), s))
+                .map(|(p, s)| (identity_key(&normalize(&p)), s))
                 .collect(),
+            // Like the Java server, which has no disk reader for Windows (#1116).
+            disk: !cfg!(windows),
             ..Self::new(grammar)
         }
     }
+    /// The open document at `path`, also if its URI spells the same directory entry otherwise.
+    fn buffer(&self, path: &Path) -> Option<&String> {
+        let path = normalize(path);
+        let exact = self.sources.get(&identity_key(&path));
+        #[cfg(unix)]
+        let exact = exact.or_else(|| {
+            let mut sources = self.sources.iter();
+            sources.find_map(|(open, source)| same_entry(open, &path).then_some(source))
+        });
+        exact
+    }
     fn lock(&mut self) -> Result<&Value, String> {
         if self.lock.is_none() {
+            if !self.disk {
+                return Err(error("cannot read lock"));
+            }
             // Lock I/O first (including missing lock), then manifest validation, then lock JSON.
             let bytes = read_document(&self.directory.join("ubnf.lock.json"), "lock")?;
             let configuration = read_document(&self.directory.join("ubnf.json"), "manifest")?;
@@ -694,9 +746,13 @@ impl Resolver {
         Ok(value)
     }
     fn owner(&mut self, path: &Path) -> Result<Option<String>, String> {
-        let Ok(relative) = path.strip_prefix(&self.virtual_root) else {
+        if !identity_key(path).starts_with(identity_key(&self.virtual_root)) {
             return Ok(None);
-        };
+        }
+        let relative: PathBuf = path
+            .components()
+            .skip(self.virtual_root.components().count())
+            .collect();
         let hash = relative
             .components()
             .next()
@@ -748,7 +804,15 @@ impl Resolver {
                 .join(string(&pinned, "sha256")?)
                 .join(value["entry"].as_text().unwrap().path_text()?));
         }
-        let target = normalize(&current.parent().unwrap().join(reference));
+        let directory = current.parent().unwrap();
+        #[cfg(windows)]
+        let reference = &crate::windows_path::resolve(&directory.to_string_lossy(), reference)?
+            .ok_or_else(|| {
+                error(format!(
+                    "import depends on a current directory: {reference}"
+                ))
+            })?;
+        let target = normalize(&directory.join(reference));
         if let Some(owner) = owner {
             let pinned = self.pinned(&owner)?;
             if !target.starts_with(self.virtual_root.join(string(&pinned, "sha256")?)) {
@@ -786,8 +850,11 @@ impl Resolver {
         path: &Path,
     ) -> Result<unlaxer_ubnf::source::SourceText, crate::input::FileError> {
         let Some(owner) = self.owner(path)? else {
-            if let Some(source) = self.sources.get(&normalize(path)) {
+            if let Some(source) = self.buffer(path) {
                 return Ok(source.clone().into());
+            }
+            if !self.disk {
+                return Err(crate::input::FileError::Io(NO_DISK.into()));
             }
             return read_local_source(path)
                 .map(Into::into)

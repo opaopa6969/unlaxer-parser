@@ -1,6 +1,7 @@
 //! Document URIs, as Java's `URI.create` and `Path.of(URI)` read them. Only a local file URI
 //! names a path; nothing is opened here, and no other provider is consulted.
 use std::path::PathBuf;
+use unlaxer_generator::windows_path::visible;
 
 const NO_FILE: &str = "URI does not name a file";
 type Allowed = fn(char) -> bool;
@@ -23,13 +24,6 @@ fn registry_char(c: char) -> bool {
 fn server_char(c: char) -> bool {
     registry_char(c) || "[]".contains(c)
 }
-/// Unescaped non-ASCII is legal in a URI unless it is a space or control character.
-fn visible(c: char) -> bool {
-    u32::from(c) > 0x80
-        && !matches!(c, '\u{7f}'..='\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' |
-            '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
-}
-
 fn fail(uri: &str, reason: &str, at: usize) -> String {
     let index = uri[..at].encode_utf16().count();
     format!("{reason} at index {index}: {uri}")
@@ -69,7 +63,7 @@ fn component(
 struct Parts<'a> {
     scheme: Option<&'a str>,
     opaque: bool,
-    authority: bool,
+    authority: Option<&'a str>,
     path: &'a str,
     query: bool,
     fragment: bool,
@@ -113,7 +107,7 @@ fn parse(uri: &str) -> Result<Parts<'_>, String> {
                 if illegal != stop && scan(uri, at, stop, server_char)? != stop {
                     return Err(fail(uri, "Illegal character in authority", illegal));
                 }
-                parts.authority = true;
+                parts.authority = Some(&uri[at..stop]);
                 at = stop;
             } else if stop == end {
                 return Err(fail(uri, "Expected authority", at));
@@ -137,8 +131,19 @@ fn parse(uri: &str) -> Result<Parts<'_>, String> {
     Ok(parts)
 }
 
-/// The local file of a document URI (Java `Path.of(URI.create(uri))` on Unix).
+/// The local file of a document URI (Java `Path.of(URI.create(uri))` on the same system).
 pub fn file_path(uri: &str) -> Result<PathBuf, String> {
+    let parts = hierarchical(uri)?;
+    #[cfg(windows)]
+    {
+        let current = std::env::current_dir().map_err(|error| error.to_string())?;
+        windows(&parts, &current.to_string_lossy()).map(PathBuf::from)
+    }
+    #[cfg(not(windows))]
+    unix(uri, &parts)
+}
+
+fn hierarchical(uri: &str) -> Result<Parts<'_>, String> {
     let parts = parse(uri)?;
     let scheme = parts.scheme.ok_or("Missing scheme")?;
     if !scheme.eq_ignore_ascii_case("file") {
@@ -147,8 +152,31 @@ pub fn file_path(uri: &str) -> Result<PathBuf, String> {
     if parts.opaque {
         return Err("URI is not hierarchical".into());
     }
+    Ok(parts)
+}
+
+/// The octets of a path. `parse` has checked both hexadecimal digits of every escape.
+fn octets(path: &str) -> impl Iterator<Item = (u8, bool)> + '_ {
+    let mut bytes = path.bytes();
+    std::iter::from_fn(move || {
+        let byte = bytes.next()?;
+        if byte != b'%' {
+            return Some((byte, false));
+        }
+        let digit = |byte: u8| char::from(byte).to_digit(16).unwrap() as u8;
+        Some(((digit(bytes.next()?) << 4) | digit(bytes.next()?), true))
+    })
+}
+/// Java `URI.getPath`.
+fn text(path: &str) -> String {
+    let octets: Vec<u8> = octets(path).map(|(octet, _)| octet).collect();
+    String::from_utf8_lossy(&octets).into_owned()
+}
+
+#[cfg(not(windows))]
+fn unix(uri: &str, parts: &Parts<'_>) -> Result<PathBuf, String> {
     for (present, part) in [
-        (parts.authority, "an authority"),
+        (parts.authority.is_some(), "an authority"),
         (parts.fragment, "a fragment"),
         (parts.query, "a query"),
     ] {
@@ -158,33 +186,20 @@ pub fn file_path(uri: &str) -> Result<PathBuf, String> {
     }
     // The literal `file:///` form is read byte by byte; any other spelling goes through
     // `java.io.File`, which decodes UTF-8 text first.
-    let bytewise = uri.starts_with("file:///");
-    let mut decoded = Vec::new();
-    let bytes = parts.path.as_bytes();
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'%' {
-            // `parse` has checked both hexadecimal digits.
-            let octet = u8::from_str_radix(&parts.path[at + 1..at + 3], 16).unwrap();
-            if octet == 0 && bytewise {
-                return Err("Nul character not allowed".into());
-            }
-            decoded.push(octet);
-            at += 3;
-        } else if bytewise && !bytes[at].is_ascii() {
-            return Err("Bad escape".into());
-        } else {
-            decoded.push(bytes[at]);
-            at += 1;
-        }
-    }
-    if !bytewise {
-        let text = String::from_utf8_lossy(&decoded).into_owned();
+    let decoded = if uri.starts_with("file:///") {
+        let read = |(octet, escaped): (u8, bool)| match octet {
+            0 if escaped => Err("Nul character not allowed"),
+            _ if !escaped && !octet.is_ascii() => Err("Bad escape"),
+            _ => Ok(octet),
+        };
+        octets(parts.path).map(read).collect::<Result<_, _>>()?
+    } else {
+        let text = text(parts.path);
         if text.contains('\0') {
             return Err(format!("Nul character not allowed: {text}"));
         }
-        decoded = text.into_bytes();
-    }
+        text.into_bytes()
+    };
     let path = local(decoded)?;
     // An import is resolved next to its document, so the root itself is not one.
     if unlaxer_generator::modules::normalize(&path)?
@@ -200,8 +215,100 @@ fn local(bytes: Vec<u8>) -> Result<PathBuf, String> {
     use std::os::unix::ffi::OsStringExt;
     Ok(PathBuf::from(std::ffi::OsString::from_vec(bytes)))
 }
-/// Drive letters and UNC hosts follow other rules, and no such host has verified them.
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn local(_: Vec<u8>) -> Result<PathBuf, String> {
-    Err("native file URIs are supported on Unix only; use the Java server".into())
+    Err("native file URIs are supported on Unix and Windows only; use the Java server".into())
+}
+
+/// JDK `WindowsUriSupport.fromUri`, then the absolute, normalized path. A path that only a
+/// current directory could complete (`C:name`) is refused; IPv6 hosts are not read.
+#[cfg(any(windows, test))]
+fn windows(parts: &Parts<'_>, current: &str) -> Result<String, String> {
+    use unlaxer_generator::windows_path;
+    for (present, part) in [(parts.fragment, "a fragment"), (parts.query, "a query")] {
+        if present {
+            return Err(format!("URI has {part} component"));
+        }
+    }
+    if parts.path.is_empty() {
+        return Err("URI path component is empty".into());
+    }
+    let mut path = text(parts.path);
+    if let Some(authority) = parts.authority {
+        if authority.contains(['[', ']']) {
+            return Err("URI has an authority component".into());
+        }
+        let (user, server) = match authority.split_once('@') {
+            Some((_, server)) => (true, server),
+            None => (false, authority),
+        };
+        path = match windows_path::host(server) {
+            None => return Err("URI authority component has undefined host".into()),
+            Some(_) if user => return Err("URI authority component has user-info".into()),
+            Some((host, "")) => format!("\\\\{host}{path}"),
+            Some(_) => return Err("URI authority component has port number".into()),
+        };
+    } else if path.encode_utf16().nth(2) == Some(u16::from(b':')) {
+        path.remove(0);
+    }
+    windows_path::document(current, &path)?.ok_or_else(|| NO_FILE.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use unlaxer_generator::windows_path;
+
+    const DISK: &str = "native disk reader is unavailable for unsupported-amd64";
+
+    fn document(uri: &str) -> Result<String, String> {
+        windows(&hierarchical(uri)?, "W:\\work\\here")
+    }
+    /// What an import of an open or absent module does, without an editor or a file system.
+    fn import(main: &str, reference: &str, buffer: Option<&str>) -> Result<String, String> {
+        if reference.starts_with("pkg:") {
+            return Err("E-PACKAGE: cannot read lock".into());
+        }
+        let (folder, _) = main.rsplit_once('\\').unwrap();
+        let folder = format!("{folder}\\");
+        let target = windows_path::resolve(&folder, reference)?.ok_or_else(|| {
+            format!("E-PACKAGE: import depends on a current directory: {reference}")
+        })?;
+        let same = |other: &str| windows_path::identity(other) == windows_path::identity(&target);
+        if same(main) {
+            return Err(format!("E-MODULE: cyclic import: {target}"));
+        }
+        if !buffer.is_some_and(|buffer| same(&document(buffer).unwrap())) {
+            return Err(DISK.into());
+        }
+        windows_path::same_root(&folder, &target)?;
+        Ok(windows_path::uri(&target))
+    }
+
+    #[test]
+    fn windows_documents_and_imports_follow_the_authored_table_on_every_host() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../spec-corpus/ubnf-authoring-lsp/input-boundaries.json"
+        ))
+        .unwrap();
+        let cases = fixture["windows"]["cases"].as_array().unwrap();
+        assert!(cases.len() >= 70, "{}", cases.len());
+        let drive = |text: &str| text.replace("{DRIVE}", "W:");
+        for case in cases {
+            let reference = case["import"].as_str().unwrap_or("m.ubnf");
+            let actual = document(case["uri"].as_str().unwrap()).and_then(|main| {
+                import(
+                    &main,
+                    reference,
+                    case["buffer"].as_str().map(drive).as_deref(),
+                )
+                .map_err(|error| format!("import m: {error}"))
+            });
+            let expected = match case["error"].as_str() {
+                Some(error) => Err(error.to_owned()),
+                None => Ok(drive(case["module"].as_str().unwrap())),
+            };
+            assert_eq!(actual, expected, "{case}");
+        }
+    }
 }

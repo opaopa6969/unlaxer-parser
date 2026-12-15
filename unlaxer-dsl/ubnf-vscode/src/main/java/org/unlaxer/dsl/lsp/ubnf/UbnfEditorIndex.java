@@ -270,10 +270,34 @@ final class UbnfEditorIndex {
         URI location = URI.create(uri);
         if (location.getScheme() != null && !location.getScheme().equalsIgnoreCase("file"))
             throw new IllegalArgumentException("Provider \"" + location.getScheme() + "\" not installed");
-        Path path = Path.of(location).toAbsolutePath().normalize();
-        // An import is resolved next to its document, so the root itself is not one.
-        if (path.getParent() == null) throw new IllegalArgumentException("URI does not name a file");
+        Path path = Path.of(location);
+        // Windows "C:name" depends on a current directory. An import is resolved next to its
+        // document, so the root itself is not one either.
+        boolean driveRelative = path.getRoot() != null && path.getRoot().toString().endsWith(":");
+        if (!driveRelative) path = path.toAbsolutePath().normalize();
+        if (driveRelative || path.getParent() == null) throw new IllegalArgumentException("URI does not name a file");
         return path;
+    }
+    /**
+     * Whether two absolute spellings name one directory entry, as case or NFC/NFD variants do on a
+     * volume that ignores them (#1116). Symbolic links and hard links are entries of their own.
+     * Windows paths already compare without case, so nothing is read there.
+     */
+    static boolean sameEntry(Path left, Path right) {
+        if (left.getNameCount() != right.getNameCount()
+            || !left.getFileSystem().supportedFileAttributeViews().contains("unix")) return false;
+        for (; left.getFileName() != null; left = left.getParent(), right = right.getParent())
+            if (!left.getFileName().equals(right.getFileName())) {
+                Object entry = entry(left);
+                if (entry == null || !entry.equals(entry(right))) return false;
+            }
+        return true;
+    }
+    private static Object entry(Path path) {
+        try {
+            var data = java.nio.file.Files.readAttributes(path, "unix:isDirectory,nlink,fileKey", java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            return data.get("isDirectory").equals(true) || data.get("nlink").equals(1) ? data.get("fileKey") : null;
+        } catch (IOException absent) { return null; }
     }
     private static int[] bounds(UBNFSourceSnapshot snapshot, Object node) {
         var span = snapshot.spanOf(node).orElseThrow(() -> new IllegalStateException("missing source origin"));
