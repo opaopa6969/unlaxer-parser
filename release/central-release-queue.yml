@@ -9,29 +9,39 @@ policy:
   emergencyRequiresReason: true
 
 lastObserved:
-  asOf: "2026-10-16"
-  month: "2026-10"
-  publishedOperations: 2
-  source: https://repo1.maven.org/maven2/org/unlaxer/unlaxer-parser/3.3.0/unlaxer-parser-3.3.0.pom
-  deploymentId: "62ded256-acc9-44a0-b253-8c1b4e3e27de"
+  asOf: "2026-12-17"
+  month: "2026-12"
+  publishedOperations: 1
+  source: https://repo1.maven.org/maven2/org/unlaxer/tinyExpression/3.0.0/tinyExpression-3.0.0.pom
+  deploymentId: "b33cf262-3fb0-4a05-866b-2cc265d2e756"
   note: >-
-    Two verified deployments this month: 3.2.0 and 3.3.0. Publisher API reports
-    PUBLISHED for 3.3.0, all five coordinates and 17 signed files are downloadable,
-    and isolated Java 21 / Java 17 consumers passed 179 assertions each.
-    All file SHA-256 values match the uploaded bundle. The directory-index guard
-    still reported only 3.2.0 after publication; this record uses the deployment
-    and actual signed files rather than delayed directory listings. Artifact
-    Last-Modified is 2026-10-16T03:52:51Z–03:52:52Z. Source CI, public artifacts,
-    signatures and consumers are recorded in release/3.3.0-verification.json
-    and issue #522. The 3.2.0 evidence remains in issue #349.
+    One verified deployment this month: tinyExpression 3.0.0 (owner decision
+    2026-12-16). The pom, jar, sources jar and signatures are downloadable;
+    the jar signature verifies with release key 815CD8DAF0DFF081, the jar has
+    no org.unlaxer.compiler classes (moved to org.unlaxer.tinyexpression.compiler,
+    tinyexpression #227) and the pom depends on unlaxer 3.3.0 from Central.
+    The release script ran the full suite first (1032 tests, 0 failures).
   releases:
-    - repository: opaopa6969/unlaxer-parser
-      versions: [3.2.0, 3.3.0]
+    - repository: opaopa6969/tinyexpression
+      versions: [3.0.0]
 
 nextWindow:
-  month: "2026-10"
+  month: "2026-12"
   selected: null
   candidates:
+    - repository: opaopa6969/tinyexpression
+      status: published
+      publishedAt: "2026-12-16T16:27Z"
+      requestedVersion: "3.0.0"
+      release: "https://github.com/opaopa6969/tinyexpression/releases/tag/v3.0.0"
+      sourceCommit: "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe"
+      note: >-
+        Major: org.unlaxer.compiler moved to org.unlaxer.tinyexpression.compiler
+        and unused non-tinyexpression classes removed (#227, migration in the
+        CHANGELOG); depends on the published unlaxer 3.3.0 instead of
+        3.3.0-SNAPSHOT. Also FormulaInfo AOT (#263), Java-to-Rust translation
+        of code blocks (#264) and the loopback-by-default MCP server (#95).
+        Released from master after PR CI passed on the same tree.
     - repository: opaopa6969/unlaxer-parser
       status: published
       publishedAt: "2026-10-16T03:52:51Z"
