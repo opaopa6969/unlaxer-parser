@@ -77,6 +77,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- `unlaxer serve --http` に、待つ address を選ぶ `--bind <address>` を足した（#1117）。既定は今までどおり `127.0.0.1`。IPv4 / IPv6 の literal だけを受け付け（host 名・IPv4-mapped の IPv6 は断る）、1 行目の URL は実際に待っている address を出す（IPv6 は `[...]`）。認証はないので、loopback 以外で待つのは認証のある gateway の後ろだけにする。Java / Rust 共通で、引数の誤りは同じ文面・終了コード 2。[`--bind`](docs/aot-and-services.md#--bind)。
 - `unlaxer serve` は、文法の検査（`check`）と構文木の列挙（`forest`）を MCP で使えるようにする（#1070）。stdio と loopback の HTTP（`/mcp`・`/healthz`）で動き、Java / Rust の CLI は同じ応答を返す。ファイルを読み書きせず、プロセスを起動しない。[使い方と、AOT を含む範囲](docs/aot-and-services.md)。
 - `unlaxer forest` は、UBNF の文法を文脈自由文法として読み、入力のすべての構文木を JSON で出す（#1066）。左再帰と曖昧な文法を扱える。Java / Rust の CLI は同じ JSON を出す。生成する parser は変わらない。[使い方](docs/parse-forest.md)、[言語を扱う機能の段階](docs/language-stages.md)。
 - sum を持つ規則自身に `@nestedCaptures` を付けられるようにした (#697)。`@mapping(Family) Value ::= @typeof(value) ( A | B ) @value;` は、`A | B` と書いた sum と同じ型・値になり、`@commonField` も付けられる。この形は、これまで `@commonField` がないと子を失った field のない node になっていた。再生成すると具体 node を返す。[意味](docs/nested-shared-fields.md#grouped-sum-owner697)。

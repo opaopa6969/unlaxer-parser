@@ -39,7 +39,7 @@ import org.unlaxer.dsl.bootstrap.UBNFMapper;
 import org.unlaxer.dsl.tooling.ParseForest;
 
 /**
- * MCP service over stdio and loopback HTTP: grammar analysis of text in the request.
+ * MCP service over stdio and HTTP (loopback unless {@code --bind}): grammar analysis of text in the request.
  *
  * <p>No request reads a file, resolves an import or starts a process. Only {@code generate} writes,
  * and only when the operator named an output root at startup: a new directory directly under that
@@ -454,14 +454,17 @@ final class AnalysisService {
         return true;
     }
 
-    /** Serves until the process ends. Binds loopback only; port 0 picks a free port. */
-    static void http(int port, PrintStream out, Path root) throws IOException {
-        InetSocketAddress address = new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port);
-        HttpServer server = HttpServer.create(address, 0);
+    /**
+     * Serves until the process ends, on the address the operator chose ({@code 127.0.0.1} unless
+     * {@code --bind}); port 0 picks a free port. The first line is the URL actually bound.
+     */
+    static void http(InetAddress host, int port, PrintStream out, Path root) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
         server.setExecutor(Executors.newFixedThreadPool(CONNECTIONS, task -> new Thread(null, task, "unlaxer-serve", STACK)));
         server.createContext("/", exchange -> handle(exchange, root));
         server.start();
-        out.println("http://127.0.0.1:" + server.getAddress().getPort());
+        // The address given, not getAddress(): a dual-stack socket bound to 0.0.0.0 reports ::.
+        out.println("http://" + ServeCommand.host(host) + ":" + server.getAddress().getPort());
         out.flush();
     }
 

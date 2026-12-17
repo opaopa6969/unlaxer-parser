@@ -1,0 +1,777 @@
+{
+  "description": "Arguments of `unlaxer serve` (#1117). Both CLIs refuse each `refused` entry with the same exit code and standard error, and start each `started` entry on the URL printed as the first line (`url` followed by the port), reachable at `reach`, and not at `unreachable` (checked only where the IPv6 loopback exists). `{missing}`, `{file}` and `{directory}` stand for a missing path, a regular file and an existing directory. `ipv6` entries need the IPv6 loopback.",
+  "refused": [
+    {
+      "arguments": [],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "65536"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "x"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "000001"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "-1"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--output-root"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--output-root",
+        ""
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--output-root",
+        "{missing}"
+      ],
+      "exit": 2,
+      "stderr": "output root must be an existing directory: {missing}\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--output-root",
+        "{file}"
+      ],
+      "exit": 2,
+      "stderr": "output root must be an existing directory: {file}\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--root",
+        "{missing}"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--output-root",
+        "{missing}"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--stdio",
+        "--output-root",
+        "{directory}",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--bind",
+        "0.0.0.0",
+        "--http",
+        "0"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        ""
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0",
+        "--bind",
+        "0.0.0.0"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0",
+        "--bind",
+        "::"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--output-root",
+        "{directory}",
+        "--output-root",
+        "{directory}"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0",
+        "--output-root"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0",
+        "extra"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind=0.0.0.0"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--BIND",
+        "0.0.0.0"
+      ],
+      "exit": 2,
+      "stderr": "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0",
+        "--output-root",
+        "{missing}"
+      ],
+      "exit": 2,
+      "stderr": "output root must be an existing directory: {missing}\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--output-root",
+        "{missing}",
+        "--bind",
+        "localhost"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: localhost\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "localhost"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: localhost\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "example.com"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: example.com\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "127.0.0.1:9228"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 127.0.0.1:9228\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "[::1]"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: [::1]\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "[::1]:9228"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: [::1]:9228\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "fe80::1%lo"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: fe80::1%lo\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::ffff:127.0.0.1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::ffff:127.0.0.1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::ffff:7f00:1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::ffff:7f00:1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::FFFF:0.0.0.0"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::FFFF:0.0.0.0\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1.2.3.4::"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1.2.3.4::\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1.2.3.4::1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1.2.3.4::1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "01.2.3.4"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 01.2.3.4\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "256.0.0.1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 256.0.0.1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1.2.3"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1.2.3\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1.2.3.4.5"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1.2.3.4.5\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "127.1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 127.1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0x7f.0.0.1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 0x7f.0.0.1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "2130706433"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 2130706433\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        " 127.0.0.1"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal:  127.0.0.1\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "127.0.0.1 "
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 127.0.0.1 \n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1:2:3:4:5:6:7:8:9"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1:2:3:4:5:6:7:8:9\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1:2:3:4:5:6:7"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1:2:3:4:5:6:7\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1::2::3"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1::2::3\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        ":::"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: :::\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        ":1::"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: :1::\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::1:"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::1:\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "12345::"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 12345::\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::g"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::g\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1:2:3:4:5:6:7:1.2.3.4"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 1:2:3:4:5:6:7:1.2.3.4\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::1.2.3"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::1.2.3\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::1.2.3.04"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: ::1.2.3.04\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0/0"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: 0.0.0.0/0\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "*"
+      ],
+      "exit": 2,
+      "stderr": "bind address must be an IP address literal: *\n"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "192.0.2.1"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "2001:db8::1"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "2001:DB8:0:0:0:0:0:1"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0001:0db8::0001"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1::2:3:4:5:6:7"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1:2:3:4:5:6:7::"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "1:2:3:4:5:6:192.0.2.1"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::192.0.2.1"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "64:ff9b::192.0.2.1"
+      ],
+      "exit": 4,
+      "stderrPrefix": "I/O error: "
+    }
+  ],
+  "started": [
+    {
+      "arguments": [
+        "--http",
+        "0"
+      ],
+      "url": "http://127.0.0.1:",
+      "reach": "127.0.0.1",
+      "tools": [
+        "check",
+        "forest"
+      ]
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "url": "http://127.0.0.1:",
+      "reach": "127.0.0.1",
+      "tools": [
+        "check",
+        "forest"
+      ]
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0.0.0.0"
+      ],
+      "url": "http://0.0.0.0:",
+      "reach": "127.0.0.1",
+      "tools": [
+        "check",
+        "forest"
+      ],
+      "unreachable": "[::1]"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--output-root",
+        "{directory}",
+        "--bind",
+        "0.0.0.0"
+      ],
+      "url": "http://0.0.0.0:",
+      "reach": "127.0.0.1",
+      "tools": [
+        "check",
+        "forest",
+        "generate"
+      ],
+      "unreachable": "[::1]"
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::1"
+      ],
+      "url": "http://[::1]:",
+      "reach": "[::1]",
+      "tools": [
+        "check",
+        "forest"
+      ],
+      "ipv6": true
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "0:0:0:0:0:0:0:1"
+      ],
+      "url": "http://[::1]:",
+      "reach": "[::1]",
+      "tools": [
+        "check",
+        "forest"
+      ],
+      "ipv6": true
+    },
+    {
+      "arguments": [
+        "--http",
+        "0",
+        "--bind",
+        "::"
+      ],
+      "url": "http://[::]:",
+      "reach": "[::1]",
+      "tools": [
+        "check",
+        "forest"
+      ],
+      "ipv6": true
+    }
+  ]
+}

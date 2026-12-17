@@ -1,4 +1,4 @@
-//! MCP service over stdio and loopback HTTP: grammar analysis of text in the request.
+//! MCP service over stdio and HTTP (loopback unless `--bind`): grammar analysis of text in the request.
 //!
 //! No request reads a file, resolves an import or starts a process. Only `generate` writes, and
 //! only when the operator named an output root at startup: a new directory directly under that
@@ -9,7 +9,7 @@ use crate::portability::{self, Target};
 use serde_json::{json, Value};
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -343,10 +343,11 @@ fn messages(root: Option<&Path>) -> io::Result<()> {
     }
 }
 
-/// Serves until the process ends. Binds loopback only; port 0 picks a free port.
-pub fn http(port: u16, root: Option<PathBuf>) -> io::Result<()> {
+/// Serves until the process ends, on the address the operator chose (`127.0.0.1` unless
+/// `--bind`); port 0 picks a free port. The first line is the URL actually bound.
+pub fn http(address: IpAddr, port: u16, root: Option<PathBuf>) -> io::Result<()> {
     let root = Arc::new(root);
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
+    let listener = TcpListener::bind((address, port))?;
     println!("http://{}", listener.local_addr()?);
     io::stdout().flush()?;
     let open = Arc::new(AtomicUsize::new(0));

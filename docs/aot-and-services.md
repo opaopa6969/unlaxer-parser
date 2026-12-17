@@ -36,11 +36,34 @@ $ unlaxer serve --http 9228
 http://127.0.0.1:9228
 $ unlaxer serve --http 9228 --output-root /srv/unlaxer/out
 http://127.0.0.1:9228
+$ unlaxer serve --http 9228 --bind 0.0.0.0
+http://0.0.0.0:9228
+$ unlaxer serve --http 0 --bind ::1
+http://[::1]:41237
+```
+
+```text
+Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]
 ```
 
 - `--stdio` は、1 行に 1 つの JSON-RPC を読み、1 行で返す。入力が終わると終わる。
-- `--http` は `127.0.0.1` だけで待つ。`0` を渡すと空いている番号を選び、1 行目に URL を出す。
+- `--http` は、既定では `127.0.0.1` だけで待つ。`0` を渡すと空いている番号を選ぶ。1 行目に、実際に待っている address と番号の URL を出す。
+- `--bind` は、`--http` の待つ address を選ぶ（[#1117](https://github.com/opaopa6969/unlaxer-parser/issues/1117)）。付けなければ `127.0.0.1` のまま。下の「`--bind`」を見る。
 - `--output-root` は、`generate` が書いてよい場所を決める。すでにあるディレクトリを渡す。起動のときに symlink をたどった実際の場所に直し、それより後に変えることはできない。ないディレクトリ・ファイル・空の文字列を渡すと、終了コード 2 で止まる。付けないと、`generate` は一覧に出ず、呼んでも「知らない tool」になる。
+
+- 先頭は `--stdio` か `--http <port>` で、そのあとの option は順不同である。同じ option を 2 度付ける、`--stdio` に `--bind` を付ける、値が空、などは、使い方の 1 行を出して終了コード 2 で止まる。
+
+### `--bind`
+
+- 受け付けるのは、IPv4 と IPv6 の address の literal だけである（`0.0.0.0`・`::` を含む）。host 名は名前解決が要り、何を指すかが起動のときの DNS で変わるので断る。書き方は Rust の `IpAddr` が読むものに合わせた: IPv4 は 10 進の 4 つの数（各 0〜255、先頭に 0 を付けない）、IPv6 は 1〜4 桁の 16 進の 8 つの組（`::` で 1 つ以上の 0 の組を省く。最後の 2 組を IPv4 の書き方にしてよい。大文字も読む）。
+- 断るもの: host 名（`localhost` も）、port 付き（`127.0.0.1:9228`）、`[...]` で囲んだもの、zone 付き（`fe80::1%eth0`）、IPv4-mapped の IPv6（`::ffff:127.0.0.1`。Java は IPv4 として待つので、Java と Rust で振る舞いが分かれる）、`127.1` のような省略形。どれも `bind address must be an IP address literal: <値>` を出して終了コード 2 で止まる。
+- その機械にない address（`192.0.2.1` など）は、待てないので `I/O error: ...` を出して終了コード 4 で止まる。文面は OS と言語で違う。
+- 1 行目の URL は、実際に待っている address を出す。IPv6 は `[...]` で囲み、0 の組の最も長い並びを `::` に縮め、16 進は小文字にする（RFC 5952。`--bind 0:0:0:0:0:0:0:1` でも `http://[::1]:<port>` になる）。`0.0.0.0`・`::` で待つと、URL もそのまま `http://0.0.0.0:<port>`・`http://[::]:<port>` になる。つなぐ側は、その機械の address を使う。
+- IPv4 の address（`0.0.0.0` も）で待つと、IPv6 の接続は受けない。Java も IPv4 だけで待つ（Java は `0.0.0.0` を IPv6 も受ける `::` として待つので、IPv4 の address のときは `java.net.preferIPv4Stack` を立てる）。
+- `::` で待つときに IPv4 の接続も受けるかは、Rust は OS の設定（Linux の `net.ipv6.bindv6only`。既定の 0 なら受ける）により、Java はいつも受ける。Java と Rust で同じにするなら、`::` でなく `0.0.0.0` か個々の address を選ぶ。
+- **認証はない。** loopback 以外で待つと、その address に届くだれでも、`check`・`forest` と、`--output-root` を付けたときは `generate`（サーバの disk に書く）も呼べる。loopback 以外で待つのは、認証のある gateway（本番では volta の gateway）の後ろに置き、firewall で gateway の機械からしか届かないようにするときだけにする。`Origin` の検査（下の HTTP の表）は変わらないので、ほかのサイトのページからブラウザ経由で呼ばれることは、`--bind` でも断る。
+
+共通の引数の事例は [`spec-corpus/analysis-service/arguments.json`](../spec-corpus/analysis-service/arguments.json) にある。断るものは、Java と Rust で終了コードと標準エラーが同じでなければならない。起動するもの（既定、`--bind 127.0.0.1`・`0.0.0.0`・`::1`・`0:0:0:0:0:0:0:1`・`::`）は、1 行目の URL を確かめ、`127.0.0.1` か `[::1]` から `/healthz` と `tools/list` が通ること、`0.0.0.0` のときは `[::1]` から届かないことを確かめる。`AnalysisServiceConformanceTest`（Java と Rust の CLI の両方）と、Rust の `tests/serve_arguments.rs` が読む。IPv6 の loopback のない機械では、IPv6 の事例を飛ばして `[assumption]` を出す。
 
 ### tool
 
@@ -91,7 +114,7 @@ volta は、backend の resource から skill を読む。`unlaxer serve` は、
 | 1 MiB を超える本文 | 413 |
 | ほかのサイトの `Origin` | 403 |
 
-session は作らず、要求ごとに完結する。SSE と `Transfer-Encoding: chunked` の本文には対応を約束しない。認証はないので、ほかの機械へ公開するときは、認証のある gateway の後ろに置く。
+session は作らず、要求ごとに完結する。SSE と `Transfer-Encoding: chunked` の本文には対応を約束しない。認証はないので、`--bind` でほかの機械へ公開するときは、認証のある gateway の後ろに置く。
 
 ### MCP
 
@@ -132,7 +155,7 @@ session は作らず、要求ごとに完結する。SSE と `Transfer-Encoding:
 
 切り替えの前に決めること:
 
-1. **待つ address。** `unlaxer serve --http` は `127.0.0.1` だけで待つ。いまの gateway の route は `http://192.168.1.50:9228` を指しているので、そのままでは届かない。gateway が同じ機械にあるなら、route を `http://127.0.0.1:9228` に変える。別の機械にあるなら、待つ address を選ぶ option を `unlaxer serve` に足すか、同じ機械に reverse proxy を置く。
+1. **待つ address。** 本番の機械は aerie（`192.168.1.50`）で、volta の gateway は docker のコンテナから `http://192.168.1.50:9228` に来る。`unlaxer serve --http` の既定は `127.0.0.1` なので、そのままでは届かない。`--bind 192.168.1.50` を付けて、gateway の来る address で待つ（`0.0.0.0` より狭い。docker の bridge など、ほかの interface では待たない）。認証はないので、9228 に届くのが gateway だけであることを、切り替えの前に firewall で確かめる（[`--bind`](#--bind)）。
 2. **tool の名前が変わること。** `unlaxer__validate` などの 7 つが消え、`unlaxer__check`・`unlaxer__forest`・`unlaxer__generate` になる。古い名前を使う client や skill がないかを確かめる。
 3. **書き込み先。** 例えば `/home/opa/unlaxer-serve/out` を作り、`--output-root` に渡す。古いものを消す仕組み（systemd の timer など）も決める。
 4. **session。** Node 版は `mcp-session-id` を使う Streamable HTTP の session を作る。`unlaxer serve` は session を作らない。volta の backend がそれで動くことを、本番の前に確かめる。
@@ -140,8 +163,8 @@ session は作らず、要求ごとに完結する。SSE と `Transfer-Encoding:
 手順:
 
 1. 本番の機械で `cargo build --release --locked -p unlaxer-generator` を流し、`rust/target/release/unlaxer` を作る。JVM は要らない。
-2. `run.sh` の最後を `exec "$REPO_DIR/rust/target/release/unlaxer" serve --http "${PORT:-9228}" --output-root "$OUTPUT_ROOT"` に変える。classpath を作る部分は要らなくなる。
-3. `deploy/unlaxer-parser.service` から `JAVA_HOME` を外し、`OUTPUT_ROOT` を足す。
+2. `run.sh` の最後を `exec "$REPO_DIR/rust/target/release/unlaxer" serve --http "${PORT:-9228}" --bind "${BIND:-127.0.0.1}" --output-root "$OUTPUT_ROOT"` に変え、本番では `BIND=192.168.1.50` を渡す。classpath を作る部分は要らなくなる。
+3. `deploy/unlaxer-parser.service` から `JAVA_HOME` を外し、`OUTPUT_ROOT` と `BIND` を足す。
 4. `volta.service.json` の `type`・`description`・`mcp.description`・`tags` を、新しい tool に合わせる。
 5. `systemctl --user restart unlaxer-parser` のあと、`/healthz` が 200 を返すこと、`catalog__describe_service` で tool が 3 つ・resource が 2 つになること、`skill__list` に 2 つの skill が残ることを確かめる。
 
