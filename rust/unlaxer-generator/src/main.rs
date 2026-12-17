@@ -1,6 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use unlaxer_codegen::GeneratedFile;
@@ -292,43 +293,80 @@ fn run_forest(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
 }
 
 fn run_serve(args: Vec<OsString>) -> Result<(u8, String), (u8, String)> {
-    const USAGE: &str =
-        "Usage: unlaxer serve (--stdio | --http <port>) [--output-root <directory>]";
+    const USAGE: &str = "Usage: unlaxer serve (--stdio | --http <port> [--bind <address>]) [--output-root <directory>]";
     if args == [OsString::from("serve"), OsString::from("--help")] {
         return Ok((0, USAGE.into()));
     }
-    let mut args = &args[1..];
-    let mut root = None;
-    // The only directory a request may write into is chosen here, by the operator (#1117).
-    if let [rest @ .., option, directory] = args {
-        if matches!(rest.len(), 1 | 2) {
-            if option != "--output-root" || directory.is_empty() {
-                return Err((2, USAGE.into()));
-            }
-            if !Path::new(directory).is_dir() {
-                return Err((
-                    2,
-                    format!(
-                        "output root must be an existing directory: {}",
-                        directory.to_string_lossy()
-                    ),
-                ));
-            }
-            root = Some(
-                fs::canonicalize(directory).map_err(|error| (4, format!("I/O error: {error}")))?,
-            );
-            args = rest;
+    let usage = || (2, USAGE.to_owned());
+    // The mode comes first; each option after it at most once, in any order.
+    let (port, options) = match &args[1..] {
+        [mode, rest @ ..] if mode == "--stdio" => (None, rest),
+        [mode, port, rest @ ..] if mode == "--http" => {
+            let port = port.to_str().filter(|port| {
+                (1..=5).contains(&port.len()) && port.bytes().all(|byte| byte.is_ascii_digit())
+            });
+            (
+                Some(
+                    port.and_then(|port| port.parse::<u16>().ok())
+                        .ok_or_else(usage)?,
+                ),
+                rest,
+            )
+        }
+        _ => return Err(usage()),
+    };
+    let (mut bind, mut directory) = (None, None);
+    for pair in options.chunks(2) {
+        let [option, value] = pair else {
+            return Err(usage());
+        };
+        if value.is_empty() {
+            return Err(usage());
+        }
+        if option == "--bind" && port.is_some() && bind.is_none() {
+            bind = Some(value);
+        } else if option == "--output-root" && directory.is_none() {
+            directory = Some(value);
+        } else {
+            return Err(usage());
         }
     }
-    let args: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
-    let args: Vec<_> = args.iter().map(|arg| arg.as_ref()).collect();
-    let served = match args[..] {
-        ["--stdio"] => unlaxer_generator::service::stdio(root),
-        ["--http", port] if !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()) => {
-            let port = port.parse().map_err(|_| (2, USAGE.to_owned()))?;
-            unlaxer_generator::service::http(port, root)
+    // An address literal only: a host name would be looked up, and could mean another machine.
+    let address = match bind {
+        None => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        Some(text) => text
+            .to_str()
+            .and_then(|text| text.parse::<IpAddr>().ok())
+            // Java would bind an IPv4-mapped IPv6 address as IPv4; neither host accepts one.
+            .filter(|address| !matches!(address, IpAddr::V6(v6) if v6.to_ipv4_mapped().is_some()))
+            .ok_or_else(|| {
+                (
+                    2,
+                    format!(
+                        "bind address must be an IP address literal: {}",
+                        text.to_string_lossy()
+                    ),
+                )
+            })?,
+    };
+    let mut root = None;
+    // The only directory a request may write into is chosen here, by the operator (#1117).
+    if let Some(directory) = directory {
+        if !Path::new(directory).is_dir() {
+            return Err((
+                2,
+                format!(
+                    "output root must be an existing directory: {}",
+                    directory.to_string_lossy()
+                ),
+            ));
         }
-        _ => return Err((2, USAGE.into())),
+        root =
+            Some(fs::canonicalize(directory).map_err(|error| (4, format!("I/O error: {error}")))?);
+    }
+    let served = match port {
+        None => unlaxer_generator::service::stdio(root),
+        Some(port) => unlaxer_generator::service::http(address, port, root),
     };
     served.map_err(|error| (4, format!("I/O error: {error}")))?;
     std::process::exit(0)
