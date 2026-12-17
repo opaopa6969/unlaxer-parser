@@ -18,3 +18,4 @@ mcp/classpath.txt
 
 # CI checkout of the pinned Tiny Catalog grammar.
 /tiny-catalog/
+/run.env

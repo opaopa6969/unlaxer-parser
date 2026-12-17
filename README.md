@@ -552,39 +552,32 @@ unlaxer-parser is exposed as an **MCP (Model Context Protocol) server** on the [
 
 ### Tools
 
+The server is `unlaxer serve` (Rust, no JVM or Node; the Java CLI answers the same requests). Since #1117 (2026-12-17)
+the former Node server (`mcp/server.mjs`) and its seven tools are retired; see [docs/aot-and-services.md](docs/aot-and-services.md).
+
 | Tool | Description | Side effect |
 |------|-------------|-------------|
-| `unlaxer__validate` | Validate a UBNF grammar file | read |
-| `unlaxer__generate` | Generate Parser/AST/Mapper/Evaluator code from UBNF | write (dry-run default) |
-| `unlaxer__export_parser_ir` | Export Parser IR as JSON | read |
-| `unlaxer__validate_parser_ir` | Validate a Parser IR JSON | read |
-| `unlaxer__generate_railroad` | Generate railroad diagrams (SVG/PNG/markdown) | write |
-| `unlaxer__convert_to_ebnf` | Convert UBNF to EBNF | read |
-| `unlaxer__init` | Scaffold a new DSL project | write |
+| `unlaxer__check` | Can a Java / Rust parser be generated from this UBNF grammar (same JSON as `unlaxer check`) | none |
+| `unlaxer__forest` | Every parse tree of an input (same JSON as `unlaxer forest`) | none |
+| `unlaxer__generate` | Write a Rust parser module under the server's `--output-root` (new directory only, never overwrites) | write |
 
 ### Resources
 
-- `unlaxer://spec` — Machine-readable capability spec (JSON)
-- `unlaxer://guide` — Usage guide (markdown)
-- `unlaxer://ubnf-guide` — UBNF syntax guide (markdown)
-
-### Skills
-
-- `write_ubnf_grammar` — How to write UBNF grammar
-- `build_dsl_with_unlaxer` — How to build a DSL project with unlaxer
+- `skill://write_ubnf_grammar` — How to write UBNF grammar
+- `skill://build_dsl_with_unlaxer` — How to build a DSL project with unlaxer
 
 ### Running locally
 
 ```bash
-# Build first
-mvn -pl unlaxer-dsl -am compile -DskipTests
-
-# Start MCP server (default port 9228)
-PORT=9228 node mcp/server.mjs
+cargo build --release --locked --manifest-path rust/Cargo.toml -p unlaxer-generator --bin unlaxer
+mkdir -p /tmp/unlaxer-out
+rust/target/release/unlaxer serve --http 9228 --output-root /tmp/unlaxer-out   # prints http://127.0.0.1:9228
 
 # Health check
 curl http://127.0.0.1:9228/healthz
 ```
+
+`run.sh` starts the same command for production (`PORT`, `BIND`, `OUTPUT_ROOT`, `UNLAXER_BIN`, optional `run.env`).
 
 ### volta participation
 
