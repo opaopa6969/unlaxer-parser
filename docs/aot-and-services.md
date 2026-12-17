@@ -6,7 +6,7 @@
 
 | 機能 | 持ち主 | いまの状態 | 残り |
 |---|---|---|---|
-| MCP・HTTP・`/healthz` | この repository | `unlaxer serve`（下の節）。Java と Rust で同じ応答 | [#1117](https://github.com/opaopa6969/unlaxer-parser/issues/1117): 本番の切り替え（[案](#本番の切り替えの案)） |
+| MCP・HTTP・`/healthz` | この repository | `unlaxer serve`（下の節）。Java と Rust で同じ応答 | #1117 で本番を切り替えた（[本番の切り替え](#本番の切り替え2026-12-17)） |
 | 生成する LSP・DAP | この repository | Java と Rust で動く（[LSP](classic-rust-lsp.md)、[DAP](classic-rust-dap.md)） | — |
 | 外のコンパイラを使う解析 | この repository | 利用者が登録したときだけ動く（[外部の解析器](external-language-providers.md)） | — |
 | Rust の本文を組み込む AOT | [tinyexpression](https://github.com/opaopa6969/tinyexpression) | `tinyexpression-aot` が動く | — |
@@ -149,27 +149,24 @@ session は作らず、要求ごとに完結する。SSE と `Transfer-Encoding:
 | resource `unlaxer://spec` | 載せない | Node 版の 7 つの tool を手で書いた目録で、`tools/list` と重なる。volta の tool の一覧（`catalog__describe_service`）は `tools/list` から作られる。切り替えの前に、volta がこの resource を読んでいないことを確かめる |
 | resource `unlaxer://guide`・`unlaxer://ubnf-guide` | 載せない | Node 版の tool の使い方と、いまの UBNF にない書き方を載せている。書き方は skill と repository の docs に任せる |
 
-### 本番の切り替えの案
+### 本番の切り替え（2026-12-17）
 
-本番（`volta.service.json`・`run.sh`・`deploy/`）は、まだ Node のままである。切り替えは運用者の確認を得てから行う。次は、その手順と戻し方の案である。
+本番の MCP サービス（`unlaxer.unlaxer.org`、volta の namespace `unlaxer`）は、2026-12-17 に Node の `mcp/server.mjs` から `unlaxer serve`（Rust）に切り替えた。オーナーの承認は 2026-12-17。
 
-切り替えの前に決めること:
+本番の形:
 
-1. **待つ address。** 本番の機械は aerie（`192.168.1.50`）で、volta の gateway は docker のコンテナから `http://192.168.1.50:9228` に来る。`unlaxer serve --http` の既定は `127.0.0.1` なので、そのままでは届かない。`--bind 192.168.1.50` を付けて、gateway の来る address で待つ（`0.0.0.0` より狭い。docker の bridge など、ほかの interface では待たない）。認証はないので、9228 に届くのが gateway だけであることを、切り替えの前に firewall で確かめる（[`--bind`](#--bind)）。
-2. **tool の名前が変わること。** `unlaxer__validate` などの 7 つが消え、`unlaxer__check`・`unlaxer__forest`・`unlaxer__generate` になる。古い名前を使う client や skill がないかを確かめる。
-3. **書き込み先。** 例えば `/home/opa/unlaxer-serve/out` を作り、`--output-root` に渡す。古いものを消す仕組み（systemd の timer など）も決める。
-4. **session。** Node 版は `mcp-session-id` を使う Streamable HTTP の session を作る。`unlaxer serve` は session を作らない。volta の backend がそれで動くことを、本番の前に確かめる。
+- 機械は aerie（`192.168.1.50`）。system の unit `unlaxer-parser.service`（`/etc/systemd/system`）が `run.sh` を起動する。unit は変えていない（`PORT=9228` だけを渡す）。再起動は volta の `volta__svc_restart` で行う。
+- `run.sh` は `unlaxer serve --http "$PORT" --bind "$BIND" --output-root "$OUTPUT_ROOT"` を exec する。値は環境変数か、repository の直下の `run.env`（git の外。`KEY=VALUE` の行）から読む。本番の `run.env` は `BIND=192.168.1.50` と `OUTPUT_ROOT=/home/opa/unlaxer-serve/out` を持つ。
+- **待つ address。** volta の gateway は docker のコンテナから `http://192.168.1.50:9228` に来るので、`--bind 192.168.1.50` で待つ。以前の Node は `0.0.0.0` で待っていたので、届く範囲は以前より狭い。認証はない。届いてよいのは gateway だけという前提は、以前と同じである（[`--bind`](#--bind)）。
+- **実行ファイル。** aerie には cargo も JVM もないので、別の x86_64 Linux（glibc 2.34 以上を求める。aerie は 2.39）で `cargo build --release --locked -p unlaxer-generator --bin unlaxer` した実行ファイルを、`rust/target/release/unlaxer` に置く。置いたものの commit と sha256 は #1117 に書く。別の場所に置くときは `UNLAXER_BIN` で渡す。
+- **tool の名前。** `unlaxer__validate` などの 7 つは消え、`unlaxer__check`・`unlaxer__forest`・`unlaxer__generate` になった。resource は skill の 2 つ（`skill://write_ubnf_grammar`・`skill://build_dsl_with_unlaxer`）だけになった。
+- **書き込み先。** `generate` は `/home/opa/unlaxer-serve/out` の直下に新しいディレクトリを作るだけで、上書きしない。古いものを自動で消す仕組みはまだない。大きくなったら手で消す。
+- **session。** `unlaxer serve` は `mcp-session-id` を作らない。切り替えの前に、aerie で volta と同じ `@modelcontextprotocol/sdk` 1.30 の client から、空いている番号で起動した同じ実行ファイルにつなぎ、`initialize`・`tools/list`・`tools/call`・`resources/read` が通り、transport の誤りが出ないこと（`GET /mcp` は 405）を確かめた。
 
-手順:
-
-1. 本番の機械で `cargo build --release --locked -p unlaxer-generator` を流し、`rust/target/release/unlaxer` を作る。JVM は要らない。
-2. `run.sh` の最後を `exec "$REPO_DIR/rust/target/release/unlaxer" serve --http "${PORT:-9228}" --bind "${BIND:-127.0.0.1}" --output-root "$OUTPUT_ROOT"` に変え、本番では `BIND=192.168.1.50` を渡す。classpath を作る部分は要らなくなる。
-3. `deploy/unlaxer-parser.service` から `JAVA_HOME` を外し、`OUTPUT_ROOT` と `BIND` を足す。
-4. `volta.service.json` の `type`・`description`・`mcp.description`・`tags` を、新しい tool に合わせる。
-5. `systemctl --user restart unlaxer-parser` のあと、`/healthz` が 200 を返すこと、`catalog__describe_service` で tool が 3 つ・resource が 2 つになること、`skill__list` に 2 つの skill が残ることを確かめる。
+確かめること（切り替えのたび）: `http://192.168.1.50:9228/healthz` と `https://unlaxer.unlaxer.org/healthz` が 200、`catalog__describe_service` で tool が 3 つ・resource が 2 つ、`skill__list` に 2 つの skill が残ること。
 
 戻し方:
 
-1. 切り替えの commit を `git revert` し、本番で pull する。`run.sh` は Node を起動する形に戻る。
-2. `systemctl --user restart unlaxer-parser` のあと、`catalog__describe_service` で 7 つの tool に戻ったことを確かめる。
-3. `mcp/` の Node は、切り替えのあと、決めた期間に戻すことがなければ、別の PR で消す。消すまでは、上の 2 手で戻せる。
+1. aerie の `~/unlaxer-parser` を、切り替えの前の commit に戻す（切り替えの前の状態と、そのときの手元の変更の patch は #1117 に書いた場所にある）。または、この切り替えの PR を `git revert` した commit を checkout する。`run.sh` は Node を起動する形に戻る。`mcp/node_modules` と `mcp/classpath.txt` は git の外にあり、消していない。
+2. `volta__svc_restart` で `unlaxer-parser` を再起動し、`catalog__describe_service` で 7 つの tool に戻ったことを確かめる。
+3. `mcp/` の Node は、切り替えのあと問題がなければ、別の PR で消す。消したあとに戻すときは、その PR も revert する。

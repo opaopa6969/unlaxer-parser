@@ -534,39 +534,32 @@ unlaxer-parser は [volta](https://github.com/opaopa6969/volta-mcp) ファサー
 
 ### Tools
 
+サーバは `unlaxer serve`（Rust。JVM も Node も使わない。Java の CLI も同じ要求に同じ応答を返す）。#1117（2026-12-17）で、
+以前の Node のサーバ（`mcp/server.mjs`）と 7 つの tool は使わなくなった。詳しくは [docs/aot-and-services.md](docs/aot-and-services.md)。
+
 | Tool | 説明 | 副作用 |
 |------|------|--------|
-| `unlaxer__validate` | UBNF文法を検証する | read |
-| `unlaxer__generate` | UBNF文法からコードを生成する | write (dry-run デフォルト) |
-| `unlaxer__export_parser_ir` | Parser IR を JSON でエクスポートする | read |
-| `unlaxer__validate_parser_ir` | Parser IR を検証する | read |
-| `unlaxer__generate_railroad` | Railway diagram を生成する (SVG/PNG/markdown) | write |
-| `unlaxer__convert_to_ebnf` | UBNF を EBNF に変換する | read |
-| `unlaxer__init` | DSL プロジェクトを scaffold する | write |
+| `unlaxer__check` | UBNF 文法から Java / Rust の parser を生成できるか（`unlaxer check` と同じ JSON） | なし |
+| `unlaxer__forest` | 入力のすべての構文木（`unlaxer forest` と同じ JSON） | なし |
+| `unlaxer__generate` | サーバの `--output-root` の直下に Rust の parser の module を書く（新しいディレクトリだけ。上書きしない） | 書く |
 
 ### Resources
 
-- `unlaxer://spec` — 機械可読な能力仕様 (JSON)
-- `unlaxer://guide` — 使い方ガイド (markdown)
-- `unlaxer://ubnf-guide` — UBNF 構文ガイド (markdown)
-
-### Skills
-
-- `write_ubnf_grammar` — UBNF 文法を書く手順
-- `build_dsl_with_unlaxer` — unlaxer で DSL を構築する手順
+- `skill://write_ubnf_grammar` — UBNF 文法の書き方
+- `skill://build_dsl_with_unlaxer` — unlaxer で DSL を作る手順
 
 ### ローカル起動
 
 ```bash
-# 先にビルド
-mvn -pl unlaxer-dsl -am compile -DskipTests
-
-# MCP サーバ起動（デフォルトポート 9228）
-PORT=9228 node mcp/server.mjs
+cargo build --release --locked --manifest-path rust/Cargo.toml -p unlaxer-generator --bin unlaxer
+mkdir -p /tmp/unlaxer-out
+rust/target/release/unlaxer serve --http 9228 --output-root /tmp/unlaxer-out   # http://127.0.0.1:9228 と出る
 
 # ヘルスチェック
 curl http://127.0.0.1:9228/healthz
 ```
+
+本番は `run.sh` が同じコマンドを起動する（`PORT`・`BIND`・`OUTPUT_ROOT`・`UNLAXER_BIN`、任意の `run.env`）。
 
 ### volta 参加状況
 

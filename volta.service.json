@@ -1,8 +1,8 @@
 {
   "id": "unlaxer-parser",
   "name": "Unlaxer Parser MCP",
-  "description": "UBNF文法からParser/AST/Mapper/Evaluator/LSP/DAPを生成するコードジェネレータのMCPラッパー。validate/generate/export_parser_ir/validate_parser_ir/generate_railroad/convert_to_ebnf/init",
-  "type": "node",
+  "description": "UBNF文法の検査・全構文木・Rust parser の生成を返す MCP サービス（Rust の unlaxer serve、JVM・Node なし）。check/forest/generate、skill の resource 2 つ",
+  "type": "rust",
   "hostname": "unlaxer.unlaxer.org",
   "port": 9228,
   "host": "192.168.1.50",
@@ -11,7 +11,14 @@
   "user": "opa",
   "auth": "minRole:MEMBER",
   "health_check": "/healthz",
-  "tags": ["mcp", "parser", "code-generator", "ubnf", "java", "unlaxer-workspace"],
+  "tags": [
+    "mcp",
+    "parser",
+    "code-generator",
+    "ubnf",
+    "rust",
+    "unlaxer-workspace"
+  ],
   "repo_url": "https://github.com/opaopa6969/unlaxer-parser",
   "mcp": {
     "enabled": true,
@@ -20,6 +27,6 @@
     "namespace": "unlaxer",
     "min_role": "MEMBER",
     "timeoutMs": 110000,
-    "description": "UBNF文法の検証・コード生成・Parser IR エクスポート・railway diagram 生成・EBNF変換・DSLプロジェクトscaffold"
+    "description": "UBNF文法の検査（check）・全構文木（forest）・Rust parser の生成（generate、サーバの出力場所の直下だけ）"
   }
 }
