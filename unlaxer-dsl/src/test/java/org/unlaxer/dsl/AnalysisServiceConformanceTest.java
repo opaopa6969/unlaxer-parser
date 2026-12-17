@@ -29,7 +29,8 @@ import org.junit.rules.TemporaryFolder;
 /**
  * The same MCP messages get the same answers from both real servers, over stdio and over HTTP.
  * Cases marked {@code root} run against servers started with {@code --output-root}; every such
- * server must leave the same files behind (#1117).
+ * server must leave the same files behind (#1117). Both refuse the arguments in
+ * {@code arguments.json} alike, and serve on the address {@code --bind} chose.
  */
 public class AnalysisServiceConformanceTest {
     private static final String PING = "{\"jsonrpc\":\"2.0\",\"id\":\"sync\",\"method\":\"ping\"}";
@@ -66,15 +67,7 @@ public class AnalysisServiceConformanceTest {
             roots.put(host.getKey() + " stdio", stdioRoot);
             roots.put(host.getKey() + " http", httpRoot);
             commands(host.getKey(), host.getValue());
-            String missing = temporary.getRoot().toPath().resolve("missing").toString();
-            String file = temporary.newFile().toString();
-            for (List<String> arguments : List.of(List.<String>of(), List.of("--http", "65536"), List.of("--http", "x"),
-                    List.of("--stdio", "--output-root"), List.of("--stdio", "--output-root", ""),
-                    List.of("--stdio", "--output-root", missing), List.of("--stdio", "--output-root", file),
-                    List.of("--stdio", "--root", missing), List.of("--output-root", missing))) {
-                Process usage = start(host.getValue(), Stream.concat(Stream.of("serve"), arguments.stream()).toArray(String[]::new));
-                assertEquals(host.getKey(), 2, usage.waitFor());
-            }
+            arguments(host.getKey(), host.getValue());
         }
         assertTrue("started: " + (Files.exists(launched) ? Files.readString(launched) : ""), !Files.exists(launched));
         Map<String, String> expected = null;
@@ -83,6 +76,81 @@ public class AnalysisServiceConformanceTest {
             assertTrue(root.getKey(), written.containsKey("word/parser.rs") && written.containsKey("two_grammars/mod.rs"));
             if (expected == null) expected = written;
             else assertEquals(root.getKey(), expected, written);
+        }
+    }
+
+    /**
+     * {@code serve} arguments and {@code --bind} (#1117): the same refusals, word for word, and
+     * servers that print the URL they bound and answer there.
+     */
+    private void arguments(String host, List<String> command) throws Exception {
+        JsonObject corpus = JsonParser.parseString(Files.readString(
+            repo.resolve("spec-corpus/analysis-service/arguments.json"))).getAsJsonObject();
+        Path places = temporary.newFolder().toPath();
+        Files.createDirectory(places.resolve("directory"));
+        Files.writeString(places.resolve("file"), "");
+        java.util.function.UnaryOperator<String> place = text -> text
+            .replace("{missing}", places.resolve("missing").toString())
+            .replace("{file}", places.resolve("file").toString())
+            .replace("{directory}", places.resolve("directory").toString());
+        for (JsonElement element : corpus.getAsJsonArray("refused")) {
+            JsonObject value = element.getAsJsonObject();
+            List<String> arguments = new ArrayList<>(List.of("serve"));
+            value.getAsJsonArray("arguments").forEach(argument -> arguments.add(place.apply(argument.getAsString())));
+            Path stderr = temporary.newFile().toPath();
+            Process process = start(command, stderr, arguments.toArray(String[]::new));
+            process.getOutputStream().close();
+            String stdout = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            TestProcesses.awaitExit(process, 60, TimeUnit.SECONDS, host);
+            String label = host + " " + arguments;
+            String error = Files.readString(stderr);
+            assertEquals(label, value.get("exit").getAsInt(), process.exitValue());
+            assertEquals(label, "", stdout);
+            if (value.has("stderr")) assertEquals(label, place.apply(value.get("stderr").getAsString()), error);
+            else assertTrue(label + error, error.startsWith(value.get("stderrPrefix").getAsString()));
+        }
+        boolean ipv6;
+        try (var probe = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("::1"))) {
+            ipv6 = true;
+        } catch (java.io.IOException error) {
+            System.out.println("[assumption] no IPv6 loopback; the ipv6 entries of arguments.json are skipped");
+            ipv6 = false;
+        }
+        for (JsonElement element : corpus.getAsJsonArray("started")) {
+            JsonObject value = element.getAsJsonObject();
+            if (value.has("ipv6") && value.get("ipv6").getAsBoolean() && !ipv6) continue;
+            List<String> arguments = new ArrayList<>(List.of("serve"));
+            value.getAsJsonArray("arguments").forEach(argument -> arguments.add(place.apply(argument.getAsString())));
+            String label = host + " " + arguments;
+            Process server = start(command, arguments.toArray(String[]::new));
+            try (var out = reader(server)) {
+                String url = out.readLine();
+                String prefix = value.get("url").getAsString();
+                assertTrue(label + " " + url, url != null && url.startsWith(prefix) && url.substring(prefix.length()).matches("[1-9][0-9]*"));
+                String at = "http://" + value.get("reach").getAsString() + ":" + url.substring(prefix.length());
+                var health = send(at, "GET", "/healthz", "", null);
+                assertEquals(label, 200, health.statusCode());
+                assertEquals(label, "{\"name\":\"unlaxer\",\"ok\":true}", health.body());
+                var list = send(at, "POST", "/mcp", "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}", null);
+                assertEquals(label, 200, list.statusCode());
+                List<String> names = JsonParser.parseString(list.body()).getAsJsonObject().getAsJsonObject("result")
+                    .getAsJsonArray("tools").asList().stream()
+                    .map(tool -> tool.getAsJsonObject().get("name").getAsString()).toList();
+                List<String> expected = value.getAsJsonArray("tools").asList().stream().map(JsonElement::getAsString).toList();
+                assertEquals(label, expected, names);
+                if (value.has("unreachable") && ipv6) {
+                    String other = "http://" + value.get("unreachable").getAsString() + ":" + url.substring(prefix.length());
+                    try {
+                        send(other, "GET", "/healthz", "", null);
+                        throw new AssertionError(label + " answered at " + other);
+                    } catch (java.net.ConnectException refused) {
+                        // Only the chosen address is bound.
+                    }
+                }
+            } finally {
+                server.destroyForcibly();
+                server.waitFor();
+            }
         }
     }
 
@@ -242,9 +310,13 @@ public class AnalysisServiceConformanceTest {
     }
 
     private Process start(List<String> command, String... arguments) throws Exception {
+        return start(command, temporary.newFile().toPath(), arguments);
+    }
+
+    private Process start(List<String> command, Path stderr, String... arguments) throws Exception {
         List<String> all = new ArrayList<>(command);
         all.addAll(List.of(arguments));
-        var builder = TestProcesses.builder(all).redirectError(temporary.newFile());
+        var builder = TestProcesses.builder(all).redirectError(stderr.toFile());
         builder.environment().put("PATH", traps.toString());
         return builder.start();
     }

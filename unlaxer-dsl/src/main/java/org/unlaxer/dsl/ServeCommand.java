@@ -56,6 +56,9 @@ final class ServeCommand {
             if (stdio) {
                 AnalysisService.stdio(System.in, out, root);
             } else {
+                // Java binds 0.0.0.0 as the dual-stack ::, which also takes IPv6; Rust takes IPv4 only.
+                // Read once, when the JDK's network library loads: nothing in the CLI loads it earlier.
+                if (address.length == 4) System.setProperty("java.net.preferIPv4Stack", "true");
                 // The server's own threads keep the process alive after this returns.
                 AnalysisService.http(InetAddress.getByAddress(address), Integer.parseInt(args[2]), out, root);
             }

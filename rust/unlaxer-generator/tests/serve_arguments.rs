@@ -147,6 +147,13 @@ fn started_servers_print_the_bound_url_and_answer_there() {
             .map(|tool| tool["name"].clone())
             .collect();
         assert_eq!(&Value::Array(names), &case["tools"], "{label}");
+        if let (Some(other), true) = (case["unreachable"].as_str(), ipv6) {
+            let other = format!("{other}:{port}");
+            assert!(
+                TcpStream::connect(&other).is_err(),
+                "{label}: answered at {other}"
+            );
+        }
     }
 }
 

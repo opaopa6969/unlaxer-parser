@@ -463,7 +463,8 @@ final class AnalysisService {
         server.setExecutor(Executors.newFixedThreadPool(CONNECTIONS, task -> new Thread(null, task, "unlaxer-serve", STACK)));
         server.createContext("/", exchange -> handle(exchange, root));
         server.start();
-        out.println("http://" + ServeCommand.host(server.getAddress().getAddress()) + ":" + server.getAddress().getPort());
+        // The address given, not getAddress(): a dual-stack socket bound to 0.0.0.0 reports ::.
+        out.println("http://" + ServeCommand.host(host) + ":" + server.getAddress().getPort());
         out.flush();
     }
 

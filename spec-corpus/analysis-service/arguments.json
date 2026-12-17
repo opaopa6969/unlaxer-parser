@@ -1,5 +1,5 @@
 {
-  "description": "Arguments of `unlaxer serve` (#1117). Both CLIs refuse each `refused` entry with the same exit code and standard error, and start each `started` entry on the URL printed as the first line (`url` followed by the port), reachable at `reach`. `{missing}`, `{file}` and `{directory}` stand for a missing path, a regular file and an existing directory. `ipv6` entries need the IPv6 loopback.",
+  "description": "Arguments of `unlaxer serve` (#1117). Both CLIs refuse each `refused` entry with the same exit code and standard error, and start each `started` entry on the URL printed as the first line (`url` followed by the port), reachable at `reach`, and not at `unreachable` (checked only where the IPv6 loopback exists). `{missing}`, `{file}` and `{directory}` stand for a missing path, a regular file and an existing directory. `ipv6` entries need the IPv6 loopback.",
   "refused": [
     {
       "arguments": [],
@@ -707,7 +707,8 @@
       "tools": [
         "check",
         "forest"
-      ]
+      ],
+      "unreachable": "[::1]"
     },
     {
       "arguments": [
@@ -724,7 +725,8 @@
         "check",
         "forest",
         "generate"
-      ]
+      ],
+      "unreachable": "[::1]"
     },
     {
       "arguments": [
