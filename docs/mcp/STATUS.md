@@ -1,5 +1,7 @@
 # MCP 化ステータス: unlaxer-parser
 
+> **2026-12-17 に引退。** 本番は Node のサーバから `unlaxer serve`（Rust）に切り替え、`mcp/` は repository から消した。今の形は [本番の切り替え](../aot-and-services.md#本番の切り替え2026-12-17)。以下は Node 版の記録として残す。
+
 ## 現在の状態: **registered** (volta 参加完了)
 
 - **namespace**: `unlaxer`

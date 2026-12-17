@@ -535,7 +535,7 @@ unlaxer-parser は [volta](https://github.com/opaopa6969/volta-mcp) ファサー
 ### Tools
 
 サーバは `unlaxer serve`（Rust。JVM も Node も使わない。Java の CLI も同じ要求に同じ応答を返す）。#1117（2026-12-17）で、
-以前の Node のサーバ（`mcp/server.mjs`）と 7 つの tool は使わなくなった。詳しくは [docs/aot-and-services.md](docs/aot-and-services.md)。
+以前の Node のサーバ（`mcp/server.mjs`）と 7 つの tool は使わなくなり、repository から消した。詳しくは [docs/aot-and-services.md](docs/aot-and-services.md)。
 
 | Tool | 説明 | 副作用 |
 |------|------|--------|

@@ -2464,7 +2464,7 @@
         1070,
         1117
       ],
-      "observation": "MCP/HTTP/healthzは、#1070で読むだけのunlaxer serve（check・forest）として両言語に実装し、#1117で起動時に許可した--output-rootの直下にだけ新しく書くgenerate（Rustのmodule）と、voltaが読むskillのresourceを両言語に足し、HTTPの待つaddressを選ぶ--bind（IPのliteralだけ、既定127.0.0.1）を両言語に足した。generate_railroad・init・Parser IR・EBNF変換はJavaにしかなくサーバのdiskに書くだけなので載せない（理由はdocs/aot-and-services.md）。実stdio/HTTPの応答の一致、書いたファイルの一致、解析・生成でコンパイラを起動しないこと、serveの引数の誤りの終了コードと標準エラーの一致、--bindで待ったURLとそこでの応答を共通corpusで確かめる。2026-12-17に本番（aerie、volta namespace unlaxer）をNodeのmcp/server.mjsからRustのunlaxer serveへ切り替えた（run.sh・volta.service.json・deploy/）。mcp/のNodeの削除は確認後に別PR。AOTはDSLの意味に依存するので下流tinyexpressionが持つ: rustcodeblockの明示AOTは実装済み、FormulaInfo全体AOTと全式machine-code lowering（tinyexpression#263）、Java本文の自動翻訳（同#264）、AOTのLSP/DAP統合（同#265）は未対応。下流や計画文書を本repoのparity証拠へ混ぜない。",
+      "observation": "MCP/HTTP/healthzは、#1070で読むだけのunlaxer serve（check・forest）として両言語に実装し、#1117で起動時に許可した--output-rootの直下にだけ新しく書くgenerate（Rustのmodule）と、voltaが読むskillのresourceを両言語に足し、HTTPの待つaddressを選ぶ--bind（IPのliteralだけ、既定127.0.0.1）を両言語に足した。generate_railroad・init・Parser IR・EBNF変換はJavaにしかなくサーバのdiskに書くだけなので載せない（理由はdocs/aot-and-services.md）。実stdio/HTTPの応答の一致、書いたファイルの一致、解析・生成でコンパイラを起動しないこと、serveの引数の誤りの終了コードと標準エラーの一致、--bindで待ったURLとそこでの応答を共通corpusで確かめる。2026-12-17に本番（aerieとreplicaのp52、volta namespace unlaxer）をNodeのmcp/server.mjsからRustのunlaxer serveへ切り替え（run.sh・volta.service.json・deploy/）、確かめたあとmcp/のNodeを消した。AOTはDSLの意味に依存するので下流tinyexpressionが持つ: rustcodeblockの明示AOTは実装済み、FormulaInfo全体AOTと全式machine-code lowering（tinyexpression#263）、Java本文の自動翻訳（同#264）、AOTのLSP/DAP統合（同#265）は未対応。下流や計画文書を本repoのparity証拠へ混ぜない。",
       "evidence": [
         "docs/aot-and-services.md",
         "spec-corpus/analysis-service/cases.json",

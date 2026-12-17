@@ -553,7 +553,7 @@ unlaxer-parser is exposed as an **MCP (Model Context Protocol) server** on the [
 ### Tools
 
 The server is `unlaxer serve` (Rust, no JVM or Node; the Java CLI answers the same requests). Since #1117 (2026-12-17)
-the former Node server (`mcp/server.mjs`) and its seven tools are retired; see [docs/aot-and-services.md](docs/aot-and-services.md).
+the former Node server (`mcp/server.mjs`) and its seven tools are retired and removed from the repository; see [docs/aot-and-services.md](docs/aot-and-services.md).
 
 | Tool | Description | Side effect |
 |------|-------------|-------------|

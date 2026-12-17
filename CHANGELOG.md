@@ -8,6 +8,10 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ## [Unreleased]
 
+### Removed
+
+- Node の MCP サーバ（`mcp/`）を消した（#1117）。本番の MCP サービスは 2026-12-17 から `unlaxer serve`（Rust）で動いている。[本番の切り替え](docs/aot-and-services.md#本番の切り替え2026-12-17)。
+
 ### Changed
 
 - UBNF authoring LSP は、大文字小文字や NFC / NFD を区別しない volume（macOS の既定など）で、開いている文書と import の綴りがそこだけ違っても、disk の古い内容ではなく開いている文書を使う（#1116）。Java / Rust 共通。symbolic link と hard link は別のファイルのまま。
