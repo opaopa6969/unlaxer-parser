@@ -152,7 +152,9 @@
 			<id>test-tmpdir</id>
 			<activation><property><name>unlaxer.test.tmpdir</name></property></activation>
 			<properties>
-				<unlaxer.test.jvmArgs>"-Djava.io.tmpdir=${unlaxer.test.tmpdir}"</unlaxer.test.jvmArgs>
+				<!-- The CI runners share one machine. Without a limit a test JVM grows to a quarter of its
+				     memory: 7 to 9 GB of garbage over some 200 MB of live data. -->
+				<unlaxer.test.jvmArgs>"-Djava.io.tmpdir=${unlaxer.test.tmpdir}" -Xmx3g</unlaxer.test.jvmArgs>
 			</properties>
 			<build>
 				<pluginManagement>
