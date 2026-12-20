@@ -19,7 +19,6 @@ public final class UBNFPackageResolver {
 
     /** Disk reader for local imports. Custom SourceReaders may still supply in-memory documents. */
     public static String readLocalSource(Path path) throws IOException {
-        NativeDiskReader.requireAvailable();
         return readLocalSource(path, UBNFPackageResolver::openSource);
     }
 
@@ -31,9 +30,9 @@ public final class UBNFPackageResolver {
         @Override public void close() throws IOException { stream.close(); }
     }
 
-    // FileInputStream owns the exact descriptor opened with O_NONBLOCK and checked by fstat.
+    // The native reader checks the exact descriptor that it opened with O_NONBLOCK by fstat.
     static OpenedSource openSource(Path path) throws IOException {
-        return NativeDiskReader.openSource(path);
+        return NativeDiskReader.reads(path) ? NativeDiskReader.openSource(path) : PortableDiskReader.openSource(path);
     }
 
     // The opener seam lets tests replace/grow the file after stat, without a timing race.
@@ -42,6 +41,7 @@ public final class UBNFPackageResolver {
     }
 
     private static void checkSource(Path path, int limit, String notRegular, String tooLarge) throws IOException {
+        if (PortableDiskReader.device(path)) throw new IOException(notRegular);
         var attributes = Files.readAttributes(path, java.nio.file.attribute.BasicFileAttributes.class);
         if (!attributes.isRegularFile()) throw new IOException(notRegular);
         if (attributes.size() > limit) throw new IOException(tooLarge);
@@ -106,7 +106,6 @@ public final class UBNFPackageResolver {
 
     private static String readPackageSource(Path path, String subject) throws IOException {
         try {
-            NativeDiskReader.requireAvailable();
             return readSource(path, MAX_BYTES, "E-PACKAGE: " + subject + " is not a regular file",
                 "E-PACKAGE: " + subject + " exceeds 8 MiB", UBNFPackageResolver::openSource);
         } catch (IOException exception) { throw documentError(subject, exception); }

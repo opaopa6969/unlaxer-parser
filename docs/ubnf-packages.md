@@ -591,10 +591,8 @@ FD は FileInputStream に渡し、検査・読取りの失敗や検査中のキ
 **本修正の検証・配布対象は Linux x86_64、JDK17/21、ビルド環境と互換な libc**。
 Maven の process-resources で C compiler と JDK headers を使い、host 用 library を jar へ同梱する。
 実行時の外部 helper、compiler、第三者の追加 runtime library は不要。初回利用時に展開・loadし、
-一時ファイルを削除する。jar は native library の ABI と CPU に依存する。
-別 OS/CPU へ同じ jar をそのまま配布する契約にはしない。macOS/ARM64 向け build 分岐はあるが、
-本検証の対象外。Windows と非default filesystem provider はこの native disk 経路のサポート対象外。
-対応resourceがない環境で、停止し得る旧readerへfallbackしない。
+一時ファイルを削除する。macOS/ARM64 向け build 分岐はあるが、本検証の対象外。
+library を使えない環境では、Windows・macOS と非default filesystem provider を含めて[標準の読み方](ubnf-disk-reader.md#library-を使えない環境1116)を使う。
 通常parserと既存SourceReader/FileSystemPort注入・未保存bufferはnative境界を通さない。
 公開済み3.3.0の配布物・parserのホットパス・self-hosted runnerの構成は変更しない。
 

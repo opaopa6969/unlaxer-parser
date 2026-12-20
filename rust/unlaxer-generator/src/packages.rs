@@ -19,12 +19,6 @@ const MAX_BYTES: usize = 8 * 1024 * 1024;
 const MAX_LOCAL_BYTES: usize = 64 * 1024 * 1024;
 const NOT_REGULAR: &str = "E-MODULE: local import is not a regular file";
 const TOO_LARGE: &str = "E-MODULE: local import exceeds 64 MiB";
-const NO_DISK: &str = if cfg!(target_arch = "aarch64") {
-    "native disk reader is unavailable for unsupported-aarch64"
-} else {
-    "native disk reader is unavailable for unsupported-amd64"
-};
-
 pub(crate) fn read_local_source(path: &Path) -> Result<String, String> {
     read_local_with(path, open_local)
 }
@@ -93,6 +87,10 @@ fn read_source_with<R: Read>(
     io_error: impl Fn(std::io::Error) -> String,
     open: impl FnOnce(&Path) -> std::io::Result<OpenedLocal<R>>,
 ) -> Result<Vec<u8>, String> {
+    #[cfg(windows)]
+    if crate::windows_path::device(&path.to_string_lossy()) {
+        return Err(not_regular.into());
+    }
     // Reject by path first so the usual devices/FIFOs are never opened at all.
     let metadata = std::fs::metadata(path).map_err(&io_error)?;
     if !metadata.is_file() {
@@ -580,8 +578,6 @@ pub struct Resolver {
     artifacts: BTreeMap<String, Value>,
     loaded_bytes: usize,
     sources: BTreeMap<PathBuf, String>,
-    /// False where the reference reads no file from disk.
-    disk: bool,
 }
 pub(crate) fn normalize(path: &Path) -> PathBuf {
     let mut result = PathBuf::new();
@@ -636,7 +632,6 @@ impl Resolver {
             artifacts: BTreeMap::new(),
             loaded_bytes: 0,
             sources: BTreeMap::new(),
-            disk: true,
         }
     }
     /// Read-only editor snapshots for local modules. Verified package sources
@@ -647,8 +642,6 @@ impl Resolver {
                 .into_iter()
                 .map(|(p, s)| (identity_key(&normalize(&p)), s))
                 .collect(),
-            // Like the Java server, which has no disk reader for Windows (#1116).
-            disk: !cfg!(windows),
             ..Self::new(grammar)
         }
     }
@@ -665,9 +658,6 @@ impl Resolver {
     }
     fn lock(&mut self) -> Result<&Value, String> {
         if self.lock.is_none() {
-            if !self.disk {
-                return Err(error("cannot read lock"));
-            }
             // Lock I/O first (including missing lock), then manifest validation, then lock JSON.
             let bytes = read_document(&self.directory.join("ubnf.lock.json"), "lock")?;
             let configuration = read_document(&self.directory.join("ubnf.json"), "manifest")?;
@@ -852,9 +842,6 @@ impl Resolver {
         let Some(owner) = self.owner(path)? else {
             if let Some(source) = self.buffer(path) {
                 return Ok(source.clone().into());
-            }
-            if !self.disk {
-                return Err(crate::input::FileError::Io(NO_DISK.into()));
             }
             return read_local_source(path)
                 .map(Into::into)

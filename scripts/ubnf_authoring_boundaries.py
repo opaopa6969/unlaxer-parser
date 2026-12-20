@@ -194,7 +194,7 @@ def uris(clients, folder, cases):
 
 
 def windows(clients, cases):
-    """Windows paths of open documents. No module is on disk, and neither server would read it."""
+    """Windows paths of open documents. No module of the table is on disk."""
     def check(case):
         drive = Path.cwd().drive
         uri, buffer = case['uri'], case.get('buffer', '').replace('{DRIVE}', drive)
@@ -218,6 +218,30 @@ def windows(clients, cases):
                 closed(client, document)
         return run
     return [both(clients, f'windows-{i}', check(case)) for i, case in enumerate(cases)]
+
+
+def windows_disk(clients, folder):
+    """Modules that no editor has open are read from disk, except devices and directories."""
+    disk = folder / 'disk'
+    disk.mkdir()
+    (disk / 'm.ubnf').write_text(MODULE)
+    uri = (disk / 'main.ubnf').as_uri()
+    refused = 'import m: E-MODULE: local import is not a regular file'
+
+    def check(reference, error):
+        def run(client):
+            diagnostics = opened(client, uri, MAIN.replace('m.ubnf', reference))
+            if error:
+                expected = module_error(error)
+                expected[0]['range']['end']['character'] += units(reference) - units('m.ubnf')
+                assert diagnostics == expected, (reference, diagnostics)
+            else:
+                assert diagnostics == [], diagnostics
+                assert use(client, uri) == [(disk / reference).as_uri()], use(client, uri)
+            closed(client, uri)
+        return run
+    cases = [('m.ubnf', None), ('M.ubnf', None), ('.', refused), ('nul.ubnf', refused)]
+    return [both(clients, f'windows-disk-{name}', check(name, error)) for name, error in cases]
 
 
 def entries(clients, folder, cases):
@@ -332,8 +356,8 @@ def run_boundaries(clients, directory, checks):
     folder = directory / 'documents'
     folder.mkdir()
     if sys.platform == 'win32':
-        # Nothing is read from disk there, so every module is an open document.
         evidence += windows(clients, fixture['windows']['cases'])
+        evidence += windows_disk(clients, folder)
     else:
         evidence += uris(clients, folder, fixture['uris'])
         evidence += other_documents(clients, folder, fixture['others'])
@@ -341,7 +365,7 @@ def run_boundaries(clients, directory, checks):
         with tempfile.TemporaryDirectory(dir=os.environ.get('UBNF_ENTRY_VOLUME', directory)) as volume:
             evidence += entries(clients, Path(volume).resolve() / 'entries', fixture['entries'])
     evidence += depths(clients, (directory / 'depth.ubnf').as_uri(), fixture['depths'], checks, directory)
-    # Three modules in three folders: the servers have not written anything.
-    files = {'win32': 1, 'darwin': 4}.get(sys.platform, 6)
+    # The modules and their folders: the servers have not written anything.
+    files = {'win32': 3, 'darwin': 4}.get(sys.platform, 6)
     assert len(list(directory.rglob('*'))) == files, sorted(directory.rglob('*'))
     return evidence

@@ -396,6 +396,9 @@ impl Loader<'_> {
     }
 
     fn read_module(&mut self, path: &Path) -> Result<usize, FileError> {
+        // Another drive or share has no module ID; reading it first would already contact its host.
+        #[cfg(windows)]
+        crate::windows_path::same_root(&self.root.to_string_lossy(), &path.to_string_lossy())?;
         let source = self.packages.read_source_with_errors(path)?;
         let text = source.clone();
         let mut file = (self.parse)(source, path)?;

@@ -167,6 +167,9 @@ public final class UBNFModuleLoader {
     }
 
     private Module readModule(Path path) throws IOException {
+        // Another drive or share has no module ID; on Windows, reading it first would already
+        // contact its host (#1116).
+        if (!java.util.Objects.equals(root.getRoot(), path.getRoot())) root.relativize(path);
         var snapshot = UBNFMapper.parseWithSource(reader.read(path));
         var file = snapshot.ast();
         if (file.grammars().size() != 1) throw error("import requires exactly one grammar: " + path);
