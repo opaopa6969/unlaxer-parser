@@ -1,0 +1,10 @@
+grammar RetainedCst {
+  @package: retainedcst
+
+  @root @mapping(Document, params=[group])
+  Root ::= Group @group '!' | Group @group '?' ;
+  Group ::= '(' Body ')' | '(' Body ']' | Atom ;
+  Body ::= Group { ',' Group } | Mark ;
+  Mark ::= [ '#' ] ;
+  Atom ::= 'é' | '😀' | 'ab' | 'a' ;
+}

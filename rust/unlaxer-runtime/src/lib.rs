@@ -991,6 +991,16 @@ struct FragmentSource {
     text: Option<Box<Arc<str>>>,
 }
 
+/// Moves `from` to the end of `to`, taking over its allocation when `to` is empty. Most lists of a
+/// tree hold one element: growing an empty `Vec` would reserve four and copy (#211).
+fn append_exact<T>(to: &mut Vec<T>, from: &mut Vec<T>) {
+    if to.is_empty() {
+        *to = std::mem::take(from);
+    } else {
+        to.append(from);
+    }
+}
+
 impl Fragment {
     fn parsed_source(&self) -> Option<&FragmentSource> {
         self.source
@@ -5877,11 +5887,11 @@ impl<'a> ParseContext<'a> {
         self.expression_depth -= 1;
         let mut fragment = result?;
         let nodes = self.metadata_capture_nodes(&fragment);
-        fragment.captures.push(Capture {
-            name,
-            span: self.span(start),
-            nodes,
-        });
+        let span = self.span(start);
+        append_exact(
+            &mut fragment.captures,
+            &mut vec![Capture { name, span, nodes }],
+        );
         Some(fragment)
     }
 
@@ -5971,7 +5981,10 @@ impl<'a> ParseContext<'a> {
                 nodes.retain(|index| self.token_kind_at(*index) == token::TokenKind::Consumed);
             }
             self.captures.push(name, span);
-            fragment.captures.push(Capture { name, span, nodes });
+            append_exact(
+                &mut fragment.captures,
+                &mut vec![Capture { name, span, nodes }],
+            );
             // @f は収集境界（Java の __CaptureSite は LazyChain）。外側の owned capture へ Parsed 原文を
             // 渡さず、収集した値を返す（#1023）。
             fragment.clear_parsed_source();
