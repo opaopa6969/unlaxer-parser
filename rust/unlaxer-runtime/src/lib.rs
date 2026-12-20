@@ -1509,7 +1509,17 @@ const MAX_NAMED_TRIVIA: usize = 1023;
 #[derive(Clone, Debug, PartialEq)]
 struct NamedTrivia {
     number: usize,
-    definition: Rc<lexical::LexicalExpression>,
+    definition: lexical::LexicalExpression,
+    /// What a nonempty whitespace can start with, for candidate exclusion.
+    first: FirstSet,
+}
+
+/// The named whitespace each rule body of `grammar` starts with, filled in as rules are entered.
+/// Holding the grammar keeps its rules' addresses meaningful.
+#[derive(Debug)]
+struct RuleTrivia {
+    grammar: SharedGrammar,
+    by_rule: Vec<Option<Rc<NamedTrivia>>>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -1946,8 +1956,9 @@ pub struct ParseContext<'a> {
     rules: Arc<[Rule]>,
     whitespace: bool,
     line_comments: bool,
-    lexical_trivia: Option<NamedTrivia>,
-    named_trivia: Vec<Rc<lexical::LexicalExpression>>,
+    lexical_trivia: Option<Rc<NamedTrivia>>,
+    named_trivia: Vec<Rc<NamedTrivia>>,
+    rule_trivia: Option<RuleTrivia>,
     lexical_context: Option<Arc<[lexing::Terminal]>>,
     /// Open indentation levels, innermost last; empty is the base level (#1113).
     indentation: Vec<Box<str>>,
@@ -2434,6 +2445,7 @@ impl<'a> ParseContext<'a> {
             line_comments: false,
             lexical_trivia: None,
             named_trivia: vec![],
+            rule_trivia: None,
             lexical_context: None,
             indentation: vec![],
             position: 0,
@@ -2938,6 +2950,7 @@ impl<'a> ParseContext<'a> {
         };
         let previous_owned_source = self.track_owned_source;
         let previous_rules = std::mem::replace(&mut self.rules, Arc::clone(grammar));
+        let previous_rule_trivia = self.rule_trivia.take();
         self.track_owned_source |= shared_grammar_needs_owned_source(&self.rules);
         let previous_whitespace = std::mem::replace(&mut self.whitespace, whitespace);
         let previous_line_comments = std::mem::take(&mut self.line_comments);
@@ -2969,6 +2982,7 @@ impl<'a> ParseContext<'a> {
         self.failure_memo = previous_failure_memo;
         self.success_memo = previous_success_memo;
         self.rules = previous_rules;
+        self.rule_trivia = previous_rule_trivia;
         self.track_owned_source = previous_owned_source;
         self.lexical_context = previous_goal;
         if !outer_entry {
@@ -4492,28 +4506,58 @@ impl<'a> ParseContext<'a> {
         result
     }
 
-    fn name_trivia(&mut self, definition: &lexical::LexicalExpression) -> NamedTrivia {
-        // Nearly every rule of a grammar repeats the definition of its caller.
-        if let Some(active) = &self.lexical_trivia {
-            if *active.definition == *definition {
-                return active.clone();
+    fn name_trivia(&mut self, definition: &lexical::LexicalExpression) -> Rc<NamedTrivia> {
+        // A generated rule body is the scope itself, so its definition lies inside the rule.
+        // Comparing definitions at every rule entry cost a fifth of a parse (#262).
+        let offset = std::ptr::from_ref(definition) as usize;
+        let id = offset.wrapping_sub(self.rules.as_ptr() as usize) / std::mem::size_of::<Rule>();
+        if id >= self.rules.len() {
+            return self.number_trivia(definition);
+        }
+        if let Some(known) = &self.rule_trivia {
+            if Arc::ptr_eq(&known.grammar, &self.rules) {
+                if let Some(named) = &known.by_rule[id] {
+                    return Rc::clone(named);
+                }
+            } else {
+                self.rule_trivia = None;
             }
         }
-        let known = self.named_trivia.iter().position(|d| **d == *definition);
-        if known.is_none() && self.named_trivia.len() == MAX_NAMED_TRIVIA {
-            return NamedTrivia {
-                number: 0,
-                definition: Rc::new(definition.clone()),
-            };
+        let named = self.number_trivia(definition);
+        let rules = &self.rules;
+        self.rule_trivia
+            .get_or_insert_with(|| RuleTrivia {
+                grammar: Arc::clone(rules),
+                by_rule: vec![None; rules.len()],
+            })
+            .by_rule[id] = Some(Rc::clone(&named));
+        named
+    }
+
+    fn number_trivia(&mut self, definition: &lexical::LexicalExpression) -> Rc<NamedTrivia> {
+        // Nearly every rule of a grammar repeats the definition of its caller.
+        if let Some(named) = self
+            .lexical_trivia
+            .iter()
+            .chain(&self.named_trivia)
+            .find(|named| named.definition == *definition)
+        {
+            return Rc::clone(named);
         }
-        let index = known.unwrap_or_else(|| {
-            self.named_trivia.push(Rc::new(definition.clone()));
-            self.named_trivia.len() - 1
+        let numbered = self.named_trivia.len() < MAX_NAMED_TRIVIA;
+        let named = Rc::new(NamedTrivia {
+            number: if numbered {
+                self.named_trivia.len() + 1
+            } else {
+                0
+            },
+            definition: definition.clone(),
+            first: first::of_lexical(definition, self.first_budget()).starts(),
         });
-        NamedTrivia {
-            number: index + 1,
-            definition: Rc::clone(&self.named_trivia[index]),
+        if numbered {
+            self.named_trivia.push(Rc::clone(&named));
         }
+        named
     }
 
     #[inline(never)]
@@ -6519,12 +6563,17 @@ impl<'a> ParseContext<'a> {
         let Some(table) = &self.first_sets else {
             return false;
         };
-        if self.token_mode.is_some() || self.lexical_trivia.is_some() || self.line_comments {
+        if self.token_mode.is_some() || self.line_comments {
             return false;
         }
-        if first::of(candidate, table, self.first_budget())
-            .may_start(&self.input[self.position..], self.whitespace)
-        {
+        let mut set = first::of(candidate, table, self.first_budget());
+        if let Some(named) = &self.lexical_trivia {
+            if self.lexing.is_some() {
+                return false;
+            }
+            set = set.within_named_trivia(named.first);
+        }
+        if set.may_start(&self.input[self.position..], self.whitespace) {
             return false;
         }
         if self.exclusion_audit {
@@ -6549,7 +6598,7 @@ impl<'a> ParseContext<'a> {
     }
 
     fn prediction_after_trivia<'b>(&self, raw: &'b str) -> &'b str {
-        if let Some(NamedTrivia { definition, .. }) = &self.lexical_trivia {
+        if let Some(definition) = self.lexical_trivia.as_ref().map(|named| &named.definition) {
             let mut position = 0;
             while let Some(end) = definition.match_at(raw, position) {
                 if end <= position {
@@ -6626,7 +6675,12 @@ impl<'a> ParseContext<'a> {
     }
 
     fn skip_trivia(&mut self) {
-        if let Some(NamedTrivia { definition, .. }) = &self.lexical_trivia {
+        if let Some(named) = &self.lexical_trivia {
+            if !named.first.may_start(&self.input[self.position..], false) && self.lexing.is_none()
+            {
+                return;
+            }
+            let definition = &named.definition;
             if let Some(session) = &mut self.lexing {
                 let end = session.skip(
                     self.position,

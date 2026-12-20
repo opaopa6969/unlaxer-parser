@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
+use crate::lexical::{LexicalExpression, Op};
 use crate::{all_expressions, deferred_diagnostics_visit, Expr, Rule, SharedGrammar, Visit};
 
 /// Active expression nesting the parser evaluates below (`ParseContext::expression`).
@@ -210,6 +211,28 @@ impl FirstSet {
         self
     }
 
+    /// The same set without the ability to match the empty input.
+    pub(crate) fn starts(self) -> Self {
+        Self {
+            nullable: self.unknown,
+            ..self
+        }
+    }
+
+    /// The same set when the runtime skips a named whitespace, whose start set is `named`,
+    /// before the first element instead of the policy's built-in trivia.
+    pub(crate) fn within_named_trivia(mut self, named: Self) -> Self {
+        if self.trivia != Trivia::Dynamic {
+            return self;
+        }
+        if named.unknown {
+            return Self::UNKNOWN;
+        }
+        self.trivia = Trivia::None;
+        self.join_starts(named);
+        self
+    }
+
     /// Whether a match may start at `rest`, the input from the candidate position; this is the
     /// check the parser itself runs. `false` proves that the expression fails there.
     pub fn may_start(self, rest: &str, whitespace: bool) -> bool {
@@ -373,6 +396,7 @@ fn within_query_budget<'a>(expressions: impl IntoIterator<Item = &'a Expr>) -> b
                     line_comments: false,
                     ..
                 }
+                | Expr::LexicalTriviaScope { child, .. }
                 | Expr::Optional(child)
                 | Expr::JavaOptional(child)
                 | Expr::Repeat { child, .. }
@@ -403,7 +427,6 @@ fn within_query_budget<'a>(expressions: impl IntoIterator<Item = &'a Expr>) -> b
                 | Expr::NameResolutionScope { .. }
                 | Expr::SemanticPredicate { .. }
                 | Expr::SemanticPredicateScope { .. }
-                | Expr::LexicalTriviaScope { .. }
                 | Expr::LexicalContextScope { .. }
                 | Expr::Indentation(_)
                 | Expr::IndentationScope(_)
@@ -553,7 +576,10 @@ pub(crate) fn of(expression: &Expr, rules: &[FirstSet], budget: usize) -> FirstS
         | Expr::ValueBoundary(child)
         | Expr::RuleEffects { child, .. }
         | Expr::CaptureEquality { child, .. } => of(child, rules, budget),
-        Expr::LexicalTriviaScope { .. } | Expr::LexicalContextScope { .. } => FirstSet::UNKNOWN,
+        Expr::LexicalTriviaScope { child, definition } => {
+            of(child, rules, budget).within_named_trivia(of_lexical(definition, budget))
+        }
+        Expr::LexicalContextScope { .. } => FirstSet::UNKNOWN,
         // Layout markers read the line structure around the cursor (#1113).
         Expr::Indentation(_) | Expr::IndentationScope(_) => FirstSet::UNKNOWN,
         // Comment-only trivia may start with `/`; never exclude a candidate under it.
@@ -611,13 +637,7 @@ pub(crate) fn of(expression: &Expr, rules: &[FirstSet], budget: usize) -> FirstS
             }
             set
         }
-        Expr::Except(excluded) => {
-            let mut set = FirstSet::ANY;
-            for c in excluded.chars().filter(char::is_ascii) {
-                set.ascii &= !(1 << (c as u32));
-            }
-            set
-        }
+        Expr::Except(excluded) => except(excluded),
         Expr::Eof
         | Expr::Empty
         | Expr::JavaEmpty
@@ -647,6 +667,70 @@ pub(crate) fn of(expression: &Expr, rules: &[FirstSet], budget: usize) -> FirstS
         // failure, so skipping it from its child's FIRST set would change the result (#700).
         Expr::Commit { .. } | Expr::Label { .. } | Expr::CatchLabels { .. } => FirstSet::UNKNOWN,
     }
+}
+
+/// What a nonempty match of a lexical expression can start with, and whether it can be empty.
+pub(crate) fn of_lexical(expression: &LexicalExpression, budget: usize) -> FirstSet {
+    let Some(budget) = budget.checked_sub(1) else {
+        return FirstSet::UNKNOWN;
+    };
+    match expression.op {
+        Op::LITERAL => expression
+            .text
+            .chars()
+            .next()
+            .map_or(FirstSet::EPSILON, FirstSet::of_char),
+        Op::ANY => FirstSet::ANY,
+        Op::XID_IDENTIFIER => {
+            FirstSet::of_chars("_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                .with_non_ascii()
+        }
+        Op::RANGE => {
+            let mut set = FirstSet::EMPTY;
+            for byte in expression.min.max(0)..=expression.max.min(127) {
+                set.ascii |= 1 << byte;
+            }
+            set.non_ascii = expression.max >= 128;
+            set
+        }
+        Op::EXCEPT => except(expression.text),
+        Op::SEQUENCE => {
+            let mut set = FirstSet::EPSILON;
+            for child in &expression.children {
+                let child = of_lexical(child, budget);
+                set = set.union_starts(child);
+                if !child.nullable {
+                    set.nullable = false;
+                    break;
+                }
+            }
+            set
+        }
+        Op::CHOICE => {
+            let mut set = FirstSet::EMPTY;
+            for child in &expression.children {
+                set = set.union(of_lexical(child, budget));
+            }
+            set
+        }
+        Op::REPEAT => {
+            let mut set = of_lexical(&expression.children[0], budget);
+            set.nullable |= expression.min <= 0;
+            set
+        }
+        Op::CAPTURE | Op::SCOPE => of_lexical(&expression.children[0], budget),
+        Op::EOF | Op::BOF | Op::BOL | Op::EOL | Op::LOOK | Op::NOT => FirstSet::EPSILON,
+        Op::BACKREF => FirstSet::UNKNOWN,
+    }
+}
+
+/// Any code point but `excluded`; non-ASCII ones share one flag, so they always stay.
+fn except(excluded: &str) -> FirstSet {
+    let mut set = FirstSet::ANY;
+    for c in excluded.chars().filter(char::is_ascii) {
+        set.ascii &= !(1 << (c as u32));
+    }
+    set
 }
 
 /// Least fixed point of the rule FIRST sets. Convergence compares whole sets, not
@@ -1054,5 +1138,138 @@ mod tests {
         assert!(!of(&Expr::Error("never"), &[], EXPRESSION_NESTING).may_start("x", false));
         assert!(of(&Expr::Eof, &[], EXPRESSION_NESTING).may_start("x", false));
         assert!(of(&Expr::literal(""), &[], EXPRESSION_NESTING).may_start("x", false));
+    }
+}
+
+#[cfg(test)]
+mod lexical_tests {
+    use super::*;
+
+    fn node(op: Op, children: Vec<LexicalExpression>) -> LexicalExpression {
+        LexicalExpression {
+            op,
+            text: "",
+            min: 0,
+            max: 0,
+            children,
+        }
+    }
+    fn leaf(op: Op, text: &'static str) -> LexicalExpression {
+        LexicalExpression {
+            text,
+            ..node(op, vec![])
+        }
+    }
+    fn literal(text: &'static str) -> LexicalExpression {
+        leaf(Op::LITERAL, text)
+    }
+    fn range(min: char, max: char) -> LexicalExpression {
+        LexicalExpression {
+            min: min as i32,
+            max: max as i32,
+            ..node(Op::RANGE, vec![])
+        }
+    }
+    fn repeat(child: LexicalExpression, min: i32, max: i32) -> LexicalExpression {
+        LexicalExpression {
+            min,
+            max,
+            ..node(Op::REPEAT, vec![child])
+        }
+    }
+
+    /// The expressions of Java `LexicalFirstSetTest`, under the same names.
+    fn expressions() -> Vec<(&'static str, LexicalExpression)> {
+        let ascii: String = (0..128u8)
+            .map(char::from)
+            .filter(|c| !"cde".contains(*c))
+            .collect();
+        let blanks = node(
+            Op::CHOICE,
+            vec![
+                literal(" "),
+                literal("\t"),
+                literal("\r"),
+                literal("\n"),
+                node(
+                    Op::SEQUENCE,
+                    vec![literal("//"), repeat(leaf(Op::EXCEPT, "\r\n"), 0, -1)],
+                ),
+            ],
+        );
+        let digit = range('0', '9');
+        let captured = LexicalExpression {
+            text: "q",
+            ..node(Op::CAPTURE, vec![literal("q")])
+        };
+        vec![
+            ("literal", literal("key")),
+            ("empty-literal", literal("")),
+            ("any-but-ab-and-z", leaf(Op::EXCEPT, ascii.leak())),
+            ("range-ascii", range('b', 'c')),
+            ("range-beyond-ascii", range('~', 'α')),
+            ("range-non-ascii", range('α', 'ω')),
+            ("xid", leaf(Op::XID_IDENTIFIER, "")),
+            ("whitespace", node(Op::SCOPE, vec![repeat(blanks, 0, -1)])),
+            (
+                "sequence-after-nullable",
+                node(
+                    Op::SEQUENCE,
+                    vec![repeat(literal("-"), 0, 1), digit.clone(), literal("z")],
+                ),
+            ),
+            (
+                "lookahead-then-digit",
+                node(
+                    Op::SEQUENCE,
+                    vec![node(Op::NOT, vec![literal("0x")]), leaf(Op::BOL, ""), digit],
+                ),
+            ),
+            ("at-least-one", repeat(literal("x"), 1, -1)),
+            ("at-most-one", repeat(literal("x"), 0, 1)),
+            (
+                "capture-then-backref",
+                node(Op::SEQUENCE, vec![captured, leaf(Op::BACKREF, "q")]),
+            ),
+            (
+                "backref-first",
+                node(Op::CHOICE, vec![literal("q"), leaf(Op::BACKREF, "q")]),
+            ),
+            (
+                "line-start",
+                node(
+                    Op::SEQUENCE,
+                    vec![leaf(Op::BOL, ""), node(Op::LOOK, vec![literal("x")])],
+                ),
+            ),
+        ]
+    }
+
+    #[test]
+    fn lexical_starts_match_the_shared_table_and_never_reject_a_real_match() {
+        let expected: Vec<(&str, &str)> =
+            include_str!("../../../conformance/first-sets/lexical.tsv")
+                .lines()
+                .filter(|row| !row.starts_with('#') && !row.is_empty())
+                .map(|row| row.split_once('\t').unwrap())
+                .collect();
+        let mut actual = vec![];
+        for (name, expression) in expressions() {
+            let starts = of_lexical(&expression, EXPRESSION_NESTING);
+            actual.push((name, starts.to_string()));
+            for tail in ["", "x", "qq", "09", "ey", "/"] {
+                for first in std::iter::once(None).chain(('\0'..'\u{400}').map(Some)) {
+                    let source: String = first
+                        .into_iter()
+                        .chain(tail.chars().filter(|_| first.is_some()))
+                        .collect();
+                    if expression.match_at(&source, 0).is_some() {
+                        assert!(starts.may_start(&source, false), "{name} at {source:?}");
+                    }
+                }
+            }
+        }
+        let actual: Vec<_> = actual.iter().map(|(n, s)| (*n, s.as_str())).collect();
+        assert_eq!(actual, expected);
     }
 }

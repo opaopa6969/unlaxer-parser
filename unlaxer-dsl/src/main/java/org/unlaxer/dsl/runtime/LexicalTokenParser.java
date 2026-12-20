@@ -7,11 +7,13 @@ import org.unlaxer.Token;
 import org.unlaxer.TokenKind;
 import org.unlaxer.context.DiagnosticsAgnostic;
 import org.unlaxer.context.ParseContext;
+import org.unlaxer.parser.DeclaresFirstSet;
+import org.unlaxer.parser.FirstSet;
 import org.unlaxer.parser.TerminalSymbol;
 import org.unlaxer.parser.combinator.NoneChildParser;
 
 /** Atomic lexical program, committing only its final source slice to the host transaction. */
-public class LexicalTokenParser extends NoneChildParser implements TerminalSymbol, DiagnosticsAgnostic {
+public class LexicalTokenParser extends NoneChildParser implements TerminalSymbol, DiagnosticsAgnostic, DeclaresFirstSet {
     private static final long serialVersionUID = 1L;
     private final LexicalExpression expression;
     private final String label;
@@ -46,6 +48,8 @@ public class LexicalTokenParser extends NoneChildParser implements TerminalSymbo
         context.endParse(this, parsed, context, kind, invert);
         return parsed;
     }
+    /** A lexing session or an active goal only narrows what the expression itself matches. */
+    @Override public FirstSet declaredFirstSet() { return expression.firstSet(); }
     @Override public Optional<String> expectedDisplayText() { return Optional.of(label); }
     @Override public org.unlaxer.parser.Parser createParser() { return this; }
     @Override public org.unlaxer.parser.Parser getParser() { return this; }

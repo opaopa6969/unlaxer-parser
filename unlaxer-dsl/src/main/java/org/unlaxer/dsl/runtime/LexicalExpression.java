@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.unlaxer.parser.FirstSet;
 
 /** Immutable lexical program. Offsets used internally are UTF-16 boundaries; no context is mutated. */
 public record LexicalExpression(Op op, String text, int min, int max,
@@ -103,6 +104,46 @@ public record LexicalExpression(Op op, String text, int min, int max,
         if (position >= source.length()) return -1;
         int cp = source.codePointAt(position);
         return cp >= 0xd800 && cp <= 0xdfff ? -1 : cp;
+    }
+
+    /** What a nonempty match can start with, and whether a match can be empty; conservative. */
+    public FirstSet firstSet() {
+        return switch (op) {
+            case LITERAL -> text.isEmpty() ? FirstSet.EPSILON : FirstSet.ofCodePoints(text.codePointAt(0));
+            case ANY -> asciiExcept("");
+            case EXCEPT -> asciiExcept(text);
+            case XID_IDENTIFIER -> FirstSet.ofCodePoints(
+                "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".chars().toArray()).withNonAscii();
+            case RANGE -> {
+                FirstSet ascii = FirstSet.ofCodePoints(
+                    java.util.stream.IntStream.rangeClosed(min, Math.min(max, 127)).toArray());
+                yield max > 127 ? ascii.withNonAscii() : ascii;
+            }
+            case SEQUENCE -> {
+                FirstSet starts = FirstSet.EMPTY;
+                for (var child : children) {
+                    FirstSet next = child.firstSet();
+                    starts = starts.unionStarts(next);
+                    if (!next.isNullable()) yield starts;
+                }
+                yield starts.asNullable();
+            }
+            case CHOICE -> {
+                FirstSet starts = FirstSet.EMPTY;
+                for (var child : children) starts = starts.union(child.firstSet());
+                yield starts;
+            }
+            case REPEAT -> min == 0 ? children.get(0).firstSet().asNullable() : children.get(0).firstSet();
+            case CAPTURE, SCOPE -> children.get(0).firstSet();
+            case EOF, BOF, BOL, EOL, LOOK, NOT -> FirstSet.EPSILON;
+            case BACKREF, REF -> FirstSet.UNKNOWN;
+        };
+    }
+
+    /** Non-ASCII code points share one flag, so excluding some of them excludes none. */
+    private static FirstSet asciiExcept(String excluded) {
+        return FirstSet.ofCodePoints(java.util.stream.IntStream.range(0, 128)
+            .filter(c -> excluded.indexOf(c) < 0).toArray()).withNonAscii();
     }
 
     /** Conservative nullability, after references have been expanded. */

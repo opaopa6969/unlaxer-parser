@@ -128,8 +128,11 @@ FIRST の値が違うとき、別の parser を比べた差を精度差に見せ
   既存の `FirstSetExclusionTest`、`rust/unlaxer-runtime/tests/candidate_exclusion.rs`（Audit mode）、`conformance/choice-cursor` が担う。
 - 幅 0 で成功する空 literal（Rust PEG `Expr::literal("")`・`Expr::JavaEmptyLiteral`、どちらも `EPSILON`）の Java の対は
   unlaxer-dsl の `Lexing.LiteralParser("")` で、unlaxer-common の `FirstSetParityTest` からは使えないので共通行がない。
-  Rust の値は `tests/first_sets.rs` で固定した。Java `Lexing.LiteralParser("")` / `Lexing.EofParser` を `FirstSets.of` で読むと
-  unknown になることは review の probe で一度確かめただけで、テストにはしていない。
+  Rust の値は `tests/first_sets.rs` で固定した。Java `Lexing.LiteralParser("")` / `Lexing.EofParser` は
+  `DeclaresFirstSet` で申告し、どちらも空の一致だけ（`FirstSet[nullable ]`）になる。
+- 字句式（`LexicalExpression`）の先頭集合は `lexical.tsv` を両言語で共有する。Java は `LexicalFirstSetTest`
+  （unlaxer-dsl）、Rust は `src/first.rs` の `lexical_tests` が、同じ式を組み立てて集合の表示を比べ、実際に一致する
+  入力を拒まないことも確かめる。
 - `EmptyParser`（Rust `JavaEmpty`）は `empty-eof` 判定の対象で、この表に入れていない（probe では Java unknown / Rust `EPSILON`、
   受理・消費は一致）。Java の旧来の `WordParser(word, true)`（生成器は使わない）も比べていない。
 - 表にない Java parser 型（`PropagatableSource` 系の反転、`MatchOnly`、recovery など）は Java では unknown になる。
