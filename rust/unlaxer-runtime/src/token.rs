@@ -1660,8 +1660,8 @@ impl ParseContext<'_> {
                 .is_some_and(|source| source.classic)
             && !child.source.as_deref().is_some_and(|source| source.classic)
         {
-            result.nodes.append(&mut child.nodes);
-            result.captures.append(&mut child.captures);
+            super::append_exact(&mut result.nodes, &mut child.nodes);
+            super::append_exact(&mut result.captures, &mut child.captures);
             return;
         }
         // Collection happens once at the owner boundary. Concatenating projected
@@ -1680,8 +1680,8 @@ impl ParseContext<'_> {
                 text: None,
             }));
         }
-        result.nodes.append(&mut child.nodes);
-        result.captures.append(&mut child.captures);
+        super::append_exact(&mut result.nodes, &mut child.nodes);
+        super::append_exact(&mut result.captures, &mut child.captures);
     }
     /// CST edge of a preferred metadata capture. Classic collection later keeps only
     /// nodes of the current kind and drops a capture whose nodes all disappear, so

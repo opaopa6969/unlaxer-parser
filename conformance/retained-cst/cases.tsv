@@ -1,0 +1,11 @@
+# 入力	木
+a!	Root[0,2](Group[0,1](Atom[0,1]))
+ab?	Root[0,3](Group[0,2](Atom[0,2]))
+é!	Root[0,2](Group[0,1](Atom[0,1]))
+😀?	Root[0,2](Group[0,1](Atom[0,1]))
+()!	Root[0,3](Group[0,2](Body[1,1](Mark[1,1])))
+(#]?	Root[0,4](Group[0,3](Body[1,2](Mark[1,2])))
+((é,😀],a)!	Root[0,10](Group[0,9](Body[1,8](Group[1,6](Body[2,5](Group[2,3](Atom[2,3]) Group[4,5](Atom[4,5]))) Group[7,8](Atom[7,8]))))
+(((ab],(é,()]),(#]]?	Root[0,20](Group[0,19](Body[1,18](Group[1,14](Body[2,13](Group[2,6](Body[3,5](Group[3,5](Atom[3,5]))) Group[7,13](Body[8,12](Group[8,9](Atom[8,9]) Group[10,12](Body[11,11](Mark[11,11])))))) Group[15,18](Body[16,17](Mark[16,17])))))
+((a,b)!	-
+(((((😀]]]]]?	Root[0,12](Group[0,11](Body[1,10](Group[1,10](Body[2,9](Group[2,9](Body[3,8](Group[3,8](Body[4,7](Group[4,7](Body[5,6](Group[5,6](Atom[5,6]))))))))))))
