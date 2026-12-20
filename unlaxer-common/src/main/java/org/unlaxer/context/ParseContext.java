@@ -917,6 +917,8 @@ public class ParseContext implements
   public static final class FailureDiagnostic {
     int stackBaseDepth;
     int memoParseDepth;
+    /** Deepest active parse depth inside this frame, including replayed results. */
+    int memoDeepestDepth;
     int transactionBaseDepth;
     int farthestConsumedOffset;
     int farthestMatchedOffset;
@@ -1481,15 +1483,40 @@ public class ParseContext implements
     if (diagnostic.expected != null) diagnostic.expected.releaseIndexes();
   }
 
-  /** Cache-owned structural charge; excludes shared parser definitions and active diagnostics. */
+  /** The memo budgets, each of which charges a retained stack node once (see {@link #retainStacks}). */
+  enum MemoPool { FAILURE, SUCCESS }
+
+  /**
+   * Retains a memoized diagnostic's stack nodes in a pool and returns the bytes that adds.
+   * Snapshots are chains that share their common part, so entries on one path would be charged
+   * quadratically by their depth although the nodes exist once (#1188). Each node counts its
+   * retaining children and entries; only the first retention charges it and walks on.
+   */
+  static long retainStacks(FailureDiagnostic diagnostic, MemoPool pool) {
+    return 64L * (diagnostic.maxReachedStackElements.retain(pool)
+        + diagnostic.farthestFailureStackElements.retain(pool)
+        + (ruleElements(diagnostic) == null ? 0 : ruleElements(diagnostic).retain(pool)));
+  }
+
+  /** Reverses {@link #retainStacks}; returns the bytes no other entry of the pool retains. */
+  static long releaseStacks(FailureDiagnostic diagnostic, MemoPool pool) {
+    return 64L * (diagnostic.maxReachedStackElements.release(pool)
+        + diagnostic.farthestFailureStackElements.release(pool)
+        + (ruleElements(diagnostic) == null ? 0 : ruleElements(diagnostic).release(pool)));
+  }
+
+  /** Bytes {@link #retainStacks} would add now. */
+  static long stackCharge(FailureDiagnostic diagnostic, MemoPool pool) {
+    retainStacks(diagnostic, pool);
+    return releaseStacks(diagnostic, pool);
+  }
+
+  /**
+   * Structural charge an entry owns alone; excludes the shared stack nodes ({@link #retainStacks}),
+   * shared parser definitions and active diagnostics.
+   */
   static long failureMemoCharge(FailureDiagnostic diagnostic, long limit) {
     long bytes = 512; // entry, key, diagnostic, map/index links and object headers
-    bytes = addFailureCharge(bytes, 64L * diagnostic.maxReachedStackElements.size(), limit);
-    bytes = addFailureCharge(bytes, 64L * diagnostic.farthestFailureStackElements.size(), limit);
-    StackSnapshot rules = ruleElements(diagnostic);
-    if (rules != null && rules != diagnostic.farthestFailureStackElements) {
-      bytes = addFailureCharge(bytes, 64L * diagnostic.rules.depth, limit);
-    }
     if (diagnostic.expected != null) {
       ExpectedSources expected = diagnostic.expected;
       bytes = addFailureCharge(bytes, 64L + 8L * expected.parsers.length
@@ -1531,6 +1558,11 @@ public class ParseContext implements
   FailureDiagnostic beginMemoDiagnosticFrame() {
     FailureDiagnostic frame = new FailureDiagnostic();
     frame.memoParseDepth = activeParseDepth();
+    if (memoTransactionFrameCount > 0) {
+      FailureDiagnostic outer = memoTransactionFrames[memoTransactionFrameCount - 1];
+      outer.memoDeepestDepth = Math.max(outer.memoDeepestDepth, deepestParseDepth);
+    }
+    deepestParseDepth = frame.memoParseDepth;
     frame.transactionBaseDepth = tokenStack.size();
     if (memoTransactionFrameCount == memoTransactionFrames.length) {
       memoTransactionFrames = Arrays.copyOf(memoTransactionFrames, memoTransactionFrameCount * 2);
@@ -1553,6 +1585,7 @@ public class ParseContext implements
     if (innermost != frame) {
       throw new IllegalStateException("memo transaction frame nesting is illegal");
     }
+    frame.memoDeepestDepth = deepestParseDepth = Math.max(frame.memoDeepestDepth, deepestParseDepth);
     if (deferredDiagnostics) return;
     if (memoDiagnosticFrames.pollFirst() != frame) {
       throw new IllegalStateException("memo diagnostic frame nesting is illegal");
@@ -1972,6 +2005,21 @@ public class ParseContext implements
     return deferredDiagnostics ? deferredFrameDepth : parseFrames.size();
   }
 
+  /** Deepest active depth since the innermost open memo frame started. */
+  private int deepestParseDepth;
+
+  /**
+   * Whether evaluating the recorded invocation from the current depth stays within
+   * {@link #MAX_PARSE_DEPTH}. The recorded extent is exact, so a replay never hides the resource
+   * failure an evaluation here would report. The enclosing frame inherits the replayed extent.
+   */
+  boolean replayFitsParseDepth(FailureDiagnostic recorded) {
+    int deepest = activeParseDepth() + recorded.memoDeepestDepth - recorded.memoParseDepth;
+    if (deepest > MAX_PARSE_DEPTH) return false;
+    if (deepest > deepestParseDepth) deepestParseDepth = deepest;
+    return true;
+  }
+
   /**
    * Charges a trial or replay of {@code choice} started at {@code start} before its transaction
    * starts. Rollback does not refund work. The budget is per choice instance and start offset, so
@@ -2009,6 +2057,7 @@ public class ParseContext implements
     if (activeDepth >= MAX_PARSE_DEPTH) {
       abortForParseLimit(new ParseLimitException(MAX_PARSE_DEPTH, getPosition(tokenKind).value()));
     }
+    if (activeDepth >= deepestParseDepth) deepestParseDepth = activeDepth + 1;
     int consumed = Transaction.super.getConsumedPosition().value();
     int matched = Transaction.super.getMatchedPosition().value();
     if (deferredDiagnostics) {
@@ -2524,6 +2573,9 @@ public class ParseContext implements
     private final int maxConsumedOffset;
     private final int maxMatchedOffset;
     private final int size;
+    /** Memo entries and retained children holding this node, per {@link MemoPool}. */
+    private int failureHolders;
+    private int successHolders;
 
     StackSnapshot(
         StackSnapshot parent,
@@ -2541,6 +2593,28 @@ public class ParseContext implements
 
     int size() {
       return size;
+    }
+
+    private int addHolders(MemoPool pool, int change) {
+      return pool == MemoPool.FAILURE ? (failureHolders += change) : (successHolders += change);
+    }
+
+    /** Holds this chain and returns the number of nodes the pool did not retain before. */
+    private int retain(MemoPool pool) {
+      int added = 0;
+      for (StackSnapshot node = this; node.size > 0; node = node.parent, added++) {
+        if (node.addHolders(pool, 1) > 1) break;
+      }
+      return added;
+    }
+
+    /** Drops one hold and returns the number of nodes the pool no longer retains. */
+    private int release(MemoPool pool) {
+      int removed = 0;
+      for (StackSnapshot node = this; node.size > 0; node = node.parent, removed++) {
+        if (node.addHolders(pool, -1) > 0) break;
+      }
+      return removed;
     }
 
     /** The GrammarRule frames, outermost first, with code-point start offsets (#703). */

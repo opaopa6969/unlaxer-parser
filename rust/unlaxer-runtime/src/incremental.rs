@@ -721,7 +721,7 @@ impl ParseContext<'_> {
         {
             return None;
         }
-        let key = FailureMemoKey::new(id, 0, 0, self.whitespace, 0)
+        let key = FailureMemoKey::new(id, 0, 0, self.whitespace)
             .with_match_policy(self.match_cursor_policy)
             .with_owned_source(self.track_owned_source)
             .with_line_comments(self.line_comments)

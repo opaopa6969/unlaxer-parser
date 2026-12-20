@@ -67,7 +67,7 @@ fn shared_java_rust_retention_corpus() {
 #[test]
 fn underrun_restores_caching_not_just_the_window_size() {
     let mut memo = FailureMemoBuckets::with_window(Some(1024));
-    let key = FailureMemoKey::new(1, 0, 0, false, 2);
+    let key = FailureMemoKey::new(1, 0, 0, false);
     memo.insert(0, key, FailureDiagnostic::default());
     memo.observe_cursor(4000);
     assert!(memo.first.is_empty());
@@ -132,7 +132,7 @@ fn long_backtracking_rebuilds_the_memo_without_changing_the_parse() {
 #[test]
 fn only_complete_buckets_are_freed_and_late_insertions_are_not_retained() {
     let mut memo = FailureMemoBuckets::with_window(Some(1024));
-    let key = FailureMemoKey::new(1, 255, 255, false, 2);
+    let key = FailureMemoKey::new(1, 255, 255, false);
     memo.insert(0, key, FailureDiagnostic::default());
     memo.observe_cursor(1279);
     assert!(memo.get(0, &key).is_some());
@@ -373,7 +373,7 @@ fn failure_budget_replacement_releases_payload_and_eviction_restores_charge() {
     memo.max_entries = 2;
     memo.max_bytes = 2048;
     memo.max_entry_bytes = 1024;
-    let key = FailureMemoKey::new(1, 0, 0, false, 2);
+    let key = FailureMemoKey::new(1, 0, 0, false);
     let values = Rc::new(vec![1, 2, 3]);
     let old = Rc::downgrade(&values);
     let diagnostic = FailureDiagnostic {
@@ -415,7 +415,7 @@ fn failure_budget_payload_capacity_total_and_distant_index_are_bounded() {
     memo.max_entries = 100;
     memo.max_bytes = 512;
     memo.max_entry_bytes = 512;
-    let key = |n| FailureMemoKey::new(n, 0, 0, false, 2);
+    let key = |n| FailureMemoKey::new(n, 0, 0, false);
     memo.insert(0, key(0), FailureDiagnostic::default());
     memo.insert(0, key(1), FailureDiagnostic::default());
     assert_eq!((memo.entries, memo.retained_bytes), (2, 512));
@@ -777,7 +777,7 @@ fn success_budget_replacement_eviction_entry_and_index_capacity_are_accounted() 
         "old snapshot payload is released on replacement"
     );
     assert_eq!((memo.entries, memo.retained_bytes), (1, bytes));
-    let other = FailureMemoKey::new(1, 0, 0, false, 0);
+    let other = FailureMemoKey::new(1, 0, 0, false);
     memo.insert(0, other, replacement.clone());
     assert_eq!((memo.entries, memo.retained_bytes), (2, bytes * 2));
     assert_eq!(
@@ -785,7 +785,7 @@ fn success_budget_replacement_eviction_entry_and_index_capacity_are_accounted() 
         bytes,
         "replacement can reuse its old charge"
     );
-    let third = FailureMemoKey::new(2, 0, 0, false, 0);
+    let third = FailureMemoKey::new(2, 0, 0, false);
     assert_eq!(memo.snapshot_room(0, &third), 0);
     memo.insert(0, third, replacement.clone());
     assert_eq!(
@@ -801,7 +801,6 @@ fn success_budget_replacement_eviction_entry_and_index_capacity_are_accounted() 
         consumed: 0,
         matched: 0,
         policy: MatchCursorPolicy::default(),
-        expression_depth: 0,
         diagnostic: FailureDiagnostic::default(),
         bytes: usize::MAX,
     });

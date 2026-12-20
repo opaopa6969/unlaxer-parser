@@ -378,7 +378,7 @@ mod memo_version_tests {
         assert_eq!(context.memoization_state_version(), None);
         assert!(context
             .failure_memo
-            .probe(0, &FailureMemoKey::new(0, 0, 0, false, 0))
+            .probe(0, &FailureMemoKey::new(0, 0, 0, false))
             .is_none());
         assert!(context.rule(0, 0).is_none());
         assert_eq!(context.memoized_failure_hits(), 0);

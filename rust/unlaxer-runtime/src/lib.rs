@@ -1311,10 +1311,20 @@ enum ExpectedIds {
     Multiple(Rc<Vec<u32>>),
 }
 
+/// Nesting at the start of a memoized rule, and the deepest nesting its evaluation reached,
+/// replayed results included (#1188). Rule references and expressions have separate limits.
+#[derive(Debug, Clone, Copy, Default)]
+struct MemoDepth {
+    rule: usize,
+    expression: usize,
+    deepest_rule: usize,
+    deepest_expression: usize,
+}
+
 #[derive(Debug, Clone, Default)]
 struct FailureDiagnostic {
     // Only memo entries use this field; diagnostic merging does not change it.
-    memo_expression_depth: usize,
+    memo_depth: MemoDepth,
     memo_expected_text_bytes: usize,
     farthest: Option<usize>,
     expected: ExpectedIds,
@@ -1410,23 +1420,17 @@ struct FailureMemoKey {
     rule: usize,
     position: usize,
     matched_position: usize,
-    depth_and_modes: usize,
+    modes: usize,
     state_version: usize,
 }
 
 impl FailureMemoKey {
-    fn new(
-        rule: usize,
-        position: usize,
-        matched_position: usize,
-        whitespace: bool,
-        depth: usize,
-    ) -> Self {
+    fn new(rule: usize, position: usize, matched_position: usize, whitespace: bool) -> Self {
         Self {
             rule,
             position,
             matched_position,
-            depth_and_modes: depth * 8 + 4 + usize::from(whitespace),
+            modes: 4 + usize::from(whitespace),
             state_version: 0,
         }
     }
@@ -1442,36 +1446,36 @@ impl FailureMemoKey {
                 token::TokenKind::VirtualConsumed => 3,
                 token::TokenKind::VirtualMatchOnly => 4,
             };
-            // Rule depth occupies bits3..10; preserve every normal-mode key bit.
-            self.depth_and_modes |= (kind << 11) | (usize::from(mode.invert) << 14);
+            // Bits3..10 are unused; the rule depth is checked per entry, not keyed (#1188).
+            self.modes |= (kind << 11) | (usize::from(mode.invert) << 14);
         }
         self
     }
     fn with_owned_source(mut self, enabled: bool) -> Self {
-        self.depth_and_modes |= usize::from(enabled) << 15;
+        self.modes |= usize::from(enabled) << 15;
         self
     }
     /// The comment-only trivia of a global `@comment` (#712) is a policy of its own: a rule's
     /// result under it is not its result with whitespace on or off, for failures and successes.
     fn with_line_comments(mut self, enabled: bool) -> Self {
-        self.depth_and_modes |= usize::from(enabled) << 16;
+        self.modes |= usize::from(enabled) << 16;
         self
     }
     /// Grammar and explicit native expression entries can share rules and cursors,
     /// but retain different failure frontiers, including inside successful memos.
     fn with_grammar_frontier(mut self, enabled: bool) -> Self {
-        self.depth_and_modes |= usize::from(enabled) << 17;
+        self.modes |= usize::from(enabled) << 17;
         self
     }
     /// Named whitespace (`@whitespace: NAME`) decides where the next element starts, so a result
     /// under one definition is not a result under another. The number fits above the mode bits
     /// on 32-bit targets too ([`MAX_NAMED_TRIVIA`]).
     fn with_named_trivia(mut self, number: usize) -> Self {
-        self.depth_and_modes |= number << 18;
+        self.modes |= number << 18;
         self
     }
     fn with_match_policy(mut self, policy: MatchCursorPolicy) -> Self {
-        self.depth_and_modes = (self.depth_and_modes & !6)
+        self.modes = (self.modes & !6)
             | (usize::from(policy.reset) << 2)
             | (usize::from(policy.non_ordered) << 1);
         self
@@ -1537,6 +1541,8 @@ struct MemoCall {
     capture_mark: usize,
     detailed: bool,
     success: bool,
+    start_depth: (usize, usize),
+    outer_deepest: (usize, usize),
 }
 
 type MemoMap<V> = HashMap<FailureMemoKey, V, FailureMemoBuildHasher>;
@@ -1580,7 +1586,6 @@ struct SuccessMemo {
     consumed: usize,
     matched: usize,
     policy: MatchCursorPolicy,
-    expression_depth: usize,
     diagnostic: FailureDiagnostic,
     bytes: usize,
 }
@@ -1590,6 +1595,8 @@ impl MemoValue for Rc<SuccessMemo> {
     }
 }
 
+/// Active rule references evaluated below (`ParseContext::rule`).
+const RULE_NESTING: usize = 256;
 const FAILURE_MEMO_BUCKET_SIZE: usize = 256;
 const DEFAULT_FAILURE_MEMO_ENTRIES: usize = 65_536;
 const DEFAULT_FAILURE_MEMO_BYTES: usize = 32 * 1024 * 1024;
@@ -1941,6 +1948,10 @@ pub struct ParseContext<'a> {
     scopes: ScopeStore,
     recoveries: Vec<RecoveryDiagnostic>,
     call_depth: usize,
+    /// Deepest (rule, expression) nesting since the innermost open memo frame started.
+    deepest: (usize, usize),
+    /// [`memoizable_body_nesting`] of the active grammar, once a deeper memo hit needs it.
+    rule_body_nesting: Option<usize>,
     /// Classic longest-choice trials and replays by (choice, start byte) in this outer call.
     longest_choice_attempts: HashMap<(usize, usize), u32>,
     expression_depth: usize,
@@ -2419,6 +2430,8 @@ impl<'a> ParseContext<'a> {
             scopes: ScopeStore::default(),
             recoveries: Vec::new(),
             call_depth: 0,
+            deepest: (0, 0),
+            rule_body_nesting: None,
             longest_choice_attempts: HashMap::new(),
             grapheme_boundaries: None,
             expression_depth: 0,
@@ -2898,6 +2911,7 @@ impl<'a> ParseContext<'a> {
             vec![]
         };
         let previous_safe_rules = std::mem::replace(&mut self.memo_safe_rules, safe_rules);
+        let previous_body_nesting = self.rule_body_nesting.take();
         let previous_success_safe_rules = std::mem::take(&mut self.success_memo_safe_rules);
         let first_budget = self.first_budget();
         let first_sets = self
@@ -2928,6 +2942,7 @@ impl<'a> ParseContext<'a> {
         self.line_comments = previous_line_comments;
         self.lexical_trivia = previous_definition;
         self.memo_safe_rules = previous_safe_rules;
+        self.rule_body_nesting = previous_body_nesting;
         self.success_memo_safe_rules = previous_success_safe_rules;
         self.first_sets = previous_first_sets;
         self.grammar_session = previous_session;
@@ -3313,10 +3328,11 @@ impl<'a> ParseContext<'a> {
         if self.resource_failure.is_some() {
             return None;
         }
-        if depth >= 256 {
+        if depth >= RULE_NESTING {
             self.resource_error("rule nesting below 256");
             return None;
         }
+        self.deepest.0 = self.deepest.0.max(depth);
         if id >= self.rules.len() {
             self.fail("valid rule reference");
             return None;
@@ -3502,26 +3518,20 @@ impl<'a> ParseContext<'a> {
         if java_chain_disables_owner_reset(expression) {
             self.match_cursor_policy.reset = false;
         }
-        let key = FailureMemoKey::new(
-            id,
-            self.position,
-            self.matched_position,
-            self.whitespace,
-            depth,
-        )
-        .with_match_policy(self.match_cursor_policy)
-        .with_token_mode(self.token_mode)
-        .with_owned_source(self.track_owned_source)
-        .with_line_comments(self.line_comments)
-        .with_grammar_frontier(self.grammar_frontier)
-        .with_named_trivia(
-            self.lexical_trivia
-                .as_ref()
-                .map_or(0, |trivia| trivia.number),
-        )
-        .with_state_version(self.scopes.memo_version().expect("memo version checked"));
+        let key = FailureMemoKey::new(id, self.position, self.matched_position, self.whitespace)
+            .with_match_policy(self.match_cursor_policy)
+            .with_token_mode(self.token_mode)
+            .with_owned_source(self.track_owned_source)
+            .with_line_comments(self.line_comments)
+            .with_grammar_frontier(self.grammar_frontier)
+            .with_named_trivia(
+                self.lexical_trivia
+                    .as_ref()
+                    .map_or(0, |trivia| trivia.number),
+            )
+            .with_state_version(self.scopes.memo_version().expect("memo version checked"));
         let position = self.code_point(self.position);
-        if let Some(result) = self.probe_rule_memo(position, &key) {
+        if let Some(result) = self.probe_rule_memo(position, &key, depth) {
             return result;
         }
         let success = self.token_trace.is_none();
@@ -3544,7 +3554,10 @@ impl<'a> ParseContext<'a> {
             capture_mark,
             detailed,
             success,
+            start_depth: (depth, self.expression_depth),
+            outer_deepest: self.deepest,
         };
+        self.deepest = call.start_depth;
         let result = self.execute_rule(id, depth);
         self.finish_rule_memo(call, result);
         // Ordinary Chain failure retains the owner's false policy in both modes (#809).
@@ -3556,12 +3569,15 @@ impl<'a> ParseContext<'a> {
     }
 
     #[inline(never)]
-    fn probe_rule_memo(&mut self, position: usize, key: &FailureMemoKey) -> Option<Option<usize>> {
-        if let Some(diagnostic) = self
-            .failure_memo
-            .probe(position, key)
-            .filter(|entry| self.expression_depth <= entry.memo_expression_depth)
-            .cloned()
+    fn probe_rule_memo(
+        &mut self,
+        position: usize,
+        key: &FailureMemoKey,
+        depth: usize,
+    ) -> Option<Option<usize>> {
+        let diagnostic = self.failure_memo.probe(position, key).cloned();
+        if let Some(diagnostic) =
+            diagnostic.filter(|entry| self.replay_fits_nesting(entry.memo_depth, depth))
         {
             self.memoized_failure_hits += 1;
             self.replay_failure(&diagnostic);
@@ -3579,14 +3595,42 @@ impl<'a> ParseContext<'a> {
         }
         if self.token_trace.is_none() {
             if let Some(entry) = self.success_memo.probe(position, key).cloned() {
-                // A shallower retry has at least the saved remaining budget.
-                if self.expression_depth <= entry.expression_depth {
+                if self.replay_fits_nesting(entry.diagnostic.memo_depth, depth) {
                     self.memoized_success_hits += 1;
                     return Some(Some(self.replay_success(&entry)));
                 }
             }
         }
         None
+    }
+
+    /// Whether evaluating the recorded rule from here stays within both nesting limits, so a
+    /// replay never hides the resource failure an evaluation would report. Refusing every deeper
+    /// retry instead re-evaluated nested rules exponentially (#1188). The enclosing memo frame
+    /// inherits the replayed nesting.
+    fn replay_fits_nesting(&mut self, memo: MemoDepth, depth: usize) -> bool {
+        let rule = depth + memo.deepest_rule - memo.rule;
+        let expression = self.expression_depth + memo.deepest_expression - memo.expression;
+        // FIRST-set exclusion depends on the remaining nesting: deeper, the bounded walk may
+        // answer `unknown` and the candidate is evaluated. Reserve the grammar's own nesting.
+        let fits = depth <= memo.rule && self.expression_depth <= memo.expression
+            || rule < RULE_NESTING
+                && expression <= first::EXPRESSION_NESTING
+                && (self.first_sets.is_none()
+                    || expression + self.rule_body_nesting() <= first::EXPRESSION_NESTING);
+        if fits {
+            self.deepest = (self.deepest.0.max(rule), self.deepest.1.max(expression));
+        }
+        fits
+    }
+
+    /// Deepest expression nesting written in a memoizable rule body, computed on first use.
+    fn rule_body_nesting(&mut self) -> usize {
+        if self.rule_body_nesting.is_none() {
+            let nesting = memoizable_body_nesting(&self.rules, &self.memo_safe_rules);
+            self.rule_body_nesting = Some(nesting);
+        }
+        self.rule_body_nesting.unwrap_or(first::EXPRESSION_NESTING)
     }
 
     #[inline(never)]
@@ -3603,6 +3647,16 @@ impl<'a> ParseContext<'a> {
         } else {
             FailureDiagnostic::default()
         };
+        diagnostic.memo_depth = MemoDepth {
+            rule: call.start_depth.0,
+            expression: call.start_depth.1,
+            deepest_rule: self.deepest.0,
+            deepest_expression: self.deepest.1,
+        };
+        self.deepest = (
+            self.deepest.0.max(call.outer_deepest.0),
+            self.deepest.1.max(call.outer_deepest.1),
+        );
         if result.is_none() {
             diagnostic.failure_end = Some((self.matched_position, self.match_cursor_policy));
         }
@@ -3626,7 +3680,6 @@ impl<'a> ParseContext<'a> {
                         rules: self.rule_stacks.raised.as_slice().into(),
                     })
                 });
-                diagnostic.memo_expression_depth = self.expression_depth;
                 diagnostic.memo_expected_text_bytes =
                     diagnostic
                         .expected_values()
@@ -3777,7 +3830,6 @@ impl<'a> ParseContext<'a> {
                 consumed: self.position,
                 matched: self.matched_position,
                 policy: self.match_cursor_policy,
-                expression_depth: self.expression_depth,
                 diagnostic,
                 bytes,
             }),
@@ -3940,6 +3992,7 @@ impl<'a> ParseContext<'a> {
         // another one, so anything still pending here was caught.
         self.raised = None;
         self.expression_depth += 1;
+        self.deepest.1 = self.deepest.1.max(self.expression_depth);
         // Metadata has no Java parser/transaction counterpart. In particular, a failed
         // child must retain its own cursor policy exactly as without this wrapper.
         if let Expr::MetadataCapture(name, child) = expression {
@@ -4977,6 +5030,8 @@ impl<'a> ParseContext<'a> {
                 if tracing {
                     self.trace_custom_contracts.push(false);
                 }
+                // Built-in parsers may run one inside a memoized rule.
+                self.deepest.0 = self.deepest.0.max(depth);
                 // A callback can re-enter a grammar through any public parser entry.
                 // Carry the active rule depth across that API boundary.
                 let previous_depth = self.call_depth;
@@ -7087,6 +7142,31 @@ impl<'a> ClassicModeScan<'a> {
     }
 }
 
+/// Deepest expression nesting of one memoizable rule body, rule references not followed.
+fn memoizable_body_nesting(rules: &[Rule], safe: &[bool]) -> usize {
+    let mut pending = rules
+        .iter()
+        .zip(safe)
+        .filter_map(|(rule, safe)| safe.then_some((&rule.expression, 1)))
+        .collect::<Vec<_>>();
+    let mut deepest = 0;
+    let mut references = vec![];
+    while let Some((expression, nesting)) = pending.pop() {
+        deepest = deepest.max(nesting);
+        match memo_safety_visit(expression, &mut references, false) {
+            Visit::Leaf(_) => {}
+            Visit::Children(children) => {
+                pending.extend(children.iter().map(|child| (child, nesting + 1)));
+            }
+            Visit::Child(child) => pending.push((child, nesting + 1)),
+            Visit::Pair(first, second) => {
+                pending.extend([(first, nesting + 1), (second, nesting + 1)]);
+            }
+        }
+    }
+    deepest
+}
+
 fn memo_safe_rules(rules: &[Rule]) -> Vec<bool> {
     memo_safe_rules_for(rules, false)
 }
@@ -7875,7 +7955,7 @@ mod tests {
     #[test]
     fn failure_memo_allocates_entry_storage_only_for_populated_buckets() {
         let mut memo = FailureMemoBuckets::default();
-        let key = FailureMemoKey::new(0, 0, 0, false, 0);
+        let key = FailureMemoKey::new(0, 0, 0, false);
         assert!(memo.get(8, &key).is_none());
         assert_eq!(memo.first.capacity(), 0);
         assert_eq!(memo.remaining.capacity(), 0);
@@ -7883,7 +7963,7 @@ mod tests {
         let mut names = ExpectedNames::default();
         memo.insert(0, key, failure_diagnostic(&mut names, 0, &["first"]));
         assert_eq!(memo.remaining.capacity(), 0);
-        let distant_key = FailureMemoKey::new(0, 8 * FAILURE_MEMO_BUCKET_SIZE, 0, false, 0);
+        let distant_key = FailureMemoKey::new(0, 8 * FAILURE_MEMO_BUCKET_SIZE, 0, false);
         memo.insert(
             8,
             distant_key,
@@ -8004,7 +8084,7 @@ mod tests {
         context.diagnostic_frames.push(frame);
         context
             .failure_memo
-            .insert(0, FailureMemoKey::new(0, 0, 0, false, 0), memoized);
+            .insert(0, FailureMemoKey::new(0, 0, 0, false), memoized);
 
         assert!(context.rule(0, 0).is_none());
         assert_eq!(context.memoized_failure_hits(), 1);
@@ -8042,7 +8122,7 @@ mod tests {
         );
         let memoized = context
             .failure_memo
-            .get(0, &FailureMemoKey::new(0, 0, 0, false, 0))
+            .get(0, &FailureMemoKey::new(0, 0, 0, false))
             .unwrap()
             .clone();
         let frame = context.diagnostic_frames.last().unwrap();
@@ -8235,10 +8315,10 @@ mod tests {
         assert_eq!(context.name_trivia(&definition(-1)).number, 0);
         assert_eq!(context.named_trivia.len(), MAX_NAMED_TRIVIA);
         assert_eq!(context.name_trivia(&definition(0)), first);
-        let key = |number| FailureMemoKey::new(0, 0, 0, false, 255).with_named_trivia(number);
+        let key = |number| FailureMemoKey::new(0, 0, 0, false).with_named_trivia(number);
         assert_ne!(key(0), key(1));
         assert_ne!(key(1), key(MAX_NAMED_TRIVIA));
-        assert!(key(MAX_NAMED_TRIVIA).depth_and_modes <= u32::MAX as usize);
+        assert!(key(MAX_NAMED_TRIVIA).modes <= u32::MAX as usize);
     }
 
     #[test]
@@ -8295,7 +8375,6 @@ mod tests {
         let cases = [
             ((0, 0, 0, false), (Some(0), vec!["a".to_owned()])),
             ((0, 1, 0, false), (Some(0), vec!["a".to_owned()])),
-            ((0, 0, 1, false), (Some(0), vec!["a".to_owned()])),
             ((0, 0, 0, true), (Some(2), vec!["x".to_owned()])),
             ((1, 0, 0, false), (Some(2), vec!["x".to_owned()])),
         ];
@@ -8341,6 +8420,15 @@ mod tests {
             );
         }
         assert_eq!(context.memoized_failure_hits(), cases.len());
+
+        // The rule depth is no key dimension: a deeper retry within the limits reuses (#1188).
+        (
+            context.position,
+            context.matched_position,
+            context.whitespace,
+        ) = (0, 0, false);
+        assert!(context.rule(0, 1).is_none());
+        assert_eq!(context.memoized_failure_hits(), cases.len() + 1);
     }
 
     #[test]
@@ -8419,7 +8507,7 @@ mod tests {
         assert!(context.rule(0, 0).is_none());
 
         // Sequence stores the same reset=false key that Java's Chain looks up.
-        let key = FailureMemoKey::new(0, 0, 0, false, 0).with_match_policy(MatchCursorPolicy {
+        let key = FailureMemoKey::new(0, 0, 0, false).with_match_policy(MatchCursorPolicy {
             reset: false,
             non_ordered: false,
         });
@@ -9024,7 +9112,7 @@ mod pure_success_memo_tests {
     fn aggregate_budget_eviction_and_replacement_return_accounted_bytes() {
         let mut context = context("a", Expr::literal("a"));
         warm(&mut context);
-        let key = FailureMemoKey::new(0, 0, 0, false, 0);
+        let key = FailureMemoKey::new(0, 0, 0, false);
         let entry = context.success_memo.get(0, &key).unwrap().clone();
         let bytes = entry.bytes;
         let mut memo = SuccessMemoBuckets::with_window(Some(1024));
@@ -9033,7 +9121,7 @@ mod pure_success_memo_tests {
         assert_eq!(memo.retained_bytes, bytes);
         memo.insert(0, key, entry.clone());
         assert_eq!(memo.retained_bytes, bytes);
-        let other = FailureMemoKey::new(1, 0, 0, false, 0);
+        let other = FailureMemoKey::new(1, 0, 0, false);
         memo.insert(0, other, entry.clone());
         assert!(memo.get(0, &other).is_none());
         assert_eq!(memo.retained_bytes, bytes);
@@ -9059,7 +9147,7 @@ mod pure_success_memo_tests {
     fn classic_structural_metadata_is_budgeted_and_eviction_releases_it() {
         let mut context = context("ab", Expr::literal("a").then(Expr::literal("b")));
         context.token_mode = Some(token::ParseMode::default());
-        let key = FailureMemoKey::new(0, 0, 0, false, 0)
+        let key = FailureMemoKey::new(0, 0, 0, false)
             .with_match_policy(MatchCursorPolicy {
                 reset: false,
                 non_ordered: false,

@@ -153,3 +153,167 @@ fn warm_results_respect_resource_budget_and_keep_shallower_hits() {
         .join()
         .unwrap();
 }
+
+fn scopes(mut child: Expr, depth: usize) -> Expr {
+    for _ in 0..depth {
+        child = Expr::sequence([child]);
+    }
+    child
+}
+
+/// Warms the target (after `first`, when given), then retries it `wrappers` levels deeper.
+fn sweep(
+    memo: Memoization,
+    diagnostics: Diagnostics,
+    grammar: &[Rule],
+    wrap: usize,
+) -> (bool, usize) {
+    #[derive(Clone, Copy)]
+    struct Sweep(usize);
+    fn driver(context: &mut ParseContext<'_>) -> ParseResult {
+        let Sweep(wrap) = *context.state::<Sweep>("sweep").unwrap();
+        for rule in [2, 1] {
+            let _: Result<(), ParseError> = context.transaction(|context| {
+                let _ = context.parse(&Expr::Rule(rule));
+                Err(ParseError {
+                    offset: 0,
+                    expected: vec![],
+                })
+            });
+        }
+        let _ = context.parse(&wrappers(Expr::Rule(1), wrap));
+        Ok(ParseMatch::empty(Span { start: 0, end: 0 }))
+    }
+    let mut rules = vec![Rule {
+        name: "driver",
+        expression: Expr::Custom(driver),
+    }];
+    rules.extend(grammar.iter().cloned());
+    let grammar = share_grammar(rules);
+    let options = ParseOptions {
+        memoization: memo,
+        diagnostics,
+        ..ParseOptions::default()
+    };
+    let mut context = ParseContext::with_options("", options);
+    context.set_state("sweep", Sweep(wrap));
+    let resource = context.parse_shared_grammar(&grammar, 0, false).is_err();
+    let hits = context.memoized_success_hits() + context.memoized_failure_hits();
+    (resource, hits)
+}
+
+/// Across the limit, memoization never changes whether a retry runs out of nesting.
+#[test]
+fn deeper_retries_reuse_results_without_hiding_the_nesting_limit() {
+    let deep = || wrappers(Expr::literal("z"), 64);
+    let rule = |name, expression| Rule { name, expression };
+    let grammars = [
+        (
+            "plain",
+            vec![rule("target", deep()), rule("first", Expr::Eof)],
+        ),
+        // FIRST excludes the deep candidate where the walk still fits, not deeper.
+        (
+            "excluded",
+            vec![
+                rule(
+                    "target",
+                    Expr::choice([scopes(Expr::literal("z"), 64), Expr::Eof]),
+                ),
+                rule("first", Expr::Eof),
+            ],
+        ),
+        // The target's own evaluation replays `first`, whose nesting it must inherit.
+        (
+            "inherited",
+            vec![rule("target", Expr::Rule(2)), rule("first", deep())],
+        ),
+        // A shallow memoized rule after a deep element must not shrink the target's nesting.
+        (
+            "sibling",
+            vec![
+                rule("target", Expr::sequence([deep(), Expr::Rule(3)])),
+                rule("first", Expr::Eof),
+                rule("inner", Expr::Eof),
+            ],
+        ),
+    ];
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(move || {
+            for (name, grammar) in &grammars {
+                for diagnostics in [Diagnostics::Detailed, Diagnostics::DetailedOnFailure] {
+                    let mut outcomes = [0, 0];
+                    let mut deepest_hit = 0;
+                    for wrap in 800..1024 {
+                        let (off, _) = sweep(Memoization::Off, diagnostics, grammar, wrap);
+                        let (on, hits) =
+                            sweep(Memoization::SafeFailures, diagnostics, grammar, wrap);
+                        assert_eq!(on, off, "{name} {diagnostics:?} {wrap}");
+                        outcomes[usize::from(off)] += 1;
+                        if !off && hits > 0 {
+                            deepest_hit = wrap;
+                        }
+                    }
+                    assert!(
+                        outcomes.iter().all(|count| *count > 0),
+                        "{name} {outcomes:?}"
+                    );
+                    assert!(deepest_hit > 800, "{name} {diagnostics:?} {deepest_hit}");
+                }
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+/// Work stays linear in the nesting, with and without a syntax error (#1188).
+#[test]
+fn nested_retries_one_level_deeper_do_not_multiply() {
+    // P ::= Q 'x' | W ;  W ::= Q 'y' ;  Q ::= '(' P ')' | '1' : W retries Q one level deeper.
+    let rule = |name, expression| Rule { name, expression };
+    let grammar = share_grammar(vec![
+        rule(
+            "P",
+            Expr::choice([
+                Expr::sequence([Expr::Rule(2), Expr::literal("x")]),
+                Expr::Rule(1),
+            ]),
+        ),
+        rule("W", Expr::sequence([Expr::Rule(2), Expr::literal("y")])),
+        rule(
+            "Q",
+            Expr::choice([
+                Expr::sequence([Expr::literal("("), Expr::Rule(0), Expr::literal(")")]),
+                Expr::literal("1"),
+            ]),
+        ),
+    ]);
+    let nesting = 40;
+    for valid in [true, false] {
+        let source = format!(
+            "{}{}{}y",
+            "(".repeat(nesting),
+            if valid { "1" } else { "?" },
+            "y)".repeat(nesting)
+        );
+        for diagnostics in [Diagnostics::Detailed, Diagnostics::DetailedOnFailure] {
+            let options = ParseOptions {
+                memoization: Memoization::SafeFailures,
+                diagnostics,
+                ..ParseOptions::default()
+            };
+            let mut context = ParseContext::with_options(&source, options);
+            let parsed = context.parse_shared_grammar(&grammar, 0, false);
+            assert_eq!(parsed.is_ok(), valid);
+            let hits = context.memoized_success_hits() + context.memoized_failure_hits();
+            // Refusing the deeper retry evaluates each level again for every level above it.
+            assert!(
+                hits > 0 && hits <= 4 * (nesting + 1),
+                "{valid} {diagnostics:?} {hits}"
+            );
+            assert_eq!(context.failure_memo_budget_misses(), 0);
+        }
+    }
+}

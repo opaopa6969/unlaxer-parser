@@ -130,7 +130,8 @@ public class SuccessMemoBudgetTest {
             table.put(a, key, replacement);
             assertEquals(2, table.entryCount());
             assertEquals(2, table.successEntryCount());
-            assertEquals(2 * bytes, table.successRetainedBytes());
+            // Both keys hold the same diagnostic: its two stack nodes are charged once (#1188).
+            assertEquals(2 * bytes - 2 * 64, table.successRetainedBytes());
             for (String link :
                     new String[] {
                         "indexedKey", "indexedParser", "nextAtPosition", "previousAtPosition"

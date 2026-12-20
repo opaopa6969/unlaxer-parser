@@ -23,12 +23,16 @@ eviction は entry と charge を減らし、rollback 後の再保存にも予�
 これは cache が保持する payload の **構造的 charge** です。RSS の実測値や任意の外部
 object graph 全体の上限ではありません。Java/Rust のレイアウト差を隠す共通 byte 数でもありません。
 
-* Java: entry/key/diagnostic/map/index link の基礎 charge 512 bytes、diagnostic stack node ごと64 bytes、
+* Java: entry/key/diagnostic/map/index link の基礎 charge 512 bytes、診断が参照する解析スタックの node ごと64 bytes、
   expected source 配列の容量、transaction event 配列の容量、trial record と名前の UTF-16 長を加算します。
   rollbackでtrial listをclearした後も、過去の件数high-waterを使い、保持された配列容量を過少計数しません。
   expected source が参照する共有 Parser 定義の内部 object graph は展開しません。
 * Rust: entry/key/diagnostic/map の基礎 charge 256 bytes、expected ID vector の容量、
   期待名の UTF-8 長と各名32 bytes を加算します。共有されたデータも entry ごとに保守的に計数します。
+* Java の解析スタックの node は、同じ経路の entry どうしが共有する。node ごとに保持する entry と子の数を持ち、
+  最初に保持されたときに一度だけ数え、最後の保持がなくなったときに引く (#1188)。失敗と成功の予算は別々に数える。
+  以前は entry ごとに根からの全長を数え、深い入れ子では実際の保持量の数倍で予算に達していた。
+  Rust の診断が参照する規則スタックの node（entry どうしで共有、規則の深さ256以下）は、この charge に含めない。
 * 予算判定のために diagnostic を複製したり、Parser の表示 callback を呼んだりしません。
   算術は範囲チェックまたは飽和演算で処理します。
 

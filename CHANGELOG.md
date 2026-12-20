@@ -14,7 +14,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 - **主な互換性の変更:** `REGEX` の廃止、生成される型の変更（enum・共通 field・Rust の数値 capture・AST family）、自動 `@eval` の `convertValue`、未変換の左再帰・未知の設定値・重複した設定の拒否、隣接した `CAPTURE(` などの予約。
 - **主な追加:** `@predicate`、引数つきの規則と値渡し、`COMMIT` / `LABEL` / `CATCH`、規則の module、増分解析、全構文木（`unlaxer forest`）、scope を使う LSP / DAP、JVM 不要の `ubnf-language-server` と `unlaxer serve`（MCP）。
-- **性能:** Rust の名前付き空白の中でも memo を使う。入れ子の深い式で失敗の記録が上限に達すると遅くなる点は残る（[#1188](https://github.com/opaopa6969/unlaxer-parser/issues/1188)）。
+- **性能:** Rust の名前付き空白の中でも memo を使う。入れ子の式は、構文エラーがあっても、上限の深さまで段数にほぼ比例する時間で解析する（#1188）。
+- **深い入れ子:** 生成した Java の mapper は、高さ 256 を超える構文木を `E-MAPPING-LIMIT` で拒否する。3.3.0 にこの上限はなかった。TinyExpression の文法では `if` の入れ子およそ 30 段に当たる。
 - Java 21 の artifact と Java 17 の `-jdk17` artifact は、これまでどおり別配布。Rust の crate は 0.1.0 のままで、crates.io には公開しない。
 
 ### Removed
@@ -24,6 +25,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 ### Changed
 
 - `@literalBoundary` の扱いを Java と Rust で揃えた（#1147）。`none` は両方で受け付ける（リテラルは従来どおり語の境界を見ずに照合する）。これまで Rust の生成と `check --target rust` は `none` も拒否し、TinyExpression 3.0.0 の文法から Rust を生成できなかった。**互換性の注意:** Java がこれまで黙って無視していた `none` 以外の値と重複は、`E-LITERAL-BOUNDARY` / `E-LITERAL-BOUNDARY-DUPLICATE` で拒否する。`word` は ubnfc の機能で、無視すると受理する入力が変わるため。
+- Safe memoization は、記録したときより深い所でも結果を再利用する（#1188）。評価で実際に使った深さを記録し、今の深さに足しても上限に収まるときに使うので、memo の有無で資源エラーの有無は変わらない。Java の失敗・成功の memo は、記録どうしが共有する解析スタックの節を 1 回だけ予算に数える。Rust は規則の深さを memo の key から外した。3.3.0 の後の開発版では、8 段の `if` の中の構文エラーに 10 秒以上かかっていた（3.3.0 と修正後は約 40 ms）。[保持予算](docs/failure-memo-budget.md)、[深さの契約](conformance/memo-resource-depth/README.md)。
 - Rust runtime は、名前付き空白（`@whitespace: NAME` と規則の `@whitespace(NAME)`）の中でも Safe memoization を使う（#1147）。これまでは memo が止まり、入れ子の深い入力の時間が指数的に増えた。TinyExpression 3.0.0 の文法では、60 秒で終わらなかった fraud 式が約 0.1 秒になる。受理する入力・CST・診断は変わらない。
 - UBNF authoring LSP は、大文字小文字や NFC / NFD を区別しない volume（macOS の既定など）で、開いている文書と import の綴りがそこだけ違っても、disk の古い内容ではなく開いている文書を使う（#1116）。Java / Rust 共通。symbolic link と hard link は別のファイルのまま。
 - Rust UBNF authoring LSP は、Windows の文書 URI と import（drive・UNC・`\`・大文字小文字）を Java と同じ規則で読む（#1116）。[Windows の path](docs/ubnf-authoring-lsp.md#windows-の-path1116)。
