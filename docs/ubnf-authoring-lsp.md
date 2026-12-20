@@ -352,7 +352,7 @@ Java 既定、Rust は明示選択のままとする。Rust 選択時に Java �
 | Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約で target triple を置換 | 未提供・未検証（#1116）。URI の規則は同じ |
 | macOS arm64 / `aarch64-apple-darwin` | 同じ規約 | **検証済み**（未提供）: build、`cargo test`、実 stdio の入力の境界。packaged IDE は未検証（#1116） |
 | macOS x64 / `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証（#1116）。URI の規則は同じ |
-| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | **検証済み**（未提供）: build、`cargo test`、Java server との実 stdio の比較、起動失敗の表示。import は開いている文書だけ（[下](#windows-の-path1116)）。packaged IDE は未検証（#1116） |
+| Windows x64 / `x86_64-pc-windows-msvc` | 同じ規約＋`.exe` | **検証済み**（未提供）: build、`cargo test`、Java server との実 stdio の比較、起動失敗の表示。path の規則は[下](#windows-の-path1116)。packaged IDE は未検証（#1116） |
 
 確定した扱いは次のとおり。
 
@@ -478,15 +478,14 @@ Windows では実 stdio の比較が使う。
 | `file:///a/main.ubnf`、import `'/a/m.ubnf'` | 作業 directory の drive、または文書と同じ drive・share |
 | import の `\`・`/`・`.`・`..` | どちらも区切り。root より上には出ない |
 | `<` `>` `:` `"` `\|` `?` `*`、制御文字、名前の末尾の空白 | `Illegal char <…>`・`Trailing char < >` と位置。`m.ubnf:名前`（別の stream）・`//?/` も入る |
-| `NUL`・`COM1`・`con.ubnf`・`//./pipe/…` | ふつうの名前として比べる。開いている文書でなければ読まない |
-| 別の drive・share の import | 文書を開いていても `'other' has different root` など |
+| `NUL`・`COM1`・`con.ubnf`・`//./pipe/…` | ふつうの名前として比べる。開いている文書でなければ、調べずに「通常ファイルでない」と断る |
+| 別の drive・share の import | 文書を開いていても、読む前に `'other' has different root` などで断る |
 | `file:///C:main.ubnf`、別の drive の `'d:m.ubnf'` | process の作業 directory で意味が変わるので断る。以前の Java は、drive がないと文書を黙って捨てた |
 | 定義の URI | Java と同じく、ASCII でない文字を escape しない（`file:///C:/あ/m.ubnf`） |
 
-**disk は読まない。** Java の disk reader は Windows に対応していない（[disk reader](ubnf-disk-reader.md)）ので、Java server も
-disk の import を読めない。開いていない module は、両版とも `native disk reader is unavailable for unsupported-amd64` になる。
-package（`pkg:`）も同じ理由で使えない。native だけが読めるようにはしない。以前の Java は、断る前に path の有無と種類を調べていた。
-Windows ではそれだけで UNC の host や named pipe につながるので、両版とも調べる前に断る。native の CLI（`unlaxer`）の読取りは変えない。
+開いていない module と package は、両版とも disk から読む（[library を使えない環境](ubnf-disk-reader.md#library-を使えない環境1116)）。
+別の drive・share と device を先に断るので、import を調べるだけで別の host や named pipe につながることはない。
+2026-12-20 に Windows 11 の実機（rustc 1.99.1、Temurin 25.0.3）で、disk から読む 4 件を含む 193 件が Java と一致した。
 
 **残る差**: IPv6 の host（`file://[::1]/share/…`）を native は断る。Java の JDK 25 は `\\?\C:\…` の import を受け入れるが、
 native は断る。大文字小文字の対応は native が Unicode 16 で、JDK 21 とは5文字（U+019B・U+0264・U+1C8A・U+A7CD・U+A7DB）が違う。

@@ -26,18 +26,30 @@ native library は jar 内の OS・CPU 別 resource に入り、初回 disk acce
 展開済みの classpath（`target/classes` など、resource が `file:` の URL）では展開せず、
 その場所から System.load する。このため書込みを `RLIMIT_FSIZE` で制限した process でも
 読み込みは失敗しない（CLI の `fileSizeLimit` の場合）。jar から起動して書込みが 0 byte に
-制限されている場合は、展開できず `cannot load native disk reader` で disk access が失敗する。
+制限されている場合は、下の標準の読み方に切り替わる。
 実行時の compiler、Python、外部 helper process は不要。
 
 検証・配布対象は Linux x86_64、JDK17/21 とビルド環境と互換な libc。
-各 jar は host 用 library を含むため、OS/CPU/ABI を越えてそのまま配布しない。
 Linux/macOS・x86_64/ARM64 の build 分岐はあるが、Linux x86_64 以外は未検証。
-Windows と非default filesystem provider はこの disk 経路のサポート対象外。
-resource がない環境では旧 reader へ fallback せず disk access を失敗させる。
-その環境では、path の型やサイズを調べる前に断る（#1116）。Windows では、調べるだけで UNC の host や named pipe に
-つながるためである。`UnavailableDiskReaderTest` が、ある path・ない path・directory で同じ答えになることを確かめる。
+Maven Central の jar が含む library は Linux x86_64（glibc 2.33 以降）だけである。
 通常parserとSourceReader/FileSystemPortへの注入はnative libraryを必要としない。
-公開済み3.3.0を再配布・上書きしない。将来の配布では対象ABIごとにビルドしたjarを用意する。
+公開済み3.3.0を再配布・上書きしない。
+
+## library を使えない環境（#1116）
+
+Windows・macOS・ほかの CPU・古い glibc や musl・一時ディレクトリへ書けない環境と、既定でない filesystem（zip の中など）では、
+JDK の `FileChannel` で読む（`PortableDiskReader`）。型・サイズ・上限＋1バイト・strict UTF-8 の検査と診断は同じ。
+違いは 1 つだけで、検査のあと open の前に、ほかの process がファイルを writer のない FIFO へ差し替えると、open が止まりうる。
+JDK の標準 API に、待たない open がないためである。信頼できない process と directory を共有する用途では、Linux x86_64 で使う。
+
+Windows では、path を調べるだけで別の host や named pipe につながることがある。そこで、disk に触る前に次を断る。両版とも同じ。
+
+- 文書と違う drive・share の import（`'other' has different root` など）。
+- device の名前（`NUL`・`COM1`・`con.ubnf` など）と、`\\.\`・`\\?\` で始まる path。「通常ファイルでない」と答える。
+  規則は文字列だけの関数で、共通表 `spec-corpus/windows-device-paths.tsv` を Java と Rust の単体試験が使う。
+
+symbolic link の先が別の host を指すときは、OS が link をたどる。`PortableDiskReaderTest` は、library のない JVM で
+import を読めること、zip の中、検査と診断、writer のある FIFO への差替えを確かめる。
 
 ## 検証
 

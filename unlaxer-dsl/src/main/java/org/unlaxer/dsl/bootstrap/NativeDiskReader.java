@@ -16,7 +16,7 @@ import java.util.Locale;
 final class NativeDiskReader {
     private NativeDiskReader() {}
 
-    /** The library of one OS and CPU; without a resource the disk is never touched. */
+    /** The library of one OS and CPU, if this build has one. */
     private static final String PLATFORM = platform(), SUFFIX = PLATFORM.startsWith("darwin") ? ".dylib" : ".so";
     private static final java.net.URL RESOURCE = NativeDiskReader.class.getResource(
         "native/" + PLATFORM + "/libunlaxer_disk_reader" + SUFFIX);
@@ -29,19 +29,15 @@ final class NativeDiskReader {
         return (os.contains("linux") ? "linux" : os.contains("mac") ? "darwin" : "unsupported") + "-" + arch;
     }
 
-    /**
-     * Fails where no library exists, before a caller stats the path: on Windows a stat alone
-     * would contact the host of a UNC path or connect to a named pipe (#1116).
-     */
-    static void requireAvailable() throws IOException {
-        if (RESOURCE == null)
-            throw new IOException("native disk reader is unavailable for " + PLATFORM);
+    /** Whether this reader can open {@code path}; otherwise {@link PortableDiskReader} reads it. */
+    static boolean reads(Path path) {
+        return path.getFileSystem() == java.nio.file.FileSystems.getDefault() && Library.FAILURE == null;
     }
 
     private static final class Library {
         static final IOException FAILURE = load();
         private static IOException load() {
-            try { requireAvailable(); } catch (IOException unavailable) { return unavailable; }
+            if (RESOURCE == null) return new IOException("native disk reader is unavailable for " + PLATFORM);
             var location = RESOURCE;
             try {
                 if (location.getProtocol().equals("file")) {

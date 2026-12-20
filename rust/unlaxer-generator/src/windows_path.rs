@@ -150,6 +150,26 @@ pub fn same_root(base: &str, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether even a stat of `path` may reach a device or named pipe instead of a file, as Java's
+/// `PortableDiskReader.windowsDevice`.
+pub fn device(path: &str) -> bool {
+    let mut start = path.chars();
+    let separator = |c: Option<char>| c.is_some_and(|c| SLASH.contains(&c));
+    let root = separator(start.next())
+        && separator(start.next())
+        && matches!(start.next(), Some('.' | '?'))
+        && separator(start.next());
+    let name = path.rsplit(SLASH).next().unwrap_or_default();
+    let stem = name.split(['.', ':']).next().unwrap_or_default();
+    let stem = stem.trim_end_matches(' ').to_ascii_uppercase();
+    let numbered = ["COM", "LPT"].iter().any(|port| {
+        stem.strip_prefix(port)
+            .is_some_and(|n| n.chars().count() == 1 && n.contains(|c| "0123456789¹²³".contains(c)))
+    });
+    let named = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&stem.as_str());
+    root || numbered || named
+}
+
 /// Paths are equal if their UTF-16 units are, after Java's `Character.toUpperCase(char)`.
 pub fn identity(path: &str) -> String {
     path.chars()
@@ -232,4 +252,18 @@ pub fn visible(c: char) -> bool {
     u32::from(c) > 0x80
         && !matches!(c, '\u{7f}'..='\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' |
             '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn devices_follow_the_shared_table() {
+        let rows = include_str!("../../../spec-corpus/windows-device-paths.tsv").lines();
+        let rows: Vec<_> = rows.filter(|row| !row.starts_with('#')).collect();
+        assert!(rows.len() >= 25);
+        for row in rows {
+            let (path, device) = row.split_once('\t').unwrap();
+            assert_eq!(super::device(path).to_string(), device, "{path}");
+        }
+    }
 }

@@ -259,15 +259,16 @@ mod tests {
     use super::*;
     use unlaxer_generator::windows_path;
 
-    const DISK: &str = "native disk reader is unavailable for unsupported-amd64";
-
     fn document(uri: &str) -> Result<String, String> {
         windows(&hierarchical(uri)?, "W:\\work\\here")
     }
     /// What an import of an open or absent module does, without an editor or a file system.
+    /// No module of the table exists on disk.
     fn import(main: &str, reference: &str, buffer: Option<&str>) -> Result<String, String> {
         if reference.starts_with("pkg:") {
-            return Err("E-PACKAGE: cannot read lock".into());
+            return Err(
+                "E-PACKAGE: missing lock; run unlaxer deps resolve --manifest ubnf.json".into(),
+            );
         }
         let (folder, _) = main.rsplit_once('\\').unwrap();
         let folder = format!("{folder}\\");
@@ -278,10 +279,14 @@ mod tests {
         if same(main) {
             return Err(format!("E-MODULE: cyclic import: {target}"));
         }
-        if !buffer.is_some_and(|buffer| same(&document(buffer).unwrap())) {
-            return Err(DISK.into());
-        }
         windows_path::same_root(&folder, &target)?;
+        if !buffer.is_some_and(|buffer| same(&document(buffer).unwrap())) {
+            return Err(if windows_path::device(&target) {
+                "E-MODULE: local import is not a regular file".into()
+            } else {
+                target
+            });
+        }
         Ok(windows_path::uri(&target))
     }
 

@@ -1,0 +1,28 @@
+# path	device (true: no stat or open on Windows; read by Java PortableDiskReaderTest and Rust windows_path)
+C:\a\m.ubnf	false
+C:\a\NUL	true
+C:\a\nul.ubnf	true
+C:\a\Con	true
+C:\a\con .txt	true
+C:\a\NUL:x	true
+C:\a\prn	true
+C:\a\aux.a.b	true
+C:\a\conin$	true
+C:\a\CONOUT$	true
+C:\a\COM0	true
+C:\a\com1.ubnf	true
+C:\a\COM¹	true
+C:\a\lpt9	true
+C:\a\COM10	false
+C:\a\COM	false
+C:\a\comx	false
+C:\a\console.ubnf	false
+C:\a\null.ubnf	false
+C:\a\x.nul	false
+C:\nul\m.ubnf	false
+\\.\pipe\m	true
+\\?\C:\a\m.ubnf	true
+//./pipe/m	true
+\\server\share\m.ubnf	false
+\\server\share\nul	true
+\\.x\share\m.ubnf	false
