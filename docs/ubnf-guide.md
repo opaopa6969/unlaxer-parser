@@ -527,6 +527,7 @@ The imported rules are available under the alias namespace.
 | `@predicate('name')` | annotation | Development ([semantic predicates](semantic-predicates.md)) |
 | `@whitespace` | global setting | Stable |
 | `@comment` | global setting | Stable |
+| `@literalBoundary: none` | global setting | Development (literals match without a word boundary; `none` is the only value, `word` is a ubnfc feature and is rejected here) |
 | `@enum` | annotation | Stable (v3.0+) |
 | `@commonField` | annotation | Stable (v3.0+) |
 | `@scopeTree` | annotation | Stable (v2.8+) |

@@ -32,6 +32,12 @@ fn feature_and_lexical_diagnostics_match_independent_oracle() {
     .unwrap();
     assert_eq!(13, recursion.len());
     cases.extend(recursion);
+    let boundary: Vec<Value> = serde_json::from_str(include_str!(
+        "../../../spec-corpus/feature-diagnostics/literal-boundary.json"
+    ))
+    .unwrap();
+    assert_eq!(7, boundary.len(), "all literal boundary cases execute");
+    cases.extend(boundary);
     for case in cases {
         for (ending, separator) in [("LF", "\n"), ("CRLF", "\r\n")] {
             let source = case["source"].as_str().unwrap().replace('\n', separator);
@@ -181,4 +187,17 @@ fn whitespace_lexical_resolution_is_per_grammar() {
             "{source}"
         );
     }
+}
+
+#[test]
+fn literal_boundary_none_generates_the_same_parser_as_no_setting() {
+    let grammar = |setting: &str| {
+        format!(
+            "grammar G {{\n{setting}@root @mapping(Root, params=[value]) Start ::= 'x' @value;\n}}"
+        )
+    };
+    assert_eq!(
+        generate(&grammar("")).unwrap(),
+        generate(&grammar("@literalBoundary: none\n")).unwrap()
+    );
 }

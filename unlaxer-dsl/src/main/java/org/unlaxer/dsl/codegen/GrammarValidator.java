@@ -194,6 +194,7 @@ public final class GrammarValidator {
         }
         validateGlobalWhitespace(grammar, errors);
         validateUbnfFormat(grammar, errors);
+        validateLiteralBoundary(grammar, errors);
         validateMemoSafeTokens(grammar, errors);
         validateRootPresence(grammar, errors);
         if (resolveParserClasses) {
@@ -656,6 +657,24 @@ public final class GrammarValidator {
             || !(value.value().equals("v1") || value.value().equals("v2"))) {
             addError(errors, "@ubnf must be format version v1 or v2",
                 "Use '@ubnf: v2' for context-aware external token contracts.", "E-UBNF-VERSION");
+        }
+    }
+
+    /**
+     * A literal of the Classic parsers matches without a word boundary. {@code none} states that;
+     * {@code word} belongs to ubnfc, and ignoring it would silently change the accepted input.
+     */
+    private static void validateLiteralBoundary(GrammarDecl grammar, List<ValidationIssue> errors) {
+        var boundaries = grammar.settings().stream()
+            .filter(setting -> "literalBoundary".equals(setting.key())).toList();
+        if (boundaries.size() > 1) {
+            addError(errors, "duplicate global @literalBoundary setting",
+                "Keep exactly one '@literalBoundary: none' declaration.", "E-LITERAL-BOUNDARY-DUPLICATE");
+        } else if (boundaries.size() == 1 && !(boundaries.get(0).value() instanceof StringSettingValue value
+            && value.value().equals("none"))) {
+            addError(errors, "@literalBoundary must be none",
+                "Literals match without a word boundary. Use '@literalBoundary: none' or remove the setting.",
+                "E-LITERAL-BOUNDARY");
         }
     }
 
