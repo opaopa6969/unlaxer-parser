@@ -88,7 +88,7 @@ Java の既存生成 DAP は `token.source.sourceAsString().strip()` を variabl
 
 既存の任意 Token 表示と collector を維持し、生成 Java DAP に `protected int[] tokenSourceSpan(Token token)` を追加した。既定は従来の source offset/長さを返す。generated source の所有者は、成功した token に対応する `PortableTokenMetadata.Info` の `[offset(), end()]` をこの hook で返す。stackTrace と breakpoint の両方がこの範囲を使い、variables は既存の本文経路を使う。[共通 fixture の Java consumer](fixtures/generated-token-dap/JavaMain.java.txt)は実 custom collector・detached Token・metadata を使ってこの接続を実行する。原文と generated text を同じ source に捏造しない。表示上の strip と引用符 escape は両版で同じで、保持している raw text は変更しない。
 
-開発版の移行: 手組みの Rust `Step { label, span }` には input/AST 用の `generated_text: None` を追加する。`--dap` 生成物は Java host / native host とも再生成する。Java の hook を使う consumer も DAP を再生成する。公開済み 3.3.0 と parser のホットパスは変更しない。
+4.0.0 への移行: 手組みの Rust `Step { label, span }` には input/AST 用の `generated_text: None` を追加する。`--dap` 生成物は Java host / native host とも再生成する。Java の hook を使う consumer も DAP を再生成する。公開済み 3.3.0 と parser のホットパスは変更しない。
 
 ### projected token の本文と論理 CP 範囲（#889）
 

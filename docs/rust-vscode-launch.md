@@ -1,6 +1,6 @@
 # VS CodeからJava / Rust生成サーバーを使う
 
-開発版のTinyCalc拡張と `unlaxer init` の拡張テンプレートは、同じエディタ機能からJava / Rustのstdioサーバーを選べる。公開済み3.3.0には含まれない。Javaが既定で、既存の `server.javaPath` / `server.jarPath` / `server.jvmArgs` は維持する。
+4.0.0 のTinyCalc拡張と `unlaxer init` の拡張テンプレートは、同じエディタ機能からJava / Rustのstdioサーバーを選べる。3.3.0には含まれない。Javaが既定で、既存の `server.javaPath` / `server.jarPath` / `server.jvmArgs` は維持する。
 
 ```json
 {

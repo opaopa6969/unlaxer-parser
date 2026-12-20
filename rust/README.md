@@ -12,7 +12,7 @@ full-specの進捗は[対応表と受け入れ条件](FULL-SPEC.md)で追跡す�
 
 [宣言的な意味規則](../docs/declarative-semantics.md)では、同じ version 付き JSON を Java / Rust で検証し、生成 `EditorCst` から型・scope・参照・call-site と期待型補完を構築する。Rust の JSON loader は `unlaxer_generator::semantic_rules`、実行 IR は `unlaxer_runtime::semantic_rules`。`portableNominal/1` の対応範囲と独自 provider の境界を仕様に記載している。
 
-3.3.0公開後の開発版では [`CI('word')`](../docs/case-insensitive-tokens.md) を両hostから生成できる。Unicode17固定のsimple upper→lower比較で、原文とCP位置を保持する。Rustでは `Expr::CaseInsensitive("select")`、Java生成先は `UnicodeIgnoreCaseWordParser`。公開済み3.3.0には含まれず、汎用 `REGEX` は引き続き未対応。
+4.0.0 では [`CI('word')`](../docs/case-insensitive-tokens.md) を両hostから生成できる。Unicode17固定のsimple upper→lower比較で、原文とCP位置を保持する。Rustでは `Expr::CaseInsensitive("select")`、Java生成先は `UnicodeIgnoreCaseWordParser`。公開済み3.3.0には含まれず、汎用 `REGEX` は引き続き未対応。
 
 文法編集用には別の [`unlaxer-ubnf-lsp`](../docs/ubnf-authoring-lsp.md) を用意しています。`cargo build -p unlaxer-ubnf-lsp --release` で `ubnf-language-server` を作り、VSIX の `ubnfLsp.server.backend=rust` と `ubnfLsp.server.rustPath` で選びます。実stdio103件＋navigation/package38件を照合し、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済みpackage sourceに対応します。Java が既定です。意味診断・構文診断・profile・quick fix・入力の境界まで Java と照合済みです。Linux x64 以外の検証は #1116 で継続します（親 #885/#886/#864）。
 
@@ -93,7 +93,7 @@ java --enable-preview \
 
 出力は`mod.rs`、`parser.rs`、`ast.rs`、`mapper.rs`、`evaluator.rs`。呼出側crateにruntimeのpath dependencyと`pub mod generated;`を追加する。手書きのsemanticsやCargo manifestは生成器の管理外。exampleのように`#[rustfmt::skip]`をmodule宣言に付け、生成テキストをformatterで改変しない。
 
-開発版 #714 は同一ファイルの複数 grammar にも対応する。複数の場合は root の `mod.rs` と
+4.0.0（#714）は同一ファイルの複数 grammar にも対応する。複数の場合は root の `mod.rs` と
 `grammar_<ASCII小文字名>/` ごとの上記5ファイルを生成する。名前衝突、独立した参照、
 配布利用、`impact` の単一 grammar 制限は[複数 grammar 契約](../docs/multiple-grammars.md)を参照。
 
@@ -224,7 +224,7 @@ ASCII bitset・非 ASCII フラグ・nullable・unknown・「sequence が先に 
 - `org.unlaxer.tinyexpression.parser.javalang.CodeStartParser` / `CodeEndParser`の完全修飾名。内部triviaなしの原子的なcode fenceとして行頭・行末条件を保持する。[実クラスとの比較・字句契約](../docs/tiny-code-fence.md)を参照。javacodeblock/rustcodeblockの実行機能ではない。
 - `org.unlaxer.tinyexpression.parser.javalang.LongCodeBlockParser` の完全修飾名。4個以上の backtick で本文全体を原子的に認識し、同じ幅だけの単独行で閉じる。動的 combinator からは `Expr::long_code_block()` を使える。本文のコンパイル・実行はしない。
 - `ANY`・`EOF`・`EMPTY`・`CHAR_RANGE`・`NEGATION`・`UNTIL`・`LOOKAHEAD`・`NEGATIVE_LOOKAHEAD`。詳細は下記のprimitive互換契約を参照。
-- 非空の `CI('word')`（3.3.0公開後）。[Unicode17固定比較と旧Javaとの差](../docs/case-insensitive-tokens.md)。
+- 非空の `CI('word')`（4.0.0）。[Unicode17固定比較と旧Javaとの差](../docs/case-insensitive-tokens.md)。
 - `@mapping`とterminal/rule/group/quantifierへのcapture。全capture名の集合とparamsが一致すること。欠ける選択肢はoptional、繰り返しや同名の複数出現はlistとして推論する。text/node混在値は下記の`AstValue`で保持する。
 - 同じfield名・順序・cardinalityを持つ複数ruleのshared mapping。text/node種別が異なるfieldは宣言順に依存せず`AstValue`へ統合する。AST variantとSemantics methodは一つに統合し、ruleごとのcaptureとspanは保持する。
 - `@leftAssoc`の`Left @left { Op @op Right @right }`形と`params=[left, op, right]`、`@precedence(level=N)`。詳細は下記参照。

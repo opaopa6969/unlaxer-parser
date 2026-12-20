@@ -1,6 +1,6 @@
 # 同一ファイルの複数 grammar
 
-開発版の #714。公開済み 3.3.0 の成果物・バージョンは変更しない。
+4.0.0 の追加（#714）。3.3.0 には含まれない。
 
 Java の `CodegenMain --grammar ...`、Java host の `CodegenMain generate --target rust ...`、
 native の `unlaxer generate --target rust ...` は、同一ファイルの各 grammar を独立に生成する。

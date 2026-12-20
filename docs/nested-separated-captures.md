@@ -41,7 +41,7 @@ separator marker 自体を snapshot root に指定すると `NOT_BOUNDARY` / `No
 `Element` の値として公開しない。
 
 この enum は 3.3.0 後に追加された開発中 API であり、今回の Separator 追加により
-開発版の exhaustive match には case の追加が必要になる。公開済み 3.3.0 にこの
+4.0.0 の exhaustive match には case の追加が必要になる。公開済み 3.3.0 にこの
 Kind API が存在したという意味ではない。
 
 生成 AST field は [入力由来境界](typed-nested-captures.md) を保つ。生成 item の

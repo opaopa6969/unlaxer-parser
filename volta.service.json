@@ -28,5 +28,8 @@
     "min_role": "MEMBER",
     "timeoutMs": 110000,
     "description": "UBNF文法の検査（check）・全構文木（forest）・Rust parser の生成（generate、サーバの出力場所の直下だけ）"
-  }
+  },
+  "replicas": [
+    { "node": "p52" }
+  ]
 }

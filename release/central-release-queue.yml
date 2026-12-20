@@ -27,8 +27,17 @@ lastObserved:
 
 nextWindow:
   month: "2026-12"
-  selected: null
+  selected: opaopa6969/unlaxer-parser
   candidates:
+    - repository: opaopa6969/unlaxer-parser
+      status: selected
+      requestedVersion: "4.0.0"
+      checklist: "https://github.com/opaopa6969/unlaxer-parser/issues/1190"
+      note: >-
+        Major: REGEX retired, generated enum / common-field / Rust numeric and
+        family types changed, untransformed left recursion and unknown settings
+        rejected (docs/migration-after-3.3.0.md). Parent POM plus the Java 21 and
+        Java 17 library artifacts. Rust crates remain unpublished.
     - repository: opaopa6969/tinyexpression
       status: published
       publishedAt: "2026-12-16T16:27Z"

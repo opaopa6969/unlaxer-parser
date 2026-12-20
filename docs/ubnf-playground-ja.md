@@ -25,7 +25,7 @@ Java / native Rust の生成 parser と、全教材の受理・拒否、消費�
 
 ### VSIX から操作する
 
-開発版 VSIX の **UBNF: はじめの一歩 / Catalog・Help** を開きます。
+VSIX の **UBNF: はじめの一歩 / Catalog・Help** を開きます。
 環境準備・全文の文法例・入力例・失敗時の対処は画面内にあります。
 Java 21、Node 20+、Rust 1.85+、`wasm32-unknown-unknown` target が必要です。
 

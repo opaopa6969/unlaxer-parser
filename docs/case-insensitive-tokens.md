@@ -1,7 +1,7 @@
 # 大小文字を無視する token の共通契約
 
 追跡: [#533](https://github.com/opaopa6969/unlaxer-parser/issues/533)。
-この機能は **3.3.0公開後の開発版**に含まれる。公開済みMaven artifactやnative archiveの3.3.0には含まれない。
+この機能は **4.0.0** で追加した。3.3.0 には含まれない。
 
 ```ubnf
 grammar Keywords {

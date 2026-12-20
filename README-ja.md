@@ -13,9 +13,9 @@
 
 # unlaxer-parser
 
-**3.3.0を公開しました**。[Maven Central](https://repo1.maven.org/maven2/org/unlaxer/unlaxer-parser/3.3.0/unlaxer-parser-3.3.0.pom) と [GitHub Releases](https://github.com/opaopa6969/unlaxer-parser/releases/tag/v3.3.0) から取得できます。[公開元・署名・利用者側検証の記録](release/3.3.0-verification.json)も参照してください。
-開発版の UBNF VSIX には、画面内で学べる [はじめの一歩・catalog/help](unlaxer-dsl/ubnf-vscode/README.md) を追加しています。
-開発版では JVM 不要の [Rust UBNF authoring server](docs/ubnf-authoring-lsp.md) を VSIX から選択できます。Java を既定に保ち、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済み package source 表示に加え、FQN の修正候補、注釈の署名ヘルプ、セマンティックトークンを提供します。編集支援は共通実 stdio 10ケースと両バックエンドの VSIX で検証しています（#901）。実 stdio 135件＋navigation/package 39件、initialize/configure と profile metadata の62件（#895）、JSON-RPC の4231件（#994/#1001/#1005/#1033/#1031/#1052、Gson scalar/DTO 型変換・didOpen text/通知 uri の原表記・int overflow・全ClientCapabilities enum・request enum・通常 Integer DTO の stream/遅延変換・raw reader と有限deadlineの無応答を含む）を照合しています。診断通知は `version: 0` を含む params 全体を検証します。 #894 の限定修正は根の syntax failure と module URI/link 診断の全 JSON、成功 prefix の fallback hover を共通85ケースで検証します。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048、import先本文は #1049 で UBNFMapper の失敗文面（root 失敗・残入力・mapper 値・資源上限）に揃え、共通34件の全JSONを追加しました（syntax-status全187件）。fallback hover と編集権限は #1050 で Java の2つの parse（base と mapper）に分けて揃え、共通17件を追加しました（全204件）。#894 でhoverのみだった9件も全JSONに移し、module・package の再読込を加えて全205件をすべて全JSONで照合します。validator の意味解析と Java class の判定は #893 で接続し、手書き91件を両実 stdio で照合します。位置・文字分類・文書 URI・起動失敗は #902 で揃えました。Linux x64 以外の検証は #1116 で継続します（親 #885/#886/#864）。
+版: **4.0.0**。3.3.0 の利用者は修正が要るメジャー版です。[移行の手順](docs/migration-after-3.3.0.md)を参照してください。公開の確認は [#1190](https://github.com/opaopa6969/unlaxer-parser/issues/1190) で追跡します。
+UBNF VSIX には、画面内で学べる [はじめの一歩・catalog/help](unlaxer-dsl/ubnf-vscode/README.md) を追加しています。
+JVM 不要の [Rust UBNF authoring server](docs/ubnf-authoring-lsp.md) を VSIX から選択できます。Java を既定に保ち、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済み package source 表示に加え、FQN の修正候補、注釈の署名ヘルプ、セマンティックトークンを提供します。編集支援は共通実 stdio 10ケースと両バックエンドの VSIX で検証しています（#901）。実 stdio 135件＋navigation/package 39件、initialize/configure と profile metadata の62件（#895）、JSON-RPC の4231件（#994/#1001/#1005/#1033/#1031/#1052、Gson scalar/DTO 型変換・didOpen text/通知 uri の原表記・int overflow・全ClientCapabilities enum・request enum・通常 Integer DTO の stream/遅延変換・raw reader と有限deadlineの無応答を含む）を照合しています。診断通知は `version: 0` を含む params 全体を検証します。 #894 の限定修正は根の syntax failure と module URI/link 診断の全 JSON、成功 prefix の fallback hover を共通85ケースで検証します。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048、import先本文は #1049 で UBNFMapper の失敗文面（root 失敗・残入力・mapper 値・資源上限）に揃え、共通34件の全JSONを追加しました（syntax-status全187件）。fallback hover と編集権限は #1050 で Java の2つの parse（base と mapper）に分けて揃え、共通17件を追加しました（全204件）。#894 でhoverのみだった9件も全JSONに移し、module・package の再読込を加えて全205件をすべて全JSONで照合します。validator の意味解析と Java class の判定は #893 で接続し、手書き91件を両実 stdio で照合します。位置・文字分類・文書 URI・起動失敗は #902 で揃えました。Linux x64 以外の検証は #1116 で継続します（親 #885/#886/#864）。
 
 書いた文法から [言語の playground を生成](docs/ubnf-playground-ja.md) できます。UBNF 自体の文法も入力にできます。
 
@@ -26,11 +26,11 @@
 [![Maven Central](https://img.shields.io/maven-central/v/org.unlaxer/unlaxer-common)](https://central.sonatype.com/artifact/org.unlaxer/unlaxer-common)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Java 21+](https://img.shields.io/badge/Java-21%2B-orange.svg)]()
-[![Version](https://img.shields.io/badge/version-3.3.0-blue)]()
+[![Version](https://img.shields.io/badge/version-4.0.0-blue)]()
 
 ---
 
-> **最新リリース — 3.3.0**: Unicode 17の書記素parser・型付き位置変換、原文を保持する言語合成、意味query、選択可能なtoken stream、Java/RustのIDE対応を追加。再帰上限・ソース位置・protocolの修正を共通corpusで検証しました。[品質基準](./docs/production-quality.md)、[書記素API](./docs/grapheme-coordinates.md)、[CHANGELOG](./CHANGELOG.md)で対応範囲と互換性上の注意を確認できます。Java 21とJava 17用artifactは別配布です。履歴上の注意: **3.0.2はMaven Centralに公開されていません**。`2.x`からの移行は[downstreamドリフト警告](#downstream-ドリフト警告)も確認してください。
+> **最新リリース — 4.0.0**: Java と Rust が、共通 corpus の文法を同じように受理・拒否・診断します。意味の条件（`@predicate`）、引数つきの規則、cut とラベルつきの失敗、編集後の増分解析、全構文木、scope を使う IDE 支援、JVM 不要の文法編集サーバーを追加しました。`REGEX` を廃止し、一部の生成される型が変わります。[移行の手順](docs/migration-after-3.3.0.md)に沿って再生成してください。[CHANGELOG](./CHANGELOG.md)・[品質基準](./docs/production-quality.md)も参照してください。Java 21 と Java 17 用の artifact は別配布です。履歴上の注意: **3.0.2はMaven Centralに公開されていません**。`2.x`からの移行は[downstreamドリフト警告](#downstream-ドリフト警告)も確認してください。
 
 ---
 
@@ -143,7 +143,7 @@ MulOp ::= '*' | '/' ;
 
 ## Java / Rust の対応範囲と品質
 
-このリポジトリは、状態付きコンビネータ実行系 **unlaxer Classic** の Java 版と Rust 版を提供します。以下は **3.3.0** の対応状況です。これらの追加機能は Maven 3.2.0 には含まれません。
+このリポジトリは、状態付きコンビネータ実行系 **unlaxer Classic** の Java 版と Rust 版を提供します。以下は **4.0.0** の対応状況です。
 
 | 項目 | Java | Rust Classic |
 |---|---|---|
@@ -157,11 +157,11 @@ MulOp ::= '*' | '/' ;
 
 品質の根拠は [CI](.github/workflows/maven.yml) の Rust 1.85 による Cargo test / fmt / Clippy、Java/Rust 共通 corpus の受理・拒否・AST・ソース位置比較、Java host/native generator の生成一致、seed 付きランダム文法・入力による [property-based 差分テスト](docs/property-based-testing.md)（Java と native Rust、memo・診断・cursor 設定間、rollback・span・決定性・原文再構成の不変条件）、実 stdio LSP/DAP 通信、release バイナリ smoke です。通常の `mvn test` では Rust conformance は skip されるため、再検証には `-DrustConformance=true` が必要です。再現手順は [Rust README](rust/README.md) にあります。
 
-開発ブランチでは、3.3.0公開後の追加として [`CI('word')` のUnicode固定比較](docs/case-insensitive-tokens.md)をJava/Rust両方に実装しています。JDKのUnicode版による差とJavaの誤った枝刈りを解消します。この追加は公開済み3.3.0には含まれません。
+4.0.0 では、[`CI('word')` のUnicode固定比較](docs/case-insensitive-tokens.md)をJava/Rust両方に実装しています。JDKのUnicode版による差とJavaの誤った枝刈りを解消します。
 
-同じく未公開の追加として、規則注釈 [`@predicate('name')`](docs/semantic-predicates.md) で、呼出し側が名前で登録した純粋な条件を規則の候補（原文と code point 範囲）に適用できます。`false` は候補を巻き戻して次の候補へ進み、未登録や callback の失敗は `predicate_missing` / `predicate_error` の明示診断になります。Java 生成 parser（`parseWithPredicates`）、Java host の Rust 生成物、native Rust 生成物（`parse_tree_detailed_with_semantic_predicates`）を同じ手書き期待値で検証しています。性能は未測定です。
+同じく 4.0.0 の追加として、規則注釈 [`@predicate('name')`](docs/semantic-predicates.md) で、呼出し側が名前で登録した純粋な条件を規則の候補（原文と code point 範囲）に適用できます。`false` は候補を巻き戻して次の候補へ進み、未登録や callback の失敗は `predicate_missing` / `predicate_error` の明示診断になります。Java 生成 parser（`parseWithPredicates`）、Java host の Rust 生成物、native Rust 生成物（`parse_tree_detailed_with_semantic_predicates`）を同じ手書き期待値で検証しています。性能は未測定です。
 
-IDE と解析の再利用では、次の機能を開発ブランチで Java/Rust 両方に実装しています。いずれも3.3.0公開後の追加で、公開済み3.3.0には含まれません。
+IDE と解析の再利用では、次の機能を Java/Rust 両方に実装しています。いずれも 4.0.0 の追加です。
 
 - [上限付きの snapshot / chunk cache](docs/incremental-cache.md)。内容の変わらない文書の解析結果を使い回し、編集・設定変更・外部状態の更新で無効にします。
 - 生成 LSP の[範囲つきの変更通知と、登録済み provider の rename / formatting / code action](docs/classic-rust-lsp.md#増分同期と編集要求)、[文法からの色付けと semantic tokens の full / delta / range](docs/classic-rust-lsp.md#semantic-tokens)、[要求単位の協調キャンセル](docs/classic-rust-lsp.md#検証と残る差)。
@@ -187,12 +187,12 @@ IDE と解析の再利用では、次の機能を開発ブランチで Java/Rust
     <dependency>
         <groupId>org.unlaxer</groupId>
         <artifactId>unlaxer-common</artifactId>
-        <version>3.3.0</version>
+        <version>4.0.0</version>
     </dependency>
     <dependency>
         <groupId>org.unlaxer</groupId>
         <artifactId>unlaxer-dsl</artifactId>
-        <version>3.3.0</version>
+        <version>4.0.0</version>
     </dependency>
 </dependencies>
 ```
@@ -205,12 +205,12 @@ IDE と解析の再利用では、次の機能を開発ブランチで Java/Rust
 <dependency>
     <groupId>org.unlaxer</groupId>
     <artifactId>unlaxer-common-jdk17</artifactId>
-    <version>3.3.0</version>
+    <version>4.0.0</version>
 </dependency>
 <dependency>
     <groupId>org.unlaxer</groupId>
     <artifactId>unlaxer-dsl-jdk17</artifactId>
-    <version>3.3.0</version>
+    <version>4.0.0</version>
 </dependency>
 ```
 
