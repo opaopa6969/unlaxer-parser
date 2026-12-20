@@ -22,10 +22,11 @@
 //! ([`EXPRESSION_NESTING`] minus the active expression depth, #1027). A deeper child is
 //! `unknown`: the candidate is evaluated, so the parser's own resource guard reports it,
 //! exactly as with exclusion off, instead of this walk overflowing the stack first.
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use crate::{Expr, Rule};
+use crate::{all_expressions, deferred_diagnostics_visit, Expr, Rule, SharedGrammar, Visit};
 
 /// Active expression nesting the parser evaluates below (`ParseContext::expression`).
 pub(crate) const EXPRESSION_NESTING: usize = 1024;
@@ -744,6 +745,106 @@ pub(crate) fn mode() -> CandidateExclusion {
             _ => CandidateExclusion::On,
         },
     )
+}
+
+/// Opt-in counters of one `@predictiveChoice` rule (#204), collected after
+/// [`crate::ParseContext::enable_predictive_choice_metrics`]. Work is counted, not outcomes: a
+/// branch that is rolled back later stays counted, and a memo hit, which evaluates nothing, is not.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PredictiveChoiceMetrics {
+    /// The grammar rule name; `PredictiveChoice` for a choice outside the active grammar's rules.
+    pub rule: &'static str,
+    /// How often the choice was evaluated.
+    pub evaluations: u64,
+    /// Alternatives those evaluations offered in total.
+    pub alternatives: u64,
+    /// Alternatives whose FIRST prediction allowed the input.
+    pub selected: u64,
+    /// Alternatives left out of the first attempt; none when the prediction allowed no
+    /// alternative, because the whole list is tried then.
+    pub pruned: u64,
+    /// Evaluations that left out an alternative and still succeeded at once.
+    pub fast_path_successes: u64,
+    /// Evaluations that left out an alternative, failed, and tried the whole list.
+    pub full_retries: u64,
+}
+
+/// Parse-local counters, allocated only when metrics are enabled.
+#[derive(Debug, Default)]
+pub(crate) struct PredictiveChoiceCounts {
+    by_rule: BTreeMap<&'static str, PredictiveChoiceMetrics>,
+    names: HashMap<(usize, usize), &'static str>,
+    // Keeps the grammars whose addresses are keys of `names` alive.
+    grammars: Vec<SharedGrammar>,
+}
+
+impl PredictiveChoiceCounts {
+    pub(crate) fn snapshot(&self) -> Vec<PredictiveChoiceMetrics> {
+        self.by_rule.values().copied().collect()
+    }
+
+    pub(crate) fn record(
+        &mut self,
+        grammar: &SharedGrammar,
+        alternatives: &[Expr],
+        selected: usize,
+        succeeded: bool,
+        full_retry: bool,
+    ) {
+        let rule = self.rule_of(grammar, alternatives);
+        let pruned = if selected == 0 {
+            0
+        } else {
+            alternatives.len() - selected
+        };
+        let counts = self
+            .by_rule
+            .entry(rule)
+            .or_insert_with(|| PredictiveChoiceMetrics {
+                rule,
+                ..PredictiveChoiceMetrics::default()
+            });
+        counts.evaluations += 1;
+        counts.alternatives += alternatives.len() as u64;
+        counts.selected += selected as u64;
+        counts.pruned += pruned as u64;
+        counts.fast_path_successes += u64::from(pruned > 0 && succeeded && !full_retry);
+        counts.full_retries += u64::from(full_retry);
+    }
+
+    fn rule_of(&mut self, grammar: &SharedGrammar, alternatives: &[Expr]) -> &'static str {
+        let key = (grammar.as_ptr() as usize, alternatives.as_ptr() as usize);
+        if let Some(name) = self.names.get(&key) {
+            return name;
+        }
+        let name = grammar
+            .iter()
+            .find(|rule| contains(&rule.expression, alternatives))
+            .map_or("PredictiveChoice", |rule| rule.name);
+        if !self
+            .grammars
+            .iter()
+            .any(|known| Arc::ptr_eq(known, grammar))
+        {
+            self.grammars.push(Arc::clone(grammar));
+        }
+        self.names.insert(key, name);
+        name
+    }
+}
+
+fn contains(expression: &Expr, choice: &[Expr]) -> bool {
+    let mut found = false;
+    all_expressions(expression, &mut |expression| {
+        if let Expr::PredictiveChoice { alternatives, .. } = expression {
+            found |= std::ptr::eq(alternatives.as_slice(), choice);
+        }
+        match deferred_diagnostics_visit(expression) {
+            Visit::Leaf(_) => Visit::Leaf(!found),
+            children => children,
+        }
+    });
+    found
 }
 
 #[cfg(test)]

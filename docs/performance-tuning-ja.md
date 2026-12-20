@@ -122,6 +122,9 @@ custom token/parser、lookahead、または解析できない要素に達した�
 無差別に付けても効果は小さい。`@longestChoice` は最長一致という意味論を選ぶ機能、
 `@predictiveChoice` は ordered choice の意味論を保つ最適化であり、相互の代替ではない。
 
+どの規則で候補を省けているかは、既定で無効の計測で数えられる。TinyExpression での読み方の例と、付ける規則の選び方は
+[予測分岐の効き目を数える](predictive-choice-metrics.md)（#204）。
+
 ### 検証項目
 
 - disjoint literal、overlapping literal、`Any` を含む選択

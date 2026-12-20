@@ -1,0 +1,9 @@
+# 入力	全体を受理するか	規則:評価/候補/選択/省略/一度で成功/全候補の再試行（規則名の順、memo なし）
+1;	true	Item:2/8/2/6/2/0
+callx;	false	Bracket:2/4/0/0/0/0 Item:2/8/0/0/0/0
+call:x!	true	Item:1/4/1/3/1/0
+if(1),<2>;	true	Bracket:2/4/2/2/2/0 Item:8/32/8/24/8/0
+if(<[7]>);	true	Bracket:4/8/4/4/4/0 Item:8/32/8/24/8/0
+if(x);	false	Bracket:6/12/0/0/0/0 Item:6/24/2/6/0/2
+call:;	false	Bracket:2/4/0/0/0/0 Item:2/8/2/6/0/2
+?;	false	Bracket:2/4/0/0/0/0 Item:2/8/0/0/0/0
