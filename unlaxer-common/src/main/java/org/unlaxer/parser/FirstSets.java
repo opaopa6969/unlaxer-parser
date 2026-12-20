@@ -145,7 +145,7 @@ public final class FirstSets {
       boolean nullableRepetition = false;
       FirstSet leaf = null;
       if (parser instanceof PropagatableSource || parser instanceof WordParser
-          || parser instanceof SingleCharacterParser) {
+          || parser instanceof SingleCharacterParser || parser instanceof DeclaresFirstSet) {
         classified = Kind.LEAF;
         leaf = leafOf(parser);
       } else if (parser instanceof Occurs occurs && !occurs.isZeroMatchCheck()
@@ -280,6 +280,10 @@ public final class FirstSets {
     }
     if (parser instanceof SingleCharacterParser characterParser) {
       return characterOf(characterParser);
+    }
+    if (parser instanceof DeclaresFirstSet declaring) {
+      FirstSet declared = declaring.declaredFirstSet();
+      return declared == null ? FirstSet.UNKNOWN : declared;
     }
     return FirstSet.UNKNOWN;
   }

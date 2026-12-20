@@ -1269,7 +1269,7 @@ impl ParseContext<'_> {
         let parsed = self.with_trivia(false, |context| {
             if let Some(definition) = definition {
                 context.expression(
-                    &Expr::Lexical("Whitespace", (*definition.definition).clone())
+                    &Expr::Lexical("Whitespace", definition.definition.clone())
                         .repeat_java(0, None),
                     depth,
                 )

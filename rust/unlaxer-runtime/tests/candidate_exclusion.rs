@@ -5,6 +5,7 @@
 //! in audit mode (which evaluates each skipped candidate and panics if it matches).
 use std::cell::Cell;
 
+use unlaxer_runtime::lexical::{LexicalExpression, Op};
 use unlaxer_runtime::{
     parse_detailed_shared_with_options, parse_detailed_with_options,
     set_candidate_exclusion_for_current_thread, share_grammar, CandidateExclusion, Diagnostics,
@@ -355,4 +356,91 @@ fn line_comment_candidates_are_not_excluded_by_their_first_set() {
         assert_eq!(input.chars().count(), matched.span.end, "{input:?}");
     }
     set_candidate_exclusion_for_current_thread(None);
+}
+
+/// `" "` and `#` comments up to the end of the line, optionally with a form the analysis
+/// cannot predict (a backreference).
+fn named_whitespace(unpredictable: bool) -> LexicalExpression {
+    let node = |op, text, min, max, children| LexicalExpression {
+        op,
+        text,
+        min,
+        max,
+        children,
+    };
+    let leaf = |op, text| node(op, text, 0, 0, vec![]);
+    let mut forms = vec![
+        leaf(Op::LITERAL, " "),
+        node(
+            Op::SEQUENCE,
+            "",
+            0,
+            0,
+            vec![
+                leaf(Op::LITERAL, "#"),
+                node(Op::REPEAT, "", 0, -1, vec![leaf(Op::EXCEPT, "\n")]),
+            ],
+        ),
+    ];
+    if unpredictable {
+        forms.push(leaf(Op::BACKREF, "never"));
+    }
+    node(Op::CHOICE, "", 0, 0, forms)
+}
+
+/// The whole grammar skips a named whitespace, as generated rules do (#262).
+#[test]
+fn exclusion_under_a_named_whitespace_is_unobservable_and_skips_work() {
+    const INPUTS: &[&str] = &[
+        "1+2",
+        " # c\n1",
+        "# c",
+        "@a @b x - (y+3)",
+        "  # only\u{e9}",
+        "( # open",
+        "if 1 then # x",
+        "1 / 2",
+        "/* c */ 1",
+        "< a>",
+        "<a>",
+        "αβ + #",
+        "",
+        "1 + é",
+    ];
+    let work = [false, true].map(|unpredictable| {
+        let grammar = share_grammar(
+            expression_grammar()
+                .into_iter()
+                .map(|rule| Rule {
+                    name: rule.name,
+                    expression: match rule.expression {
+                        Expr::TriviaScope {
+                            child,
+                            whitespace: true,
+                            ..
+                        } => child.lexical_trivia_scope(named_whitespace(unpredictable)),
+                        other => other,
+                    },
+                })
+                .collect(),
+        );
+        assert_same_outcomes(&grammar, INPUTS);
+
+        let opened = |mode| {
+            set_candidate_exclusion_for_current_thread(Some(mode));
+            let mut context = ParseContext::with_options(
+                "1 + 2 - 3",
+                ParseOptions::default().with_diagnostics(Diagnostics::DetailedOnFailure),
+            );
+            context.enable_checkpoint_metrics();
+            context.parse_shared_grammar(&grammar, 0, true).unwrap();
+            set_candidate_exclusion_for_current_thread(None);
+            context.snapshot_checkpoint_metrics().opened
+        };
+        [CandidateExclusion::Off, CandidateExclusion::On].map(opened)
+    });
+    let [[off, predicted], [same, unpredicted]] = work;
+    assert_eq!(off, same);
+    // Sequences stay unknown under whitespace with unknown starts; single terminals do not.
+    assert!(predicted < unpredicted && unpredicted < off, "{work:?}");
 }

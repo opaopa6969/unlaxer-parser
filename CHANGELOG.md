@@ -12,8 +12,11 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 - `@predictiveChoice` が候補をどれだけ省けたかを規則ごとに数える、既定で無効の計測を Java・Rust に追加した（#204）。`ParseContext.enablePredictiveChoiceMetrics()` / `enable_predictive_choice_metrics()`。[使い方](docs/predictive-choice-metrics.md)。
 
+- `DeclaresFirstSet`（Java）。独自の `parse` を持つ終端の parser が、先頭に来る文字を `FirstSets` に申告できる（#262）。
+
 ### Changed
 
+- 名前付き空白（`@whitespace: 名前`）の文法でも、次の文字に合わない候補を試さずに飛ばす（#262、Java・Rust）。結果は変わらない。既定の設定で、TinyExpression の式の Rust の命令数が 44〜84%、Java の確保が 28〜72% 減る。`FirstSets.of` / `FirstSets::of` は、この文法の規則に「不明」でなく実際の先頭集合を返す。[記録](docs/performance-tuning-ja.md)。
 - Rust の詳細診断（`Diagnostics::Detailed`）は、期待値の小さい集合を確保なしで記録する（#795）。Number の多い入力で Safe memoization を使うときの命令数が最大 8% 減る。結果と診断は変わらない。[記録](docs/performance-tuning-ja.md)。
 
 ### Fixed
