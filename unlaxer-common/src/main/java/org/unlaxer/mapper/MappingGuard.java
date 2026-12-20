@@ -10,7 +10,11 @@ import org.unlaxer.Token;
 public final class MappingGuard {
     public static final int MAX_NODES = 1_048_576;
     public static final int MAX_EDGES = 8_388_608;
-    public static final int MAX_DEPTH = 256;
+    /**
+     * A parse opens at most this many parser frames, so every CST it returns stays within it. The
+     * Java CST also keeps the tokens of chains and choices, which the Rust arena does not.
+     */
+    public static final int MAX_DEPTH = org.unlaxer.context.ParseContext.MAX_PARSE_DEPTH;
     public static final int MAX_WORK = 8_388_608;
     public static final long MAX_TEXT_BYTES = 268_435_456L;
 

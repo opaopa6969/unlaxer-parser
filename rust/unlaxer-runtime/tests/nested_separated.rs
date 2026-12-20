@@ -624,11 +624,11 @@ fn separator_snapshot_visit_depth_limits_and_opaque_mapper_validation_match_shar
             Err(error) => error.split(':').next().unwrap().to_owned(),
         };
         actual.push(format!("{}\t{snapshot}\t{guard}", e[0]));
-        expected.push(format!("{}\t{}\t{}", e[0], e[3], e[4]));
+        expected.push(format!("{}\t{}\t{}", e[0], e[3], e[5]));
     }
     let output = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../target/nested-separated-snapshot-limits-rust.tsv");
     std::fs::write(output, actual.join("\n") + "\n").unwrap();
-    assert_eq!(actual.len(), 5);
+    assert_eq!(actual.len(), 7);
     assert_eq!(actual, expected);
 }

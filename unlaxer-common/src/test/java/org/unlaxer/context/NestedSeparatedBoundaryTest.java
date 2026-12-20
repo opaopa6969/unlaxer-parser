@@ -206,7 +206,7 @@ public class NestedSeparatedBoundaryTest {
             actual.add(e[0]+"\t"+snapshot+"\t"+guard);expected.add(e[0]+"\t"+e[3]+"\t"+e[4]);
         }
         Files.write(Path.of("target/nested-separated-snapshot-limits-java.tsv"),actual);
-        assertEquals(5,actual.size());assertEquals(expected,actual);
+        assertEquals(7,actual.size());assertEquals(expected,actual);
     }
 
 }
