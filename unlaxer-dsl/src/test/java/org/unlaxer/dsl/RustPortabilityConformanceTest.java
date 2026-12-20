@@ -347,6 +347,10 @@ public class RustPortabilityConformanceTest {
             "spec-corpus/feature-diagnostics/left-recursion-priority.json"))).getAsJsonArray();
         assertEquals("all left recursion combinations execute", 13, recursion.size());
         cases.addAll(recursion);
+        var boundary = JsonParser.parseString(Files.readString(repo.resolve(
+            "spec-corpus/feature-diagnostics/literal-boundary.json"))).getAsJsonArray();
+        assertEquals("all literal boundary cases execute", 7, boundary.size());
+        cases.addAll(boundary);
         List<String> report = new ArrayList<>(List.of("case\tline_endings\tcheck_exit\tgenerate_exit\tresult"));
         for (var entry : cases) {
             var fixture = entry.getAsJsonObject();

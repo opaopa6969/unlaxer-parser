@@ -14,6 +14,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- `@literalBoundary` の扱いを Java と Rust で揃えた（#1147）。`none` は両方で受け付ける（リテラルは従来どおり語の境界を見ずに照合する）。これまで Rust の生成と `check --target rust` は `none` も拒否し、TinyExpression 3.0.0 の文法から Rust を生成できなかった。**互換性の注意:** Java がこれまで黙って無視していた `none` 以外の値と重複は、`E-LITERAL-BOUNDARY` / `E-LITERAL-BOUNDARY-DUPLICATE` で拒否する。`word` は ubnfc の機能で、無視すると受理する入力が変わるため。
 - UBNF authoring LSP は、大文字小文字や NFC / NFD を区別しない volume（macOS の既定など）で、開いている文書と import の綴りがそこだけ違っても、disk の古い内容ではなく開いている文書を使う（#1116）。Java / Rust 共通。symbolic link と hard link は別のファイルのまま。
 - Rust UBNF authoring LSP は、Windows の文書 URI と import（drive・UNC・`\`・大文字小文字）を Java と同じ規則で読む（#1116）。import できるのは、Java と同じく開いている文書だけ。[Windows の path](docs/ubnf-authoring-lsp.md#windows-の-path1116)。
 - Java の disk reader は、対応する native library がない環境（Windows など）では、path を調べる前に `native disk reader is unavailable for …` で断る（#1116）。Windows の `C:name`・別の drive の `d:name` のように、process の作業 directory で意味が変わる文書 URI と import は、両版とも断る。

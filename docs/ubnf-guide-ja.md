@@ -527,6 +527,7 @@ grammar ExtendedCalc {
 | `@predicate('name')` | アノテーション | 開発版（[semantic predicate](semantic-predicates.md)） |
 | `@whitespace` | グローバル設定 | 安定 |
 | `@comment` | グローバル設定 | 安定 |
+| `@literalBoundary: none` | グローバル設定 | 開発版（リテラルは語の境界を見ずに照合する。値は `none` だけ。`word` は ubnfc の機能で、ここでは拒否する） |
 | `@enum` | アノテーション | 安定 (v3.0+) |
 | `@commonField` | アノテーション | 安定 (v3.0+) |
 | `@scopeTree` | アノテーション | 安定 (v2.8+) |

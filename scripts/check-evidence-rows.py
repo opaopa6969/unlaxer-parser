@@ -28,7 +28,7 @@ MEMO_SCALING_BUDGETS = 4  # success memo byte budgets in MemoScalingConformanceT
 CALL_BY_VALUE_KINDS = 2  # "sugar" and "hand" grammars in CallByValueConformanceTest
 NESTED_AUTO_EVAL_GRAMMARS = ('LiteralLeaf', 'PassthroughLeaf')
 FEATURE_DIAGNOSTICS = ('cases', 'whitespace', 'ubnf-version', 'generate-priority',
-                       'left-recursion-priority', 'modules', 'lexical-contexts')
+                       'left-recursion-priority', 'literal-boundary', 'modules', 'lexical-contexts')
 
 
 def load(root, relative):

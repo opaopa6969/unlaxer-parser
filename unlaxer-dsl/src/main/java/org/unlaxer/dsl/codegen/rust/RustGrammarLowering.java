@@ -207,6 +207,8 @@ public final class RustGrammarLowering {
                         ? "memoSafeToken alias must name a Simple or built-in Adapter token " + alias
                         : "memoSafeToken alias must name a Simple token " + alias);
                 }
+            } else if (setting.key().equals("literalBoundary")) {
+                if (!value.value().equals("none")) throw unsupported("literalBoundary must be none");
             } else if (!setting.key().equals("tokenStream") && !setting.key().equals("package") && !setting.key().equals("indentation") && !setting.key().equals("automaticSemicolon")
                 && !(setting.key().equals("ubnf") && value.value().matches("v[12]"))) {
                 throw unsupported("setting " + setting.key());

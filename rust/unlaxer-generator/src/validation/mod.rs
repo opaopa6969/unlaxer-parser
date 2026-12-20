@@ -298,6 +298,29 @@ fn whitespace(grammar: &GrammarDecl, style: &str) -> bool {
             || definitions.get(style).is_some_and(|e| !e.nullable())
     })
 }
+/// Code, message and hint of a bad `@literalBoundary`. A literal of the Classic parsers matches
+/// without a word boundary: `none` states that, and `word` belongs to ubnfc.
+pub(crate) fn literal_boundary(
+    grammar: &GrammarDecl,
+) -> Option<(&'static str, &'static str, &'static str)> {
+    let mut boundaries = grammar
+        .settings
+        .iter()
+        .filter(|s| s.key == "literalBoundary");
+    let first = boundaries.next()?;
+    if boundaries.next().is_some() {
+        return Some((
+            "E-LITERAL-BOUNDARY-DUPLICATE",
+            "duplicate global @literalBoundary setting",
+            "Keep exactly one '@literalBoundary: none' declaration.",
+        ));
+    }
+    (!matches!(&first.value, SettingValue::String(v) if v == "none")).then_some((
+        "E-LITERAL-BOUNDARY",
+        "@literalBoundary must be none",
+        "Literals match without a word boundary. Use '@literalBoundary: none' or remove the setting.",
+    ))
+}
 fn globals(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
     let spaces: Vec<_> = grammar
         .settings
@@ -347,6 +370,9 @@ fn globals(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
             "@ubnf must be format version v1 or v2",
             "Use '@ubnf: v2' for context-aware external token contracts.",
         );
+    }
+    if let Some((code, message, hint)) = literal_boundary(grammar) {
+        add(out, code, message, hint);
     }
     let mut seen = vec![];
     for setting in grammar.settings.iter().filter(|s| s.key == "memoSafeToken") {

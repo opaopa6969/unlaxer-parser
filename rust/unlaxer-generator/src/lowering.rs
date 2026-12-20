@@ -171,7 +171,11 @@ fn validate_global_declarations(
             format!("E-WHITESPACE-GLOBAL-STYLE: unsupported setting whitespace: {style}")
         })?;
     }
-    version_result
+    version_result?;
+    match crate::validation::literal_boundary(grammar) {
+        Some((_, message, _)) => Err(message.into()),
+        None => Ok(()),
+    }
 }
 
 /// The rule declaration diagnostics from Java GrammarValidator, in validator order.
@@ -954,7 +958,8 @@ impl Lowering<'_> {
                     whitespace = named_whitespace_style(value, &whitespace_definitions)
                         .map_err(|_| format!("unsupported setting whitespace: {value}"))?
                 }
-                "package" | "tokenStream" | "indentation" | "automaticSemicolon" => {}
+                "package" | "tokenStream" | "indentation" | "automaticSemicolon"
+                | "literalBoundary" => {}
                 "memoSafeToken" => {
                     let alias = value.trim();
                     if !memo_safe_tokens.insert(alias) {
