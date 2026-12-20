@@ -1308,8 +1308,13 @@ enum ExpectedIds {
     #[default]
     Empty,
     Single(u32),
+    /// The first `.0` of `.1`: a set this small needs no allocation of its own.
+    Few(u8, [u32; FEW_EXPECTED]),
     Multiple(Rc<Vec<u32>>),
 }
+
+/// A successful detailed Number records four names at its end (#795).
+const FEW_EXPECTED: usize = 4;
 
 /// Nesting at the start of a memoized rule, and the deepest nesting its evaluation reached,
 /// replayed results included (#1188). Rule references and expressions have separate limits.
@@ -1359,7 +1364,19 @@ impl FailureDiagnostic {
             match &mut self.expected {
                 ExpectedIds::Empty => self.expected = ExpectedIds::Single(expected),
                 ExpectedIds::Single(first) => {
-                    self.expected = ExpectedIds::Multiple(Rc::new(vec![*first, expected]));
+                    let mut ids = [0; FEW_EXPECTED];
+                    ids[..2].copy_from_slice(&[*first, expected]);
+                    self.expected = ExpectedIds::Few(2, ids);
+                }
+                ExpectedIds::Few(length, ids) if usize::from(*length) < FEW_EXPECTED => {
+                    ids[usize::from(*length)] = expected;
+                    *length += 1;
+                }
+                ExpectedIds::Few(_, ids) => {
+                    let mut values = Vec::with_capacity(FEW_EXPECTED * 2);
+                    values.extend_from_slice(ids);
+                    values.push(expected);
+                    self.expected = ExpectedIds::Multiple(Rc::new(values));
                 }
                 ExpectedIds::Multiple(values) => Rc::make_mut(values).push(expected),
             }
@@ -1370,6 +1387,7 @@ impl FailureDiagnostic {
         match &self.expected {
             ExpectedIds::Empty => &[],
             ExpectedIds::Single(expected) => std::slice::from_ref(expected),
+            ExpectedIds::Few(length, ids) => &ids[..usize::from(*length)],
             ExpectedIds::Multiple(values) => values,
         }
     }
@@ -7994,10 +8012,18 @@ mod tests {
         diagnostic.record(2, 3);
         diagnostic.record(2, 7);
         diagnostic.record(2, 5);
-        assert!(matches!(diagnostic.expected, ExpectedIds::Multiple(_)));
+        assert!(matches!(diagnostic.expected, ExpectedIds::Few(3, _)));
         assert_eq!(diagnostic.expected_values(), &[7, 3, 5]);
-
         let shared = diagnostic.clone();
+
+        diagnostic.record(2, 4);
+        assert!(matches!(diagnostic.expected, ExpectedIds::Few(4, _)));
+        diagnostic.record(2, 3);
+        diagnostic.record(2, 6);
+        assert!(matches!(diagnostic.expected, ExpectedIds::Multiple(_)));
+        diagnostic.record(2, 4);
+        assert_eq!(diagnostic.expected_values(), &[7, 3, 5, 4, 6]);
+
         diagnostic.record(3, 9);
         assert_eq!(diagnostic.farthest, Some(3));
         assert!(matches!(diagnostic.expected, ExpectedIds::Single(9)));
@@ -8013,7 +8039,11 @@ mod tests {
     #[test]
     fn replay_failure_shares_multiple_ids_until_the_frame_changes() {
         let mut context = ParseContext::new("abc");
-        let diagnostic = failure_diagnostic(&mut context.expected_names, 2, &["z", "a", "z"]);
+        let diagnostic = failure_diagnostic(
+            &mut context.expected_names,
+            2,
+            &["z", "a", "z", "b", "c", "d"],
+        );
         context.diagnostic_frames.push(FailureDiagnostic::default());
         context.replay_failure(&diagnostic);
         context.replay_failure(&diagnostic);
@@ -8024,15 +8054,18 @@ mod tests {
             panic!("multiple expected IDs must retain shared storage");
         };
         assert!(Rc::ptr_eq(frame_ids, memo_ids));
-        assert_eq!(frame.expected_values(), &[0, 1]);
-        assert_eq!(context.failure().expected, vec!["a", "z"]);
+        assert_eq!(frame.expected_values(), &[0, 1, 2, 3, 4]);
+        assert_eq!(context.failure().expected, vec!["a", "b", "c", "d", "z"]);
 
         context.fail_at(2, "m");
-        assert_eq!(diagnostic.expected_values(), &[0, 1]);
-        assert_eq!(context.failure().expected, vec!["a", "m", "z"]);
+        assert_eq!(diagnostic.expected_values(), &[0, 1, 2, 3, 4]);
+        assert_eq!(
+            context.failure().expected,
+            vec!["a", "b", "c", "d", "m", "z"]
+        );
         assert_eq!(
             context.diagnostic_frames.last().unwrap().expected_values(),
-            &[0, 1, 2]
+            &[0, 1, 2, 3, 4, 5]
         );
     }
 
@@ -8118,7 +8151,7 @@ mod tests {
         let mut context = replay_memoized_failure(
             (0, &["shared", &dynamic]),
             None,
-            (0, &["z", "a", &dynamic, "shared", "z"]),
+            (0, &["z", "a", &dynamic, "shared", "z", "b", "c"]),
         );
         let memoized = context
             .failure_memo
@@ -8132,19 +8165,25 @@ mod tests {
             panic!("multiple expected IDs must retain shared storage");
         };
         assert!(Rc::ptr_eq(frame_ids, memo_ids));
-        assert_eq!(context.expected, vec![0, 1, 2]);
-        assert_eq!(frame.expected_values(), &[2, 1, 0]);
-        assert_eq!(context.failure().expected, vec!["a", "shared", "z"]);
+        assert_eq!(context.expected, vec![0, 1, 2, 3, 4]);
+        assert_eq!(frame.expected_values(), &[2, 1, 0, 3, 4]);
+        assert_eq!(
+            context.failure().expected,
+            vec!["a", "b", "c", "shared", "z"]
+        );
 
         // Extending the live frame must leave the shared memo entry unchanged.
         context.fail("m");
-        assert_eq!(memoized.expected_values(), &[2, 1, 0]);
-        assert_eq!(context.expected, vec![0, 1, 2, 3]);
+        assert_eq!(memoized.expected_values(), &[2, 1, 0, 3, 4]);
+        assert_eq!(context.expected, vec![0, 1, 2, 3, 4, 5]);
         assert_eq!(
             context.diagnostic_frames.last().unwrap().expected_values(),
-            &[2, 1, 0, 3]
+            &[2, 1, 0, 3, 4, 5]
         );
-        assert_eq!(context.failure().expected, vec!["a", "m", "shared", "z"]);
+        assert_eq!(
+            context.failure().expected,
+            vec!["a", "b", "c", "m", "shared", "z"]
+        );
     }
 
     #[test]

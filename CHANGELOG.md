@@ -8,6 +8,10 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ## [Unreleased]
 
+### Changed
+
+- Rust の詳細診断（`Diagnostics::Detailed`）は、期待値の小さい集合を確保なしで記録する（#795）。Number の多い入力で Safe memoization を使うときの命令数が最大 8% 減る。結果と診断は変わらない。[記録](docs/performance-tuning-ja.md)。
+
 ### Fixed
 
 - 入門文書（`docs/getting-started*.md`）を、今の生成結果に合わせて書き直した（#1196）。3.3.0 でも、`@precedence` がないので文書のとおりには生成できなかった。文書と README のコードをそのまま生成・コンパイル・実行する試験（`GettingStartedGuideTest`）を足した。

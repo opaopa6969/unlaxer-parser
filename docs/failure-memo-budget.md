@@ -27,7 +27,7 @@ object graph 全体の上限ではありません。Java/Rust のレイアウト
   expected source 配列の容量、transaction event 配列の容量、trial record と名前の UTF-16 長を加算します。
   rollbackでtrial listをclearした後も、過去の件数high-waterを使い、保持された配列容量を過少計数しません。
   expected source が参照する共有 Parser 定義の内部 object graph は展開しません。
-* Rust: entry/key/diagnostic/map の基礎 charge 256 bytes、expected ID vector の容量、
+* Rust: entry/key/diagnostic/map の基礎 charge 256 bytes、expected ID vector の容量（4 個までの ID は entry の中に持つので、基礎 charge に含む）、
   期待名の UTF-8 長と各名32 bytes を加算します。共有されたデータも entry ごとに保守的に計数します。
 * Java の解析スタックの node は、同じ経路の entry どうしが共有する。node ごとに保持する entry と子の数を持ち、
   最初に保持されたときに一度だけ数え、最後の保持がなくなったときに引く (#1188)。失敗と成功の予算は別々に数える。
