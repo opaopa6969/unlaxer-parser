@@ -13,9 +13,9 @@
 
 # unlaxer-parser
 
-**3.3.0 is published** on [Maven Central](https://repo1.maven.org/maven2/org/unlaxer/unlaxer-parser/3.3.0/unlaxer-parser-3.3.0.pom) and [GitHub Releases](https://github.com/opaopa6969/unlaxer-parser/releases/tag/v3.3.0). See the [verified source, signatures, and consumer results](release/3.3.0-verification.json).
-The development UBNF VSIX includes an in-editor [beginner catalog/help](unlaxer-dsl/ubnf-vscode/README.md).
-開発版では JVM 不要の [Rust UBNF authoring server](docs/ubnf-authoring-lsp.md) を VSIX から選択できます。Java を既定に保ち、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済み package source 表示に加え、FQN の修正候補、注釈の署名ヘルプ、セマンティックトークンを提供します。編集支援は共通実 stdio 10ケースと両バックエンドの VSIX で検証しています（#901）。実 stdio 135件＋navigation/package 39件、initialize/configure と profile metadata の62件（#895）、JSON-RPC の4231件（#994/#1001/#1005/#1033/#1031/#1052、Gson scalar/DTO 型変換・didOpen text/通知 uri の原表記・int overflow・全ClientCapabilities enum・request enum・通常 Integer DTO の stream/遅延変換・raw reader と有限deadlineの無応答を含む）を照合しています。診断通知は `version: 0` を含む params 全体を検証します。 #894 の限定修正は根の syntax failure と module URI/link 診断の全 JSON、成功 prefix の fallback hover を共通85ケースで検証します。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048 で失敗時専用の parser graph replay に接続し、EOFコメント・parameterized規則・LF/CR/CRLF/非BMP・成功prefixを含む39件の全JSONを追加しました（syntax-status全153件）。import先本文は #1049 で UBNFMapper の失敗文面（root 失敗・残入力・mapper 値・資源上限）に揃え、共通34件の全JSONを追加しました（syntax-status全187件）。mapper値失敗・資源上限を含むfallback hover と編集権限は #1050 で Java の2つの parse（base と mapper）に分けて揃え、共通17件を追加しました（全204件）。#894 でhoverのみだった9件も全JSONに移し、module・package の再読込を加えて全205件をすべて全JSONで照合します。validator の意味解析と Java class の判定は #893 で接続し、手書き91件を両実 stdio で照合します。位置・文字分類・文書 URI・起動失敗は #902 で揃えました。Linux x64 以外の検証は #1116 で継続します（親 #885/#886/#864）。
+Release version: **4.0.0**, a major release with source changes for users of 3.3.0: see the [migration steps](docs/migration-after-3.3.0.md). The publication is tracked in [#1190](https://github.com/opaopa6969/unlaxer-parser/issues/1190).
+The UBNF VSIX includes an in-editor [beginner catalog/help](unlaxer-dsl/ubnf-vscode/README.md).
+JVM 不要の [Rust UBNF authoring server](docs/ubnf-authoring-lsp.md) を VSIX から選択できます。Java を既定に保ち、hover・completion・定義/参照・AST rename・outline/folding・linked editing・検証済み package source 表示に加え、FQN の修正候補、注釈の署名ヘルプ、セマンティックトークンを提供します。編集支援は共通実 stdio 10ケースと両バックエンドの VSIX で検証しています（#901）。実 stdio 135件＋navigation/package 39件、initialize/configure と profile metadata の62件（#895）、JSON-RPC の4231件（#994/#1001/#1005/#1033/#1031/#1052、Gson scalar/DTO 型変換・didOpen text/通知 uri の原表記・int overflow・全ClientCapabilities enum・request enum・通常 Integer DTO の stream/遅延変換・raw reader と有限deadlineの無応答を含む）を照合しています。診断通知は `version: 0` を含む params 全体を検証します。 #894 の限定修正は根の syntax failure と module URI/link 診断の全 JSON、成功 prefix の fallback hover を共通85ケースで検証します。 #1024 の段階実装で grammar ヘッダー（keyword・identifier・開き brace より前）の29件を追加し、共通114件を検査します。本文診断は #1048 で失敗時専用の parser graph replay に接続し、EOFコメント・parameterized規則・LF/CR/CRLF/非BMP・成功prefixを含む39件の全JSONを追加しました（syntax-status全153件）。import先本文は #1049 で UBNFMapper の失敗文面（root 失敗・残入力・mapper 値・資源上限）に揃え、共通34件の全JSONを追加しました（syntax-status全187件）。mapper値失敗・資源上限を含むfallback hover と編集権限は #1050 で Java の2つの parse（base と mapper）に分けて揃え、共通17件を追加しました（全204件）。#894 でhoverのみだった9件も全JSONに移し、module・package の再読込を加えて全205件をすべて全JSONで照合します。validator の意味解析と Java class の判定は #893 で接続し、手書き91件を両実 stdio で照合します。位置・文字分類・文書 URI・起動失敗は #902 で揃えました。Linux x64 以外の検証は #1116 で継続します（親 #885/#886/#864）。
 
 Generate a self-contained [language playground from UBNF](docs/ubnf-playground-ja.md), including UBNF's own meta-grammar.
 Try UBNF grammar syntax, AST and CST in the [online UBNF playground](https://opaopa6969.github.io/unlaxer-parser/ubnf/).
@@ -27,11 +27,11 @@ Try UBNF grammar syntax, AST and CST in the [online UBNF playground](https://opa
 [![Maven Central](https://img.shields.io/maven-central/v/org.unlaxer/unlaxer-common)](https://central.sonatype.com/artifact/org.unlaxer/unlaxer-common)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Java 21+](https://img.shields.io/badge/Java-21%2B-orange.svg)]()
-[![Version](https://img.shields.io/badge/version-3.3.0-blue)]()
+[![Version](https://img.shields.io/badge/version-4.0.0-blue)]()
 
 ---
 
-> **Latest release — 3.3.0**: Unicode 17 grapheme parsing and typed coordinates, source-preserving language composition, semantic queries, selectable token streams, and Java/Rust IDE support. Includes recursion limits and source-position/protocol fixes verified against shared corpora. See the [quality criteria](./docs/production-quality.md), [grapheme API](./docs/grapheme-coordinates.md), and [CHANGELOG](./CHANGELOG.md) for scope and compatibility notes. Java 21 and Java 17 artifacts remain separate. Historical note: **3.0.2 was never published to Maven Central**. For migrations from `2.x`, also see the [downstream drift warning](#downstream-drift-warning).
+> **Latest release — 4.0.0**: Java and Rust now accept, reject and diagnose the same grammars across a shared corpus. Adds semantic predicates, parameterized rules, cut and labeled failures, incremental reparsing, parse forests, scope-aware IDE support and a JVM-free grammar editing server. Retires `REGEX` and changes some generated types; follow the [migration steps](docs/migration-after-3.3.0.md) and regenerate. See the [CHANGELOG](./CHANGELOG.md) and [quality criteria](./docs/production-quality.md). Java 21 and Java 17 artifacts remain separate. Historical note: **3.0.2 was never published to Maven Central**. For migrations from `2.x`, also see the [downstream drift warning](#downstream-drift-warning).
 
 ---
 
@@ -145,7 +145,7 @@ From this, unlaxer generates:
 
 ## Java / Rust Support and Quality
 
-This repository provides Java and Rust implementations of **unlaxer Classic**, the stateful combinator runtime. The table describes **3.3.0**; these additions are not present in Maven 3.2.0.
+This repository provides Java and Rust implementations of **unlaxer Classic**, the stateful combinator runtime. The table describes **4.0.0**.
 
 | Area | Java | Rust Classic |
 |---|---|---|
@@ -159,12 +159,12 @@ This repository provides Java and Rust implementations of **unlaxer Classic**, t
 
 The evidence includes [CI](.github/workflows/maven.yml) on Rust 1.85 with Cargo test / fmt / Clippy, shared Java/Rust acceptance, rejection, AST and source-position corpora, Java-host/native generator agreement, [property-based differential tests](docs/property-based-testing.md) over seeded random grammars and inputs (Java versus native Rust, memo/diagnostics/cursor configurations, rollback/span/determinism/reconstruction invariants), actual stdio LSP/DAP exchanges, and release-binary smoke tests. Plain `mvn test` skips Rust conformance; enable `-DrustConformance=true` to reproduce it. Commands are in the [Rust README](rust/README.md).
 
-The development branch targets **Java 21 and Rust 1.85**. The additions below are **not included in published 3.3.0 artifacts**. Feature-specific contracts and shared conformance tests are linked in the table; the ongoing [full-spec work](https://github.com/opaopa6969/unlaxer-parser/issues/111) is not a declaration of complete parity.
+Development targets **Java 21 and Rust 1.85**; the Java 17 artifacts are built from the same sources. The additions below are **new in 4.0.0** and not present in 3.3.0. Feature-specific contracts and shared conformance tests are linked in the table; the ongoing [full-spec work](https://github.com/opaopa6969/unlaxer-parser/issues/111) is not a declaration of complete parity.
 
 The Java disk reader bundles a small JNI library for Linux x86_64 so that a file replaced with a FIFO cannot block an import. Other systems read through the JDK with the same checks; see the [disk reader contract](./docs/ubnf-disk-reader.md). Building from source needs a C compiler and the JDK headers.
 
 
-| Development area | Java / Rust behavior and contract |
+| Added in 4.0.0 | Java / Rust behavior and contract |
 |---|---|
 | Grammar abstraction | [First-order parameterized rules](docs/parameterized-rules.md) such as `Token(p) ::= p Spacing ;` expand before validation into ordinary transparent rules with deterministic, shared names and original code-point spans. Arity, cycles in the parameterized call graph, expansion size (including arguments) and the nesting of the expansion across calls are rejected with positions; calls are recognized per grammar block, and existing checks such as `E-LEFT-RECURSION` apply to the expanded grammar. Grammars without such definitions parse unchanged. |
 | Backreference arguments | [Value parameters](docs/call-by-value-arguments.md) such as `Body(=tag) ::= '>' Content '</' tag '>' ;` match their argument at the call and replay it at every use. They expand to the existing `CAPTURE_SCOPE` / `CAPTURE` / `SAME_AS` with binding names that UBNF cannot spell, so the value is scoped to the called rule, restored on every exit and never shared with a user capture. Because that scope restores every binding, a user `CAPTURE` in the body or arguments of such a rule, a `SAME_AS` named like a value parameter, and a written reference to an expansion name are rejected with positions; no runtime semantics are added. |
@@ -198,12 +198,12 @@ Downstream `tinyexpression-rs` and `rustcodeblock` AOT exist on the separate **u
     <dependency>
         <groupId>org.unlaxer</groupId>
         <artifactId>unlaxer-common</artifactId>
-        <version>3.3.0</version>
+        <version>4.0.0</version>
     </dependency>
     <dependency>
         <groupId>org.unlaxer</groupId>
         <artifactId>unlaxer-dsl</artifactId>
-        <version>3.3.0</version>
+        <version>4.0.0</version>
     </dependency>
 </dependencies>
 ```
@@ -216,12 +216,12 @@ packages and classes, compiled with `--release 17` (major 61):
 <dependency>
     <groupId>org.unlaxer</groupId>
     <artifactId>unlaxer-common-jdk17</artifactId>
-    <version>3.3.0</version>
+    <version>4.0.0</version>
 </dependency>
 <dependency>
     <groupId>org.unlaxer</groupId>
     <artifactId>unlaxer-dsl-jdk17</artifactId>
-    <version>3.3.0</version>
+    <version>4.0.0</version>
 </dependency>
 ```
 

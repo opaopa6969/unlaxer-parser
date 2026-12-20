@@ -40,7 +40,7 @@ pub const CATALOGS: &[CatalogSpec] = &[
 
 ## Java と Rust の現在の境界
 
-開発版（3.3.0 公開後）の生成 Classic LSP は、Java と両生成ホストの Rust で
+4.0.0 の生成 Classic LSP は、Java と両生成ホストの Rust で
 `@catalog` の rule/context/capture を completion・hover に接続する（#1058）。
 元文書を EditorCst として解析し、カーソルを含む非 synthetic capture のうち最短、
 同じ長さなら開始位置、最後に文法宣言順で対象を決める。completion は capture の末尾も含み、

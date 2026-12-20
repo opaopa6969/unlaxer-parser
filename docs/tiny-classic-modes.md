@@ -27,7 +27,7 @@ end therefore need not be identical when the cursors differed at entry.
 The matching graph does not execute code blocks or copy Java parser object/tag
 identity. Java and Rust retain their existing diagnostic hint spelling; the
 shared observations compare the farthest CP and whether an expectation exists.
-These are development changes after 3.3.0, tracked by #573 within #545.
+These are new in 4.0.0, tracked by #573 within #545.
 
 ## Evidence and reproduction
 

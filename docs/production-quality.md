@@ -1,7 +1,7 @@
 # Java / Rust Classic の本番品質基準
 
-対象は **3.3.0** の、対応表に記載した Classic の機能である。公開検証は [#522](https://github.com/opaopa6969/unlaxer-parser/issues/522) と[配布記録](../release/3.3.0-verification.json)に保存した。
-Maven Central の 3.2.0 に以下の修正が含まれるという意味ではない。
+対象は **4.0.0** の、対応表に記載した Classic の機能である。公開の確認は [#1190](https://github.com/opaopa6969/unlaxer-parser/issues/1190) で追跡する。
+3.3.0 の検証は [#522](https://github.com/opaopa6969/unlaxer-parser/issues/522) と[配布記録](../release/3.3.0-verification.json)にある。
 全 Java 文法との互換性、未対応 IDE 機能、任意の負荷に対する性能は別の条件である。
 
 ## 開発版の品質基準

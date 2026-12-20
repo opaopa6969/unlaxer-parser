@@ -9,7 +9,7 @@ validation, navigation, snippets and authoring help. Keyword vocabulary is read
 from the meta-grammar AST; descriptions and tutorials are maintained separately.
 This is not yet a fully generated replacement for the handwritten UBNF frontend.
 
-## Rust の文法編集サーバー（開発版）
+## Rust の文法編集サーバー
 
 既定の Java server に加え、JVM 不要の Rust server を選択できます。
 repository の `rust/` で `RUSTUP_TOOLCHAIN=1.85.0 cargo build -p unlaxer-ubnf-lsp --release` を実行し、
@@ -76,7 +76,7 @@ npm ci
 npx playwright install chromium
 npm run test:help
 # Linux: 配布する VSIX そのものを、隔離した VS Code profile で起動検証
-xvfb-run -a npm run test:vsix -- target/ubnf-lsp-3.3.0.vsix
+xvfb-run -a npm run test:vsix -- target/ubnf-lsp-4.0.0.vsix
 ```
 
 Chromium で全レッスン・検索・ダウンロード・モバイル幅を操作し、別のテストで

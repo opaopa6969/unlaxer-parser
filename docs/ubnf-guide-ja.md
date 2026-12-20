@@ -4,7 +4,7 @@
 
 # UBNF 言語ガイド
 
-**バージョン**: 3.3.0
+**バージョン**: 4.0.0
 
 UBNF（Unlaxer BNF）は unlaxer-parser の文法定義言語です。認識セマンティクスだけでなく、コード生成の意図も表現するために設計された、型付きでアノテーション駆動の EBNF 拡張です。
 
@@ -523,11 +523,11 @@ grammar ExtendedCalc {
 | `@mapping` | アノテーション | 安定 |
 | `@leftAssoc` / `@rightAssoc` | アノテーション | 安定 |
 | `@longestChoice` | アノテーション | 安定 (v3.0.15+) |
-| `@predictiveChoice` | アノテーション | 開発版 |
-| `@predicate('name')` | アノテーション | 開発版（[semantic predicate](semantic-predicates.md)） |
+| `@predictiveChoice` | アノテーション | 4.0.0 |
+| `@predicate('name')` | アノテーション | 4.0.0（[semantic predicate](semantic-predicates.md)） |
 | `@whitespace` | グローバル設定 | 安定 |
 | `@comment` | グローバル設定 | 安定 |
-| `@literalBoundary: none` | グローバル設定 | 開発版（リテラルは語の境界を見ずに照合する。値は `none` だけ。`word` は ubnfc の機能で、ここでは拒否する） |
+| `@literalBoundary: none` | グローバル設定 | 4.0.0（リテラルは語の境界を見ずに照合する。値は `none` だけ。`word` は ubnfc の機能で、ここでは拒否する） |
 | `@enum` | アノテーション | 安定 (v3.0+) |
 | `@commonField` | アノテーション | 安定 (v3.0+) |
 | `@scopeTree` | アノテーション | 安定 (v2.8+) |

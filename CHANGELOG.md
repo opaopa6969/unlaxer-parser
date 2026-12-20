@@ -8,6 +8,15 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-20
+
+3.3.0 からのメジャー版。**利用側の修正が要る。** [移行の手順](docs/migration-after-3.3.0.md)に沿って、生成器と runtime を揃えて再生成する。
+
+- **主な互換性の変更:** `REGEX` の廃止、生成される型の変更（enum・共通 field・Rust の数値 capture・AST family）、自動 `@eval` の `convertValue`、未変換の左再帰・未知の設定値・重複した設定の拒否、隣接した `CAPTURE(` などの予約。
+- **主な追加:** `@predicate`、引数つきの規則と値渡し、`COMMIT` / `LABEL` / `CATCH`、規則の module、増分解析、全構文木（`unlaxer forest`）、scope を使う LSP / DAP、JVM 不要の `ubnf-language-server` と `unlaxer serve`（MCP）。
+- **性能:** Rust の名前付き空白の中でも memo を使う。入れ子の深い式で失敗の記録が上限に達すると遅くなる点は残る（[#1188](https://github.com/opaopa6969/unlaxer-parser/issues/1188)）。
+- Java 21 の artifact と Java 17 の `-jdk17` artifact は、これまでどおり別配布。Rust の crate は 0.1.0 のままで、crates.io には公開しない。
+
 ### Removed
 
 - Node の MCP サーバ（`mcp/`）を消した（#1117）。本番の MCP サービスは 2026-12-17 から `unlaxer serve`（Rust）で動いている。[本番の切り替え](docs/aot-and-services.md#本番の切り替え2026-12-17)。
@@ -35,8 +44,6 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 - Rust UBNF authoring LSP の構文認識を Java に揃える。構文診断と fallback hover は base LSP の parse、AST・検証・編集は `UBNFMapper` の parse に分ける。境界のない keyword、複数引数の parameterized 呼出し、mapper の値の失敗（Java と同じく `Valid UBNF`・診断なし・rename 拒否）、1024 frame を超える文書（Java と同じく保存も publish もしない）を共通17件の実 stdio で照合する（#1050）。通常 frontend と Java 製品は変更しない。
 - Rust UBNF authoring LSP の import 先の失敗本文を Java `UBNFMapper` に揃える。root 失敗と残入力の `UBNF パース失敗: …`（80 UTF-16 単位）、CHAR_RANGE・REGEX 廃止・`@eval` 重複・parameterized 規則の値失敗、1024 frame の資源上限、境界のない keyword（`grammarT{…}`・`tokenA`）の受理と拒否を、共通34件の実 stdio 全JSONで照合する（#1049）。通常 frontend の診断と Java 製品は変更しない。
 - Rust UBNF authoring LSP の本文失敗を Java bootstrap parser graph で再現する。annotation/FQN/group・EOFコメント・parameterized call・複数grammarの最遠位置、期待候補、deepest parser、全dataを独立39ケースで照合する（#1048）。通常frontendとJava製品は変更せず、import先本文とmapper値失敗・資源上限のhoverは #1049/#1050 で継続する。
-
-公開済み 3.3.0 以降の開発版では互換性に注意し、生成物と利用側を更新する順序は [移行・再生成の手順](docs/migration-after-3.3.0.md) を参照してください (#769)。
 
 - UBNF の `REGEX(...)` と旧 adapter binding を `E-REGEX-RETIRED` で拒否し、Java の `RegexTokenParser` 実行 API を削除した (PR #617、issue #612)。宣言的な `token NAME ::= expression;` へ置き換えて再生成する。[移行例と PEG の意味](docs/regex-retirement.md)。
 - enum の AST field を scalar / optional / list とも宣言 enum 型へ揃え、enum-only root に wrapper を生成する。非 ASCII 定数名を共通の scalar escape に変更（例: `日本` → `U65E5__U672C_`）したため、再生成時に型・定数参照・root の利用箇所を更新する (PR #557)。混在 enum/Text/Node は Java `EnumValue` と Rust `AstValue` の enum variant を使い、網羅的な分岐も更新する (PR #563)。[enum の移行](docs/enum-values.md#migration-and-staged-scope)、[混在値](docs/enum-values.md#mixed-values)。

@@ -77,7 +77,7 @@ hover と definition も実 provider を呼び、別文書の definition はそ�
 ## 増分同期と編集要求
 
 生成 Classic LSP は Java/Rust とも `textDocumentSync=2`（Incremental）を広告し、登録済み provider の編集を
-rename / formatting / codeAction の標準応答へ接続する（#1061、3.3.0 公開後）。
+rename / formatting / codeAction の標準応答へ接続する（#1061、4.0.0）。
 UBNF authoring server は別の文書 service であり、この契約の対象外（従来どおり Full sync）。
 
 **didChange** — 各 change の `range` は、その前までの change を適用した本文の UTF-16 位置を指す。`range` のない
@@ -239,7 +239,7 @@ mvn -pl unlaxer-common,unlaxer-dsl -am test \
   -DrustConformance=true -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-開発版の Java 生成 launcher と Rust `serve_stdio` / `serve_cancellable` は入力受信と要求実行を分離する。
+Java 生成 launcher と Rust `serve_stdio` / `serve_cancellable` は入力受信と要求実行を分離する。
 要求・文書通知は順に実行し、`$/cancelRequest` だけは受信側で要求 ID に対応するトークンを設定する。
 実行待ちの要求は provider を呼ばずに中断し、実行中の組み込み／生成 parser は次の解析境界で中断する。
 キャンセル応答は元の ID と `-32800`。完了との競合では通常結果かキャンセルエラーのいずれか1回だけを返す。
@@ -254,7 +254,7 @@ Java の拡張 API が返す非同期 provider future は、次の要求の disp
 [共通キャンセル fixture](fixtures/classic-lsp/cancellation.json) と `ClassicLspCancellationConformanceTest` が、
 両生成ホストの生成物一致、実 Java/Rust stdio、実行中・開始前・完了競合・未知 ID・EOF/exit、
 後続要求・文書版・絵文字を含む UTF-16 診断位置を有限期限で検証する。
-開発版では[同一snapshotの構文cache](incremental-cache.md)をJava/Rustで提供し、編集後は全文解析する。[部分CSTの編集再接合](incremental-cache.md#編集後の増分解析)のLSPへの接続は未対応である。DAP は [AST / token inspection](classic-rust-dap.md) に対応する。
+4.0.0 では[同一snapshotの構文cache](incremental-cache.md)をJava/Rustで提供し、編集後は全文解析する。[部分CSTの編集再接合](incremental-cache.md#編集後の増分解析)のLSPへの接続は未対応である。DAP は [AST / token inspection](classic-rust-dap.md) に対応する。
 provider runtime の対応と protocol method の実装は別であり、親 issue は残す。
 TinyExpression/ubnfc の LSP や Java サーバー起動で Classic Rust LSP の完了を代用しない。
 root retry と性能 freeze の方針は変更しない。
@@ -270,6 +270,6 @@ real-javac Java/Rust lifecycle oracle.
 
 ## Catalog の自動接続
 
-開発版の生成サーバーは `@catalog` の context と対象 capture から completion/hover を選ぶ（#1058）。
+生成サーバーは `@catalog` の context と対象 capture から completion/hover を選ぶ（#1058）。
 明示 provider が優先し、元 UTF-16 range を返す。設定・衝突・失敗の契約と共通 stdio fixture は
 [catalog metadata](catalog-metadata.md) を参照。

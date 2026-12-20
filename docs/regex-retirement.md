@@ -1,6 +1,6 @@
 # REGEX から宣言的字句式への移行
 
-3.3.0 公開後の開発版では、Java/Rust 共通の `token NAME ::= expression;` を字句定義に使います。`token NAME = REGEX('pattern')` は `E-REGEX-RETIRED` で拒否します。公開済み 3.3.0 は変更しません。Java の `org.unlaxer.dsl.runtime.RegexTokenParser` API は削除しました。再生成が必要です。
+4.0.0 では、Java/Rust 共通の `token NAME ::= expression;` を字句定義に使います。`token NAME = REGEX('pattern')` は `E-REGEX-RETIRED` で拒否します。公開済み 3.3.0 は変更しません。Java の `org.unlaxer.dsl.runtime.RegexTokenParser` API は削除しました。再生成が必要です。
 
 旧 REGEX、旧 adapter の短いクラス名／完全修飾名は、両 frontend で該当 keyword／クラス名の CP 範囲と行・列を示して拒否します。直接 AST を生成器へ渡した場合も同じ code で拒否し、ソースのない AST には位置を捏造しません。Java の deprecated `TokenDecl.Regex` と Rust の `TokenKind::Regex` はこの拒否検査用の AST 形状としてだけ残します。生成 Java／Rust に REGEX 実行器を出力しません。文字列・コメント内の `REGEX`、利用者定義の `token REGEX ::= ...;` は合法です。
 

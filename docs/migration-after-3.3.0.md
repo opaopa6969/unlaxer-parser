@@ -1,14 +1,14 @@
-# 3.3.0 以降の開発版への移行
+# 3.3.0 から 4.0.0 への移行
 
-これは [Unreleased](../CHANGELOG.md#unreleased) の移行案内です（#769）。公開済みの
-`v3.3.0` と Maven Central の 3.3.0 の仕様を変更するものではありません。
+これは [4.0.0](../CHANGELOG.md) の移行案内です（#769）。
 各項目の PR 番号は `opaopa6969/unlaxer-parser` の PR を指し、CHANGELOG で `PR` の明記がない括弧内の番号（例: `(#717)`、`(#713)`）は issue 番号です。
 
 ## 再生成の手順
 
-1. 利用する開発版 revision を固定し、その revision の生成器と runtime を揃えます。
-   Java 21 / Rust 1.85.0 が開発版の検証基準です（PR #692）。公開版の依存物と混在させず、
-   ソースからの Maven build は専用の local repository を指定します。repository のルートで、
+1. 生成器（`unlaxer-dsl`）と runtime（`unlaxer-common`）を、両方とも 4.0.0 に揃えます。
+   Java 21 / Rust 1.85.0 が検証基準です（PR #692）。Maven Central の 4.0.0 を使うなら、
+   `pom.xml` の版を変えるだけです。`parity_m2` の指定は要りません。
+   ソースから build するときは、公開版の依存物と混ざらないように、専用の local repository を指定します。repository のルートで、
    [品質検証文書の隔離 build](production-quality.md#開発版の再現手順java21)と
    [Rust 生成器の build](../rust/README.md#rustだけで生成する)を実行する例です。
 
