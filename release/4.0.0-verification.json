@@ -1,0 +1,439 @@
+{
+  "schemaVersion": 1,
+  "version": "4.0.0",
+  "sourceCommit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "tag": "v4.0.0",
+  "qualityScope": "Documented Java / Rust Classic support; see docs/production-quality.md and rust/FULL-SPEC.md",
+  "ci": {
+    "requiredJobs": 21,
+    "allSucceeded": true,
+    "jobs": [
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "semantic-oracle",
+        "workflow": "Classic Tiny semantic oracle",
+        "run_id": 50601199549,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199549/job/156136295156",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:30:35Z",
+        "completed_at": "2026-12-20T08:40:44Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "*-jdk17 artifacts on JDK 17",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136295703",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:36:09Z",
+        "completed_at": "2026-12-20T09:05:58Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "Downstream smoke (tinyexpression)",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136295881",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:40:46Z",
+        "completed_at": "2026-12-20T08:56:30Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "Java and Rust packaged IDE",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136296294",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T09:06:00Z",
+        "completed_at": "2026-12-20T09:10:25Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "Parity ledger covers open parity issues",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136295935",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:56:32Z",
+        "completed_at": "2026-12-20T08:56:47Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "Rust backend and Java conformance",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156162631687",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T09:48:38Z",
+        "completed_at": "2026-12-20T09:48:46Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "Rust conformance (cli)",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136295930",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:56:49Z",
+        "completed_at": "2026-12-20T09:48:36Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "Rust conformance (core)",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136295922",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:36:44Z",
+        "completed_at": "2026-12-20T09:47:14Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "UBNF VSIX (ubnf-vscode)",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136295813",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:33:19Z",
+        "completed_at": "2026-12-20T08:56:48Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "build",
+        "workflow": "Java CI with Maven",
+        "run_id": 50601199572,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199572/job/156136296047",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:56:50Z",
+        "completed_at": "2026-12-20T09:09:41Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "analysis-pipeline",
+        "workflow": "analysis-pipeline",
+        "run_id": 50601199612,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199612/job/156136295450",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:29:54Z",
+        "completed_at": "2026-12-20T08:33:16Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "assertion-contracts",
+        "workflow": "assertion-contracts",
+        "run_id": 50601199584,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199584/job/156136295200",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:21:56Z",
+        "completed_at": "2026-12-20T08:29:03Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "embedded-grammars",
+        "workflow": "embedded-grammars",
+        "run_id": 50601199560,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199560/job/156136295385",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:24:37Z",
+        "completed_at": "2026-12-20T08:27:30Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "public-contract",
+        "workflow": "engine-reuse-experiment",
+        "run_id": 50601199611,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199611/job/156136295503",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:27:33Z",
+        "completed_at": "2026-12-20T08:29:51Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "external-language-providers",
+        "workflow": "external-language-providers",
+        "run_id": 50601199644,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199644/job/156136295682",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:31:51Z",
+        "completed_at": "2026-12-20T08:36:42Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "language-profiles",
+        "workflow": "language-profiles",
+        "run_id": 50601199657,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199657/job/156136295715",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:25:23Z",
+        "completed_at": "2026-12-20T08:31:49Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "language-queries",
+        "workflow": "language-queries",
+        "run_id": 50601199551,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199551/job/156136295474",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:29:05Z",
+        "completed_at": "2026-12-20T08:32:26Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "shared-language-calls",
+        "workflow": "shared-language-calls",
+        "run_id": 50601199656,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199656/job/156136295739",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:32:28Z",
+        "completed_at": "2026-12-20T08:36:06Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "source-edits",
+        "workflow": "source-edits",
+        "run_id": 50601199662,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199662/job/156136295772",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:22:08Z",
+        "completed_at": "2026-12-20T08:24:35Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "source-maps",
+        "workflow": "source-maps",
+        "run_id": 50601199576,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199576/job/156136295405",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:22:06Z",
+        "completed_at": "2026-12-20T08:23:42Z"
+      },
+      {
+        "sha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+        "name": "production-bridge",
+        "workflow": "tinyexpression-production",
+        "run_id": 50601199692,
+        "job_url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50601199692/job/156136295553",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-20T08:23:45Z",
+        "completed_at": "2026-12-20T08:30:32Z"
+      }
+    ]
+  },
+  "central": {
+    "deploymentId": "fb892879-57e4-4a26-a08a-1c5335bbaa3c",
+    "state": "PUBLISHED",
+    "observedAt": "2026-12-20T10:11:49.268419+00:00",
+    "uploadedBundleSha256": "05074fb6f96364ffc5a334ba084e08daaf1c4ba2ddb43b6114a1b9b6c9de378a",
+    "allFilesMatchUploadedBundle": true,
+    "files": [
+      {
+        "artifact": "unlaxer-common",
+        "file": "unlaxer-common-4.0.0-javadoc.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common/4.0.0/unlaxer-common-4.0.0-javadoc.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "993cb566e3fcebbc15d3d93f80e0b6774d1e6503ffaff6821699571009076c29",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common",
+        "file": "unlaxer-common-4.0.0-sources.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common/4.0.0/unlaxer-common-4.0.0-sources.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "47b683d2332dd180477bda81bbad58a0f5f0fd1ff848bb16b6f8a0cd37fe9031",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common",
+        "file": "unlaxer-common-4.0.0.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common/4.0.0/unlaxer-common-4.0.0.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "c27c0fa737ce45e776b6fce85772410a7f1affca6d23cd95b1f0068d88b15ad3",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common",
+        "file": "unlaxer-common-4.0.0.pom",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common/4.0.0/unlaxer-common-4.0.0.pom",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "d782e142207b988c37e4d0d2cd22e7199e32b077e49408f766782754b6b3a8f6",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common-jdk17",
+        "file": "unlaxer-common-jdk17-4.0.0-javadoc.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common-jdk17/4.0.0/unlaxer-common-jdk17-4.0.0-javadoc.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "6ba1b0ce99a55c627d4c851fb23f893e602b2e4aedf78f4ca8d977486ec1dd4f",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common-jdk17",
+        "file": "unlaxer-common-jdk17-4.0.0-sources.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common-jdk17/4.0.0/unlaxer-common-jdk17-4.0.0-sources.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "13424c7040028fececff0fb6dd954bf668fcbb247cd7d145e64fe3a29216de94",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common-jdk17",
+        "file": "unlaxer-common-jdk17-4.0.0.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common-jdk17/4.0.0/unlaxer-common-jdk17-4.0.0.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "de2386e3764c348af75d213d4d5d3f6d1efd270e95496c825323e1807a6aaee9",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-common-jdk17",
+        "file": "unlaxer-common-jdk17-4.0.0.pom",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-common-jdk17/4.0.0/unlaxer-common-jdk17-4.0.0.pom",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "9a9ec6c6cb9016d8ebb3b9c4228c787f9afc83bc47efd1dbe87b00737327f1c7",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl",
+        "file": "unlaxer-dsl-4.0.0-javadoc.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl/4.0.0/unlaxer-dsl-4.0.0-javadoc.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "bc9244b64ed0edb8fd8da7093155ee662999df8a6e5e75e62a07da0e2cc3dc10",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl",
+        "file": "unlaxer-dsl-4.0.0-sources.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl/4.0.0/unlaxer-dsl-4.0.0-sources.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "72834e4324620406dda697c4bec856d983966e31e8c16b2a6ed3bc3b15a06792",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl",
+        "file": "unlaxer-dsl-4.0.0.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl/4.0.0/unlaxer-dsl-4.0.0.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "15c585ae4ebcf1990c7afede27a65b106d4a702e85ecee35d4c0efe6f8051e45",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl",
+        "file": "unlaxer-dsl-4.0.0.pom",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl/4.0.0/unlaxer-dsl-4.0.0.pom",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "cfec85646ea1c0bd00459fce89c2b5d1360705d6a20716c439690e72424df69e",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl-jdk17",
+        "file": "unlaxer-dsl-jdk17-4.0.0-javadoc.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl-jdk17/4.0.0/unlaxer-dsl-jdk17-4.0.0-javadoc.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "954006d056565888478df6ff7d08c0305d215ef642290a7a5c9ad333c97551c6",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl-jdk17",
+        "file": "unlaxer-dsl-jdk17-4.0.0-sources.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl-jdk17/4.0.0/unlaxer-dsl-jdk17-4.0.0-sources.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "4d564fae74d28326f1ddb187090ff467c42a34a6a143dfa78915b1c653376cf8",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl-jdk17",
+        "file": "unlaxer-dsl-jdk17-4.0.0.jar",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl-jdk17/4.0.0/unlaxer-dsl-jdk17-4.0.0.jar",
+        "lastModified": "Sun, 20 Dec 2026 10:05:18 GMT",
+        "sha256": "2c97c9a608258b819de20cb6a8cfb050f4cbbbbc5d9cfb9bed119f4a765ab90d",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-dsl-jdk17",
+        "file": "unlaxer-dsl-jdk17-4.0.0.pom",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-dsl-jdk17/4.0.0/unlaxer-dsl-jdk17-4.0.0.pom",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "442613e0ed720d8ab509fd180b00e7b8130e87435772159fac6c79febad845ec",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      },
+      {
+        "artifact": "unlaxer-parser",
+        "file": "unlaxer-parser-4.0.0.pom",
+        "url": "https://repo1.maven.org/maven2/org/unlaxer/unlaxer-parser/4.0.0/unlaxer-parser-4.0.0.pom",
+        "lastModified": "Sun, 20 Dec 2026 10:05:17 GMT",
+        "sha256": "c39dffcd2f188e7b8053139d16aaf92254e220ba3852a4c2fc4a8cf558f60388",
+        "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081"
+      }
+    ],
+    "checksumVerification": "Central SHA-1; all 17 OpenPGP signatures valid"
+  },
+  "consumers": {
+    "mode": "central",
+    "localCacheSeeded": false,
+    "result": "PASS",
+    "project": "README-ja.md の依存・文法・plugin・evaluator をそのまま使った Maven project。3 式の値と、構文の間違い 1 件の拒否を確認",
+    "variants": [
+      {
+        "jdk": 21,
+        "artifacts": [
+          "unlaxer-common:4.0.0",
+          "unlaxer-dsl:4.0.0"
+        ],
+        "classMajor": [
+          65
+        ],
+        "result": "PASS"
+      },
+      {
+        "jdk": 17,
+        "artifacts": [
+          "unlaxer-common-jdk17:4.0.0",
+          "unlaxer-dsl-jdk17:4.0.0"
+        ],
+        "classMajor": [
+          61
+        ],
+        "result": "PASS"
+      }
+    ]
+  },
+  "github": {
+    "release": "https://github.com/opaopa6969/unlaxer-parser/releases/tag/v4.0.0",
+    "releaseWorkflow": {
+      "conclusion": "success",
+      "headSha": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+      "status": "completed",
+      "url": "https://github.com/opaopa6969/unlaxer-parser/actions/runs/50611583492"
+    },
+    "downloadedAssets": {
+      "SHA256SUMS": "aee2eb4575d18292d708b348509aa2ad58c481e6e06120bf5eb0153d83834a1f",
+      "SHA256SUMS.asc": "dad17b229a275b91991480e6106cb2a20f538689c84af569704762737c8e6dab",
+      "ubnf-lsp-4.0.0.vsix": "b00bae7cc06d7858f54321d2fdc76e330237ecde881d03add4f8993e131e59ef",
+      "unlaxer-evolution-linux-x86_64.tar.gz": "d81c0aa23623d126372a3dc38170cc67531f14e56bc11054ac37b54541063c8a",
+      "unlaxer-generator-linux-x86_64.tar.gz": "ac77b78fb35627604bcdaf5f08aa5bb4b594848bb06885804406cdddba50a573"
+    },
+    "checksumSignature": "valid",
+    "signer": "2BB901EBD3FFE1D0FD089BA1815CD8DAF0DFF081",
+    "rustCratesPublished": false
+  }
+}
