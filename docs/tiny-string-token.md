@@ -27,7 +27,7 @@ backslash と次の文字を一組として扱うが、escape のデコードは
 `TinyStringTokenConformanceTest` は、固定した tinyexpression checkout をビルドした
 `target/classes` を明示的に受け取り、実 `StringLiteralParser` と生成 Java parser/AST/mapper
 を使う。同名の代替 test class で比較しない。
-CI の oracle は tinyexpression commit `7d7bd1cbfab1bd9548ba53c73cc50502f0437c67`。
+CI の oracle は tinyexpression commit `f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe`。
 ロードされたクラスの code source が指定したディレクトリであることも検査する。
 
 ```sh

@@ -3,16 +3,16 @@
 追跡 #657、親 #184 / #197。Java21 / Rust1.85。性能数値の合否判定と、意味の一致を分ける。
 Classic の Safe 既定 OFF を変更せず、現在の同一 P4 UBNF から生成する。
 
-Tiny pin は `7d7bd1cbfab1bd9548ba53c73cc50502f0437c67`。
+Tiny pin は公開版 3.0.0 の `f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe`（#1147。それまでは retry 撤去前の `7d7bd1cb`）。
+この文法は字句の部品（`lexical/*.ubnf`）と `std/layout` を import し、全規則が名前付き空白を使う。
 `manifest.json` は入力/文法の SHA256、code-point 長、正負、独立期待値を保持する。
-fraud 5式は pin の `P4PackratFraudFormulaTest` の定数を無改変で抽出した。
+fraud 5式は旧 pin の `P4PackratFraudFormulaTest` の定数を無改変で抽出した。`nested-if-8` は `if` を8段入れ子にした式。
 既存 `complex` / `comparison-heavy` / `flat-arithmetic` / `large-match` と、数値・
 補助文字・文字列内 CRLF・不正入力の小 oracle を別 group として保持する。
 Unicode/CRLF の小 oracle は root だけでなく全 AST node/field/span の手書き期待値を持つ。
 
-既存 fraud JUnit は `RuntimeException` を握り潰し、実閾値は2秒である。さらに pin の
-`P4PreferredAstMapper` 既定と Rust Criterion は ubnfc frontend を使う。これらを現 Classic
-の成功/1秒の根拠として流用しない。#197 の古い3.3秒/10秒超の記録は後続改善前であり、
+Tiny の fraud JUnit・`P4PreferredAstMapper` の既定・Rust Criterion は ubnfc frontend を使う。
+これらを Classic の成功/1秒の根拠として流用しない。#197 の古い3.3秒/10秒超の記録は後続改善前であり、
 現在の性能値として扱わない。
 
 ## 再現
@@ -119,4 +119,9 @@ OFF の実測も保存するが、Safe の合格と取り違えない。
 harness負例9 testsと小oracleの216 samples（4入力×memo2×diagnostics3×3consumer×3phase）を検証する。
 両Rust出力のbyte一致、全consumer compile、完全AST/CP/診断、12設定の意味一致を必須にし、
 raw JSONLとbuild identityを保存する。CIは共有runner上の `verify` であり、全sampleの
-`measurement_eligible=false` を確認する。fraudの期限達成や全corpus OFFの完了はこのCIの合格条件と混同しない。
+`measurement_eligible=false` を確認する。
+
+続けて fraud と `nested-if-8` を Safe・診断3種・3 consumer で流す（`--warm-deadline`）。全 process が
+`--timeout` 内に終わり、温まった後の1回が manifest の期限（fraud 1秒、入れ子の `if` 10秒）に入らなければ失敗する。
+memo が効かなくなる退行を見つけるための検査で、共有 runner の値なので小さな性能差の判定には使わない。
+初回（cold）の値と全corpus OFFの完了は、このCIの合格条件に含めない。

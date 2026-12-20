@@ -419,7 +419,7 @@
     }
   },
   "tiny-catalog": {
-    "description": "maven.yml / rust: downstream と同じ固定 Tiny 7d7bd1cbfab1bd9548ba53c73cc50502f0437c67 の実文法。Portability と別の証跡。",
+    "description": "maven.yml / rust: downstream と同じ固定 Tiny f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe の実文法。Portability と別の証跡。",
     "reports": ["unlaxer-common/target/surefire-reports", "unlaxer-dsl/target/surefire-reports"],
     "properties": {"rustConformance": "true", "tinyexpression.grammar": null},
     "required": {
@@ -575,7 +575,7 @@
     }
   },
   "downstream-p4-smoke": {
-    "description": "maven.yml / downstream: p4-smoke profile (420757a8ab94ae1bed6dbd7cea2743efb8840bbd) の意味/IDE oracle。",
+    "description": "maven.yml / downstream: p4-smoke profile (f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe) の意味/IDE oracle。",
     "reports": ["target/surefire-reports"],
     "properties": {},
     "required": {
@@ -592,7 +592,7 @@
     }
   },
   "downstream-ide-smoke": {
-    "description": "maven.yml / downstream: p4-smoke profile (7d7bd1cbfab1bd9548ba53c73cc50502f0437c67) の意味/IDE oracle。",
+    "description": "maven.yml / downstream: p4-smoke profile (f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe) の意味/IDE oracle。",
     "reports": ["target/surefire-reports"],
     "properties": {},
     "required": {

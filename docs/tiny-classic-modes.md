@@ -4,7 +4,7 @@ Java's existing `CodeStartParser`, `CodeEndParser`, and `LongCodeBlockParser`
 now have corresponding Rust runtime paths under `parse_classic` and
 `parse_with_token_mode`. The ordinary native scanners and existing FQN/adapter
 bindings remain available. The baseline is the actual TinyExpression source at
-`7d7bd1cbfab1bd9548ba53c73cc50502f0437c67`, compiled on Java 21; tests verify each
+`f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe`, compiled on Java 21; tests verify each
 loaded class's code source to exclude a same-named test replacement.
 
 `CodeStart` and `CodeEnd` mirror the Java parser graph. They require a line

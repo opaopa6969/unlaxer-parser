@@ -294,7 +294,7 @@ def execute(args, manifest, output):
                                 if syntax_key in native_diagnostics and native_diagnostics[syntax_key] != row['syntax']:
                                     raise ValueError('native diagnostic changed across OFF/ON/host/trial: ' + repr(syntax_key))
                                 native_diagnostics[syntax_key] = row['syntax']
-                                if args.mode == 'measure' and memo == 'SAFE_FAILURES' and row['phase'] != 'warmup':
+                                if memo == 'SAFE_FAILURES' and deadline_applies(args, row['phase']):
                                     if row['parse_map_ns'] >= case.get('deadline_ms', 10000) * 1_000_000:
                                         raise ValueError('explicit deadline exceeded: ' + row['phase'])
                                 comparison = semantic(row)
@@ -315,13 +315,18 @@ def execute(args, manifest, output):
         raise ValueError('explicit verification failures: ' + json.dumps(errors))
 
 
+def deadline_applies(args, phase):
+    """measure judges cold and warm; a verify gate on a shared runner judges warm only."""
+    return phase != 'warmup' if args.mode == 'measure' else args.warm_deadline and phase == 'warm'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tiny', type=Path, required=True)
     parser.add_argument('--maven-repo', type=Path, required=True)
     parser.add_argument('--output', type=Path, default=ROOT / 'target/tiny-classic-benchmark')
     parser.add_argument('--mode', choices=['prepare', 'verify', 'measure'], default='verify')
-    parser.add_argument('--corpus', choices=['oracle', 'fraud', 'production', 'all'], default='oracle')
+    parser.add_argument('--corpus', choices=['oracle', 'fraud', 'nested-if', 'production', 'all'], default='oracle')
     parser.add_argument('--memo', choices=['both', *MEMOS], default='both')
     parser.add_argument('--diagnostics', choices=['all', *DIAGNOSTICS], default='all')
     parser.add_argument('--entry-override', help='audit exactly one public entry; never retry others')
@@ -330,6 +335,8 @@ def main():
     parser.add_argument('--iterations', type=int)
     parser.add_argument('--prerequisite', action='append', default=[], metavar='ISSUE:COMMIT')
     parser.add_argument('--exclusive-host', action='store_true')
+    parser.add_argument('--warm-deadline', action='store_true',
+                        help='verify: fail when a warm safe-memo sample misses its manifest deadline')
     args = parser.parse_args()
     args.tiny, args.maven_repo, args.output = args.tiny.resolve(), args.maven_repo.resolve(), args.output.resolve()
     if args.warmups is None:
@@ -338,6 +345,8 @@ def main():
         args.iterations = 10 if args.mode == 'measure' else 0
     if args.warmups < 0 or args.iterations < 0 or args.timeout <= 0:
         raise ValueError('nonnegative iteration counts and positive timeout required')
+    if args.warm_deadline and (args.mode != 'verify' or args.memo != 'SAFE_FAILURES' or not args.iterations):
+        raise ValueError('--warm-deadline needs verify, --memo SAFE_FAILURES and at least one iteration')
     args.output.mkdir(parents=True, exist_ok=True)
     manifest, grammar = validate_inputs(args.tiny)
     if args.mode == 'prepare':

@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "tiny_pin": "7d7bd1cbfab1bd9548ba53c73cc50502f0437c67",
+  "tiny_pin": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
   "grammar": "tools/tinyexpression-p4-lsp-vscode/grammar/tinyexpression-p4.ubnf",
-  "grammar_sha256": "b3ebead02cf9c4ff2c8d8b56767ca51f3665331d7b84cf1f1fce79d600774347",
+  "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
   "fraud_source": "src/test/java/org/unlaxer/tinyexpression/evaluator/p4/P4PackratFraudFormulaTest.java",
   "contracts": {
     "fraud_parse_map_ms": 1000,
@@ -84,6 +84,21 @@
         459
       ],
       "deadline_ms": 1000,
+      "entry": "Formula"
+    },
+    {
+      "id": "nested-if-8",
+      "file": "corpus/nested-if-8.tiny",
+      "group": "nested-if",
+      "sha256": "352757672897885fc7910c561740efdea80764bcab68772ef444c17f79431640",
+      "code_points": 153,
+      "accept": true,
+      "root": "FormulaExpr",
+      "root_span": [
+        0,
+        153
+      ],
+      "deadline_ms": 10000,
       "entry": "Formula"
     },
     {

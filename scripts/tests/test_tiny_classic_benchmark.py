@@ -78,7 +78,7 @@ class TinyClassicBenchmarkTest(unittest.TestCase):
         (directory / 'build.json').write_text(json.dumps(dict(
             parser_product_hash='test-product', tiny_commit='pin', classpath='test-classpath',
             consumer_hashes=harness.consumer_hashes())))
-        arguments = SimpleNamespace(mode='verify', exclusive_host=False, prerequisite=[],
+        arguments = SimpleNamespace(mode='verify', exclusive_host=False, prerequisite=[], warm_deadline=False,
                                     corpus='oracle', memo='both', diagnostics='DETAILED',
                                     timeout=1, warmups=0, iterations=0, entry_override=None)
         manifest = dict(tiny_pin='pin', cases=[self.case])
@@ -139,6 +139,14 @@ class TinyClassicBenchmarkTest(unittest.TestCase):
             self.assertEqual(case['sha256'], harness.digest(path))
             self.assertEqual(case['code_points'], len(path.read_bytes().decode('utf-8')))
         self.assertEqual(sum(case['group'] == 'fraud' for case in manifest['cases']), 5)
+
+    def test_deadline_phases(self):
+        def phases(**options):
+            args = SimpleNamespace(**options)
+            return [phase for phase in ['cold', 'warmup', 'warm'] if harness.deadline_applies(args, phase)]
+        self.assertEqual(phases(mode='measure', warm_deadline=False), ['cold', 'warm'])
+        self.assertEqual(phases(mode='verify', warm_deadline=True), ['warm'])
+        self.assertEqual(phases(mode='verify', warm_deadline=False), [])
 
 
 if __name__ == '__main__':
