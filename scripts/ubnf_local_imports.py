@@ -83,10 +83,12 @@ def run_local_imports(clients, directory, java_command, native_command, root):
                 # All stdio assertions (including followups) are complete. Release
                 # the large Java parser heap before starting the boundary CLIs;
                 # keeping the idle server alive overlaps two multi-GiB JVMs.
+                # The wait only detects a hang: on a loaded runner, a JVM that has
+                # filled its 8 GiB heap took more than 5 seconds to exit.
                 for client in clients:
                     assert client.result('shutdown') is None
                     client.send('exit')
-                    assert client.process.wait(timeout=5) == 0
+                    assert client.process.wait(timeout=60) == 0
             generated = []
             for host, command in [('java', java_command), ('rust', native_command)]:
                 output = folder / f'{name}-{host}'
