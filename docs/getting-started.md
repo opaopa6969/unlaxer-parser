@@ -143,15 +143,14 @@ Create `src/main/resources/tinycalc.ubnf`:
 grammar TinyCalc {
   @package: com.example.tinycalc
 
-  // Use Java-style whitespace skipping between tokens
+  // Skip spaces, newlines and Java comments between tokens
   @whitespace: javaStyle
 
-  // Token declarations: reference Java parser classes
-  token NUMBER     = org.unlaxer.parser.elementary.NumberParser
-  token IDENTIFIER = org.unlaxer.parser.clang.IdentifierParser
-  token EOF        = org.unlaxer.parser.elementary.EndOfSourceParser
+  // Tokens are read by Java parser classes
+  token NUMBER = org.unlaxer.parser.elementary.NumberParser
+  token EOF    = org.unlaxer.parser.elementary.EndOfSourceParser
 
-  // The grammar entry point
+  // The grammar starts here
   @root
   @mapping(Program, params=[expression])
   Program ::= Expression @expression EOF ;
@@ -159,32 +158,36 @@ grammar TinyCalc {
   // Left-associative addition and subtraction
   @mapping(BinaryExpr, params=[left, op, right])
   @leftAssoc
+  @precedence(level=1)
   Expression ::= Term @left { AddOp @op Term @right } ;
 
   // Left-associative multiplication and division
   @mapping(BinaryExpr, params=[left, op, right])
   @leftAssoc
+  @precedence(level=2)
   Term ::= Factor @left { MulOp @op Factor @right } ;
 
-  // Atoms: numbers, parentheses
-  Factor ::= NUMBER | '(' Expression ')' ;
+  // Numbers and parentheses
+  Factor ::= Literal | '(' Expression ')' ;
 
-  // Operator tokens
-  @enum
+  // Capture the text. Capturing NUMBER itself would give an int field
+  @mapping(NumberLiteral, params=[value])
+  Literal ::= Digits @value ;
+  Digits ::= NUMBER ;
+
+  // Operators
   AddOp ::= '+' | '-' ;
-
-  @enum
   MulOp ::= '*' | '/' ;
 }
 ```
 
 ### What this grammar says
 
-- **`@root`**: `Program` is where parsing begins
-- **`@mapping(Program, params=[expression])`**: Generate a record `Program(TinyCalcNode expression)` in the AST
-- **`@leftAssoc`**: `1+2+3` parses as `(1+2)+3`, not `1+(2+3)`
-- **`@enum`**: Generate enums `AddOp { PLUS, MINUS }` and `MulOp { STAR, SLASH }`
-- **`@whitespace: javaStyle`**: Spaces and newlines are silently skipped between tokens
+- **`@root`**: parsing begins at `Program`
+- **`@mapping(Program, params=[expression])`**: generate a record `Program` with the field `expression`, filled from the capture `@expression`
+- **`@leftAssoc`**: `10-3-2` means `(10-3)-2`, not `10-(3-2)`. The rule must have the shape `left { op right }`
+- **`@precedence(level=...)`**: required with `@leftAssoc`. The larger level binds tighter, so `*` comes before `+`
+- **`@whitespace: javaStyle`**: spaces, newlines and Java comments between tokens are skipped
 
 ---
 
@@ -210,22 +213,27 @@ TinyCalcEvaluator.java  -- abstract visitor with one method per AST node type
 ### TinyCalcAST.java (excerpt)
 
 ```java
-public sealed interface TinyCalcNode permits
-    TinyCalcAST.Program, TinyCalcAST.BinaryExpr, ... {}
+public sealed interface TinyCalcAST permits
+    TinyCalcAST.Program, TinyCalcAST.BinaryExpr, TinyCalcAST.NumberLiteral {
 
-public record Program(TinyCalcNode expression) implements TinyCalcNode {}
+    record Program(TinyCalcAST.BinaryExpr expression) implements TinyCalcAST {}
 
-public record BinaryExpr(TinyCalcNode left, String op, TinyCalcNode right)
-    implements TinyCalcNode {}
+    record BinaryExpr(TinyCalcAST left, List<String> op, List<TinyCalcAST> right)
+        implements TinyCalcAST {}
+
+    record NumberLiteral(String value) implements TinyCalcAST {}
+}
 ```
+
+`op` and `right` are lists because the rule repeats: `10 - 3 - 2` is one `BinaryExpr` with the operand `10` in `left`, `op=[-, -]`, and the operands `3` and `2` in `right`. The order in the lists is the order in the source, so the evaluator applies them from left to right. An operand without an operator is also a `BinaryExpr`, with empty lists.
 
 ### TinyCalcEvaluator.java (excerpt)
 
 ```java
 public abstract class TinyCalcEvaluator<T> {
-    public T eval(TinyCalcNode node) {
+    public T eval(TinyCalcAST node) {
         return switch (node) {
-            case TinyCalcAST.Program n   -> evalProgram(n);
+            case TinyCalcAST.Program n    -> evalProgram(n);
             case TinyCalcAST.BinaryExpr n -> evalBinaryExpr(n);
             // ... one case per AST node type
         };
@@ -233,7 +241,7 @@ public abstract class TinyCalcEvaluator<T> {
 
     protected abstract T evalProgram(TinyCalcAST.Program node);
     protected abstract T evalBinaryExpr(TinyCalcAST.BinaryExpr node);
-    // ...
+    protected abstract T evalNumberLiteral(TinyCalcAST.NumberLiteral node);
 }
 ```
 
@@ -255,18 +263,22 @@ public class CalcEvaluator extends TinyCalcEvaluator<Double> {
 
     @Override
     protected Double evalBinaryExpr(TinyCalcAST.BinaryExpr node) {
-        double left  = eval(node.left());
-        double right = eval(node.right());
-        return switch (node.op()) {
-            case "+" -> left + right;
-            case "-" -> left - right;
-            case "*" -> left * right;
-            case "/" -> left / right;
-            default  -> throw new IllegalArgumentException("Unknown op: " + node.op());
-        };
+        // Apply the operators from left to right
+        double result = eval(node.left());
+        for (int i = 0; i < node.op().size(); i++) {
+            double right = eval(node.right().get(i));
+            result = switch (node.op().get(i).strip()) {
+                case "+" -> result + right;
+                case "-" -> result - right;
+                case "*" -> result * right;
+                case "/" -> result / right;
+                default  -> throw new IllegalArgumentException("Unknown op: " + node.op().get(i));
+            };
+        }
+        return result;
     }
 
-    // NUMBER tokens arrive as a NumberLiteral node; the value is its text
+    // The captured text of the number
     @Override
     protected Double evalNumberLiteral(TinyCalcAST.NumberLiteral node) {
         return Double.parseDouble(node.value());
@@ -289,9 +301,7 @@ import static org.junit.Assert.*;
 public class CalcTest {
 
     private double calc(String input) {
-        var parsers = new TinyCalcParsers();
-        var parseTree = parsers.parse(input);
-        var ast = new TinyCalcMapper().map(parseTree);
+        var ast = TinyCalcMapper.parse(input);
         return new CalcEvaluator().eval(ast);
     }
 
@@ -329,34 +339,119 @@ mvn test
 
 ## Step 9: Add Variables
 
-To extend the grammar with variable support, add these rules:
+Replace `src/main/resources/tinycalc.ubnf` with this grammar. It adds `IDENTIFIER`, `VarDecl` and `VarRef`:
 
 ```ubnf
-  // Variable declaration
+grammar TinyCalc {
+  @package: com.example.tinycalc
+
+  // Skip spaces, newlines and Java comments between tokens
+  @whitespace: javaStyle
+
+  // Tokens are read by Java parser classes
+  token NUMBER     = org.unlaxer.parser.elementary.NumberParser
+  token IDENTIFIER = org.unlaxer.parser.clang.IdentifierParser
+  token EOF        = org.unlaxer.parser.elementary.EndOfSourceParser
+
+  // Zero or more declarations, then the expression
+  @root
+  @mapping(Program, params=[variables, expression])
+  Program ::= { VarDecl @variables } Expression @expression EOF ;
+
+  // var x = 1 + 2;
   @mapping(VarDecl, params=[name, value])
   VarDecl ::= 'var' IDENTIFIER @name '=' Expression @value ';' ;
 
-  // Variable reference (extend Factor)
-  Factor ::= NUMBER | IDENTIFIER | '(' Expression ')' ;
+  // A name in an expression
+  @mapping(VarRef, params=[name])
+  VarRef ::= IDENTIFIER @name ;
+
+  // Left-associative addition and subtraction
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=1)
+  Expression ::= Term @left { AddOp @op Term @right } ;
+
+  // Left-associative multiplication and division
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=2)
+  Term ::= Factor @left { MulOp @op Factor @right } ;
+
+  // Numbers and parentheses
+  Factor ::= Literal | VarRef | '(' Expression ')' ;
+
+  // Capture the text. Capturing NUMBER itself would give an int field
+  @mapping(NumberLiteral, params=[value])
+  Literal ::= Digits @value ;
+  Digits ::= NUMBER ;
+
+  // Operators
+  AddOp ::= '+' | '-' ;
+  MulOp ::= '*' | '/' ;
+}
 ```
 
-Then extend the evaluator:
+Then replace `CalcEvaluator.java`. `evalProgram` runs the declarations first, and the two new methods store and read the variables:
 
 ```java
-private final Map<String, Double> variables = new HashMap<>();
+package com.example.tinycalc;
 
-@Override
-protected Double evalVarDecl(TinyCalcAST.VarDecl node) {
-    double value = eval(node.value());
-    variables.put(node.name(), value);
-    return value;
-}
+import java.util.HashMap;
+import java.util.Map;
 
-@Override
-protected Double evalIdentifier(TinyCalcAST.IdentifierNode node) {
-    return variables.getOrDefault(node.name(), 0.0);
+public class CalcEvaluator extends TinyCalcEvaluator<Double> {
+
+    private final Map<String, Double> variables = new HashMap<>();
+
+    @Override
+    protected Double evalProgram(TinyCalcAST.Program node) {
+        node.variables().forEach(this::eval);
+        return eval(node.expression());
+    }
+
+    @Override
+    protected Double evalBinaryExpr(TinyCalcAST.BinaryExpr node) {
+        // Apply the operators from left to right
+        double result = eval(node.left());
+        for (int i = 0; i < node.op().size(); i++) {
+            double right = eval(node.right().get(i));
+            result = switch (node.op().get(i).strip()) {
+                case "+" -> result + right;
+                case "-" -> result - right;
+                case "*" -> result * right;
+                case "/" -> result / right;
+                default  -> throw new IllegalArgumentException("Unknown op: " + node.op().get(i));
+            };
+        }
+        return result;
+    }
+
+    // The captured text of the number
+    @Override
+    protected Double evalNumberLiteral(TinyCalcAST.NumberLiteral node) {
+        return Double.parseDouble(node.value());
+    }
+
+    @Override
+    protected Double evalVarDecl(TinyCalcAST.VarDecl node) {
+        double value = eval(node.value());
+        variables.put(node.name(), value);
+        return value;
+    }
+
+    @Override
+    protected Double evalVarRef(TinyCalcAST.VarRef node) {
+        Double value = variables.get(node.name());
+        if (value == null) {
+            throw new IllegalArgumentException("Undefined variable: " + node.name());
+        }
+        return value;
+    }
 }
 ```
+
+Now `var x = 1 + 2; x * 2` evaluates to `6.0`. The tests from Step 8 still pass.
 
 ---
 
