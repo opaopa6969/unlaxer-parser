@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: opaopa6969/tinyexpression
-          ref: 7d7bd1cbfab1bd9548ba53c73cc50502f0437c67
+          ref: f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe
           path: tiny
       - uses: actions/setup-java@v4
         with:
@@ -81,6 +81,18 @@ jobs:
           assert {row['language'] for row in rows} == {'java', 'rust-java', 'rust-native'}
           assert {row['phase'] for row in rows} == {'cold', 'warmup', 'warm'}
           PY
+      # Every process must finish and every warm sample must keep the manifest deadline (fraud
+      # 1 s, nested if 10 s). The runner is shared: this catches a lost memoization (#1147),
+      # not a small regression.
+      - name: Keep the deep formulas within their deadlines with safe memoization
+        working-directory: parser
+        run: |
+          for corpus in fraud nested-if; do
+            python3 scripts/run-tiny-classic-benchmark.py \
+              --tiny "$GITHUB_WORKSPACE/tiny" --maven-repo "$UNLAXER_MAVEN_REPOSITORY" \
+              --mode verify --corpus "$corpus" --memo SAFE_FAILURES \
+              --warm-deadline --warmups 1 --iterations 1
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

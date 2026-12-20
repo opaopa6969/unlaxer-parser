@@ -187,12 +187,13 @@ public class RustCatalogConformanceTest {
         assertTrue("the real grammar must exercise catalog", original.contains("@catalog(context='variable')"));
         // Remove ONLY catalog in a temporary diagnostic copy: this independently exposes the next frontier.
         String withoutCatalog = original.replace("@catalog(context='variable')", "");
-        String nextJava = loweringOutcome(withoutCatalog);
-        assertFalse(nextJava, nextJava.toLowerCase(java.util.Locale.ROOT).contains("catalog"));
-        String actualJava = loweringOutcome(original);
-        Path nativeGenerator = buildNative();
-        Path bypass = temporary.newFile("without-catalog.ubnf").toPath();
+        // The grammar imports its lexical modules, so the copy keeps the directory around it.
+        Path bypass = org.unlaxer.dsl.TinyGrammar.copy(source, temporary.newFolder().toPath());
         Files.writeString(bypass, withoutCatalog);
+        String nextJava = loweringOutcome(bypass);
+        assertFalse(nextJava, nextJava.toLowerCase(java.util.Locale.ROOT).contains("catalog"));
+        String actualJava = loweringOutcome(source);
+        Path nativeGenerator = buildNative();
         Path baseline = temporary.newFolder().toPath();
         Result nextNative = generate(nativeGenerator, bypass, baseline.resolve("generated"));
         Path actualDirectory = temporary.newFolder().toPath();
@@ -229,14 +230,14 @@ public class RustCatalogConformanceTest {
                 + "\nNative without catalog=" + nextNative.output() + "\nNative original=" + actualNative.output()
                 + "\nRust compile frontier without catalog=" + compileFrontier);
         assertEquals("Java must advance past catalog", nextJava, actualJava);
-        assertEquals("native must advance past catalog", nextNative.code(), actualNative.code());
-        if (nextNative.code() != 0) {
-            assertEquals("native must reach the same next blocker", nextNative.output(), actualNative.output());
-        }
+        assertEquals("both hosts generate the published grammar", "generated 5 files", actualJava);
+        assertEquals(nextNative.output(), 0, nextNative.code());
+        assertEquals(actualNative.output(), 0, actualNative.code());
+        assertTrue(compileFrontier, compileFrontier.startsWith("exit=0\n"));
     }
 
-    private String loweringOutcome(String source) {
-        var grammar = UBNFMapper.parse(source).grammars().get(0);
+    private String loweringOutcome(Path source) throws Exception {
+        var grammar = org.unlaxer.dsl.bootstrap.UBNFModuleLoader.load(source).grammars().get(0);
         try {
             return "generated " + new RustBackend().generate(grammar).size() + " files";
         } catch (IllegalArgumentException error) {

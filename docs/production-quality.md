@@ -27,7 +27,7 @@ CI の check が緑、または `-Dtest` にクラスがあるだけでは実行
 | job / 契約 | 必須条件・証跡 |
 |---|---|
 | `maven.yml:rust-conformance` / `cross-language-core`, `cross-language-cli` | Java21 / Rust1.85、`rustConformance=true`、`tokenStreamBench=true`、固定 Tiny 文法。元の `cross-language` 契約を重複・欠落なしで2分割し、各 shard で必須メソッドと skip 0 を検査 |
-| core shard / `tiny-catalog` | `RustCatalogConformanceTest.realTinyGrammarAdvancesPastCatalogToTheSameGenerationFrontier` を含む全件。下流と同じ Tiny `7d7bd1cbfab1bd9548ba53c73cc50502f0437c67` の実 grammar を指定し、XML・frontier・revision を `tiny-catalog-conformance` artifact に保存 |
+| core shard / `tiny-catalog` | `RustCatalogConformanceTest.realTinyGrammarAdvancesPastCatalogToTheSameGenerationFrontier` を含む全件。下流と同じ Tiny `f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe` の実 grammar を指定し、XML・frontier・revision を `tiny-catalog-conformance` artifact に保存 |
 | `maven.yml:downstream` | `downstream-p4-smoke`（意味 oracle）、`downstream-node-alias`（原文保存）、`downstream-tokens`（実 Tiny クラスと両 Rust generator の意味・位置）、`downstream-portability`（実 grammar）、`downstream-ide-smoke`（LSP）の各実行を直後に検査 |
 | `maven.yml:build-jdk17` / `jdk17-parity` | 明示的な Unicode / frontend の 3 クラスだけを検査。通常 package の opt-in skip は対象外 |
 | `assertion-contracts`, `shared-language-calls`, `embedded-grammars`, `language-profiles`, `language-queries`, `external-language-providers`, `analysis-pipeline` | 各 workflow の必須クラスと `rustConformance=true` を検査 |
@@ -156,7 +156,7 @@ npm ci --ignore-scripts
 npx playwright install chromium
 ```
 
-固定した開発revisionの独立checkoutのルートで実行する。`tinyexpression` はCIと同じ `7d7bd1cbfab1bd9548ba53c73cc50502f0437c67` の独立checkoutを用意し、現在のunlaxerを指定してcompileしておく。token・移植性のoracleはこの固定revisionを使う。p4-smokeだけはClassic既定AST選択で全preferred候補を列挙しない `420757a8ab94ae1bed6dbd7cea2743efb8840bbd`（tinyexpression #261）で実行する。固定revisionではbounded public mapperが `complex-x64.tiny` を `E-MAPPING-LIMIT: preferred candidates` で拒否するためである。既存checkoutの未commit変更を上書きしない。公開版と同じversion名の開発buildを混同しないよう、専用のMaven repositoryでinstall・依存解決する。このlocal installは公開操作ではない。CIでも全Maven jobがrun・attempt・job単位の空repositoryを使う（[CIの方式](../.github/actions/maven-job-repository/README.md)、#718）。
+固定した開発revisionの独立checkoutのルートで実行する。`tinyexpression` はCIと同じ `f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe` の独立checkoutを用意し、現在のunlaxerを指定してcompileしておく。token・移植性のoracleはこの固定revisionを使う。p4-smokeも同じrevisionを別のcheckoutで使う。既存checkoutの未commit変更を上書きしない。公開版と同じversion名の開発buildを混同しないよう、専用のMaven repositoryでinstall・依存解決する。このlocal installは公開操作ではない。CIでも全Maven jobがrun・attempt・job単位の空repositoryを使う（[CIの方式](../.github/actions/maven-job-repository/README.md)、#718）。
 
 ```sh
 parity_m2=$(mktemp -d)

@@ -223,7 +223,7 @@ Java は組み込み adapter も外部 class として扱い、明示的な `@me
   途中失敗・親 choice / repeat の rollback を比較する。Rust AST は CST の破棄後にも読む。
   UBNF 読込み・check・生成・Java compile まで provider の static initializer が動かないことも確認する。
   `WORD` / `SPACE` alias が Java 組み込み parser 名を隠しても、literal / trivia の意味を変えない。
-- 実 TinyExpression `7d7bd1cbfab1bd9548ba53c73cc50502f0437c67` の Java class を oracle にする。
+- 実 TinyExpression `f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe` の Java class を oracle にする。
   文字列7文法39入力、fence14文法86入力を従来 FQN と ADAPTER 指定の両方で検証する。
   同名 test double は使わず、ロードした class の CodeSource も照合する。
 - Java / native Rust の生成5ファイルを byte 比較し、native 生成と生成 binary は空の PATH でも実行する。

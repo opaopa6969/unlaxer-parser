@@ -108,11 +108,13 @@ public class RustPortabilityConformanceTest {
         if (path == null) System.out.println("[assumption] RustPortabilityConformanceTest tiny integration requires -Dtinyexpression.grammar=<pinned p4.ubnf>");
         assumeTrue("requires actual tinyexpression.grammar", path != null);
         Path binary = binary();
-        Path cwd = temporary.newFolder().toPath();
-        String source = Files.readString(Path.of(path));
+        // The grammar imports its lexical modules, so the variants keep the directory around them.
+        Path input = TinyGrammar.copy(Path.of(path), temporary.newFolder().toPath());
+        Path cwd = input.getParent();
+        String source = Files.readString(input);
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
         // Regression evidence stays tied to the real pinned grammar, not an invented tiny subset.
-        assertEquals("b3ebead02cf9c4ff2c8d8b56767ca51f3665331d7b84cf1f1fce79d600774347", hash);
+        assertEquals("a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf", hash);
         String injected = source.replaceFirst("(?m)^([ \\t]*)token ", "$1token PORTABILITY_PROBE = example.UnportedParser\n$1token ")
             .replaceFirst("(?m)^([ \\t]*)@root\\b", "$1@interleave(profile=portabilityProbe)\n$1@root");
         assertNotEquals(source, injected);
@@ -120,8 +122,10 @@ public class RustPortabilityConformanceTest {
         for (String ending : List.of("LF", "CRLF")) {
             String baseline = ending.equals("LF") ? source : source.replace("\n", "\r\n");
             String negative = ending.equals("LF") ? injected : injected.replace("\n", "\r\n");
-            assertTrue(compare(binary, cwd, baseline).get("portable").getAsBoolean());
-            JsonObject gaps = compare(binary, cwd, negative);
+            Files.writeString(input, baseline);
+            assertTrue(compareFile(binary, cwd, input, baseline).get("portable").getAsBoolean());
+            Files.writeString(input, negative);
+            JsonObject gaps = compareFile(binary, cwd, input, negative);
             assertEquals("blocked", gaps.get("structure").getAsString());
             JsonArray diagnostics = gaps.getAsJsonArray("diagnostics");
             assertEquals(2, diagnostics.size());

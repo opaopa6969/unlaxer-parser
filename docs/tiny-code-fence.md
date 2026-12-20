@@ -60,7 +60,7 @@ Java/Rust scanner の内部 offset はそれぞれ UTF-16 / UTF-8 だが、公�
 ## 実クラスを使う検証
 
 `TinyCodeFenceConformanceTest` は tinyexpression commit
-`7d7bd1cbfab1bd9548ba53c73cc50502f0437c67` の実クラスを oracle にする。
+`f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe` の実クラスを oracle にする。
 ロードした3 class の CodeSource が指定した `target/classes` であることも検査する。
 共通 corpus は14文法・86入力（受理40、拒否46）。受理/全入力判定、consumed/matched
 cursor、AST 全フィールドと node span を独立期待値と照合する。実 P4 と同じ zero-field

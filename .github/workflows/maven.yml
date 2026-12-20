@@ -125,7 +125,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         repository: opaopa6969/tinyexpression
-        ref: 7d7bd1cbfab1bd9548ba53c73cc50502f0437c67
+        ref: f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe
         path: tiny-catalog
     - name: Record the Tiny Catalog source revision
       run: |
@@ -1066,9 +1066,9 @@ jobs:
       uses: actions/checkout@v4
       with:
         repository: opaopa6969/tinyexpression
-        # Real LongCodeBlockParser + source-preserving AST, tinyexpression #236 / #237.
-        # Keep the token oracle and downstream grammar synchronized with #316.
-        ref: 7d7bd1cbfab1bd9548ba53c73cc50502f0437c67
+        # v3.0.0, the published release. Keep every tinyexpression ref of the workflows, the
+        # grammar hash in RustPortabilityConformanceTest and benchmarks/tiny-classic in step.
+        ref: f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe
         path: tinyexpression
 
     - name: Point tinyexpression at the unlaxer under test
@@ -1086,16 +1086,12 @@ jobs:
         print('Current downstream unlaxer dependencies:', resolved)
         PYTHON
 
-    # The token/portability oracles above stay on the fixed revision. The p4-smoke consumer
-    # runs on a later tinyexpression whose Classic default AST selection no longer enumerates
-    # every preferred candidate (tinyexpression #259 / #261): the fixed revision does, and the
-    # bounded public mapper (#635 / #650) rejects benchmarks/fixtures/complex-x64.tiny there
-    # with E-MAPPING-LIMIT: preferred candidates.
+    # The same revision in a directory of its own: the steps below overwrite target/ and the pom.
     - name: Checkout tinyexpression consumer for p4-smoke
       uses: actions/checkout@v4
       with:
         repository: opaopa6969/tinyexpression
-        ref: 420757a8ab94ae1bed6dbd7cea2743efb8840bbd
+        ref: f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe
         path: tinyexpression-consumer
 
     - name: Prepare required tests (downstream-p4-smoke)
