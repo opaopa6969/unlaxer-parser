@@ -1269,7 +1269,8 @@ impl ParseContext<'_> {
         let parsed = self.with_trivia(false, |context| {
             if let Some(definition) = definition {
                 context.expression(
-                    &Expr::Lexical("Whitespace", definition).repeat_java(0, None),
+                    &Expr::Lexical("Whitespace", (*definition.definition).clone())
+                        .repeat_java(0, None),
                     depth,
                 )
             } else if line_comments {
@@ -2209,7 +2210,8 @@ mod atomic_trivia_tests {
                 max: 0,
                 children: vec![],
             };
-            context.lexical_trivia = Some(definition.clone());
+            let named = context.name_trivia(&definition);
+            context.lexical_trivia = Some(named.clone());
             // The outer token enters, then its internal graph exhausts the shared budget.
             context.expression_depth = 1023;
             assert!(context
@@ -2218,7 +2220,7 @@ mod atomic_trivia_tests {
             assert!(context.resource_failure.is_some());
             assert!(context.whitespace);
             assert!(context.lexical_context.is_some());
-            assert_eq!(context.lexical_trivia, Some(definition));
+            assert_eq!(context.lexical_trivia, Some(named));
             assert_eq!(context.expression_depth, 1023);
             assert_eq!((context.position(), context.matched_position()), (0, 0));
             assert!(context.token_mode.is_none());
