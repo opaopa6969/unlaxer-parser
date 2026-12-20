@@ -143,15 +143,14 @@ cd tinycalc
 grammar TinyCalc {
   @package: com.example.tinycalc
 
-  // トークン間で Java スタイルの空白スキップを使用
+  // トークンの間の空白・改行・Java のコメントを読み飛ばす
   @whitespace: javaStyle
 
-  // トークン宣言: Java パーサークラスを参照
-  token NUMBER     = org.unlaxer.parser.elementary.NumberParser
-  token IDENTIFIER = org.unlaxer.parser.clang.IdentifierParser
-  token EOF        = org.unlaxer.parser.elementary.EndOfSourceParser
+  // トークンは Java のパーサークラスが読む
+  token NUMBER = org.unlaxer.parser.elementary.NumberParser
+  token EOF    = org.unlaxer.parser.elementary.EndOfSourceParser
 
-  // 文法のエントリポイント
+  // 文法はここから始まる
   @root
   @mapping(Program, params=[expression])
   Program ::= Expression @expression EOF ;
@@ -159,32 +158,36 @@ grammar TinyCalc {
   // 左結合の加算・減算
   @mapping(BinaryExpr, params=[left, op, right])
   @leftAssoc
+  @precedence(level=1)
   Expression ::= Term @left { AddOp @op Term @right } ;
 
   // 左結合の乗算・除算
   @mapping(BinaryExpr, params=[left, op, right])
   @leftAssoc
+  @precedence(level=2)
   Term ::= Factor @left { MulOp @op Factor @right } ;
 
-  // アトム: 数値、括弧
-  Factor ::= NUMBER | '(' Expression ')' ;
+  // 数値と括弧
+  Factor ::= Literal | '(' Expression ')' ;
 
-  // 演算子トークン
-  @enum
+  // 文字列として受け取る。NUMBER を直接 capture すると int の field になる
+  @mapping(NumberLiteral, params=[value])
+  Literal ::= Digits @value ;
+  Digits ::= NUMBER ;
+
+  // 演算子
   AddOp ::= '+' | '-' ;
-
-  @enum
   MulOp ::= '*' | '/' ;
 }
 ```
 
 ### この文法が表すもの
 
-- **`@root`**: `Program` がパースの開始点
-- **`@mapping(Program, params=[expression])`**: AST にレコード `Program(TinyCalcNode expression)` を生成
-- **`@leftAssoc`**: `1+2+3` は `1+(2+3)` ではなく `(1+2)+3` としてパース
-- **`@enum`**: `AddOp { PLUS, MINUS }` と `MulOp { STAR, SLASH }` の enum を生成
-- **`@whitespace: javaStyle`**: トークン間のスペースと改行は無視される
+- **`@root`**: パースは `Program` から始まる
+- **`@mapping(Program, params=[expression])`**: レコード `Program` を生成する。field `expression` には capture `@expression` の値が入る
+- **`@leftAssoc`**: `10-3-2` は `10-(3-2)` ではなく `(10-3)-2` を表す。規則は `left { op right }` の形で書く
+- **`@precedence(level=...)`**: `@leftAssoc` には必ず付ける。数が大きいほど強く結合するので、`*` が `+` より先になる
+- **`@whitespace: javaStyle`**: トークンの間の空白・改行・Java のコメントを読み飛ばす
 
 ---
 
@@ -210,20 +213,25 @@ TinyCalcEvaluator.java  -- AST ノード型ごとに1つのメソッドを持つ
 ### TinyCalcAST.java（抜粋）
 
 ```java
-public sealed interface TinyCalcNode permits
-    TinyCalcAST.Program, TinyCalcAST.BinaryExpr, ... {}
+public sealed interface TinyCalcAST permits
+    TinyCalcAST.Program, TinyCalcAST.BinaryExpr, TinyCalcAST.NumberLiteral {
 
-public record Program(TinyCalcNode expression) implements TinyCalcNode {}
+    record Program(TinyCalcAST.BinaryExpr expression) implements TinyCalcAST {}
 
-public record BinaryExpr(TinyCalcNode left, String op, TinyCalcNode right)
-    implements TinyCalcNode {}
+    record BinaryExpr(TinyCalcAST left, List<String> op, List<TinyCalcAST> right)
+        implements TinyCalcAST {}
+
+    record NumberLiteral(String value) implements TinyCalcAST {}
+}
 ```
+
+規則が反復なので、`op` と `right` はリストになります。`10 - 3 - 2` は 1 つの `BinaryExpr` で、`left` に `10`、`op` に `[-, -]`、`right` に `3` と `2` が入ります。リストの順は原文の順なので、エバリュエータは左から順に計算します。演算子のない値も `BinaryExpr` になり、リストは空です。
 
 ### TinyCalcEvaluator.java（抜粋）
 
 ```java
 public abstract class TinyCalcEvaluator<T> {
-    public T eval(TinyCalcNode node) {
+    public T eval(TinyCalcAST node) {
         return switch (node) {
             case TinyCalcAST.Program n    -> evalProgram(n);
             case TinyCalcAST.BinaryExpr n -> evalBinaryExpr(n);
@@ -233,7 +241,7 @@ public abstract class TinyCalcEvaluator<T> {
 
     protected abstract T evalProgram(TinyCalcAST.Program node);
     protected abstract T evalBinaryExpr(TinyCalcAST.BinaryExpr node);
-    // ...
+    protected abstract T evalNumberLiteral(TinyCalcAST.NumberLiteral node);
 }
 ```
 
@@ -255,18 +263,22 @@ public class CalcEvaluator extends TinyCalcEvaluator<Double> {
 
     @Override
     protected Double evalBinaryExpr(TinyCalcAST.BinaryExpr node) {
-        double left  = eval(node.left());
-        double right = eval(node.right());
-        return switch (node.op()) {
-            case "+" -> left + right;
-            case "-" -> left - right;
-            case "*" -> left * right;
-            case "/" -> left / right;
-            default  -> throw new IllegalArgumentException("Unknown op: " + node.op());
-        };
+        // 演算子を左から順に適用する
+        double result = eval(node.left());
+        for (int i = 0; i < node.op().size(); i++) {
+            double right = eval(node.right().get(i));
+            result = switch (node.op().get(i).strip()) {
+                case "+" -> result + right;
+                case "-" -> result - right;
+                case "*" -> result * right;
+                case "/" -> result / right;
+                default  -> throw new IllegalArgumentException("Unknown op: " + node.op().get(i));
+            };
+        }
+        return result;
     }
 
-    // NUMBER トークンは NumberLiteral ノードとして到着; value はそのテキスト
+    // capture した数値の文字列
     @Override
     protected Double evalNumberLiteral(TinyCalcAST.NumberLiteral node) {
         return Double.parseDouble(node.value());
@@ -289,9 +301,7 @@ import static org.junit.Assert.*;
 public class CalcTest {
 
     private double calc(String input) {
-        var parsers = new TinyCalcParsers();
-        var parseTree = parsers.parse(input);
-        var ast = new TinyCalcMapper().map(parseTree);
+        var ast = TinyCalcMapper.parse(input);
         return new CalcEvaluator().eval(ast);
     }
 
@@ -329,34 +339,119 @@ mvn test
 
 ## ステップ9: 変数を追加する
 
-文法に変数サポートを追加するには、以下のルールを追加します：
+`src/main/resources/tinycalc.ubnf` を次の文法に置き換えます。`IDENTIFIER`・`VarDecl`・`VarRef` が増えています：
 
 ```ubnf
-  // 変数宣言
+grammar TinyCalc {
+  @package: com.example.tinycalc
+
+  // トークンの間の空白・改行・Java のコメントを読み飛ばす
+  @whitespace: javaStyle
+
+  // トークンは Java のパーサークラスが読む
+  token NUMBER     = org.unlaxer.parser.elementary.NumberParser
+  token IDENTIFIER = org.unlaxer.parser.clang.IdentifierParser
+  token EOF        = org.unlaxer.parser.elementary.EndOfSourceParser
+
+  // 0 個以上の宣言のあとに式
+  @root
+  @mapping(Program, params=[variables, expression])
+  Program ::= { VarDecl @variables } Expression @expression EOF ;
+
+  // var x = 1 + 2;
   @mapping(VarDecl, params=[name, value])
   VarDecl ::= 'var' IDENTIFIER @name '=' Expression @value ';' ;
 
-  // 変数参照（Factor を拡張）
-  Factor ::= NUMBER | IDENTIFIER | '(' Expression ')' ;
+  // 式の中の名前
+  @mapping(VarRef, params=[name])
+  VarRef ::= IDENTIFIER @name ;
+
+  // 左結合の加算・減算
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=1)
+  Expression ::= Term @left { AddOp @op Term @right } ;
+
+  // 左結合の乗算・除算
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=2)
+  Term ::= Factor @left { MulOp @op Factor @right } ;
+
+  // 数値と括弧
+  Factor ::= Literal | VarRef | '(' Expression ')' ;
+
+  // 文字列として受け取る。NUMBER を直接 capture すると int の field になる
+  @mapping(NumberLiteral, params=[value])
+  Literal ::= Digits @value ;
+  Digits ::= NUMBER ;
+
+  // 演算子
+  AddOp ::= '+' | '-' ;
+  MulOp ::= '*' | '/' ;
+}
 ```
 
-次にエバリュエーターを拡張します：
+次に `CalcEvaluator.java` を置き換えます。`evalProgram` は先に宣言を実行し、増えた 2 つのメソッドが変数を書き込み・読み出しします：
 
 ```java
-private final Map<String, Double> variables = new HashMap<>();
+package com.example.tinycalc;
 
-@Override
-protected Double evalVarDecl(TinyCalcAST.VarDecl node) {
-    double value = eval(node.value());
-    variables.put(node.name(), value);
-    return value;
-}
+import java.util.HashMap;
+import java.util.Map;
 
-@Override
-protected Double evalIdentifier(TinyCalcAST.IdentifierNode node) {
-    return variables.getOrDefault(node.name(), 0.0);
+public class CalcEvaluator extends TinyCalcEvaluator<Double> {
+
+    private final Map<String, Double> variables = new HashMap<>();
+
+    @Override
+    protected Double evalProgram(TinyCalcAST.Program node) {
+        node.variables().forEach(this::eval);
+        return eval(node.expression());
+    }
+
+    @Override
+    protected Double evalBinaryExpr(TinyCalcAST.BinaryExpr node) {
+        // 演算子を左から順に適用する
+        double result = eval(node.left());
+        for (int i = 0; i < node.op().size(); i++) {
+            double right = eval(node.right().get(i));
+            result = switch (node.op().get(i).strip()) {
+                case "+" -> result + right;
+                case "-" -> result - right;
+                case "*" -> result * right;
+                case "/" -> result / right;
+                default  -> throw new IllegalArgumentException("Unknown op: " + node.op().get(i));
+            };
+        }
+        return result;
+    }
+
+    // capture した数値の文字列
+    @Override
+    protected Double evalNumberLiteral(TinyCalcAST.NumberLiteral node) {
+        return Double.parseDouble(node.value());
+    }
+
+    @Override
+    protected Double evalVarDecl(TinyCalcAST.VarDecl node) {
+        double value = eval(node.value());
+        variables.put(node.name(), value);
+        return value;
+    }
+
+    @Override
+    protected Double evalVarRef(TinyCalcAST.VarRef node) {
+        Double value = variables.get(node.name());
+        if (value == null) {
+            throw new IllegalArgumentException("未定義の変数: " + node.name());
+        }
+        return value;
+    }
 }
 ```
+
+これで `var x = 1 + 2; x * 2` の値は `6.0` になります。ステップ8 のテストもそのまま通ります。
 
 ---
 

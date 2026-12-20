@@ -8,6 +8,10 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ## [Unreleased]
 
+### Fixed
+
+- 入門文書（`docs/getting-started*.md`）を、今の生成結果に合わせて書き直した（#1196）。3.3.0 でも、`@precedence` がないので文書のとおりには生成できなかった。文書と README のコードをそのまま生成・コンパイル・実行する試験（`GettingStartedGuideTest`）を足した。
+
 ## [4.0.0] - 2026-12-20
 
 3.3.0 からのメジャー版。**利用側の修正が要る。** [移行の手順](docs/migration-after-3.3.0.md)に沿って、生成器と runtime を揃えて再生成する。
