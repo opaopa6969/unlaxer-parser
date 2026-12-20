@@ -53,6 +53,7 @@ pub mod type_system;
 mod unicode_case_data;
 mod unicode_grapheme_data;
 mod unicode_xid;
+pub use first::PredictiveChoiceMetrics;
 #[doc(hidden)]
 pub use first::{set_candidate_exclusion_for_current_thread, CandidateExclusion};
 pub use first::{FirstSet, FirstSets};
@@ -1990,6 +1991,7 @@ pub struct ParseContext<'a> {
     // with DetailedOnFailure, where a failed candidate records no diagnostics.
     first_sets: Option<Arc<[first::FirstSet]>>,
     exclusion_audit: bool,
+    predictive_choice_counts: Option<Box<first::PredictiveChoiceCounts>>,
     // rule() の直近の成功結果。呼出元が直ちに取り出し、CST/transaction 状態には含めない。
     rule_result_source: Option<Box<FragmentSource>>,
     // 文法/式の入口でだけ決定し、入れ子の owned capture へ引き継ぐ。
@@ -2467,6 +2469,7 @@ impl<'a> ParseContext<'a> {
             checkpoint_metrics: None,
             checkpoint_metrics_scope_journal_base: 0,
             first_sets: None,
+            predictive_choice_counts: None,
             exclusion_audit: false,
             rule_result_source: None,
             track_owned_source: false,
@@ -2519,6 +2522,21 @@ impl<'a> ParseContext<'a> {
                 .saturating_sub(self.checkpoint_metrics_scope_journal_base);
         }
         metrics
+    }
+
+    /// Enables and resets the counters of [`PredictiveChoiceMetrics`]. Call before parsing.
+    /// Every evaluated candidate has to be seen, so FIRST-set candidate exclusion is off from
+    /// then on. Results, CST, captures, scopes and diagnostics do not change.
+    pub fn enable_predictive_choice_metrics(&mut self) {
+        self.predictive_choice_counts = Some(Box::default());
+        self.first_sets = None;
+    }
+
+    /// One entry per evaluated predictive choice rule, by name; empty before enabling.
+    pub fn snapshot_predictive_choice_metrics(&self) -> Vec<PredictiveChoiceMetrics> {
+        self.predictive_choice_counts
+            .as_ref()
+            .map_or_else(Vec::new, |counts| counts.snapshot())
     }
 
     /// Hits in this context's pass only, excluding a separate detailed retry. Host-dependent (#827).
@@ -6395,6 +6413,9 @@ impl<'a> ParseContext<'a> {
             || alternatives.len() != predictors.len()
             || self.first_sets.is_some()
         {
+            if self.predictive_choice_counts.is_some() {
+                return self.counted_ordered_choice(alternatives, predictors, depth);
+            }
             return self.ordered_choice(alternatives.iter(), depth);
         }
         let raw = self.remaining();
@@ -6404,7 +6425,9 @@ impl<'a> ParseContext<'a> {
             .filter(|predictor| predictor.matches(raw, after_trivia))
             .count();
         if selected == 0 || selected == alternatives.len() {
-            return self.ordered_choice(alternatives.iter(), depth);
+            let result = self.ordered_choice(alternatives.iter(), depth);
+            self.count_predictive_choice(alternatives, selected, result.is_some(), false);
+            return result;
         }
 
         // A successful predicted path commits exactly like Choice. On failure,
@@ -6421,13 +6444,70 @@ impl<'a> ParseContext<'a> {
             depth,
         ) {
             self.commit_checkpoint(checkpoint);
+            self.count_predictive_choice(alternatives, selected, true, false);
             return Some(fragment);
         }
         self.restore(checkpoint);
         if self.raised.is_some() {
+            self.count_predictive_choice(alternatives, selected, false, false);
             return None;
         }
-        self.ordered_choice(alternatives.iter(), depth)
+        let result = self.ordered_choice(alternatives.iter(), depth);
+        self.count_predictive_choice(alternatives, selected, result.is_some(), true);
+        result
+    }
+
+    /// The ordinary choice Classic token mode evaluates, counted as Java's predictive choice
+    /// would be: an alternative the prediction allowed is a fast-path success, and a failure
+    /// or another alternative needs the whole list. It is tried once here, so choices nested
+    /// in a retried alternative are counted once instead of twice.
+    #[cold]
+    #[inline(never)]
+    fn counted_ordered_choice(
+        &mut self,
+        alternatives: &[Expr],
+        predictors: &[Predictor],
+        depth: usize,
+    ) -> Option<Fragment> {
+        let raw = self.remaining();
+        let after_trivia = self.prediction_after_trivia(raw);
+        let allowed: Vec<bool> = (0..alternatives.len())
+            .map(|index| {
+                predictors
+                    .get(index)
+                    .is_none_or(|predictor| predictor.matches(raw, after_trivia))
+            })
+            .collect();
+        let selected = allowed.iter().filter(|&&allowed| allowed).count();
+        let tried = std::cell::Cell::new(0);
+        let result = self.ordered_choice(
+            alternatives.iter().enumerate().map(|(index, alternative)| {
+                tried.set(index);
+                alternative
+            }),
+            depth,
+        );
+        let pruned = selected > 0 && selected < alternatives.len();
+        let full_retry = pruned
+            && match &result {
+                Some(_) => !allowed[tried.get()],
+                None => self.raised.is_none(),
+            };
+        self.count_predictive_choice(alternatives, selected, result.is_some(), full_retry);
+        result
+    }
+
+    #[inline]
+    fn count_predictive_choice(
+        &mut self,
+        alternatives: &[Expr],
+        selected: usize,
+        succeeded: bool,
+        full_retry: bool,
+    ) {
+        if let Some(counts) = &mut self.predictive_choice_counts {
+            counts.record(&self.rules, alternatives, selected, succeeded, full_retry);
+        }
     }
 
     /// Whether `candidate` is proven to fail here from its FIRST set, so it is not evaluated.

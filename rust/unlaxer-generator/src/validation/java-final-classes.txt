@@ -315,6 +315,7 @@ org.unlaxer.context.PortableTokenMetadata.Entry
 org.unlaxer.context.PortableTokenMetadata.Info
 org.unlaxer.context.PortableTokenMetadata.NodeId
 org.unlaxer.context.PortableTokenMetadata.Snapshot
+org.unlaxer.context.PredictiveChoiceMetrics
 org.unlaxer.context.RaisedFailure
 org.unlaxer.context.RaisedFailure.Kind
 org.unlaxer.context.RuleStack

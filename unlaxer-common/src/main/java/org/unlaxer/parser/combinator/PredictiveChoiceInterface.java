@@ -39,6 +39,7 @@ public interface PredictiveChoiceInterface extends ChoiceInterface {
             }
             // A malformed or overly narrow predictor must never turn a valid choice into failure.
             boolean useAllChildren = candidateCount == 0;
+            boolean metrics = parseContext.isPredictiveChoiceMetricsEnabled();
 
             for (int i = 0; i < children.size(); i++) {
                 ChoicePredictor predictor = i < predictors.size() ? predictors.get(i) : ChoicePredictor.any();
@@ -48,6 +49,9 @@ public interface PredictiveChoiceInterface extends ChoiceInterface {
                 parseContext.begin(this);
                 Parsed parsed = parser.parse(parseContext, tokenKind, invertMatch);
                 if (parsed.isSucceeded()) {
+                    if (metrics) {
+                        parseContext.recordPredictiveChoice(this, children.size(), candidateCount, true, false);
+                    }
                     return PackratMemoTable.commitSuccess(parseContext, this, tokenKind, invertMatch,
                         memoStart, memoDiagnostic, parser, parsed);
                 }
@@ -57,18 +61,25 @@ public interface PredictiveChoiceInterface extends ChoiceInterface {
             }
             // Preserve ordered Choice correctness and diagnostics if generated metadata is ever
             // too narrow: after the fast path fails, retry the complete list in declaration order.
-            if (!useAllChildren && candidateCount < children.size()
-                    && false == parseContext.hasRaisedFailure()) {
+            boolean fullRetry = !useAllChildren && candidateCount < children.size()
+                && false == parseContext.hasRaisedFailure();
+            if (fullRetry) {
                 for (Parser parser : children) {
                     parseContext.begin(this);
                     Parsed parsed = parser.parse(parseContext, tokenKind, invertMatch);
                     if (parsed.isSucceeded()) {
+                        if (metrics) {
+                            parseContext.recordPredictiveChoice(this, children.size(), candidateCount, true, true);
+                        }
                         return PackratMemoTable.commitSuccess(parseContext, this, tokenKind, invertMatch,
                             memoStart, memoDiagnostic, parser, parsed);
                     }
                     parseContext.rollback(this);
                     if (parseContext.hasRaisedFailure()) break;
                 }
+            }
+            if (metrics) {
+                parseContext.recordPredictiveChoice(this, children.size(), candidateCount, false, fullRetry);
             }
             parseContext.endParse(this, Parsed.FAILED, parseContext, tokenKind, invertMatch);
             PackratMemoTable.memoizeFailure(parseContext, this, tokenKind, invertMatch, memoDiagnostic);

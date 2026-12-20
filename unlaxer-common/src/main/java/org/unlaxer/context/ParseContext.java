@@ -517,6 +517,49 @@ public class ParseContext implements
             copyOnWriteDeepCopies);
     }
 
+    // Null until enabled: the only cost of the disabled hook is this check per predictive choice.
+    private java.util.Map<String, long[]> predictiveChoiceMetrics;
+
+    /**
+     * Enables and resets the counters of {@link PredictiveChoiceMetrics}. Call before parsing.
+     * Every evaluated candidate has to be seen, so FIRST-set candidate exclusion is off from then
+     * on. Results, tokens, captures, scopes and diagnostics do not change.
+     */
+    public void enablePredictiveChoiceMetrics() {
+        if (tokenStack.size() != 1) {
+            throw new IllegalStateException("predictive choice metrics must be enabled outside a transaction");
+        }
+        predictiveChoiceMetrics = new java.util.TreeMap<>();
+    }
+
+    /** One entry per evaluated predictive choice rule, by name; empty before enabling. */
+    public java.util.List<PredictiveChoiceMetrics> snapshotPredictiveChoiceMetrics() {
+        if (predictiveChoiceMetrics == null) return java.util.List.of();
+        return predictiveChoiceMetrics.entrySet().stream().map(entry -> {
+            long[] counts = entry.getValue();
+            return new PredictiveChoiceMetrics(entry.getKey(),
+                counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
+        }).toList();
+    }
+
+    public boolean isPredictiveChoiceMetricsEnabled() {
+        return predictiveChoiceMetrics != null;
+    }
+
+    /** Counts one evaluation; called by the predictive choice itself, only while enabled. */
+    public void recordPredictiveChoice(
+            Parser choice, int alternatives, int selected, boolean succeeded, boolean fullRetry) {
+        long[] counts = predictiveChoiceMetrics.computeIfAbsent(
+            org.unlaxer.parser.GrammarRule.nameOf(choice), rule -> new long[6]);
+        int pruned = selected == 0 ? 0 : alternatives - selected;
+        counts[0]++;
+        counts[1] += alternatives;
+        counts[2] += selected;
+        counts[3] += pruned;
+        if (pruned > 0 && succeeded && !fullRetry) counts[4]++;
+        if (fullRetry) counts[5]++;
+    }
+
     /** Marks a mutation of parser-visible state covered by the safe memoization contract. */
     public void markMemoizationStateChanged() {
         nextMemoizationStateVersion = Math.incrementExact(nextMemoizationStateVersion);
@@ -767,7 +810,8 @@ public class ParseContext implements
 
 	/** Whether a choice or repetition may skip a candidate whose FIRST set excludes the next input. */
 	public boolean isCandidateExclusionEnabled() {
-		if (semanticCandidateObserver || false == CANDIDATE_EXCLUSION_AVAILABLE || false == deferredDiagnostics || recordingTrials) {
+		if (semanticCandidateObserver || predictiveChoiceMetrics != null
+				|| false == CANDIDATE_EXCLUSION_AVAILABLE || false == deferredDiagnostics || recordingTrials) {
 			return false;
 		}
 		return parserListenerByName.isEmpty() && actions.isEmpty()

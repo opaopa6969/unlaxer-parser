@@ -8,6 +8,10 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ## [Unreleased]
 
+### Added
+
+- `@predictiveChoice` が候補をどれだけ省けたかを規則ごとに数える、既定で無効の計測を Java・Rust に追加した（#204）。`ParseContext.enablePredictiveChoiceMetrics()` / `enable_predictive_choice_metrics()`。[使い方](docs/predictive-choice-metrics.md)。
+
 ### Changed
 
 - Rust の詳細診断（`Diagnostics::Detailed`）は、期待値の小さい集合を確保なしで記録する（#795）。Number の多い入力で Safe memoization を使うときの命令数が最大 8% 減る。結果と診断は変わらない。[記録](docs/performance-tuning-ja.md)。

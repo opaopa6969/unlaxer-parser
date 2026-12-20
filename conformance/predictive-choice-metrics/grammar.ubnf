@@ -1,0 +1,15 @@
+grammar PredictiveMetrics {
+  @package: predictivemetrics
+  token NUMBER = NumberParser
+  token ID = IdentifierParser
+
+  @root @mapping(Document, params=[items])
+  Root ::= Items @items '!' | Items @items ';' ;
+  Items ::= Item { ',' Item } ;
+
+  @predictiveChoice
+  Item ::= 'if(' Item ')' | 'call:' ID | NUMBER | Bracket ;
+
+  @predictiveChoice
+  Bracket ::= '<' Item '>' | '[' Item ']' ;
+}
