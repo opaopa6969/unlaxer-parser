@@ -19,6 +19,8 @@ concurrency:
 
 env:
   CARGO_INCREMENTAL: '0'
+  # Linking some 40 test binaries on all 32 cores at once took the shared machine's last memory.
+  CARGO_BUILD_JOBS: '8'
 
 jobs:
   # Preserve the existing check name, including failures/cancellation in either shard.

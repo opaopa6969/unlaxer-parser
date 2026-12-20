@@ -314,6 +314,8 @@ Root / Integer の第1候補、`ab`、先行 `LOOKAHEAD('a')`、初期 reset=tru
 Java oracle の該当値も照合してから Rust の値に適用する。#827 では診断2列の同値を必須にし、host 差を failure / success hit の2列だけに限定した。
 他の列や行を除外しない。
 通常 / mapping、両 host、Chain 対照に同じ値を要求する。PBT の known-differences は変更しない。
+#1188 で、記録したときより深い所でも memo を再利用するようになり、`Outer-*` の17行で Rust の failure hit が 2 から 3 に増えた
+（Java は5、診断 mode 2 の1行だけ0）。判定・cursor・診断・reset の列は変わらない。
 
 - **#826 診断位置（修正済み）:** #838 後の残り56行はすべて通常呼出の成功時の到達位置で、
   正の先読みも診断 fallback を開始するようにして解消した。後続診断と失敗時の診断は #838 の値を維持する。
