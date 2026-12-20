@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 import org.unlaxer.*;
 import org.unlaxer.parser.elementary.EmptyParser;
+import org.unlaxer.parser.elementary.WordParser;
 
 public class MappingGuardTest {
     private static Token token(Token... children) {
@@ -41,6 +42,29 @@ public class MappingGuardTest {
         MappingGuard.prepare(root);
         rejected(token(root), "depth");
         MappingGuard.prepare(token());
+    }
+    public static final class Nested extends org.unlaxer.parser.combinator.LazyChoice {
+        @Override public org.unlaxer.parser.Parsers getLazyParsers() {
+            return new org.unlaxer.parser.Parsers(
+                    new org.unlaxer.parser.combinator.Chain(new WordParser("("), org.unlaxer.parser.Parser.get(Nested.class), new WordParser(")")),
+                    new WordParser("1"));
+        }
+        @Override public java.util.Optional<RecursiveMode> getNotAstNodeSpecifier() { return java.util.Optional.empty(); }
+    }
+    /** A CST that a parse can return is never too high for the mapper: the parse limit stops first. */
+    @Test public void everyParsedTreeFitsTheHeightLimit() {
+        int accepted = 0;
+        for (int nesting = 200; ; nesting++) {
+            String source = "(".repeat(nesting) + "1" + ")".repeat(nesting);
+            try (var context = new org.unlaxer.context.ParseContext(StringSource.createRootSource(source))) {
+                var parsed = org.unlaxer.parser.Parser.get(Nested.class).parse(context);
+                MappingGuard.prepare(parsed.getRootToken(true));
+                accepted = nesting;
+            } catch (org.unlaxer.context.ParseLimitException limit) {
+                break;
+            }
+        }
+        assertTrue(String.valueOf(accepted), accepted > 256);
     }
     @Test public void sharedDagUsesActualWorkAndBoundedText() {
         Token leaf = token(), root = token(leaf, leaf);

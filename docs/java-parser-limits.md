@@ -184,3 +184,10 @@ lowered IR の解析失敗は両 host とも従来どおり返し、preferred pr
 `PropertyBasedParityTest.deeplyGroupedRecursiveHelpersAgreeAcrossTargets`、`RustUbnfFrontendConformanceTest`
 （`frontendNestingLimitsAreTheDocumentedContract`、126〜200 段の掃引）、Rust の
 `unlaxer-generator/tests/nesting_limits.rs` と `unlaxer-ubnf/tests/frontend.rs`。
+
+## 間違いのある深い式
+
+内側が失敗すると、各段で別の候補を試し直します。別の候補は少し深い所で同じ内側を評価するので、
+間違いのある式は、同じ深さの正しい式より先に深さの上限へ達します。TinyExpression 3.0.0 の `if` の入れ子では、
+Rust は20段、Java は48段から、構文エラーの代わりに上限のエラーを返します（正しい式はそれより深くても受け付けます）。
+memo の有無で結果を変えないため、再利用でも記録時に使った深さを数えます。改善は #1194 で扱います。

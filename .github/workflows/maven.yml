@@ -1249,10 +1249,9 @@ jobs:
           --add-opens=java.base/java.util=ALL-UNNAMED
           --add-opens=java.base/java.lang=ALL-UNNAMED
       run: |
-        mvn -B org.codehaus.mojo:versions-maven-plugin:2.18.0:use-dep-version \
-          -Dincludes='org.unlaxer:unlaxer-common,org.unlaxer:unlaxer-dsl' \
-          -DdepVersion='${{ steps.unlaxer.outputs.version }}' \
-          -DforceVersion=true -DgenerateBackupPoms=false
+        mvn -B org.codehaus.mojo:versions-maven-plugin:2.18.0:set-property \
+          -Dproperty=unlaxer.version -DnewVersion='${{ steps.unlaxer.outputs.version }}' \
+          -DgenerateBackupPoms=false
         mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
           -Dincludes='org.unlaxer:*' -DoutputFile=target/unlaxer-dependencies.txt
         python3 - '${{ steps.unlaxer.outputs.version }}' target/unlaxer-dependencies.txt <<'PYTHON'

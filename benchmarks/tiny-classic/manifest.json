@@ -102,6 +102,32 @@
       "entry": "Formula"
     },
     {
+      "id": "nested-if-24",
+      "file": "corpus/nested-if-24.tiny",
+      "group": "nested-if",
+      "sha256": "8b3fbef39be519ca3a275322cd3199a0f52932c131c67c5e05f5a2c786aa71c3",
+      "code_points": 502,
+      "accept": true,
+      "root": "FormulaExpr",
+      "root_span": [
+        0,
+        502
+      ],
+      "deadline_ms": 10000,
+      "entry": "Formula"
+    },
+    {
+      "id": "nested-if-16-reject",
+      "file": "corpus/nested-if-16-reject.tiny",
+      "group": "nested-if",
+      "sha256": "dd984f13e19b755950c04c80b2059f25568c6824141d031876d61ed6b70cf604",
+      "code_points": 327,
+      "accept": false,
+      "failure_cp": 311,
+      "deadline_ms": 10000,
+      "entry": "Formula"
+    },
+    {
       "id": "complex",
       "file": "corpus/complex.tiny",
       "group": "production",

@@ -15,7 +15,7 @@
 
 ## 資源
 
-通常と preferred の両入口で、最大 node 数 1,048,576、edge 数 8,388,608、CST 高さ 256、実投影 work 8,388,608、要求する text の累計 UTF-8 byte 数 268,435,456 を上限とする。Java は到達可能な original/filtered graph、Rust は public arena 全体を検査する。内部 CST 表現の違いにより、同じ文法でも node/edge/work 数は一致するとは限らない。
+通常と preferred の両入口で、最大 node 数 1,048,576、edge 数 8,388,608、CST 高さ（Java 1,024、Rust 256）、実投影 work 8,388,608、要求する text の累計 UTF-8 byte 数 268,435,456 を上限とする。Java は到達可能な original/filtered graph、Rust は public arena 全体を検査する。内部 CST 表現の違いにより、同じ文法でも node/edge/work 数は一致するとは限らない。高さの上限は、それぞれの解析の深さの上限（Java の parser frame 1,024、Rust の規則 256）と同じで、解析が返した CST は高さでは拒否されない。Java の CST は規則のほかに並びや選択の token も持つ。
 
 通常の original tree / forest は、一度の iterative DFS で作る祖先区間を使う。索引構築は O(node + original edge)、各 filtered / capture shortcut の厳密な子孫判定は O(1) であり、平坦化された子ごとに元 subtree を繰り返し探索しない。判定は node identity に基づき、source span の包含を仮定しない。同じ original parent からの重複 edge は索引を利用できるが、実投影の反復訪問は従来どおり計上する。複数の異なる original parent を持つ DAG は従来の上限付き正確な探索を保つ。公開 Token の mutable parent backpointer は索引に使用しない。
 
