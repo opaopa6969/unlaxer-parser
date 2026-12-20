@@ -14,6 +14,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- Rust runtime は、名前付き空白（`@whitespace: NAME` と規則の `@whitespace(NAME)`）の中でも Safe memoization を使う（#1147）。これまでは memo が止まり、入れ子の深い入力の時間が指数的に増えた。TinyExpression 3.0.0 の文法では、60 秒で終わらなかった fraud 式が約 0.1 秒になる。受理する入力・CST・診断は変わらない。
 - UBNF authoring LSP は、大文字小文字や NFC / NFD を区別しない volume（macOS の既定など）で、開いている文書と import の綴りがそこだけ違っても、disk の古い内容ではなく開いている文書を使う（#1116）。Java / Rust 共通。symbolic link と hard link は別のファイルのまま。
 - Rust UBNF authoring LSP は、Windows の文書 URI と import（drive・UNC・`\`・大文字小文字）を Java と同じ規則で読む（#1116）。import できるのは、Java と同じく開いている文書だけ。[Windows の path](docs/ubnf-authoring-lsp.md#windows-の-path1116)。
 - Java の disk reader は、対応する native library がない環境（Windows など）では、path を調べる前に `native disk reader is unavailable for …` で断る（#1116）。Windows の `C:name`・別の drive の `d:name` のように、process の作業 directory で意味が変わる文書 URI と import は、両版とも断る。

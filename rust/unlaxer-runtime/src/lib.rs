@@ -1463,12 +1463,30 @@ impl FailureMemoKey {
         self.depth_and_modes |= usize::from(enabled) << 17;
         self
     }
+    /// Named whitespace (`@whitespace: NAME`) decides where the next element starts, so a result
+    /// under one definition is not a result under another. The number fits above the mode bits
+    /// on 32-bit targets too ([`MAX_NAMED_TRIVIA`]).
+    fn with_named_trivia(mut self, number: usize) -> Self {
+        self.depth_and_modes |= number << 18;
+        self
+    }
     fn with_match_policy(mut self, policy: MatchCursorPolicy) -> Self {
         self.depth_and_modes = (self.depth_and_modes & !6)
             | (usize::from(policy.reset) << 2)
             | (usize::from(policy.non_ordered) << 1);
         self
     }
+}
+
+/// Definitions numbered in one context. Rules under a further definition are not memoized.
+const MAX_NAMED_TRIVIA: usize = 1023;
+
+/// The active named whitespace. Equal definitions share one number within a context, so a memo
+/// key holds the number instead of the definition. Number 0 is a definition beyond the limit.
+#[derive(Clone, Debug, PartialEq)]
+struct NamedTrivia {
+    number: usize,
+    definition: Rc<lexical::LexicalExpression>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -1902,7 +1920,8 @@ pub struct ParseContext<'a> {
     rules: Arc<[Rule]>,
     whitespace: bool,
     line_comments: bool,
-    lexical_trivia: Option<lexical::LexicalExpression>,
+    lexical_trivia: Option<NamedTrivia>,
+    named_trivia: Vec<Rc<lexical::LexicalExpression>>,
     lexical_context: Option<Arc<[lexing::Terminal]>>,
     /// Open indentation levels, innermost last; empty is the base level (#1113).
     indentation: Vec<Box<str>>,
@@ -2383,6 +2402,7 @@ impl<'a> ParseContext<'a> {
             whitespace: false,
             line_comments: false,
             lexical_trivia: None,
+            named_trivia: vec![],
             lexical_context: None,
             indentation: vec![],
             position: 0,
@@ -3309,7 +3329,10 @@ impl<'a> ParseContext<'a> {
             self.reusable_rule(id, depth)
         } else if self.options.memoization == Memoization::SafeFailures
             && self.names_state.frames.is_empty()
-            && self.lexical_trivia.is_none()
+            && self
+                .lexical_trivia
+                .as_ref()
+                .is_none_or(|trivia| trivia.number != 0)
             && self.lexical_context.is_none()
             // A result inside a block depends on the open levels, which the key omits.
             && self.indentation.is_empty()
@@ -3491,6 +3514,11 @@ impl<'a> ParseContext<'a> {
         .with_owned_source(self.track_owned_source)
         .with_line_comments(self.line_comments)
         .with_grammar_frontier(self.grammar_frontier)
+        .with_named_trivia(
+            self.lexical_trivia
+                .as_ref()
+                .map_or(0, |trivia| trivia.number),
+        )
         .with_state_version(self.scopes.memo_version().expect("memo version checked"));
         let position = self.code_point(self.position);
         if let Some(result) = self.probe_rule_memo(position, &key) {
@@ -4364,7 +4392,8 @@ impl<'a> ParseContext<'a> {
         definition: &lexical::LexicalExpression,
         depth: usize,
     ) -> Option<Fragment> {
-        let previous = self.lexical_trivia.replace(definition.clone());
+        let named = self.name_trivia(definition);
+        let previous = self.lexical_trivia.replace(named);
         let previous_whitespace = std::mem::replace(&mut self.whitespace, false);
         let previous_line_comments = std::mem::take(&mut self.line_comments);
         let result = self.expression(child, depth);
@@ -4372,6 +4401,30 @@ impl<'a> ParseContext<'a> {
         self.line_comments = previous_line_comments;
         self.lexical_trivia = previous;
         result
+    }
+
+    fn name_trivia(&mut self, definition: &lexical::LexicalExpression) -> NamedTrivia {
+        // Nearly every rule of a grammar repeats the definition of its caller.
+        if let Some(active) = &self.lexical_trivia {
+            if *active.definition == *definition {
+                return active.clone();
+            }
+        }
+        let known = self.named_trivia.iter().position(|d| **d == *definition);
+        if known.is_none() && self.named_trivia.len() == MAX_NAMED_TRIVIA {
+            return NamedTrivia {
+                number: 0,
+                definition: Rc::new(definition.clone()),
+            };
+        }
+        let index = known.unwrap_or_else(|| {
+            self.named_trivia.push(Rc::new(definition.clone()));
+            self.named_trivia.len() - 1
+        });
+        NamedTrivia {
+            number: index + 1,
+            definition: Rc::clone(&self.named_trivia[index]),
+        }
     }
 
     #[inline(never)]
@@ -6343,7 +6396,7 @@ impl<'a> ParseContext<'a> {
     }
 
     fn prediction_after_trivia<'b>(&self, raw: &'b str) -> &'b str {
-        if let Some(definition) = &self.lexical_trivia {
+        if let Some(NamedTrivia { definition, .. }) = &self.lexical_trivia {
             let mut position = 0;
             while let Some(end) = definition.match_at(raw, position) {
                 if end <= position {
@@ -6420,7 +6473,7 @@ impl<'a> ParseContext<'a> {
     }
 
     fn skip_trivia(&mut self) {
-        if let Some(definition) = &self.lexical_trivia {
+        if let Some(NamedTrivia { definition, .. }) = &self.lexical_trivia {
             if let Some(session) = &mut self.lexing {
                 let end = session.skip(
                     self.position,
@@ -8086,6 +8139,106 @@ mod tests {
             ),
             vec!["frame"]
         );
+    }
+
+    /// `E ::= T '+' E | T '-' E | T ; T ::= '(' E ')' | 'x'` tries every nested group three
+    /// times per level, so it only finishes in reasonable work when failures are reused.
+    #[test]
+    fn named_trivia_keeps_nested_backtracking_memoized() {
+        let spaces = |text| lexical::LexicalExpression {
+            op: lexical::Op::LITERAL,
+            text,
+            min: 0,
+            max: 0,
+            children: vec![],
+        };
+        let rules = |trivia: Option<&'static str>| {
+            let scope = |expression: Expr| match trivia {
+                Some(text) => expression.lexical_trivia_scope(spaces(text)),
+                None => expression.trivia_scope(true),
+            };
+            let suffixed = |operator| {
+                Expr::Sequence(vec![Expr::Rule(1), Expr::Literal(operator), Expr::Rule(0)])
+            };
+            vec![
+                Rule {
+                    name: "E",
+                    expression: scope(Expr::Choice(vec![
+                        suffixed("+"),
+                        suffixed("-"),
+                        Expr::Rule(1),
+                    ])),
+                },
+                Rule {
+                    name: "T",
+                    expression: scope(Expr::Choice(vec![
+                        Expr::Sequence(vec![Expr::Literal("("), Expr::Rule(0), Expr::Literal(")")]),
+                        Expr::Literal("x"),
+                    ])),
+                },
+            ]
+        };
+        let run = |rules: &[Rule], input: &str, memoization| {
+            let grammar = share_grammar(rules.to_vec());
+            let mut context = ParseContext::with_options(
+                input,
+                ParseOptions::with_memoization(memoization).with_diagnostics(Diagnostics::Detailed),
+            );
+            context.parse_shared_grammar(&grammar, 0, false).unwrap();
+            let span = Span {
+                start: 0,
+                end: context.position(),
+            };
+            (
+                span,
+                context.memoized_failure_hits() + context.memoized_success_hits(),
+            )
+        };
+        let nested = |depth: usize| format!("{}x {}", "( ".repeat(depth), ") ".repeat(depth));
+        for depth in [1, 4] {
+            let input = nested(depth);
+            let (off, _) = run(&rules(Some(" ")), &input, Memoization::Off);
+            let (safe, hits) = run(&rules(Some(" ")), &input, Memoization::SafeFailures);
+            assert_eq!(off, safe);
+            // The same work is reused under named whitespace as under the built-in one.
+            assert_eq!(
+                hits,
+                run(&rules(None), &input, Memoization::SafeFailures).1,
+                "depth {depth}"
+            );
+            assert!(hits > 0);
+        }
+        // Without reuse this is 3^24 attempts.
+        let input = nested(24);
+        let (span, _) = run(&rules(Some(" ")), &input, Memoization::SafeFailures);
+        assert_eq!(span.end, input.len());
+    }
+
+    #[test]
+    fn named_trivia_numbers_equal_definitions_once_and_stops_at_the_limit() {
+        let definition = |max| lexical::LexicalExpression {
+            op: lexical::Op::LITERAL,
+            text: " ",
+            min: 0,
+            max,
+            children: vec![],
+        };
+        let mut context = ParseContext::new("");
+        let first = context.name_trivia(&definition(0));
+        assert_eq!(first.number, 1);
+        assert_eq!(context.name_trivia(&definition(1)).number, 2);
+        assert_eq!(context.name_trivia(&definition(0)), first);
+        for max in 2..MAX_NAMED_TRIVIA as i32 {
+            context.name_trivia(&definition(max));
+        }
+        assert_eq!(context.named_trivia.len(), MAX_NAMED_TRIVIA);
+        assert_eq!(context.name_trivia(&definition(-1)).number, 0);
+        assert_eq!(context.named_trivia.len(), MAX_NAMED_TRIVIA);
+        assert_eq!(context.name_trivia(&definition(0)), first);
+        let key = |number| FailureMemoKey::new(0, 0, 0, false, 255).with_named_trivia(number);
+        assert_ne!(key(0), key(1));
+        assert_ne!(key(1), key(MAX_NAMED_TRIVIA));
+        assert!(key(MAX_NAMED_TRIVIA).depth_and_modes <= u32::MAX as usize);
     }
 
     #[test]

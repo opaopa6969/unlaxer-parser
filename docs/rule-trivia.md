@@ -103,6 +103,10 @@ token一覧に単一global定義を使い、
 名前付き定義の一致は汎用 `trivia` として原文spanを保持する。
 package / lock / HTTPS / 出典表示は [package仕様](ubnf-packages.md) を参照する。
 
+名前付き空白の中でも、Safe memoization は規則の結果を再利用する（Java / Rust）。空白の定義が違えば次の要素の
+始まる位置が変わるので、別の定義の下で得た結果は使わない。Rust は memo の key に定義の番号を含めて区別し、
+1 回の parse で 1,023 種類を超えた定義の中だけ memo を使わない。
+
 共通 trivia corpus は名前付き global/rule、相対 import の global/rule、token 内部の
 原子性を追加し、Java / Rust の受理・拒否、consumed/matched cursor、AST の全 field /
 node span、native frontend の生成物を比較する。既存 lexical module invalid corpus は
