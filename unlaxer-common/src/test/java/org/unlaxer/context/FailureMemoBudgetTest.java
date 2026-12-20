@@ -126,7 +126,8 @@ public class FailureMemoBudgetTest {
         for (int i = 0; i < 100; i++)
             stack.maxReachedStackElements =
                     new ParseContext.StackSnapshot(stack.maxReachedStackElements, PARSER, 0, 0, 0);
-        assertEquals(512 + 100 * 64, ParseContext.failureMemoCharge(stack, 8192));
+        assertEquals(512, ParseContext.failureMemoCharge(stack, 8192));
+        assertEquals(100 * 64, ParseContext.stackCharge(stack, ParseContext.MemoPool.FAILURE));
         var trials = new ParseContext.FailureDiagnostic();
         trials.trials()
                 .add(new ParseFailureDiagnostics.TrialRecord("x".repeat(1000), 0, 0, false, 0));
@@ -142,6 +143,48 @@ public class FailureMemoBudgetTest {
         assertEquals(0, table.failureRetainedBytes());
         assertEquals(4, table.failureBudgetMisses());
         assertEquals(0, calls[0]);
+    }
+
+    /** Entries on one parse path share their stack nodes, which are charged once (#1188). */
+    @Test
+    public void sharedStackNodesAreChargedOnceUntilTheirLastEntryLeaves() throws Exception {
+        var trunk = ParseContext.StackSnapshot.EMPTY;
+        for (int i = 0; i < 100; i++) trunk = node(trunk);
+        var left = stacked(node(trunk));
+        var right = stacked(node(node(trunk)));
+        var table = new PackratMemoTable();
+        table.setWindow(64);
+        table.setFailureBudget(10, 2 * 512 + 103 * 64, 1 << 20);
+        table.setSuccessBudget(10, 1 << 20, 1 << 20);
+        table.put(PARSER, key(0, 0), entry(left));
+        assertEquals(512 + 101 * 64, table.failureRetainedBytes());
+        table.put(PARSER, key(500, 0), entry(right));
+        assertEquals(2 * 512 + 103 * 64, table.failureRetainedBytes());
+        assertEquals(0, table.failureBudgetMisses());
+        // A refused replacement keeps the old outcome, its nodes and its charge.
+        Object kept = table.get(PARSER, key(0, 0));
+        table.put(PARSER, key(0, 0), entry(stacked(node(node(node(trunk))))));
+        assertSame(kept, table.get(PARSER, key(0, 0)));
+        assertEquals(1, table.failureBudgetMisses());
+        assertEquals(2 * 512 + 103 * 64, table.failureRetainedBytes());
+        // The shared trunk stays charged to the entry that still holds it.
+        table.observeCursor(500);
+        assertEquals(1, table.failureEntryCount());
+        assertEquals(512 + 102 * 64, table.failureRetainedBytes());
+        // The success pool charges the same nodes for itself.
+        assertEquals(102 * 64, ParseContext.stackCharge(right, ParseContext.MemoPool.SUCCESS));
+        table.put(PARSER, key(500, 0), entry(new ParseContext.FailureDiagnostic()));
+        assertEquals(512, table.failureRetainedBytes());
+    }
+
+    private static ParseContext.StackSnapshot node(ParseContext.StackSnapshot parent) {
+        return new ParseContext.StackSnapshot(parent, PARSER, 0, 0, 0);
+    }
+
+    private static ParseContext.FailureDiagnostic stacked(ParseContext.StackSnapshot stack) {
+        var diagnostic = new ParseContext.FailureDiagnostic();
+        diagnostic.maxReachedStackElements = diagnostic.farthestFailureStackElements = stack;
+        return diagnostic;
     }
 
     @Test

@@ -76,4 +76,109 @@ public class MemoResourceDepthTest {
         }
         assertEquals(72, observations);
     }
+
+    private static final class Rule extends LazyChain implements SafeSuccessMemoizable {
+        private final Parsers children;
+        Rule(Parser... children) { this.children = new Parsers(children); }
+        @Override public Parsers getLazyParsers() { return children; }
+    }
+
+    /** Warms {@code first} and {@code target}, then parses {@code retry}, the target inside wrappers. */
+    private static boolean[] sweep(Memoization memo, ParseOptions.Diagnostics diagnostics,
+            Parser first, Parser target, Parser retry) {
+        try (var context = ParseContext.withOptions(StringSource.createRootSource(""),
+                ParseOptions.withMemoization(memo).withDiagnostics(diagnostics))) {
+            for (Parser warm : new Parser[]{first, target}) {
+                context.begin(target);
+                warm.parse(context);
+                context.rollback(target);
+            }
+            boolean resource = false;
+            try { retry.parse(context); }
+            catch (ParseLimitException limit) { resource = true; }
+            long hits = memo == Memoization.OFF ? 0 : context.getPackratMemoTable().successHits()
+                    + context.getPackratMemoTable().failureHits();
+            return new boolean[]{resource, hits > 0};
+        }
+    }
+
+    /** Across the limit, memoization never changes whether a retry runs out of parse depth (#1188). */
+    @Test public void deeperRetriesReuseResultsWithoutHidingTheDepthLimit() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> { runSweep(); return null; });
+        new Thread(null, task, "memo-depth-sweep", 8 * 1024 * 1024).start();
+        task.get(120, TimeUnit.SECONDS);
+    }
+    private static void runSweep() {
+        for (String name : new String[]{"plain", "excluded", "inherited", "sibling"}) {
+            Parser deep = new Rule(wrappers(new WordParser("z"), 64));
+            Parser first = name.equals("inherited") ? deep : new Rule(new EndOfSourceParser());
+            Parser target = switch (name) {
+                case "plain" -> deep;
+                case "inherited" -> new Rule(deep);
+                case "sibling" -> new Rule(wrappers(new WordParser("z"), 64), new Rule(new EndOfSourceParser()));
+                default -> {
+                    Parser chain = new WordParser("z");
+                    for (int i = 0; i < 64; i++) chain = new org.unlaxer.parser.combinator.Chain(chain);
+                    yield new Rule(new org.unlaxer.parser.combinator.Choice(chain, new EndOfSourceParser()));
+                }
+            };
+            // One wrapper chain for the whole sweep: FIRST sets are analysed once per parser.
+            Parser[] retries = new Parser[1024];
+            retries[0] = target;
+            for (int wrap = 1; wrap < retries.length; wrap++) retries[wrap] = new Optional(retries[wrap - 1]);
+            for (var diagnostics : new ParseOptions.Diagnostics[]{ParseOptions.Diagnostics.DETAILED,
+                    ParseOptions.Diagnostics.DETAILED_ON_FAILURE}) {
+                int limited = 0, within = 0, deepestHit = 0;
+                for (int wrap = 800; wrap < retries.length; wrap++) {
+                    boolean[][] seen = new boolean[2][];
+                    for (int on = 0; on < 2; on++) {
+                        seen[on] = sweep(on == 0 ? Memoization.OFF : Memoization.SAFE_FAILURES,
+                                diagnostics, first, target, retries[wrap]);
+                    }
+                    String at = name + "/" + diagnostics + "/" + wrap;
+                    assertEquals(at, seen[0][0], seen[1][0]);
+                    if (seen[0][0]) limited++; else within++;
+                    if (!seen[0][0] && seen[1][1]) deepestHit = wrap;
+                }
+                assertTrue(name, limited > 0 && within > 0);
+                assertTrue(name + "/" + diagnostics + "/" + deepestHit, deepestHit > 800);
+            }
+        }
+    }
+
+    // P ::= Q 'x' | W ;  W ::= Q 'y' ;  Q ::= '(' P ')' | '1' : W retries Q one level deeper.
+    public static final class NestP extends org.unlaxer.parser.combinator.LazyChoice implements SafeSuccessMemoizable {
+        @Override public Parsers getLazyParsers() {
+            return new Parsers(new Rule(Parser.get(NestQ.class), new WordParser("x")), Parser.get(NestW.class));
+        }
+        @Override public java.util.Optional<org.unlaxer.RecursiveMode> getNotAstNodeSpecifier() { return java.util.Optional.empty(); }
+    }
+    public static final class NestW extends LazyChain implements SafeSuccessMemoizable {
+        @Override public Parsers getLazyParsers() { return new Parsers(new Rule(Parser.get(NestQ.class)), new WordParser("y")); }
+    }
+    public static final class NestQ extends org.unlaxer.parser.combinator.LazyChoice implements SafeSuccessMemoizable {
+        @Override public Parsers getLazyParsers() {
+            return new Parsers(new Rule(new WordParser("("), Parser.get(NestP.class), new WordParser(")")), new WordParser("1"));
+        }
+        @Override public java.util.Optional<org.unlaxer.RecursiveMode> getNotAstNodeSpecifier() { return java.util.Optional.empty(); }
+    }
+
+    /** Work stays linear in the nesting, with and without a syntax error (#1188). */
+    @Test public void nestedRetriesOneLevelDeeperDoNotMultiply() {
+        int nesting = 40;
+        for (boolean valid : new boolean[]{true, false}) {
+            String source = "(".repeat(nesting) + (valid ? "1" : "?") + "y)".repeat(nesting) + "y";
+            for (var diagnostics : new ParseOptions.Diagnostics[]{ParseOptions.Diagnostics.DETAILED,
+                    ParseOptions.Diagnostics.DETAILED_ON_FAILURE}) {
+                try (var context = ParseContext.withOptions(StringSource.createRootSource(source),
+                        ParseOptions.withMemoization(Memoization.SAFE_FAILURES).withDiagnostics(diagnostics))) {
+                    assertEquals(valid, Parser.get(NestP.class).parse(context).isSucceeded());
+                    long hits = context.getPackratMemoTable().successHits() + context.getPackratMemoTable().failureHits();
+                    // Refusing the deeper retry evaluates each level again for every level above it.
+                    assertTrue(valid + "/" + diagnostics + "/" + hits, hits > 0 && hits <= 4L * (nesting + 1));
+                    assertEquals(0, context.getPackratMemoTable().failureBudgetMisses());
+                }
+            }
+        }
+    }
 }

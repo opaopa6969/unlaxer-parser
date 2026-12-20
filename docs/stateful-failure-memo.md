@@ -32,7 +32,7 @@ overflow を例外にします。その context は破棄してください。�
 Rust key は 4 から **5 usize** へ増えました（64-bit で key 自体は32→40 bytes）。
 ハッシュへの切り詰めや状態の bit 制限で衝突を許す設計にはしていません。
 normal/Classic の failure/success とも version を区別し、既存の保持窓と snapshot 予算を維持します。
-資源上限は #634 の current depth <= saved depth 条件を満たす場合だけ再利用し、resource failure は保存しません。
+資源上限は、現在の深さに記録時の評価が使った深さを足しても収まる場合だけ再利用し (#634、#1188)、resource failure は保存しません。
 
 `RuleEffects` の safe failure は child の安全性へ伝播します。失敗までに作られた scope/declaration/
 reference/diagnostic は rollback 済みなので、failure hit で作用を再実行しません。

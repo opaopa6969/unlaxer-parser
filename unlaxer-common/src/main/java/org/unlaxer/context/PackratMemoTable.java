@@ -65,8 +65,8 @@ public final class PackratMemoTable {
     private PositionKey indexedKey;
     private Entry nextAtPosition;
     private Entry previousAtPosition;
-    private long failureCharge;
-    private long successCharge;
+    /** Bytes this entry owns alone; its shared stack nodes are counted on the nodes. */
+    private long charge;
     private final long successPayloadCharge;
     private final Token.MemoSnapshot snapshot;
     // How replay rebuilds the Parsed the original evaluation returned (#744).
@@ -133,9 +133,9 @@ public final class PackratMemoTable {
       table.reportEvictionUnderrun(positionKey.consumed());
     }
     Entry entry = table.get(parser, positionKey);
-    // A hit must have at least the resource budget available on the original
-    // evaluation. Shallower retries keep their existing reuse and stack rebasing.
-    if (entry != null && parseContext.activeParseDepth() > entry.diagnostic.memoParseDepth) {
+    // A replay must not hide the resource failure an evaluation at this depth would report.
+    // Refusing every deeper retry instead re-evaluated nested rules exponentially (#1188).
+    if (entry != null && false == parseContext.replayFitsParseDepth(entry.diagnostic)) {
       return null;
     }
     if (entry != null) {
@@ -230,7 +230,8 @@ public final class PackratMemoTable {
       long room = table.successRoom(parser, startKey);
       int count = context.getCurrent().memoChoiceCount();
       long choiceCharge = count == 0 ? 0 : 64L + 64L * count;
-      long diagnosticCharge = ParseContext.failureMemoCharge(diagnostic, room);
+      long diagnosticCharge = ParseContext.failureMemoCharge(diagnostic, room)
+          + ParseContext.stackCharge(diagnostic, ParseContext.MemoPool.SUCCESS);
       // The returned Parsed's message is retained by the entry, so it is charged up front too.
       String message = returnedMessage(originalParsed);
       long messageCharge = message.isEmpty() ? 0 : 64L + 2L * message.length();
@@ -253,7 +254,8 @@ public final class PackratMemoTable {
       PackratMemoTable table = context.getPackratMemoTable();
       long room = table.successRoom(parser, startKey);
       // The final frame now includes commit/endParse diagnostics. Check it before CST copies.
-      if (payloadCharge > room || ParseContext.failureMemoCharge(diagnostic, room - payloadCharge) > room - payloadCharge)
+      if (payloadCharge > room || ParseContext.failureMemoCharge(diagnostic, room - payloadCharge)
+          + ParseContext.stackCharge(diagnostic, ParseContext.MemoPool.SUCCESS) > room - payloadCharge)
         table.successBudgetMiss();
       else {
         TokenList tokens = plan.freeze();
@@ -458,7 +460,7 @@ public final class PackratMemoTable {
     int count = successEntryCount - (old != null && old.tokens != null ? 1 : 0);
     if (evictionEnabled && key.consumed() < evictedBelow) { deadOnArrival++; return 0; }
     if (count >= maxSuccessEntries) return 0;
-    long retained = successRetainedBytes - (old == null ? 0 : old.successCharge);
+    long retained = successRetainedBytes - (old == null || old.tokens == null ? 0 : old.charge);
     if (evictionEnabled && key.consumed() >= entryChainByPosition.length) {
       long next = entryChainByPosition.length;
       while (key.consumed() >= next && next < Integer.MAX_VALUE - 8L)
@@ -518,30 +520,33 @@ public final class PackratMemoTable {
     }
     if (failure) {
       charge = ParseContext.failureMemoCharge(entry.diagnostic, maxFailureEntryBytes);
-      int count = failureEntryCount - (old != null && old.tokens == null ? 1 : 0);
-      long retained = failureRetainedBytes - (old == null ? 0 : old.failureCharge);
-      if (charge > maxFailureEntryBytes || charge > maxFailureBytes - retained
-          || count >= maxFailureEntries
+      if (charge > maxFailureEntryBytes || failureEntryCount - (old != null && old.tokens == null ? 1 : 0) >= maxFailureEntries
           // The shared position index also has a finite failure-driven growth ceiling.
           || indexLength > entryChainByPosition.length && 8L * indexLength > maxFailureBytes) {
-        budgetMiss();
-        return;
+        budgetMiss(); return;
       }
-    }
-    if (!failure) {
+    } else {
       if (entry.snapshot == null || entry.successPayloadCharge > maxSuccessEntryBytes) {
         successBudgetMiss(); return;
       }
-      long diagnosticLimit = maxSuccessEntryBytes - entry.successPayloadCharge;
-      long diagnosticCharge = ParseContext.failureMemoCharge(entry.diagnostic, diagnosticLimit);
-      charge = entry.successPayloadCharge + diagnosticCharge;
-      int count = successEntryCount - (old != null && old.tokens != null ? 1 : 0);
-      long retained = successRetainedBytes - (old == null ? 0 : old.successCharge);
-      if (charge > maxSuccessEntryBytes || charge > maxSuccessBytes - retained
-          || count >= maxSuccessEntries
+      charge = entry.successPayloadCharge + ParseContext.failureMemoCharge(
+          entry.diagnostic, maxSuccessEntryBytes - entry.successPayloadCharge);
+      if (charge > maxSuccessEntryBytes || successEntryCount - (old != null && old.tokens != null ? 1 : 0) >= maxSuccessEntries
           || indexLength > entryChainByPosition.length && 8L * indexLength > maxSuccessBytes) {
         successBudgetMiss(); return;
       }
+    }
+    // Stack nodes shared with other entries of the pool are charged once (#1188). The replaced
+    // entry's nodes leave first; a refusal restores them, so the old outcome stays.
+    if (old != null) release(old);
+    long stacks = ParseContext.retainStacks(entry.diagnostic, poolOf(entry));
+    long room = failure ? Math.min(maxFailureEntryBytes, maxFailureBytes - failureRetainedBytes)
+        : Math.min(maxSuccessEntryBytes, maxSuccessBytes - successRetainedBytes);
+    if (charge + stacks > room) {
+      ParseContext.releaseStacks(entry.diagnostic, poolOf(entry));
+      if (old != null) retain(old, old.charge, ParseContext.retainStacks(old.diagnostic, poolOf(old)));
+      if (failure) budgetMiss(); else successBudgetMiss();
+      return;
     }
     // The public put surface may receive an already indexed outcome. Share its
     // immutable payload, never its intrusive index links, with another key.
@@ -556,12 +561,6 @@ public final class PackratMemoTable {
       entryChainByPosition = java.util.Arrays.copyOf(entryChainByPosition, indexLength);
     if (old != null) {
       unlink(old);
-      if (old.tokens == null) {
-        failureEntryCount--;
-        failureRetainedBytes -= old.failureCharge;
-      } else {
-        successEntryCount--; successRetainedBytes -= old.successCharge;
-      }
     } else {
       entryCount++;
       if (entryCount > maxEntryCount) maxEntryCount = entryCount;
@@ -571,20 +570,36 @@ public final class PackratMemoTable {
       entryByPositionByParser.put(parser, byKey);
     }
     byKey.put(positionKey, entry);
-    entry.failureCharge = failure ? charge : 0;
-    entry.successCharge = failure ? 0 : charge;
-    if (failure) {
-      failureEntryCount++;
-      failureRetainedBytes += charge;
-    } else {
-      successEntryCount++; successRetainedBytes += charge;
-    }
+    retain(entry, charge, stacks);
     if (!evictionEnabled) return;
     entry.indexedParser = parser;
     entry.indexedKey = positionKey;
     entry.nextAtPosition = entryChainByPosition[position];
     if (entry.nextAtPosition != null) entry.nextAtPosition.previousAtPosition = entry;
     entryChainByPosition[position] = entry;
+  }
+
+  private static ParseContext.MemoPool poolOf(Entry entry) {
+    return entry.tokens == null ? ParseContext.MemoPool.FAILURE : ParseContext.MemoPool.SUCCESS;
+  }
+
+  /** Books a stored entry whose stack nodes were just retained. */
+  private void retain(Entry entry, long charge, long stacks) {
+    entry.charge = charge;
+    if (entry.tokens == null) {
+      failureEntryCount++; failureRetainedBytes += charge + stacks;
+    } else {
+      successEntryCount++; successRetainedBytes += charge + stacks;
+    }
+  }
+
+  private void release(Entry entry) {
+    long bytes = entry.charge + ParseContext.releaseStacks(entry.diagnostic, poolOf(entry));
+    if (entry.tokens == null) {
+      failureEntryCount--; failureRetainedBytes -= bytes;
+    } else {
+      successEntryCount--; successRetainedBytes -= bytes;
+    }
   }
 
   private void successBudgetMiss() {
@@ -632,12 +647,7 @@ public final class PackratMemoTable {
         Map<PositionKey, Entry> byKey = entryByPositionByParser.get(entry.indexedParser);
         if (byKey != null && byKey.remove(entry.indexedKey, entry)) {
           entryCount--;
-          if (entry.tokens == null) {
-            failureEntryCount--;
-            failureRetainedBytes -= entry.failureCharge;
-          } else {
-            successEntryCount--; successRetainedBytes -= entry.successCharge;
-          }
+          release(entry);
           evictedCount++;
           if (byKey.isEmpty()) entryByPositionByParser.remove(entry.indexedParser);
         }
