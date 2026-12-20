@@ -1,6 +1,6 @@
 # Java / Rust Classic の本番品質基準
 
-対象は **4.0.0** の、対応表に記載した Classic の機能である。公開の確認は [#1190](https://github.com/opaopa6969/unlaxer-parser/issues/1190) で追跡する。
+対象は **4.0.0** の、対応表に記載した Classic の機能である。公開の検証は [#1190](https://github.com/opaopa6969/unlaxer-parser/issues/1190) と[配布記録](../release/4.0.0-verification.json)にある。
 3.3.0 の検証は [#522](https://github.com/opaopa6969/unlaxer-parser/issues/522) と[配布記録](../release/3.3.0-verification.json)にある。
 全 Java 文法との互換性、未対応 IDE 機能、任意の負荷に対する性能は別の条件である。
 
@@ -219,6 +219,23 @@ Java 17の全体再検証中、一度だけテスト内の動的javacが失敗�
 共有状態・class loader混入の再現根拠は見つからなかった。単発失敗の原因は未確定のまま記録し、追加の製品コード修正は行っていない。
 
 上記のローカル監査時点ではGitHub Actionsはrunner待ちだった。以下の正式公開元のCI結果とは区別する。
+
+## 4.0.0 の正式公開の検証
+
+公開元は `28be8f79700a8b1cecbb208c61a64caf927a44c9`、タグは `v4.0.0`。公開後の文書の変更は、この commit に含まれない。
+[全 job の URL・配布ファイルの SHA-256・署名者・利用者側の結果](../release/4.0.0-verification.json)を記録した。
+
+| 検証 | 結果 |
+|---|---|
+| 公開元の CI | 13 workflow / 21 job がすべて成功（Java 21 / 17、Rust 1.85、両言語の適合性、TinyExpression の下流確認、IDE、VSIX） |
+| 下流の全試験 | TinyExpression 3.0.0 の 1,032 件を 4.0.0 で実行。失敗 0、skip 15 |
+| Central の配信 | 親 POM と Java 21 / 17 の 4 座標、計 17 ファイル。署名・SHA-1・class major を確かめ、SHA-256 はすべて送った bundle と一致 |
+| 新しい利用者 | 空の repository へ Central から取得。README の例を Java 21 と 17 で生成・コンパイル・実行し、3 式の値と構文の間違い 1 件の拒否を確かめた |
+| GitHub の配布物 | 5 個を取り直し、送った内容と署名つき SHA256SUMS に一致。Rust の生成器は環境変数なしで生成と `--check`、式の例は値 9 を返した。VSIX の動作は公開元の CI で確かめ、取り直したものは版とライセンスだけを見た |
+
+Central deployment `fb892879-57e4-4a26-a08a-1c5335bbaa3c` は PUBLISHED。upload から配信まで約 10 分かかった。script は検査が通った時点で終わるので、404 の間に送り直さない。
+公開前に 3.3.0 と時間を比べ、深い入れ子の式の後退を見つけて直した（#1188）。入門文書の例はこのタグでは動かない（3.3.0 も同じ、#1196）。
+Rust のバイナリは Linux x86_64（GLIBC_2.34 と `libgcc_s.so.1`）向け。crates.io には公開していない。
 
 ## 3.3.0の正式公開検証
 
