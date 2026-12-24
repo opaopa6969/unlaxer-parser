@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   analysis-pipeline:
-    runs-on: [unlaxer-parser-ci, Linux, X64]
+    runs-on: [self-hosted, Linux, ARM64, mac-linux-trial]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
     steps:

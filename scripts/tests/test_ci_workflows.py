@@ -8,7 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github/workflows'
-RUNNER = ['unlaxer-parser-ci', 'Linux', 'X64']
+RUNNERS = [['unlaxer-parser-ci', 'Linux', 'X64'], ['self-hosted', 'Linux', 'ARM64', 'mac-linux-trial']]
 # A pull request run is replaced by the next push to it. Any other run has a group of its own
 # (run_id): GitHub cancels a pending run when a newer one joins its group, even without
 # cancel-in-progress, so a shared group would drop queued master runs.
@@ -66,7 +66,7 @@ class WorkflowRunnerTest(unittest.TestCase):
     def test_every_job_runs_on_the_self_hosted_runners(self):
         for name, document, _ in workflows():
             for job_name, job in document['jobs'].items():
-                self.assertEqual(job.get('runs-on'), RUNNER, f'{name}:{job_name}')
+                self.assertIn(job.get('runs-on'), RUNNERS, f'{name}:{job_name}')
 
 
 class WorkflowTempDirectoryTest(unittest.TestCase):
