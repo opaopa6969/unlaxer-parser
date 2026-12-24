@@ -100,7 +100,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/MetaFunctionParser.java#L3", "anchor": "public interface MetaFunctionParser extends Parser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L125", "anchor": "boolean outputCollected = doCreateMetaToken() ||"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/reducer/MetaFunctionTokenReducer.java#L8", "anchor": "public class MetaFunctionTokenReducer extends AbstractTokenReducer"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4663", "anchor": "fn sequence(&mut self, elements: &[Expr], depth: usize) -> Option<Fragment>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4687", "anchor": "fn sequence(&mut self, elements: &[Expr], depth: usize) -> Option<Fragment>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/CreateMetaTokenSpecifier.java#L3", "anchor": "public enum CreateMetaTokenSpecifier implements ParseContextEffector"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/reducer/CommittedReducer.java#L6", "anchor": "public interface CommittedReducer"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/Committed.java#L15", "anchor": "public class Committed implements Serializable"},
@@ -131,10 +131,10 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Occurs.java#L67", "anchor": "if(terminator.isPresent())"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L278", "anchor": "JavaTerminatedRepeat {"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L488", "anchor": "pub fn repeat_java_until(self, terminator: Self, min: usize, max: Option<usize>) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5694", "anchor": "fn expression_terminated_repeat("},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5753", "anchor": "fn begin_java_terminator(&mut self, state: &mut TerminatedRepeat) -> Box<TerminatorFrame>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5718", "anchor": "fn expression_terminated_repeat("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5777", "anchor": "fn begin_java_terminator(&mut self, state: &mut TerminatedRepeat) -> Box<TerminatorFrame>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L131", "anchor": "if (parser instanceof CollectingParser && outputCollected)"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L9137", "anchor": "fn java_collector_label(expression: &Expr) -> Option<&'static str>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L9161", "anchor": "fn java_collector_label(expression: &Expr) -> Option<&'static str>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/TerminatedRepeatParityTest.java",
@@ -231,7 +231,7 @@
       "route": "`Expr::non_ordered([Expr::literal(\"a\"), Expr::literal(\"b\")])`。専用 UBNF 構文はない。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NonOrdered.java#L22", "anchor": "public class NonOrdered extends ConstructedCombinatorParser"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4692", "anchor": "fn non_ordered(&mut self, children: &[Expr], depth: usize) -> Option<Fragment>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4716", "anchor": "fn non_ordered(&mut self, children: &[Expr], depth: usize) -> Option<Fragment>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/parser/combinator/NonOrderedParityTest.java",
@@ -528,7 +528,7 @@
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/referencer/OldMatchedTokenParser.java#L19", "anchor": "public class OldMatchedTokenParser extends ConstructedSingleChildParser"},
         {"location": "rust/unlaxer-runtime/src/matched_tokens.rs#L162", "anchor": "pub fn parse_matched_token("},
         {"location": "rust/unlaxer-runtime/src/matched_tokens.rs#L209", "anchor": "pub fn with_token_frame<T>("},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4848", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4872", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"}
       ],
       "tests": [
         "unlaxer-common/src/test/java/org/unlaxer/context/OwnedCaptureTest.java",
@@ -554,7 +554,7 @@
       "route": "`expr.capture_owned(\"x\").capture_scope()`、`Expr::Replay(\"x\")`。UBNF `CAPTURE/CAPTURE_SCOPE/SAME_AS`。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L503", "anchor": "pub fn capture_owned(self, name: &'static str) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L4848", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L4872", "anchor": "Expr::Backreference(name) | Expr::Replay(name) =>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/NamedCapture.java#L15", "anchor": "public class NamedCapture extends ConstructedAbstractParser implements MetaFunctionParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CaptureScope.java#L15", "anchor": "public class CaptureScope extends ConstructedAbstractParser implements MetaFunctionParser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/ReplayParser.java#L18", "anchor": "public class ReplayParser extends NoneChildParser implements TerminalSymbol"}
@@ -682,7 +682,7 @@
       "reason": "通常失敗のcommit/label昇格、指定labelのcatch、原位置とstate rollbackを共通 corpus で比較する。資源失敗を通常の選択へ吸収しない。",
       "route": "`expr.commit()/label(\"x\")/catch_labels(other, [\"x\"])`。UBNF `COMMIT/LABEL/CATCH`。",
       "code": [
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5428", "anchor": "fn expression_raising(&mut self, expression: &Expr, depth: usize) -> Option<Fragment>"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5452", "anchor": "fn expression_raising(&mut self, expression: &Expr, depth: usize) -> Option<Fragment>"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Commit.java#L22", "anchor": "public class Commit extends ConstructedSingleChildParser implements MetaFunctionParser,"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/Label.java#L22", "anchor": "public class Label extends ConstructedSingleChildParser implements MetaFunctionParser,"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/CatchLabels.java#L28", "anchor": "public class CatchLabels extends ConstructedAbstractParser implements MetaFunctionParser,"}
@@ -703,7 +703,7 @@
       "route": "予測分岐の計測は `enable_predictive_choice_metrics` と `PredictiveChoiceMetrics`。`Expr::sequence/choice/longest_choice/unique_longest_choice/predictive_choice` と `Predictor`、`zero_match()`。Lazy 版は作り終えた Expr を rule にする。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L418", "anchor": "pub fn sequence(elements: impl IntoIterator<Item = Self>) -> Self"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L6515", "anchor": "fn ordered_choice<'b>("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L6539", "anchor": "fn ordered_choice<'b>("},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChainInterface.java#L11", "anchor": "public interface ChainInterface extends Parser"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/ChoiceInterface.java#L14", "anchor": "public interface ChoiceInterface extends Parser"}
       ],
@@ -888,7 +888,7 @@
       "route": "`expr.recover(RecoveryMode::Sync | BeforeSync | Skip, [\";\"], \"message\")`、`ParseContext::recoveries()` / `Tree::recoveries()`、UBNF `@recovery`。",
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L567", "anchor": "pub fn recover("},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L5340", "anchor": "fn recover_after_failure("},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L5364", "anchor": "fn recover_after_failure("},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/combinator/RecoveryDiagnostic.java#L11", "anchor": "public record RecoveryDiagnostic(int start, int end, String message)"}
       ],
       "tests": [
@@ -913,7 +913,7 @@
       "code": [
         {"location": "rust/unlaxer-runtime/src/lib.rs#L2688", "anchor": "pub fn tree(&self, root: usize) -> Option<Tree>"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L2791", "anchor": "pub fn set_state<T: Any + Clone>(&mut self, name: impl Into<String>, value: T)"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L2949", "anchor": "pub fn parse<P: Parser + ?Sized>(&mut self, parser: &P) -> ParseResult"},
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L2973", "anchor": "pub fn parse<P: Parser + ?Sized>(&mut self, parser: &P) -> ParseResult"},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/ParseContext.java#L39", "anchor": "public class ParseContext implements"},
         {"location": "rust/unlaxer-runtime/src/token.rs#L1", "anchor": "//! Explicit Classic token parsing and owned portable metadata."},
         {"location": "unlaxer-common/src/main/java/org/unlaxer/context/Transaction.java#L31", "anchor": "public interface Transaction extends TransactionListenerContainer , ParseContextBase"}
@@ -1178,7 +1178,7 @@
         {"location": "rust/unlaxer-runtime/src/lib.rs#L878", "anchor": "pub struct ParseError"},
         {"location": "rust/unlaxer-runtime/src/diagnostic_format.rs#L30", "anchor": "pub fn format(source: &str, offset: usize, message: &str) -> String {"},
         {"location": "rust/unlaxer-runtime/src/diagnostic_format.rs#L12", "anchor": "pub fn line_column(source: &str, offset: usize) -> (usize, usize) {"},
-        {"location": "rust/unlaxer-runtime/src/lib.rs#L7131", "anchor": "pub fn grammar_allows_deferred_diagnostics(rules: &[Rule]) -> bool {"}
+        {"location": "rust/unlaxer-runtime/src/lib.rs#L7155", "anchor": "pub fn grammar_allows_deferred_diagnostics(rules: &[Rule]) -> bool {"}
       ],
       "tests": [
         "rust/unlaxer-runtime/tests/depth_limit_syntax.rs",

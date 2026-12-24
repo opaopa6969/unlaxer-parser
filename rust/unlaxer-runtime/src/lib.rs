@@ -2929,14 +2929,38 @@ impl<'a> ParseContext<'a> {
         if let Some(first) = &self.resource_failure {
             return first.clone();
         }
-        let farthest = self.code_point(self.farthest);
-        if farthest > error.offset {
-            self.resource_syntax = Some(ParseError {
-                offset: farthest,
-                expected: self.expected_names.strings(&self.expected),
-            });
+        let result = self.resource_failure.insert(error).clone();
+        let expected = std::mem::take(&mut self.expected);
+        self.keep_syntax_before_limit(self.farthest, &expected);
+        self.expected = expected;
+        result
+    }
+
+    /// Offers a syntax failure (byte position) recorded before the limit that stopped the parse.
+    fn keep_syntax_before_limit(&mut self, position: usize, expected: &[u32]) {
+        let Some(limit) = &self.resource_failure else {
+            return;
+        };
+        let offset = self.code_point(position);
+        let known = self
+            .resource_syntax
+            .as_ref()
+            .map_or(0, |known| known.offset);
+        if offset <= limit.offset || offset < known {
+            return;
         }
-        self.resource_failure.insert(error).clone()
+        let mut names = self.expected_names.strings(expected);
+        if let Some(known) = self.resource_syntax.take().filter(|_| offset == known) {
+            for name in known.expected {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+        self.resource_syntax = Some(ParseError {
+            offset,
+            expected: names,
+        });
     }
 
     /// The farthest syntax failure found before a resource limit stopped this context, when it

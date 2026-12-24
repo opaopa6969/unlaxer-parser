@@ -153,3 +153,53 @@ fn a_context_keeps_the_syntax_failure_found_before_the_attempt_limit() {
         assert_eq!(syntax, expected, "{mode:?} {input}");
     }
 }
+
+fn child() -> source::Language {
+    source::Language {
+        id: "child".into(),
+        package_id: "org.example".into(),
+        version: "1".into(),
+        grammar: "Child".into(),
+        entry: "Root".into(),
+    }
+}
+
+fn call_deep_child(context: &mut ParseContext<'_>) -> ParseResult {
+    let grammar = embedded::CstGrammar {
+        name: "Child".into(),
+        grammar: share_grammar(vec![Rule {
+            name: "Root",
+            expression: Expr::Sequence(vec![Expr::Rule(0)]),
+        }]),
+        entries: [("Root".to_owned(), 0)].into_iter().collect(),
+        bindings: Vec::new(),
+        whitespace: false,
+    };
+    shared_calls::Registry::new([(child(), grammar)].into_iter().collect())
+        .unwrap()
+        .call(context, &child())
+        .map_err(|failure| failure.error)
+}
+
+/// A shared grammar call isolates its diagnostics; a limit inside it still keeps the failure
+/// its caller had found. Java `limitInsideASharedCallKeepsTheCallersSyntaxFailure`.
+#[test]
+fn a_limit_inside_a_shared_call_keeps_the_callers_syntax_failure() {
+    on_standard_stack(|| {
+        let grammar = share_grammar(vec![Rule {
+            name: "Root",
+            expression: Expr::choice([
+                Expr::Sequence(vec![Expr::Literal("ab"), Expr::Literal("c")]),
+                Expr::Custom(call_deep_child),
+            ]),
+        }]);
+        for options in all_options() {
+            let options = options.with_diagnostics(Diagnostics::Detailed);
+            let error =
+                parse_detailed_shared_with_options(&grammar, 0, false, "abx", options).unwrap_err();
+            assert_eq!((error.kind, error.offset), ("resource_limit", 0));
+            assert_eq!(error.farthest.offset, 2);
+            assert_eq!(error.farthest.expected, ["c"]);
+        }
+    });
+}
