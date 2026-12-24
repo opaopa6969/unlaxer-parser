@@ -189,5 +189,45 @@ lowered IR の解析失敗は両 host とも従来どおり返し、preferred pr
 
 内側が失敗すると、各段で別の候補を試し直します。別の候補は少し深い所で同じ内側を評価するので、
 間違いのある式は、同じ深さの正しい式より先に深さの上限へ達します。TinyExpression 3.0.0 の `if` の入れ子では、
-Rust は20段、Java は48段から、構文エラーの代わりに上限のエラーを返します（正しい式はそれより深くても受け付けます）。
-memo の有無で結果を変えないため、再利用でも記録時に使った深さを数えます。改善は #1194 で扱います。
+Rust は20段、Java は48段から、構文エラーの代わりに上限のエラーになります（正しい式はそれより深くても受け付けます）。
+memo の有無で結果を変えないため、再利用でも記録時に使った深さを数えます。
+
+このとき、**上限で止まるまでに見つけた構文の失敗のうち最も遠いものが、上限の位置より先にあれば、それも返します**（#1194）。
+多くの場合、利用者に見せるべき間違いはこちらです。
+
+| | 上限（変わらない） | 最遠の構文失敗 | 先にないとき |
+|---|---|---|---|
+| Java | `ParseLimitException` の `code()`・`limit()`・`offset()`・メッセージ | `farthestFailureOffset()`・`farthestExpected()`（名前の昇順） | `-1` と空のリスト |
+| Rust（全文の解析） | `ParseDiagnostic` の `kind`（`resource_limit`）・`offset`・`expected` | `farthest` | `farthest` も上限のエラー |
+| Rust（`ParseContext`） | `failure()` | `syntax_failure_before_limit()` | `None` |
+
+```java
+} catch (ParseLimitException limit) {
+    if (limit.farthestFailureOffset() >= 0) {
+        // limit.farthestFailureOffset() に limit.farthestExpected() のどれかが要る、と示す
+    }
+}
+```
+
+- 上限で止まること、受理と拒否、止まる位置は変えません。上限に達した候補だけを捨てて続ける方法は、
+  本来の結果と違う受理・拒否になりうるので採りません。
+- 位置と期待は、memo の有無と診断の設定で変わりません。診断を遅延する設定（`DETAILED_ON_FAILURE`、AUTO が選ぶ場合も）は
+  初回に失敗を記録しないので、上限で止まったときも、構文エラーのときと同じく DETAILED でもう一度解析します。
+  Rust の全文の解析と、Java の生成 mapper の `parse`・`diagnose`（述語・名前 snapshot 付きの入口も）が行います。
+  上限で止まる入力の時間は、最大で約2倍になります。
+- 解析し直せない低水準の `ParseContext` を `DETAILED_ON_FAILURE` で使うと、構文の失敗は付きません（`-1` / `None`）。
+- 深さの上限（Java の frame、Rust の式 1024・規則 256・parser 呼出し 256）と、LongestChoice の試行上限の
+  すべてに同じ扱いをします。取消し（Rust の `cancelled`、Java の取消し例外）には付けません。
+- `ParseError` を1つだけ返す Rust の入口（`parse`、生成される `parse_tree` など）は、これまでどおり上限を返します
+  （`ParseDiagnostic::into_error`）。構文の失敗も要るときは `parse_detailed…` / `parse_tree_detailed…` を使います。
+
+**上限の診断だけになる場合。** 上限の位置と同じか、それより手前の構文失敗は付けません。その失敗の前に上限へ達したとき
+（間違いの位置まで一度も解析が進まなかったとき）も付きません。最初の経路が上限に達せず間違いの位置まで進む深さ
+（正しい式なら受け付ける深さ）では付きます。例外は、間違いのちょうどその位置で上限に達した場合で、このときは
+上限の `offset` が間違いの位置です。
+
+**注意。** 付いた失敗は、入力が間違っている証拠ではありません。先まで進んで失敗した候補のあとで、
+正しい候補が上限に達した場合にも付きます。入力が正しいかどうかは、上限で止まったので分かりません。
+
+[共通の表](../conformance/depth-limit-syntax/README.md)の文法では、両版とも、間違いのある式は5段まで構文エラー、
+6段からは上限＋構文失敗です。Rust は正しい式を受け付ける84段まで、必ず間違いの位置と期待を返します。

@@ -302,6 +302,9 @@ public class MapperGenerator implements CodeGenerator {
                         if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) {
                             return Optional.of(failureDiagnostic(source, context, parsed));
                         }
+                    } catch (org.unlaxer.context.ParseLimitException limit) {
+                        // Only a DETAILED pass knows the syntax failures found before the limit.
+                        if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
                     }
                     // Close the first context before retrying with a fresh memo table and state.
                     return diagnose(source, options.withDiagnostics(ParseOptions.Diagnostics.DETAILED));
@@ -576,7 +579,7 @@ public class MapperGenerator implements CodeGenerator {
         sb.append("        options = options.resolveDiagnostics(DEFERRED_DIAGNOSTICS_SAFE);\n");
         sb.append("        Parser rootParser = ").append(parsersClass).append(".getRootParser();\n");
         sb.append("        ParseContext context = ParseContext.withOptions(createRootSourceCompat(source), options);\n");
-        sb.append("        Parsed parsed;\n");
+        sb.append("        Parsed parsed = null;\n");
         sb.append("        Token rootToken = null;\n");
         if (mayRecover) sb.append("        boolean recovered = false;\n");
         sb.append("        try {\n");
@@ -593,8 +596,14 @@ public class MapperGenerator implements CodeGenerator {
         sb.append("                    }\n");
         sb.append("                }\n");
         sb.append("            }\n");
+        sb.append("        } catch (org.unlaxer.context.ParseLimitException limit) {\n");
+        sb.append("            // Only a DETAILED pass knows the syntax failures found before the limit.\n");
+        sb.append("            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;\n");
         sb.append("        } finally {\n");
         sb.append("            context.close();\n");
+        sb.append("        }\n");
+        sb.append("        if (parsed == null) {\n");
+        sb.append("            return parse(source, preferredAstSimpleName, options.withDiagnostics(ParseOptions.Diagnostics.DETAILED));\n");
         sb.append("        }\n");
         sb.append("        int consumed = consumedLengthCompat(context, source);\n");
         if (mayRecover) sb.append("        if (recovered) throw new IllegalArgumentException(\"cannot map recovered syntax\");\n");
@@ -659,6 +668,8 @@ public class MapperGenerator implements CodeGenerator {
                             if (org.unlaxer.context.SemanticPredicateBindings.failure(context).isPresent()
                                     || options.diagnostics() == ParseOptions.Diagnostics.DETAILED)
                                 return Optional.of(failureDiagnostic(source, context, parsed));
+                        } catch (org.unlaxer.context.ParseLimitException limit) {
+                            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
                         }
                         options = options.withDiagnostics(ParseOptions.Diagnostics.DETAILED);
                     }
@@ -688,6 +699,8 @@ public class MapperGenerator implements CodeGenerator {
                             if (org.unlaxer.context.SemanticPredicateBindings.failure(context).isPresent()
                                     || options.diagnostics() == ParseOptions.Diagnostics.DETAILED)
                                 throw new IllegalArgumentException("Parse failed: " + failureDiagnostic(source, context, parsed));
+                        } catch (org.unlaxer.context.ParseLimitException limit) {
+                            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
                         }
                         options = options.withDiagnostics(ParseOptions.Diagnostics.DETAILED);
                     }
@@ -720,6 +733,8 @@ public class MapperGenerator implements CodeGenerator {
                             if (org.unlaxer.context.NameResolution.failure(context).isPresent()
                                     || options.diagnostics() == ParseOptions.Diagnostics.DETAILED)
                                 return Optional.of(failureDiagnostic(source, context, parsed));
+                        } catch (org.unlaxer.context.ParseLimitException limit) {
+                            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
                         }
                         options = options.withDiagnostics(ParseOptions.Diagnostics.DETAILED);
                     }
@@ -745,6 +760,8 @@ public class MapperGenerator implements CodeGenerator {
                             if (org.unlaxer.context.NameResolution.failure(context).isPresent()
                                     || options.diagnostics() == ParseOptions.Diagnostics.DETAILED)
                                 throw new IllegalArgumentException("Parse failed: " + failureDiagnostic(source, context, parsed));
+                        } catch (org.unlaxer.context.ParseLimitException limit) {
+                            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
                         }
                         options = options.withDiagnostics(ParseOptions.Diagnostics.DETAILED);
                     }

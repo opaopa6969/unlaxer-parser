@@ -1,0 +1,16 @@
+grammar NestedIf {
+  @package: depthlimit
+  @whitespace: none
+
+  // A valid input stays on Strict. Once the innermost value is broken, every level retries it
+  // through Loose, 32 groups deeper, and fails at the same place.
+  @root
+  @mapping(ProgramNode, params=[body])
+  Program ::= Value @body ;
+
+  Value ::= Strict | Loose ;
+  Strict ::= If | Number ;
+  Loose ::= [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[ Strict ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] '!' ;
+  If ::= 'if' '(' Number ')' '{' Number '}' 'else' '{' Value '}' ;
+  Number ::= '1' [ '+' '1' ] ;
+}

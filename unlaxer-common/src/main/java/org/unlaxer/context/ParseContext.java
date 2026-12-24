@@ -2077,12 +2077,23 @@ public class ParseContext implements
         .computeIfAbsent(choice, ignored -> new HashMap<>())
         .computeIfAbsent(start, ignored -> new int[1]);
     if (attempts[0] == limit) {
-      abortForParseLimit(ParseLimitException.longestChoiceAttempts(limit, getPosition(tokenKind).value()));
+      abortForParseLimit(ParseLimitException::longestChoiceAttempts, limit, getPosition(tokenKind).value());
     }
     attempts[0]++;
   }
 
-  private void abortForParseLimit(ParseLimitException failure) {
+  private interface LimitFailure {
+    ParseLimitException create(int limit, int offset, int farthestFailureOffset, List<String> farthestExpected);
+  }
+
+  /**
+   * Every failure so far, those inside frames still open included, is already in the session-wide
+   * farthest failure, so it is read only here and costs an ordinary parse nothing (#1194).
+   */
+  private void abortForParseLimit(LimitFailure limitFailure, int limit, int offset) {
+    ParseLimitException failure = farthestFailureOffset > offset
+        ? limitFailure.create(limit, offset, farthestFailureOffset, computeExpectedTokens().stream().sorted().toList())
+        : limitFailure.create(limit, offset, -1, List.of());
     parseLimitFailure = failure;
     disableMemoizationPermanently();
     abortPublication();
@@ -2099,7 +2110,7 @@ public class ParseContext implements
     int activeDepth = activeParseDepth();
     if (activeDepth == 0 && (!observerBoundaryActive || observerExplicitTransaction)) beginObserverBoundary(false);
     if (activeDepth >= MAX_PARSE_DEPTH) {
-      abortForParseLimit(new ParseLimitException(MAX_PARSE_DEPTH, getPosition(tokenKind).value()));
+      abortForParseLimit(ParseLimitException::depth, MAX_PARSE_DEPTH, getPosition(tokenKind).value());
     }
     if (activeDepth >= deepestParseDepth) deepestParseDepth = activeDepth + 1;
     int consumed = Transaction.super.getConsumedPosition().value();

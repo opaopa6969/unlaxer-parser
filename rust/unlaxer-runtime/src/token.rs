@@ -1120,7 +1120,7 @@ impl ParseContext<'_> {
                 offset: self.code_point(start),
                 expected: vec![format!("longest-choice attempts within {limit}")],
             };
-            self.resource_failure.get_or_insert(error);
+            self.stop_at_resource(error);
             return false;
         }
         *attempts += 1;

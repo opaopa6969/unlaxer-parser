@@ -1,0 +1,14 @@
+# leaf	levels	java	rust
+1	0	ok	ok
+1	6	ok	ok
+1	30	ok	ok
+1	84	ok	ok
+1	85	ok	limit@1095
+1+	0	trailing_input@1+2	trailing_input@1+2
+1+	1	syntax@15	syntax@15
+1+	5	syntax@67	syntax@67
+1+	6	limit@65+80	limit@65+80
+1+	9	limit@104+119	limit@108+119
+1+	30	limit@377+392	limit@377+392
+1+	84	limit@1083+1094	limit@1092+1094
+1+	85	limit@1092+1107	limit@1095

@@ -914,10 +914,25 @@ pub struct ParseDiagnostic {
     pub kind: &'static str,
     pub offset: usize,
     pub expected: Vec<String>,
+    /// The farthest syntax failure. With kind `resource_limit` it is the farthest syntax
+    /// failure found before the limit when that lies past the limit's `offset`, and otherwise
+    /// the limit itself (#1194).
     pub farthest: ParseError,
 }
 
 impl ParseDiagnostic {
+    /// The single error of the [`ParseError`] entry points such as [`parse`]: the farthest
+    /// failure, except that a resource limit or a cancellation is never replaced by one.
+    pub fn into_error(self) -> ParseError {
+        if matches!(self.kind, "resource_limit" | "cancelled") {
+            return ParseError {
+                offset: self.offset,
+                expected: self.expected,
+            };
+        }
+        self.farthest
+    }
+
     pub fn canonical_json(&self) -> String {
         let expected = self
             .expected
@@ -1996,6 +2011,8 @@ pub struct ParseContext<'a> {
     longest_choice_attempts: HashMap<(usize, usize), u32>,
     expression_depth: usize,
     resource_failure: Option<ParseError>,
+    /// Farthest syntax failure past `resource_failure`, taken when the limit stopped the parse.
+    resource_syntax: Option<ParseError>,
     options: ParseOptions,
     grammar_session: u64,
     next_grammar_session: u64,
@@ -2040,7 +2057,7 @@ pub fn parse(
     whitespace: bool,
     input: &str,
 ) -> Result<Tree, ParseError> {
-    parse_detailed(rules, root, whitespace, input).map_err(|diagnostic| diagnostic.farthest)
+    parse_detailed(rules, root, whitespace, input).map_err(ParseDiagnostic::into_error)
 }
 
 /// Full-input parsing; [`Diagnostics::Auto`] resolves from the grammar at preparation.
@@ -2054,7 +2071,7 @@ pub fn parse_with_options(
     options: ParseOptions,
 ) -> Result<Tree, ParseError> {
     parse_detailed_with_options(rules, root, whitespace, input, options)
-        .map_err(|diagnostic| diagnostic.farthest)
+        .map_err(ParseDiagnostic::into_error)
 }
 
 /// Full-input parsing over an immutable grammar graph shared across calls.
@@ -2065,8 +2082,7 @@ pub fn parse_shared(
     whitespace: bool,
     input: &str,
 ) -> Result<Tree, ParseError> {
-    parse_detailed_shared(grammar, root, whitespace, input)
-        .map_err(|diagnostic| diagnostic.farthest)
+    parse_detailed_shared(grammar, root, whitespace, input).map_err(ParseDiagnostic::into_error)
 }
 
 /// Shared-grammar version of [`parse_with_options`], including diagnostic retries.
@@ -2078,7 +2094,7 @@ pub fn parse_shared_with_options(
     options: ParseOptions,
 ) -> Result<Tree, ParseError> {
     parse_detailed_shared_with_options(grammar, root, whitespace, input, options)
-        .map_err(|diagnostic| diagnostic.farthest)
+        .map_err(ParseDiagnostic::into_error)
 }
 
 /// Adds a primary trailing-input diagnostic without discarding speculative farthest failures.
@@ -2094,7 +2110,8 @@ pub fn parse_detailed(
 
 /// Full-input parsing with a categorized diagnostic. [`Diagnostics::Auto`] resolves
 /// from the grammar once before parsing. Resource exhaustion has kind
-/// `resource_limit` and cannot be recovered as a syntax mismatch. With
+/// `resource_limit` and cannot be recovered as a syntax mismatch; its `farthest` keeps a
+/// syntax failure already found past the limit (#1194). With
 /// [`Diagnostics::DetailedOnFailure`], failure (including trailing input) triggers
 /// a fresh detailed parse and returns its complete [`ParseDiagnostic`].
 pub fn parse_detailed_with_options(
@@ -2245,10 +2262,6 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
     predicates: P,
     stacked: bool,
 ) -> Result<Tree, RuleStackDiagnostic> {
-    let unstacked = |diagnostic| RuleStackDiagnostic {
-        diagnostic,
-        rule_stack: None,
-    };
     let options = if options.diagnostics == Diagnostics::Auto {
         options.with_diagnostics(if grammar_allows_deferred_diagnostics(&rules) {
             Diagnostics::DetailedOnFailure
@@ -2257,6 +2270,61 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
         })
     } else {
         options
+    };
+    // The first pass returns before the retry starts: its frame and context, including the
+    // empty-diagnostic memo entries, are gone, so both passes have the same native stack.
+    let mut result = parse_pass(
+        Arc::clone(&rules),
+        root,
+        whitespace,
+        input,
+        options,
+        bindings,
+        predicates,
+        stacked,
+    );
+    if let Err(PassFailure::Retry(bindings)) = result {
+        result = parse_pass(
+            rules,
+            root,
+            whitespace,
+            input,
+            options.with_diagnostics(Diagnostics::Detailed),
+            bindings,
+            predicates,
+            stacked,
+        );
+    }
+    result.map_err(|failure| match failure {
+        PassFailure::Final(failure) => *failure,
+        PassFailure::Retry(_) => unreachable!("a detailed pass is final"),
+    })
+}
+
+/// How one full-input pass failed.
+enum PassFailure {
+    Final(Box<RuleStackDiagnostic>),
+    /// A [`Diagnostics::DetailedOnFailure`] pass: parse again with detailed diagnostics.
+    Retry(BTreeMap<String, Vec<String>>),
+}
+
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn parse_pass<P: semantic_predicates::Entry>(
+    rules: SharedGrammar,
+    root: usize,
+    whitespace: bool,
+    input: &str,
+    options: ParseOptions,
+    bindings: BTreeMap<String, Vec<String>>,
+    predicates: P,
+    stacked: bool,
+) -> Result<Tree, PassFailure> {
+    let unstacked = |diagnostic| {
+        PassFailure::Final(Box::new(RuleStackDiagnostic {
+            diagnostic,
+            rule_stack: None,
+        }))
     };
     let mut parser = ParseContext::with_bindings(input, bindings, options);
     predicates.prepare(&mut parser);
@@ -2289,15 +2357,25 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
         parser.fail_trailing_input();
     }
     if let Some(error) = parser.resource_failure.take() {
+        let cancelled = cancellation::is_cancelled();
+        if !cancelled && options.diagnostics == Diagnostics::DetailedOnFailure {
+            // Only a detailed pass knows the syntax failures found before the limit (#1194).
+            return Err(PassFailure::Retry(parser.bindings.clone()));
+        }
+        let farthest = parser
+            .resource_syntax
+            .take()
+            .filter(|_| !cancelled)
+            .unwrap_or_else(|| error.clone());
         return Err(unstacked(ParseDiagnostic {
-            kind: if cancellation::is_cancelled() {
+            kind: if cancelled {
                 "cancelled"
             } else {
                 "resource_limit"
             },
             offset: error.offset,
-            expected: error.expected.clone(),
-            farthest: error,
+            expected: error.expected,
+            farthest,
         }));
     }
     if let Some(failure) = predicates.failure(&parser, root) {
@@ -2320,7 +2398,7 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
     let retry_raised = stacked && options.diagnostics == Diagnostics::DetailedOnFailure;
     if let Some(raised) = parser.raised.filter(|_| !retry_raised) {
         // Structural position and message: no detailed retry can change them.
-        return Err(RuleStackDiagnostic {
+        return Err(PassFailure::Final(Box::new(RuleStackDiagnostic {
             rule_stack: if stacked {
                 parser.final_rule_stack()
             } else {
@@ -2332,23 +2410,10 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
                 expected: vec![raised.message.to_owned()],
                 farthest: raised.error(),
             },
-        });
+        })));
     }
     if options.diagnostics == Diagnostics::DetailedOnFailure {
-        let bindings = parser.bindings.clone();
-        let rules = Arc::clone(&parser.rules);
-        // Release the first pass, including its empty-diagnostic memo entries.
-        drop(parser);
-        return parse_detailed_stacked(
-            rules,
-            root,
-            whitespace,
-            input,
-            options.with_diagnostics(Diagnostics::Detailed),
-            bindings,
-            predicates,
-            stacked,
-        );
+        return Err(PassFailure::Retry(parser.bindings.clone()));
     }
     let rule_stack = if stacked {
         parser.final_rule_stack()
@@ -2359,7 +2424,7 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
         offset: parser.code_point(parser.farthest),
         expected: parser.expected_names.strings(&parser.expected),
     };
-    Err(RuleStackDiagnostic {
+    Err(PassFailure::Final(Box::new(RuleStackDiagnostic {
         rule_stack,
         diagnostic: ParseDiagnostic {
             kind: if trailing_offset.is_some() {
@@ -2396,7 +2461,7 @@ fn parse_detailed_stacked<P: semantic_predicates::Entry>(
             },
             farthest,
         },
-    })
+    })))
 }
 
 impl<'a> ParseContext<'a> {
@@ -2478,6 +2543,7 @@ impl<'a> ParseContext<'a> {
             grapheme_boundaries: None,
             expression_depth: 0,
             resource_failure: None,
+            resource_syntax: None,
             options,
             grammar_session: 0,
             next_grammar_session: 1,
@@ -2854,7 +2920,30 @@ impl<'a> ParseContext<'a> {
             offset: self.position(),
             expected: vec![expected.to_owned()],
         };
-        self.resource_failure.get_or_insert(error).clone()
+        self.stop_at_resource(error)
+    }
+
+    /// Keeps the first resource failure, and the farthest syntax failure found before it when
+    /// that lies past it (#1194). Later unwinding records no further syntax failure here.
+    fn stop_at_resource(&mut self, error: ParseError) -> ParseError {
+        if let Some(first) = &self.resource_failure {
+            return first.clone();
+        }
+        let farthest = self.code_point(self.farthest);
+        if farthest > error.offset {
+            self.resource_syntax = Some(ParseError {
+                offset: farthest,
+                expected: self.expected_names.strings(&self.expected),
+            });
+        }
+        self.resource_failure.insert(error).clone()
+    }
+
+    /// The farthest syntax failure found before a resource limit stopped this context, when it
+    /// lies past the limit that [`Self::failure`] returns (#1194). Always `None` with
+    /// [`Diagnostics::DetailedOnFailure`], which records no syntax failure.
+    pub fn syntax_failure_before_limit(&self) -> Option<&ParseError> {
+        self.resource_syntax.as_ref()
     }
 
     pub fn parse<P: Parser + ?Sized>(&mut self, parser: &P) -> ParseResult {

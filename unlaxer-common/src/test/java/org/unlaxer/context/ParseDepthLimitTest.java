@@ -75,6 +75,28 @@ public class ParseDepthLimitTest {
         }
     }
 
+    /** A syntax failure past the limit is kept (#1194); a deferred context records none. */
+    @Test public void limitKeepsTheFarthestSyntaxFailureFoundBeforeIt() {
+        record Case(ParseOptions.Diagnostics diagnostics, String input, int farthest, java.util.List<String> expected) {}
+        for (var row : java.util.List.of(
+                new Case(ParseOptions.Diagnostics.DETAILED, "😀bx", 2, java.util.List.of("'c'")),
+                new Case(ParseOptions.Diagnostics.DETAILED, "x", -1, java.util.List.of()),
+                new Case(ParseOptions.Diagnostics.DETAILED_ON_FAILURE, "😀bx", -1, java.util.List.of()))) {
+            var choice = new org.unlaxer.parser.combinator.LongestChoice(
+                new Chain(new WordParser("😀b"), new WordParser("c")), new WordParser("😀"));
+            try (var context = ParseContext.withOptions(StringSource.createRootSource(row.input()),
+                    ParseOptions.DEFAULT.withDiagnostics(row.diagnostics()).withLongestChoiceAttemptLimit(1))) {
+                var failure = assertThrows(ParseLimitException.class, () -> choice.parse(context));
+                assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE, failure.code());
+                assertEquals(0, failure.offset());
+                assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE
+                    + ": longest-choice attempts exceed 1 at code-point offset 0", failure.getMessage());
+                assertEquals(row.toString(), row.farthest(), failure.farthestFailureOffset());
+                assertEquals(row.toString(), row.expected(), failure.farthestExpected());
+            }
+        }
+    }
+
     @Test public void negativeAssertionCannotTreatAResourceAbortAsASyntaxMismatch() {
         String input = "a".repeat(10_000) + "x";
         Parser parser = new Chain(new Not(new Recursive(new State())), new WordParser(input));

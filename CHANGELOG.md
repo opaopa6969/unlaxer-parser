@@ -22,6 +22,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- 深い式に間違いがあり、試し直しで解析の深さの上限に達したとき、それまでに見つけた最遠の構文の失敗も返す（#1194、Java・Rust）。Java は `ParseLimitException` の `farthestFailureOffset()`・`farthestExpected()`、Rust は `resource_limit` の `ParseDiagnostic.farthest`。上限で止まることと、上限の位置・文言は変わらない。生成した mapper で使うには再生成する。[契約](docs/java-parser-limits.md#間違いのある深い式)。
 - 入門文書（`docs/getting-started*.md`）を、今の生成結果に合わせて書き直した（#1196）。3.3.0 でも、`@precedence` がないので文書のとおりには生成できなかった。文書と README のコードをそのまま生成・コンパイル・実行する試験（`GettingStartedGuideTest`）を足した。
 
 ## [4.0.0] - 2026-12-20

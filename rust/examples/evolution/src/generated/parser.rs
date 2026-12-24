@@ -20,7 +20,7 @@ pub fn parse_tree(source: &str) -> Result<Tree, ParseError> {
 }
 
 pub fn parse_tree_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseError> {
-    parse_tree_detailed_with_options(source, options).map_err(|diagnostic| diagnostic.farthest)
+    parse_tree_detailed_with_options(source, options).map_err(ParseDiagnostic::into_error)
 }
 
 /// Compatibility snapshot of the generated rules. Parsing uses `grammar()` and does not clone them.
@@ -78,7 +78,7 @@ pub fn parse_tree_for_mapping_with_options(source: &str, options: ParseOptions) 
         offset: 0, expected: vec!["supported preferred AST projection".into()],
     })?;
     unlaxer_runtime::parse_detailed_shared_with_options(grammar, 0, true, source, options)
-        .map_err(|diagnostic| diagnostic.farthest)
+        .map_err(ParseDiagnostic::into_error)
 }
 pub fn parse_tree_for_mapping_with_name_snapshots(source: &str, snapshots: &[unlaxer_runtime::names::Snapshot], options: ParseOptions) -> Result<Tree, ParseDiagnostic> {
     let grammar = mapping_grammar().ok_or_else(|| ParseDiagnostic {
@@ -114,7 +114,7 @@ pub fn parse_tree(source: &str) -> Result<Tree, ParseError> {
 }
 
 pub fn parse_tree_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseError> {
-    parse_tree_detailed_with_options(source, options).map_err(|diagnostic| diagnostic.farthest)
+    parse_tree_detailed_with_options(source, options).map_err(ParseDiagnostic::into_error)
 }
 
 /// Compatibility snapshot of the generated rules. Parsing uses `grammar()` and does not clone them.
