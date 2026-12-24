@@ -256,7 +256,8 @@ mod tests {
         let names = RuleNames::new(["Deep", "Leaf"]).unwrap();
         let build = |reference: usize| {
             let mut expression = Expr::Rule(reference);
-            for _ in 0..20_000 {
+            // 捨てるときの再帰は 1 段あたり約 112 byte（aarch64、debug）使う。試験の thread の 2 MiB に収まる深さにする。
+            for _ in 0..16_000 {
                 expression = Expr::Optional(Box::new(expression));
             }
             vec![

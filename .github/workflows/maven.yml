@@ -677,7 +677,7 @@ jobs:
         cargo build --release --locked --manifest-path rust/Cargo.toml -p unlaxer-evolution-example
         printf '%s\n' 'if(0,neg(2*3),4+5)' | rust/target/release/unlaxer-evolution-example | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["ok"] and r["value"] == 9'
         cp spec-corpus/xid-identifier/UNICODE-LICENSE.txt rust/target/release/UNICODE-LICENSE.txt
-        tar -czf rust/target/unlaxer-evolution-linux-x86_64.tar.gz -C rust/target/release unlaxer-evolution-example UNICODE-LICENSE.txt
+        tar -czf rust/target/unlaxer-evolution-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}.tar.gz -C rust/target/release unlaxer-evolution-example UNICODE-LICENSE.txt
     - name: Build and smoke-test the JVM-free generator
       if: matrix.shard == 'core'
       run: |
@@ -693,18 +693,18 @@ jobs:
         PATH='' JAVA_HOME=/nonexistent-java rust/target/release/unlaxer generate --grammar spec-corpus/recovery/example.ubnf --output "$recovery_generated_dir"
         for module in mod.rs ast.rs parser.rs mapper.rs evaluator.rs; do test -s "$recovery_generated_dir/$module"; done
         PATH='' JAVA_HOME=/nonexistent-java rust/target/release/unlaxer impact --target rust --before spec-corpus/api-impact/node-add/before.ubnf --after spec-corpus/api-impact/node-add/after.ubnf | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["ok"] and [(c["kind"], c["subject"]) for c in r["changes"]] == [("METHOD_ADDED", "eval_extra"), ("NODE_ADDED", "Extra")]'
-        tar -czf rust/target/unlaxer-generator-linux-x86_64.tar.gz -C rust/target/release unlaxer UNICODE-LICENSE.txt
+        tar -czf rust/target/unlaxer-generator-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}.tar.gz -C rust/target/release unlaxer UNICODE-LICENSE.txt
     - uses: actions/upload-artifact@v4
       if: matrix.shard == 'core'
       with:
-        name: unlaxer-generator-linux-x86_64
-        path: rust/target/unlaxer-generator-linux-x86_64.tar.gz
+        name: unlaxer-generator-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+        path: rust/target/unlaxer-generator-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}.tar.gz
         if-no-files-found: error
     - uses: actions/upload-artifact@v4
       if: matrix.shard == 'core'
       with:
-        name: unlaxer-evolution-linux-x86_64
-        path: rust/target/unlaxer-evolution-linux-x86_64.tar.gz
+        name: unlaxer-evolution-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}
+        path: rust/target/unlaxer-evolution-linux-${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}.tar.gz
         if-no-files-found: error
 
   # #1144: open parity issues must be referenced by the ledger (or excluded with a reason).
