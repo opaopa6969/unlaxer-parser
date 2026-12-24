@@ -307,7 +307,7 @@ public final class RustBackend {
             }
 
             pub fn parse_tree_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseError> {
-                parse_tree_detailed_with_options(source, options).map_err(|diagnostic| diagnostic.farthest)
+                parse_tree_detailed_with_options(source, options).map_err(ParseDiagnostic::into_error)
             }
 
             /// Compatibility snapshot of the generated rules. Parsing uses `grammar()` and does not clone them.

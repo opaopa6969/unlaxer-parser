@@ -97,6 +97,9 @@ public class SnapshotRightAssocMapper {
             if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) {
                 return Optional.of(failureDiagnostic(source, context, parsed));
             }
+        } catch (org.unlaxer.context.ParseLimitException limit) {
+            // Only a DETAILED pass knows the syntax failures found before the limit.
+            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
         }
         // Close the first context before retrying with a fresh memo table and state.
         return diagnose(source, options.withDiagnostics(ParseOptions.Diagnostics.DETAILED));
@@ -324,7 +327,7 @@ public class SnapshotRightAssocMapper {
         options = options.resolveDiagnostics(DEFERRED_DIAGNOSTICS_SAFE);
         Parser rootParser = SnapshotRightAssocParsers.getRootParser();
         ParseContext context = ParseContext.withOptions(createRootSourceCompat(source), options);
-        Parsed parsed;
+        Parsed parsed = null;
         Token rootToken = null;
         boolean recovered = false;
         try {
@@ -339,8 +342,14 @@ public class SnapshotRightAssocMapper {
                     }
                 }
             }
+        } catch (org.unlaxer.context.ParseLimitException limit) {
+            // Only a DETAILED pass knows the syntax failures found before the limit.
+            if (options.diagnostics() == ParseOptions.Diagnostics.DETAILED) throw limit;
         } finally {
             context.close();
+        }
+        if (parsed == null) {
+            return parse(source, preferredAstSimpleName, options.withDiagnostics(ParseOptions.Diagnostics.DETAILED));
         }
         int consumed = consumedLengthCompat(context, source);
         if (recovered) throw new IllegalArgumentException("cannot map recovered syntax");

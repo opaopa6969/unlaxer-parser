@@ -120,7 +120,7 @@ fn map_rule_5(tree: &Tree, id: usize) -> Result<Vec<Ast>, String> {
 
 const __PREFERRED_ROOT: usize = 0;
 const __PREFERRED_RULE_COUNT: usize = 6;
-const __PREFERRED_MARKER: &str = "#preferred-schema:63735fa32f8461fc";
+const __PREFERRED_MARKER: &str = "#preferred-schema:8e6fa8a985741450";
 const __PREFERRED_STRICT_ROOT: bool = false;
 fn __preferred_recovery_wrapper(rule: usize) -> bool { let _ = rule; false }
 fn __preferred_candidate(rule: usize) -> bool { matches!(rule, 1 | 2 | 4 | 5) }

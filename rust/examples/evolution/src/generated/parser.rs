@@ -20,7 +20,7 @@ pub fn parse_tree(source: &str) -> Result<Tree, ParseError> {
 }
 
 pub fn parse_tree_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseError> {
-    parse_tree_detailed_with_options(source, options).map_err(|diagnostic| diagnostic.farthest)
+    parse_tree_detailed_with_options(source, options).map_err(ParseDiagnostic::into_error)
 }
 
 /// Compatibility snapshot of the generated rules. Parsing uses `grammar()` and does not clone them.
@@ -78,7 +78,7 @@ pub fn parse_tree_for_mapping_with_options(source: &str, options: ParseOptions) 
         offset: 0, expected: vec!["supported preferred AST projection".into()],
     })?;
     unlaxer_runtime::parse_detailed_shared_with_options(grammar, 0, true, source, options)
-        .map_err(|diagnostic| diagnostic.farthest)
+        .map_err(ParseDiagnostic::into_error)
 }
 pub fn parse_tree_for_mapping_with_name_snapshots(source: &str, snapshots: &[unlaxer_runtime::names::Snapshot], options: ParseOptions) -> Result<Tree, ParseDiagnostic> {
     let grammar = mapping_grammar().ok_or_else(|| ParseDiagnostic {
@@ -114,7 +114,7 @@ pub fn parse_tree(source: &str) -> Result<Tree, ParseError> {
 }
 
 pub fn parse_tree_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseError> {
-    parse_tree_detailed_with_options(source, options).map_err(|diagnostic| diagnostic.farthest)
+    parse_tree_detailed_with_options(source, options).map_err(ParseDiagnostic::into_error)
 }
 
 /// Compatibility snapshot of the generated rules. Parsing uses `grammar()` and does not clone them.
@@ -129,12 +129,12 @@ pub fn grammar() -> &'static SharedGrammar {
         #[cfg(test)]
         GRAMMAR_INITIALIZATIONS.fetch_add(1, Ordering::Relaxed);
         vec![
-            Rule { name: "Expression", expression: Expr::MetadataCapture("#preferred-schema:63735fa32f8461fc", Box::new(Expr::Choice(vec![Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(5))), Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(4))), Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(1))), Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(2)))]))) },
-            Rule { name: "Binary", expression: Expr::MetadataCapture("#preferred-schema:63735fa32f8461fc", Box::new(Expr::Sequence(vec![Expr::Capture("left", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(2))))), Expr::Choice(vec![Expr::Capture("op", Box::new(Expr::Literal("+"))), Expr::Capture("op", Box::new(Expr::Literal("*")))]), Expr::Capture("right", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(2)))))]))) },
-            Rule { name: "Literal", expression: Expr::MetadataCapture("#preferred-schema:63735fa32f8461fc", Box::new(Expr::Sequence(vec![Expr::Capture("value", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(3)))))]))) },
-            Rule { name: "Digits", expression: Expr::MetadataCapture("#preferred-schema:63735fa32f8461fc", Box::new(Expr::Sequence(vec![Expr::Number]))) },
-            Rule { name: "Negation", expression: Expr::MetadataCapture("#preferred-schema:63735fa32f8461fc", Box::new(Expr::Sequence(vec![Expr::Literal("neg"), Expr::Literal("("), Expr::Capture("value", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(0))))), Expr::Literal(")")]))) },
-            Rule { name: "Conditional", expression: Expr::MetadataCapture("#preferred-schema:63735fa32f8461fc", Box::new(Expr::Sequence(vec![Expr::Literal("if"), Expr::Literal("("), Expr::Capture("condition", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(2))))), Expr::Literal(","), Expr::Capture("thenExpr", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(0))))), Expr::Literal(","), Expr::Capture("elseExpr", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(0))))), Expr::Literal(")")]))) },
+            Rule { name: "Expression", expression: Expr::MetadataCapture("#preferred-schema:8e6fa8a985741450", Box::new(Expr::Choice(vec![Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(5))), Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(4))), Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(1))), Expr::MetadataCapture("#preferred-depth:1", Box::new(Expr::Rule(2)))]))) },
+            Rule { name: "Binary", expression: Expr::MetadataCapture("#preferred-schema:8e6fa8a985741450", Box::new(Expr::Sequence(vec![Expr::Capture("left", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(2))))), Expr::Choice(vec![Expr::Capture("op", Box::new(Expr::Literal("+"))), Expr::Capture("op", Box::new(Expr::Literal("*")))]), Expr::Capture("right", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(2)))))]))) },
+            Rule { name: "Literal", expression: Expr::MetadataCapture("#preferred-schema:8e6fa8a985741450", Box::new(Expr::Sequence(vec![Expr::Capture("value", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(3)))))]))) },
+            Rule { name: "Digits", expression: Expr::MetadataCapture("#preferred-schema:8e6fa8a985741450", Box::new(Expr::Sequence(vec![Expr::Number]))) },
+            Rule { name: "Negation", expression: Expr::MetadataCapture("#preferred-schema:8e6fa8a985741450", Box::new(Expr::Sequence(vec![Expr::Literal("neg"), Expr::Literal("("), Expr::Capture("value", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(0))))), Expr::Literal(")")]))) },
+            Rule { name: "Conditional", expression: Expr::MetadataCapture("#preferred-schema:8e6fa8a985741450", Box::new(Expr::Sequence(vec![Expr::Literal("if"), Expr::Literal("("), Expr::Capture("condition", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(2))))), Expr::Literal(","), Expr::Capture("thenExpr", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(0))))), Expr::Literal(","), Expr::Capture("elseExpr", Box::new(Expr::MetadataCapture("#preferred-depth:2", Box::new(Expr::Rule(0))))), Expr::Literal(")")]))) },
         ].into()
     })
 }

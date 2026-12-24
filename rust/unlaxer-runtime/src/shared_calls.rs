@@ -147,6 +147,8 @@ impl Registry {
             && tree
                 .as_ref()
                 .is_some_and(|tree| tree.recoveries().is_empty());
+        // A limit inside the call saw only the call's own failures (#1194).
+        context.keep_syntax_before_limit(old_farthest, &old_expected);
         if succeeded {
             context.farthest = old_farthest;
             context.expected = old_expected;

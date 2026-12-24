@@ -134,7 +134,7 @@ pub fn parse(
     let length = source.chars().count();
     let original_failure = match attempt(source) {
         Ok(tree) => return Ok(snapshot(grammar, source, &tree, false)),
-        Err(error) => error.farthest.offset,
+        Err(error) => error.into_error().offset,
     };
     if !crate::grammar_allows_deferred_diagnostics(grammar) {
         return Ok(failed(source, Reason::Unsafe));
@@ -162,10 +162,11 @@ pub fn parse(
             let completed = format!("{source}{suffix}");
             match attempt(&completed) {
                 Ok(tree) => return Ok(snapshot(grammar, source, &tree, true)),
-                Err(error) if error.farthest.offset >= completed.chars().count() => {
-                    pending.push_back((suffix, fragments + 1))
+                Err(error) => {
+                    if error.into_error().offset >= completed.chars().count() {
+                        pending.push_back((suffix, fragments + 1))
+                    }
                 }
-                Err(_) => {}
             }
         }
     }

@@ -181,7 +181,7 @@ pub fn token_steps(tree: &unlaxer_runtime::Tree) -> Result<Vec<Step>, String> {
 /// Pass the structured diagnostic (not its farthest failure, which loses trailing_input).
 pub fn parse_error(source: &str, diagnostic: &unlaxer_runtime::ParseDiagnostic) -> String {
     if diagnostic.kind == "resource_limit" {
-        return format!("{:?}", diagnostic.farthest);
+        return format!("{:?}", diagnostic.clone().into_error());
     }
     let offset = if diagnostic.kind == "trailing_input" {
         source

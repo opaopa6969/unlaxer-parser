@@ -75,6 +75,52 @@ public class ParseDepthLimitTest {
         }
     }
 
+    /** A syntax failure past the limit is kept (#1194); a deferred context records none. */
+    @Test public void limitKeepsTheFarthestSyntaxFailureFoundBeforeIt() {
+        record Case(ParseOptions.Diagnostics diagnostics, String input, int farthest, java.util.List<String> expected) {}
+        for (var row : java.util.List.of(
+                new Case(ParseOptions.Diagnostics.DETAILED, "😀bx", 2, java.util.List.of("'c'")),
+                new Case(ParseOptions.Diagnostics.DETAILED, "x", -1, java.util.List.of()),
+                new Case(ParseOptions.Diagnostics.DETAILED_ON_FAILURE, "😀bx", -1, java.util.List.of()))) {
+            var choice = new org.unlaxer.parser.combinator.LongestChoice(
+                new Chain(new WordParser("😀b"), new WordParser("c")), new WordParser("😀"));
+            try (var context = ParseContext.withOptions(StringSource.createRootSource(row.input()),
+                    ParseOptions.DEFAULT.withDiagnostics(row.diagnostics()).withLongestChoiceAttemptLimit(1))) {
+                var failure = assertThrows(ParseLimitException.class, () -> choice.parse(context));
+                assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE, failure.code());
+                assertEquals(0, failure.offset());
+                assertEquals(ParseLimitException.LONGEST_CHOICE_ATTEMPT_CODE
+                    + ": longest-choice attempts exceed 1 at code-point offset 0", failure.getMessage());
+                assertEquals(row.toString(), row.farthest(), failure.farthestFailureOffset());
+                assertEquals(row.toString(), row.expected(), failure.farthestExpected());
+            }
+        }
+    }
+
+    /** Rust: a_limit_inside_a_shared_call_keeps_the_callers_syntax_failure. */
+    @Test public void limitInsideASharedCallKeepsTheCallersSyntaxFailure() {
+        var language = new org.unlaxer.source.LanguageRegions.Language("child", "org.example", "1", "Child", "Root");
+        var grammar = new org.unlaxer.source.CstGrammar("Child", java.util.Map.of("Root", new Recursive(new State())),
+            java.util.List.of(), java.util.Set.of(), token -> java.util.List.of(), false);
+        var registry = new org.unlaxer.source.SharedGrammarCalls.Registry(java.util.Map.of(language, grammar));
+        Parser call = new org.unlaxer.source.SharedGrammarCalls.Adapter() {
+            private static final long serialVersionUID = 1L;
+            @Override protected org.unlaxer.source.SharedGrammarCalls.Registry registry() { return registry; }
+            @Override protected org.unlaxer.source.LanguageRegions.Language language() { return language; }
+        };
+        String input = "a".repeat(10_000);
+        Parser caller = new org.unlaxer.parser.combinator.Choice(new Chain(new WordParser(input), new WordParser("c")), call);
+        for (var memo : Memoization.values()) {
+            try (var context = ParseContext.withOptions(StringSource.createRootSource(input + "b"),
+                    ParseOptions.withMemoization(memo).withDiagnostics(ParseOptions.Diagnostics.DETAILED))) {
+                var failure = assertThrows(ParseLimitException.class, () -> caller.parse(context));
+                assertTrue(failure.offset() < 10_000);
+                assertEquals(10_000, failure.farthestFailureOffset());
+                assertEquals(java.util.List.of("'c'"), failure.farthestExpected());
+            }
+        }
+    }
+
     @Test public void negativeAssertionCannotTreatAResourceAbortAsASyntaxMismatch() {
         String input = "a".repeat(10_000) + "x";
         Parser parser = new Chain(new Not(new Recursive(new State())), new WordParser(input));
