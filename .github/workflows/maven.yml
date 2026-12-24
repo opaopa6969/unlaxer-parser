@@ -81,7 +81,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: zulu
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
     - name: Check public Java parser API inventory (#716)
@@ -763,7 +763,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: zulu
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -849,7 +849,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '17'
-        distribution: 'temurin'
+        distribution: zulu
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -927,7 +927,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: zulu
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -1030,7 +1030,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: zulu
         overwrite-settings: false
     # The parser, tinyexpression and its IDE module all resolve from this one job repository.
     - uses: ./unlaxer-parser/.github/actions/maven-job-repository
@@ -1306,7 +1306,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: zulu
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
     - uses: actions/setup-node@v4

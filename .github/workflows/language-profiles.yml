@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '21.0.9'
           overwrite-settings: false
       - uses: ./.github/actions/maven-job-repository
