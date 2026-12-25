@@ -71,6 +71,16 @@ class WorkflowRunnerTest(unittest.TestCase):
 
 class WorkflowTempDirectoryTest(unittest.TestCase):
 
+    def test_no_job_runs_for_a_pull_request_from_a_fork(self):
+        # The runners are our own machines, so a fork's change must never reach one of them.
+        ours = ("github.event_name != 'pull_request' || "
+                'github.event.pull_request.head.repo.full_name == github.repository')
+        for name, document, triggers in workflows():
+            if 'pull_request' not in triggers:
+                continue
+            for job_name, job in document['jobs'].items():
+                self.assertIn(job.get('if'), (ours, f'always() && ({ours})'), f'{name}:{job_name}')
+
     def test_every_job_and_step_retains_the_runner_temp_directory(self):
         for name, document, _ in workflows():
             for job_name, job in document['jobs'].items():
