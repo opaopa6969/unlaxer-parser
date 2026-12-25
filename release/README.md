@@ -64,13 +64,15 @@ signing key are available. The optional `.github/workflows/release-central.yml`
 - `scripts/release-central.sh` remains the local alternative for anyone who
   does have Central credentials configured.
 
-## Dedicated self-hosted runner
+## Dedicated self-hosted runners
 
-CI and release workflows target `[unlaxer-parser-ci, Linux, X64]` on this
-repository's self-hosted runner. Register it with `--no-default-labels` and
-`--labels unlaxer-parser-ci,Linux,X64`; the generic `self-hosted` label is
-intentionally absent so historical queued workflows are not picked up.
-This does not change or reuse TinyExpression or ubnfc runners.
+CI workflows target `[unlaxer-parser-ci, Linux, X64]`. Those runners are
+sandboxed (opaopa6969/kuchiire, `setup.sh add --isolated`) and refuse
+`release-*.yml`, because every CI job can write to the place where a later job
+would receive the release secrets.
+Release workflows target `[unlaxer-parser-release, Linux, X64]`: one runner on
+another machine that takes no CI job. If it is offline, a release run waits in
+the queue. This does not change or reuse TinyExpression or ubnfc runners.
 
 Use a separate installation/work directory and service. Keep registration
 tokens out of logs and source control. Follow the [GitHub runner setup guide](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners).
