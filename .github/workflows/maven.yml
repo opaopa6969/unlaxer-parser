@@ -5,6 +5,8 @@ name: Java CI with Maven
 # Do not restore or upload the multi-GB local Maven repository as a remote cache.
 # Every Maven job first selects a fresh job-local repository (#718,
 # .github/actions/maven-job-repository) so development installs never reach ~/.m2.
+# The JDK is Azul Zulu: api.adoptium.net went offline on 2026-12-25 while Adoptium investigates
+# a security incident, so a runner without a cached Temurin could not start. Releases keep Temurin.
 
 on:
   push:
@@ -27,7 +29,7 @@ jobs:
   rust:
     name: Rust backend and Java conformance
     needs: rust-conformance
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [unlaxer-parser-ci, Linux, X64]
     timeout-minutes: 5
     steps:
@@ -47,6 +49,7 @@ jobs:
 
   rust-conformance:
     name: Rust conformance (${{ matrix.shard }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
@@ -81,7 +84,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
     - name: Check public Java parser API inventory (#716)
@@ -737,6 +740,7 @@ jobs:
       run: python3 scripts/check-parity-ledger.py --check-open-issues
 
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
@@ -763,7 +767,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -828,6 +832,7 @@ jobs:
   # class file major 61 in every class of their jars.
   build-jdk17:
     name: "*-jdk17 artifacts on JDK 17"
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
@@ -849,7 +854,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '17'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -906,6 +911,7 @@ jobs:
   # release-vsix.yml を参照。
   vsix:
     name: UBNF VSIX (ubnf-vscode)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
@@ -927,7 +933,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -1007,6 +1013,7 @@ jobs:
   # ビルド中の unlaxer に対して downstream の smoke を回し、再発を防ぐ。
   downstream:
     name: Downstream smoke (tinyexpression)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
@@ -1030,7 +1037,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     # The parser, tinyexpression and its IDE module all resolve from this one job repository.
     - uses: ./unlaxer-parser/.github/actions/maven-job-repository
@@ -1288,6 +1295,7 @@ jobs:
 
   classic-ide:
     name: Java and Rust packaged IDE
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     timeout-minutes: 30
     env:
@@ -1306,7 +1314,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
     - uses: actions/setup-node@v4

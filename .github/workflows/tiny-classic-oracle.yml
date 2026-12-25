@@ -18,6 +18,7 @@ env:
 
 jobs:
   semantic-oracle:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     env:
       RUSTUP_TOOLCHAIN: '1.85.0'
@@ -43,7 +44,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: temurin
+          distribution: zulu
           overwrite-settings: false
       - uses: ./parser/.github/actions/maven-job-repository
       - name: Set up Rust 1.85

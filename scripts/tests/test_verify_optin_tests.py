@@ -372,7 +372,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(worker['timeout-minutes'], 120)
         self.assertEqual(aggregate['name'], 'Rust backend and Java conformance')
         self.assertEqual(aggregate['needs'], 'rust-conformance')
-        self.assertEqual(aggregate['if'], 'always()')
+        # A pull request from a fork runs no job at all (test_ci_workflows.py).
+        self.assertRegex(aggregate['if'], r'^always\(\) && \(')
         setup, step = aggregate['steps']
         self.assertEqual(setup['name'], 'Select job temporary directory (#1045)')
         self.assertEqual(step['env']['RESULT'], '${{ needs.rust-conformance.result }}')

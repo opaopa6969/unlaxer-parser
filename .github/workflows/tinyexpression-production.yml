@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   production-bridge:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [unlaxer-parser-ci, Linux, X64]
     timeout-minutes: 20
     env:
@@ -31,7 +32,7 @@ jobs:
           path: target/tiny-source
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '21.0.9'
           overwrite-settings: false
       - uses: ./.github/actions/maven-job-repository
