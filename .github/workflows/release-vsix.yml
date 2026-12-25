@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: [unlaxer-parser-ci, Linux, X64]
+    runs-on: [unlaxer-parser-release, Linux, X64]
 
     steps:
     - name: Select job temporary directory (#1045)

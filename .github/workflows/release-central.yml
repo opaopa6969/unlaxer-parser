@@ -31,7 +31,7 @@ permissions:
 jobs:
   guard:
     name: Guard (version / confirm / monthly cap)
-    runs-on: [unlaxer-parser-ci, Linux, X64]
+    runs-on: [unlaxer-parser-release, Linux, X64]
     outputs:
       version: ${{ steps.version.outputs.value }}
     steps:
@@ -92,7 +92,7 @@ jobs:
     name: Publish to Central
     needs: guard
     if: ${{ !inputs.dry_run }}
-    runs-on: [unlaxer-parser-ci, Linux, X64]
+    runs-on: [unlaxer-parser-release, Linux, X64]
     environment: release
     permissions:
       contents: write
