@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: temurin
+          distribution: zulu
           overwrite-settings: false
       - uses: ./parser/.github/actions/maven-job-repository
       - name: Set up Rust 1.85

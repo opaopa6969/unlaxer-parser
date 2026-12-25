@@ -5,6 +5,8 @@ name: Java CI with Maven
 # Do not restore or upload the multi-GB local Maven repository as a remote cache.
 # Every Maven job first selects a fresh job-local repository (#718,
 # .github/actions/maven-job-repository) so development installs never reach ~/.m2.
+# The JDK is Azul Zulu: api.adoptium.net went offline on 2026-12-25 while Adoptium investigates
+# a security incident, so a runner without a cached Temurin could not start. Releases keep Temurin.
 
 on:
   push:
@@ -82,7 +84,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
     - name: Check public Java parser API inventory (#716)
@@ -765,7 +767,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -852,7 +854,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '17'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -931,7 +933,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
 
@@ -1035,7 +1037,7 @@ jobs:
       uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     # The parser, tinyexpression and its IDE module all resolve from this one job repository.
     - uses: ./unlaxer-parser/.github/actions/maven-job-repository
@@ -1312,7 +1314,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         java-version: '21'
-        distribution: 'temurin'
+        distribution: 'zulu'
         overwrite-settings: false
     - uses: ./.github/actions/maven-job-repository
     - uses: actions/setup-node@v4
