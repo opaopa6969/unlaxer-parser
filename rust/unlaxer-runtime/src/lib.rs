@@ -4147,25 +4147,14 @@ impl<'a> ParseContext<'a> {
         }
     }
 
+    // Every nesting level of every combinator holds this frame, and on a debug build each
+    // temporary and match binding takes its own slot. Keep only the checkpoint and the
+    // result here; the entry checks, the transaction setup and the dispatch are separate
+    // non-inline functions whose frames are released before the child runs (#1205).
     fn expression(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
-        if cancellation::is_cancelled() {
-            self.resource_error("request cancelled");
+        if !self.enter_expression() {
             return None;
         }
-        // Wrappers do not increase rule depth. Bound their active frames separately,
-        // including frames retained across a custom callback or child grammar entry.
-        if self.resource_failure.is_some() {
-            return None;
-        }
-        if self.expression_depth >= first::EXPRESSION_NESTING {
-            self.resource_error("expression nesting below 1024");
-            return None;
-        }
-        // A new attempt: every combinator observes a raised failure before it starts
-        // another one, so anything still pending here was caught.
-        self.raised = None;
-        self.expression_depth += 1;
-        self.deepest.1 = self.deepest.1.max(self.expression_depth);
         // Metadata has no Java parser/transaction counterpart. In particular, a failed
         // child must retain its own cursor policy exactly as without this wrapper.
         if let Expr::MetadataCapture(name, child) = expression {
@@ -4175,6 +4164,46 @@ impl<'a> ParseContext<'a> {
         // reserves another full checkpoint in debug frames (notably on stable Rust).
         let mut checkpoint = self.expression_checkpoint(expression);
         let parent_policy = self.match_cursor_policy;
+        let java_transaction = self.begin_expression_transaction(expression);
+        let result = self.expression_dispatch(expression, depth);
+        self.finish_expression(
+            expression,
+            result,
+            &mut checkpoint,
+            parent_policy,
+            java_transaction,
+        )
+    }
+
+    /// Admits one more active expression frame, or records why not. Kept out of the
+    /// recursive `expression` frame (#1205).
+    #[inline(never)]
+    fn enter_expression(&mut self) -> bool {
+        if cancellation::is_cancelled() {
+            self.resource_error("request cancelled");
+            return false;
+        }
+        // Wrappers do not increase rule depth. Bound their active frames separately,
+        // including frames retained across a custom callback or child grammar entry.
+        if self.resource_failure.is_some() {
+            return false;
+        }
+        if self.expression_depth >= first::EXPRESSION_NESTING {
+            self.resource_error("expression nesting below 1024");
+            return false;
+        }
+        // A new attempt: every combinator observes a raised failure before it starts
+        // another one, so anything still pending here was caught.
+        self.raised = None;
+        self.expression_depth += 1;
+        self.deepest.1 = self.deepest.1.max(self.expression_depth);
+        true
+    }
+
+    /// Java Chain / Transaction.begin effects of entering `expression`; returns whether it
+    /// is a Java transaction. Kept out of the recursive `expression` frame (#1205).
+    #[inline(never)]
+    fn begin_expression_transaction(&mut self, expression: &Expr) -> bool {
         // Chain sets the policy before beginning its own transaction, so a Sequence
         // changes the policy for following siblings even when it fails (#809).
         // These built-in lexical parsers are also Chain implementations in Java.
@@ -4231,14 +4260,94 @@ impl<'a> ParseContext<'a> {
                 self.match_cursor_policy.non_ordered = true;
             }
         }
+        java_transaction
+    }
+
+    /// Dispatch on the variant. Kept out of the recursive `expression` frame (#1205).
+    /// No arm binds a field: each binding would take a slot of this frame, which every
+    /// nesting level also holds. Variants whose handler takes fields go through
+    /// `expression_with_fields` (or the hot Rule / Sequence helpers).
+    #[inline(never)]
+    fn expression_dispatch(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
         // Recursive combinators bypass the large general dispatch frame.
-        let result = match expression {
+        match expression {
             Expr::MatchOnly(_)
             | Expr::InvertMatch(_)
             | Expr::StopInvert(_)
             | Expr::StopConsume(_) => self.classic_wrapper(expression, depth),
-            Expr::Rule(rule) if self.track_owned_source => self.expression_rule(*rule, depth),
-            Expr::Rule(rule) => self.expression_untracked_rule(*rule, depth),
+            Expr::Rule(_) => self.expression_rule_reference(expression, depth),
+            Expr::Sequence(_) => self.expression_sequence(expression, depth),
+            Expr::LexicalContextScope { .. }
+            | Expr::IndentationScope(_)
+            | Expr::LexicalTriviaScope { .. }
+            | Expr::TriviaScope { .. }
+            | Expr::NonOrdered(_)
+            | Expr::Choice(_)
+            | Expr::LongestChoice(_)
+            | Expr::UniqueLongestChoice(_)
+            | Expr::PredictiveChoice { .. }
+            | Expr::NameResolutionScope { .. }
+            | Expr::NamePredicate { .. }
+            | Expr::CaptureScope(_) => self.expression_with_fields(expression, depth),
+            Expr::SemanticPredicate { .. } | Expr::SemanticPredicateScope { .. } => {
+                self.expression_semantic_predicate(expression, depth)
+            }
+            Expr::Custom(_) | Expr::CustomWith { .. } => self.expression_custom(expression, depth),
+            Expr::Recovery { .. } => self.expression_recovery(expression, depth),
+            Expr::Optional(_) | Expr::JavaOptional(_) => {
+                self.expression_optional(expression, depth)
+            }
+            Expr::Repeat { .. } | Expr::JavaRepeat { .. } | Expr::ZeroMatch(_) => {
+                self.expression_repeat(expression, depth)
+            }
+            Expr::JavaTerminatedRepeat { .. } => {
+                self.expression_terminated_repeat(expression, depth)
+            }
+            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
+                self.expression_lookahead(expression, depth)
+            }
+            Expr::Capture(_, _) | Expr::OwnedCapture(_, _) => {
+                self.expression_capture(expression, depth)
+            }
+            Expr::RuleEffects { .. } => self.expression_rule_effects(expression, depth),
+            Expr::CaptureEquality { .. } => self.expression_capture_equality(expression, depth),
+            Expr::TextValue(_)
+            | Expr::ValueBoundary(_)
+            | Expr::CaptureBoundary(_, _)
+            | Expr::InputCaptureBoundary(_, _) => self.expression_value_boundary(expression, depth),
+            Expr::Commit { .. } | Expr::Label { .. } | Expr::CatchLabels { .. } => {
+                self.expression_raising(expression, depth)
+            }
+            Expr::Character { .. } => self.classic_atom(expression, depth),
+            _ if self.token_mode.is_some() => self.classic_atom(expression, depth),
+            _ => self.expression_inner(expression, depth),
+        }
+    }
+
+    #[inline(never)]
+    fn expression_rule_reference(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
+        let Expr::Rule(rule) = expression else {
+            unreachable!("rule reference dispatched by variant")
+        };
+        if self.track_owned_source {
+            self.expression_rule(*rule, depth)
+        } else {
+            self.expression_untracked_rule(*rule, depth)
+        }
+    }
+
+    #[inline(never)]
+    fn expression_sequence(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
+        let Expr::Sequence(elements) = expression else {
+            unreachable!("sequence dispatched by variant")
+        };
+        self.sequence(elements, depth)
+    }
+
+    /// The dispatch arms that pass fields to their handler (#1205).
+    #[inline(never)]
+    fn expression_with_fields(&mut self, expression: &Expr, depth: usize) -> Option<Fragment> {
+        match expression {
             Expr::LexicalContextScope { child, terminals } => {
                 self.expression_with_lexical_context(child, terminals, depth)
             }
@@ -4253,7 +4362,6 @@ impl<'a> ParseContext<'a> {
             } => self.with_trivia_policy(*whitespace, *line_comments, |context| {
                 context.expression(child, depth)
             }),
-            Expr::Sequence(elements) => self.sequence(elements, depth),
             Expr::NonOrdered(children) => self.non_ordered(children, depth),
             Expr::Choice(alternatives) => self.ordered_choice(alternatives.iter(), depth),
             Expr::LongestChoice(alternatives) => self.longest_choice(alternatives, depth, false),
@@ -4275,47 +4383,9 @@ impl<'a> ParseContext<'a> {
                 capture,
                 kind,
             } => self.name_predicate(child, snapshot, version, capture, kind, depth),
-            Expr::SemanticPredicate { .. } | Expr::SemanticPredicateScope { .. } => {
-                self.expression_semantic_predicate(expression, depth)
-            }
-            Expr::Custom(_) | Expr::CustomWith { .. } => self.expression_custom(expression, depth),
-            Expr::Recovery { .. } => self.expression_recovery(expression, depth),
-            Expr::Optional(_) | Expr::JavaOptional(_) => {
-                self.expression_optional(expression, depth)
-            }
-            Expr::Repeat { .. } | Expr::JavaRepeat { .. } | Expr::ZeroMatch(_) => {
-                self.expression_repeat(expression, depth)
-            }
-            Expr::JavaTerminatedRepeat { .. } => {
-                self.expression_terminated_repeat(expression, depth)
-            }
-            Expr::Lookahead { .. } | Expr::JavaNot(_) => {
-                self.expression_lookahead(expression, depth)
-            }
-            Expr::Capture(_, _) | Expr::OwnedCapture(_, _) => {
-                self.expression_capture(expression, depth)
-            }
             Expr::CaptureScope(child) => self.expression_capture_scope(child, depth),
-            Expr::RuleEffects { .. } => self.expression_rule_effects(expression, depth),
-            Expr::CaptureEquality { .. } => self.expression_capture_equality(expression, depth),
-            Expr::TextValue(_)
-            | Expr::ValueBoundary(_)
-            | Expr::CaptureBoundary(_, _)
-            | Expr::InputCaptureBoundary(_, _) => self.expression_value_boundary(expression, depth),
-            Expr::Commit { .. } | Expr::Label { .. } | Expr::CatchLabels { .. } => {
-                self.expression_raising(expression, depth)
-            }
-            Expr::Character { .. } => self.classic_atom(expression, depth),
-            _ if self.token_mode.is_some() => self.classic_atom(expression, depth),
-            _ => self.expression_inner(expression, depth),
-        };
-        self.finish_expression(
-            expression,
-            result,
-            &mut checkpoint,
-            parent_policy,
-            java_transaction,
-        )
+            _ => unreachable!("dispatched by variant"),
+        }
     }
 
     #[inline(never)]

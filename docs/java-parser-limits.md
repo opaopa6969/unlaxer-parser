@@ -185,6 +185,59 @@ lowered IR の解析失敗は両 host とも従来どおり返し、preferred pr
 （`frontendNestingLimitsAreTheDocumentedContract`、126〜200 段の掃引）、Rust の
 `unlaxer-generator/tests/nesting_limits.rs` と `unlaxer-ubnf/tests/frontend.rs`。
 
+## Rust の stack の余裕と rustc の版（#1205）
+
+**約束する stack:** Rust の runtime（`rule nesting below 256`・`expression nesting below 1024`・
+callback からの再入の `parser calls below 256`）と native generator（構造解析の 256・frontend の 127 段）は、
+**debug build・2 MiB の thread stack**（Rust の spawn した thread の既定。test thread も同じ）で、
+上限に達したときに stack overflow ではなく上のエラーを返す。確かめた rustc は、MSRV で CI が固定する
+1.85.0 と、2026-12 時点の stable の 1.100.1。2 MiB 未満の stack、独自 callback の大きな stack 消費、
+任意の巨大な手製 IR は、これまでどおり対象外。上限の値・診断の文言・受理する入力は変えていないので、
+Java との対応（上の表）は変わらない。
+
+**起きたこと:** CI は 1.85.0 に固定していたので見えなかったが、1.100.1 の debug build では再帰の経路の
+関数の frame が大きくなり（例: runtime の `ParseContext::expression` が 1008 B から 1152 B、generator の
+`project_text_values` が 10.4 KiB から 12.4 KiB）、`recursion_budget.rs` と `nesting_limits.rs` が上限の
+エラーの前に abort した。
+
+**直し方:** 上限を下げる・試験の stack を大きくする、ではなく、再帰の経路に残る frame を小さくした。
+debug build では arm ごとの一時値や match の束縛が、使わない arm の分まで 1 つの frame に場所を取る。
+そこで、再帰する関数には子を呼ぶのに要るものだけを残し、arm の処理を別の非 inline 関数へ分けた。
+選ばれた arm の関数だけが、子の処理の間 stack に残る。
+
+- runtime: `expression` を、入口の検査（`enter_expression`）・Java の transaction の開始
+  （`begin_expression_transaction`）・variant の dispatch（`expression_dispatch`）・field を束縛する arm
+  （`expression_with_fields`、Rule と Sequence はそれぞれ専用の関数）に分けた。`expression` の frame は
+  1.100.1 で 1152 B から 408 B、dispatch は 72 B。
+- generator: lowering の `atomic_inner`・`body`・`repeated_atom`、構造解析の `shape_projected`・
+  `project_text_values` を、arm ごとの非 inline 関数に分けた。`project_text_values` の sequence は、
+  1 段あたり約 10 frame を足していた `collect::<Result<_>>()` の iterator adapter を、普通の loop にした。
+
+新しく再帰する関数を足すときも、同じく、子を呼ぶ frame に大きな一時値を置かない。hot path の helper に
+`#[inline(always)]` を付けると、その一時値が呼び出し元の frame に戻る。
+
+**計測:** 上限に達して終わるのに要る最小の thread stack（KiB、debug build。thread の stack を二分探索した）。
+
+| 形 | 直す前 1.85.0 | 直す前 1.100.1 | 直した後 1.85.0 | 直した後 1.100.1 |
+|---|---:|---:|---:|---:|
+| runtime: `(`×300、`Rule(0).capture().optional()`、memo OFF | 1670 | 1798 | 1126 | 1158 |
+| runtime: 同じ、memo SAFE_FAILURES | 1942 | **2098** | 1398 | 1458 |
+| runtime: 同じ、wrapper 8 重、memo SAFE_FAILURES（1024 段の上限） | 1818 | 1922 | 1218 | 1250 |
+| generator: 再帰 helper を `[ ]` で 62 段（固定点まで） | 1976 | **2287** | 932 | 1036 |
+| generator: 同じ、`CAPTURE(v, …)` で 62 段 | 1522 | 1753 | 637 | 701 |
+| generator: 再帰 helper を括弧 122 段で包んだ `(…H…)+` | 1665 | 1888 | 805 | 956 |
+| generator: mapped 再帰の横の helper `( )+` 127 段 | 1339 | 1617 | 1251 | 1386 |
+| generator: 同じ、`[ ]`・`CAPTURE`・`LABEL` など 127 段 | 1315 | 1578 | 1251 | 1394 |
+| generator: 引数付き規則 `P(…)` 126 段（frontend の展開） | 1155 | 1394 | 1155 | 1394 |
+
+直した後の最大は 1.100.1 で 1458 KiB（2 MiB の約 71%）。最後の行は frontend の引数展開が最も深く、
+この修正では変えていない。
+
+**CI:** `.github/workflows/rust-stable-stack.yml` が、push・PR ごとにその時点の最新の stable で
+runtime・generator・ubnf・codegen・dap の試験（`recursion_budget`・`nesting_limits`・
+`deep_combinator_stack`・`candidate_exclusion_depth`・`memo_resource_depth` などを含む）を debug build で
+流す。新しい rustc で余裕がなくなったら、この job が落ちる。ほかの job は 1.85.0 のまま。
+
 ## 間違いのある深い式
 
 内側が失敗すると、各段で別の候補を試し直します。別の候補は少し深い所で同じ内側を評価するので、

@@ -1,0 +1,54 @@
+name: rust-stable-stack
+
+# #1205: ほかの Rust の job は RUSTUP_TOOLCHAIN を 1.85.0 に固定している。新しい stable の
+# rustc で debug build の frame が大きくなり、深さの試験が上限のエラーより先に 2 MiB の
+# thread stack を溢れても（1.100.1 で起きた）、固定した版では見えない。この job は、その時点の
+# 最新の stable で、深さ・stack の試験を含む package の試験を debug build で流す。
+# 約束する stack の大きさと計測は docs/java-parser-limits.md の「Rust の stack の余裕」。
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_INCREMENTAL: '0'
+  # maven.yml と同じく、共有の machine の memory を使い切らないように並列を抑える。
+  CARGO_BUILD_JOBS: '8'
+
+jobs:
+  rust-stable-stack:
+    name: Rust depth tests on the latest stable (debug)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [unlaxer-parser-ci, Linux, X64]
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - name: Select job temporary directory (#1045)
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+          MAVEN_OPTS: -Djava.io.tmpdir=${{ runner.temp }} -Dunlaxer.test.tmpdir=${{ runner.temp }} -DadditionalJOption=-J-Djava.io.tmpdir=${{ runner.temp }}
+        run: |
+          printf '%s\n' "TMPDIR=$TMPDIR" "TMP=$TMP" "TEMP=$TEMP" "MAVEN_OPTS=$MAVEN_OPTS" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      # 入っている stable も、新しい版があれば更新する。
+      - name: 最新の stable の Rust を準備
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry-network.sh" rustup toolchain install stable --profile minimal --no-self-update
+      - name: 依存を取得
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry-network.sh" cargo fetch --locked --manifest-path rust/Cargo.toml
+      - name: 使う rustc
+        run: rustc --version --verbose
+      # 2 MiB の thread で上限のエラーになることを確かめる試験（recursion_budget・nesting_limits・
+      # deep_combinator_stack・candidate_exclusion_depth・memo_resource_depth など）を含む package。
+      - name: 深さ・stack の試験（debug build）
+        run: >-
+          cargo test --locked --manifest-path rust/Cargo.toml
+          -p unlaxer-runtime -p unlaxer-generator -p unlaxer-ubnf -p unlaxer-codegen -p unlaxer-dap

@@ -1819,55 +1819,76 @@ impl Lowering<'_> {
             }
             let mut elements = Vec::new();
             for element in &sequence.elements {
-                elements.push(if let Some(name) = &element.capture {
-                    if self.nested_rule {
-                        // Nested captures lower transparent aliases as their single body element.
-                        let expanded =
-                            crate::nested_captures::expand_aliases(self.grammar, &element.element);
-                        Expression::Capture {
-                            name: name.clone(),
-                            expression: Box::new(crate::nested_captures::boundary(
-                                self.captured(&expanded, true)?,
-                                None,
-                                crate::nested_captures::reads_trivia(self.grammar),
-                            )),
-                        }
-                    } else {
-                        capture(name, self.atomic(&element.element)?)?
-                    }
-                } else {
-                    self.atomic(&element.element)?
+                elements.push(match &element.capture {
+                    Some(name) => self.captured_element(name, &element.element)?,
+                    None => self.atomic(&element.element)?,
                 });
             }
-            let mut value = if body.alternatives.len() > 1 && elements.len() == 1 {
-                elements.remove(0)
-            } else {
-                Expression::Sequence(elements)
-            };
-            if mixed_nested {
-                let kind = if let [element] = sequence.elements.as_slice() {
-                    crate::nested_captures::shape(self.grammar, &element.element, 0)?
-                } else {
-                    Kind::Text
-                };
-                value = match kind {
-                    Kind::Text => Expression::TextValue(Box::new(value)),
-                    Kind::Integer => Expression::ValueBoundary(Box::new(value)),
-                    Kind::Nested { leaf, .. } => crate::nested_captures::boundary(
-                        value,
-                        Some(&leaf),
-                        crate::nested_captures::reads_trivia(self.grammar),
-                    ),
-                    _ => value,
-                };
-            }
-            alternatives.push(value);
+            alternatives.push(self.body_alternative(
+                sequence,
+                elements,
+                body.alternatives.len() > 1,
+                mixed_nested,
+            )?);
         }
         Ok(if alternatives.len() == 1 {
             alternatives.remove(0)
         } else {
             Expression::Choice(alternatives)
         })
+    }
+
+    /// A captured element of a body. Kept out of the recursive `body` frame (#1205).
+    #[inline(never)]
+    fn captured_element(&self, name: &str, atom: &ast::AtomicElement) -> Result<Expression> {
+        if self.nested_rule {
+            // Nested captures lower transparent aliases as their single body element.
+            let expanded = crate::nested_captures::expand_aliases(self.grammar, atom);
+            Ok(Expression::Capture {
+                name: name.to_string(),
+                expression: Box::new(crate::nested_captures::boundary(
+                    self.captured(&expanded, true)?,
+                    None,
+                    crate::nested_captures::reads_trivia(self.grammar),
+                )),
+            })
+        } else {
+            capture(name, self.atomic(atom)?)
+        }
+    }
+
+    /// One lowered alternative of a body. Kept out of the recursive `body` frame (#1205).
+    #[inline(never)]
+    fn body_alternative(
+        &self,
+        sequence: &ast::Sequence,
+        mut elements: Vec<Expression>,
+        several: bool,
+        mixed_nested: bool,
+    ) -> Result<Expression> {
+        let mut value = if several && elements.len() == 1 {
+            elements.remove(0)
+        } else {
+            Expression::Sequence(elements)
+        };
+        if mixed_nested {
+            let kind = if let [element] = sequence.elements.as_slice() {
+                crate::nested_captures::shape(self.grammar, &element.element, 0)?
+            } else {
+                Kind::Text
+            };
+            value = match kind {
+                Kind::Text => Expression::TextValue(Box::new(value)),
+                Kind::Integer => Expression::ValueBoundary(Box::new(value)),
+                Kind::Nested { leaf, .. } => crate::nested_captures::boundary(
+                    value,
+                    Some(&leaf),
+                    crate::nested_captures::reads_trivia(self.grammar),
+                ),
+                _ => value,
+            };
+        }
+        Ok(value)
     }
 
     fn captured(&self, atom: &ast::AtomicElement, inside: bool) -> Result<Expression> {
@@ -1888,8 +1909,33 @@ impl Lowering<'_> {
         }
     }
 
+    // Every source nesting level holds this frame. On a debug build each arm's temporary
+    // `Expression` takes its own slot, so the arms are separate non-inline functions and
+    // only the taken one stays on the stack while the child is lowered (#1205).
     #[inline(never)]
     fn atomic_inner(&self, atom: &ast::AtomicElement) -> Result<Expression> {
+        match &atom.kind {
+            ElementKind::Terminal(_)
+            | ElementKind::RuleRef { .. }
+            | ElementKind::Replay { .. }
+            | ElementKind::Error(_) => self.atomic_leaf(atom),
+            ElementKind::OwnedCapture { .. }
+            | ElementKind::CaptureScope(_)
+            | ElementKind::Commit { .. }
+            | ElementKind::Label { .. }
+            | ElementKind::Optional(_)
+            | ElementKind::Repeat(_) => self.atomic_wrapped(atom),
+            ElementKind::Catch { .. } => self.atomic_catch(atom),
+            ElementKind::Group(body) => self.body(body),
+            ElementKind::OneOrMore(_) | ElementKind::BoundedRepeat { .. } => {
+                self.atomic_repeated(atom)
+            }
+            ElementKind::Separated { .. } => self.atomic_separated(atom),
+        }
+    }
+
+    #[inline(never)]
+    fn atomic_leaf(&self, atom: &ast::AtomicElement) -> Result<Expression> {
         Ok(match &atom.kind {
             ElementKind::Terminal(text) => {
                 let lexical = lexical_literals(self.grammar);
@@ -1923,54 +1969,94 @@ impl Lowering<'_> {
                     )
                 }
             }
-            ElementKind::OwnedCapture { name, body } => Expression::OwnedCapture {
-                name: name.clone(),
-                child: Box::new(self.single_body(body, true)?),
-            },
             ElementKind::Replay { name } => Expression::Replay(name.clone()),
-            ElementKind::CaptureScope(body) => {
-                Expression::CaptureScope(Box::new(self.single_body(body, true)?))
-            }
-            ElementKind::Commit { body, message } => Expression::Commit {
-                child: Box::new(self.single_body(body, true)?),
+            ElementKind::Error(message) => Expression::ErrorExpected(message.clone()),
+            _ => unreachable!("leaf lowered by kind"),
+        })
+    }
+
+    /// The wrappers around one body; the child is lowered before the wrapper is built.
+    #[inline(never)]
+    fn atomic_wrapped(&self, atom: &ast::AtomicElement) -> Result<Expression> {
+        let (body, only_reference) = match &atom.kind {
+            ElementKind::OwnedCapture { body, .. }
+            | ElementKind::CaptureScope(body)
+            | ElementKind::Commit { body, .. }
+            | ElementKind::Label { body, .. }
+            | ElementKind::Repeat(body) => (body, true),
+            ElementKind::Optional(body) => (body, false),
+            _ => unreachable!("wrapper lowered by kind"),
+        };
+        let child = Box::new(self.single_body(body, only_reference)?);
+        Ok(match &atom.kind {
+            ElementKind::OwnedCapture { name, .. } => Expression::OwnedCapture {
+                name: name.clone(),
+                child,
+            },
+            ElementKind::CaptureScope(_) => Expression::CaptureScope(child),
+            ElementKind::Commit { message, .. } => Expression::Commit {
+                child,
                 message: message.clone(),
             },
-            ElementKind::Label { label, body } => Expression::Label {
+            ElementKind::Label { label, .. } => Expression::Label {
                 label: label.clone(),
-                child: Box::new(self.single_body(body, true)?),
+                child,
             },
-            ElementKind::Catch { choice, operands } => Expression::CatchLabels {
-                child: Box::new(self.single_body(&operands.body(choice), true)?),
-                alternative: Box::new(self.single_body(&operands.alternative(choice), true)?),
-                labels: operands.labels.clone(),
-            },
-            ElementKind::Group(body) => self.body(body)?,
-            ElementKind::Optional(body) => {
-                Expression::OptionalExpr(Box::new(self.single_body(body, false)?))
-            }
-            ElementKind::Repeat(body) => Expression::Repeat {
-                child: Box::new(self.single_body(body, true)?),
+            ElementKind::Optional(_) => Expression::OptionalExpr(child),
+            ElementKind::Repeat(_) => Expression::Repeat {
+                child,
                 min: 0,
                 max: None,
             },
-            ElementKind::OneOrMore(child) => Expression::Repeat {
-                child: Box::new(self.repeated_atom(child)?),
-                min: 1,
-                max: None,
-            },
-            ElementKind::BoundedRepeat { element, min, max } => Expression::Repeat {
-                child: Box::new(self.repeated_atom(element)?),
+            _ => unreachable!("wrapper lowered by kind"),
+        })
+    }
+
+    #[inline(never)]
+    fn atomic_catch(&self, atom: &ast::AtomicElement) -> Result<Expression> {
+        let ElementKind::Catch { choice, operands } = &atom.kind else {
+            unreachable!("catch lowered by kind")
+        };
+        let child = Box::new(self.single_body(&operands.body(choice), true)?);
+        let alternative = Box::new(self.single_body(&operands.alternative(choice), true)?);
+        Ok(Expression::CatchLabels {
+            child,
+            alternative,
+            labels: operands.labels.clone(),
+        })
+    }
+
+    #[inline(never)]
+    fn atomic_repeated(&self, atom: &ast::AtomicElement) -> Result<Expression> {
+        let element = match &atom.kind {
+            ElementKind::OneOrMore(element) | ElementKind::BoundedRepeat { element, .. } => element,
+            _ => unreachable!("repeat lowered by kind"),
+        };
+        let child = Box::new(self.repeated_atom(element)?);
+        Ok(match &atom.kind {
+            ElementKind::BoundedRepeat { min, max, .. } => Expression::Repeat {
+                child,
                 min: *min as usize,
                 max: max
                     .filter(|value| *value != i32::MAX as u32)
                     .map(|value| value as usize),
             },
-            ElementKind::Separated { element, separator } => Expression::Separated {
-                child: Box::new(self.atomic(element)?),
-                separator: Box::new(self.captured(separator, false)?),
+            _ => Expression::Repeat {
+                child,
+                min: 1,
+                max: None,
             },
-            ElementKind::Error(message) => Expression::ErrorExpected(message.clone()),
         })
+    }
+
+    #[inline(never)]
+    fn atomic_separated(&self, atom: &ast::AtomicElement) -> Result<Expression> {
+        let ElementKind::Separated { element, separator } = &atom.kind else {
+            unreachable!("separated lowered by kind")
+        };
+        let child = Box::new(self.atomic(element)?);
+        let separator = Box::new(self.captured(separator, false)?);
+        Ok(Expression::Separated { child, separator })
     }
 
     fn single_body(&self, body: &ast::RuleBody, only_reference: bool) -> Result<Expression> {
@@ -2003,23 +2089,7 @@ impl Lowering<'_> {
 
     fn repeated_atom(&self, atom: &ast::AtomicElement) -> Result<Expression> {
         let child = self.atomic(atom)?;
-        Ok(
-            if matches!(
-                child,
-                Expression::Choice(_)
-                    | Expression::Literal(_)
-                    | Expression::LexicalLiteral(_)
-                    | Expression::EmptyWordToken
-            ) {
-                Expression::Delimited(Box::new(child))
-            } else if matches!(atom.kind, ElementKind::RuleRef { .. })
-                || matches!(child, Expression::Sequence(_))
-            {
-                child
-            } else {
-                Expression::Sequence(vec![child])
-            },
-        )
+        Ok(repeated_child(atom, child))
     }
 
     fn is_nullable(&self, expression: &Expression) -> bool {
@@ -2361,6 +2431,8 @@ impl Lowering<'_> {
         }
     }
 
+    // Each nesting level holds this frame; the arms with `Shape` temporaries are separate
+    // non-inline functions so that only the taken one stays on a debug stack (#1205).
     fn shape_projected(
         &self,
         expression: &Expression,
@@ -2370,7 +2442,7 @@ impl Lowering<'_> {
         let _depth = self.enter_analysis()?;
         match expression {
             Expression::CatchLabels { .. } => {
-                self.shape_projected(&catch_choice(expression), visiting, enum_nodes)
+                self.catch_shape_projected(expression, visiting, enum_nodes)
             }
             Expression::CaptureBoundary {
                 kind: unlaxer_codegen::BoundaryKind::Separator,
@@ -2395,68 +2467,100 @@ impl Lowering<'_> {
             | Expression::CaptureEquality {
                 child: expression, ..
             } => self.shape_projected(expression, visiting, enum_nodes),
-            Expression::OptionalExpr(child) => Ok(wrap_node(
-                self.shape_projected(child, visiting, enum_nodes)?,
-                Cardinality::Optional,
-            )),
-            Expression::Repeat { child, .. } => Ok(wrap_node(
-                self.shape_projected(child, visiting, enum_nodes)?,
-                Cardinality::Many,
-            )),
+            Expression::OptionalExpr(_)
+            | Expression::Repeat { .. }
+            | Expression::Separated { .. } => {
+                self.collection_shape_projected(expression, visiting, enum_nodes)
+            }
+            Expression::Sequence(elements) => {
+                self.sequence_shape_projected(elements, visiting, enum_nodes)
+            }
+            Expression::Choice(alternatives)
+            | Expression::PredictiveChoice { alternatives, .. } => {
+                self.choice_shape_projected(alternatives, visiting, enum_nodes)
+            }
+            _ => Ok(text_shape()),
+        }
+    }
+
+    #[inline(never)]
+    fn catch_shape_projected(
+        &self,
+        expression: &Expression,
+        visiting: &mut HashSet<usize>,
+        enum_nodes: bool,
+    ) -> Result<Shape> {
+        self.shape_projected(&catch_choice(expression), visiting, enum_nodes)
+    }
+
+    #[inline(never)]
+    fn collection_shape_projected(
+        &self,
+        expression: &Expression,
+        visiting: &mut HashSet<usize>,
+        enum_nodes: bool,
+    ) -> Result<Shape> {
+        let (child, cardinality) = match expression {
+            Expression::OptionalExpr(child) => (child, Cardinality::Optional),
+            Expression::Repeat { child, .. } => (child, Cardinality::Many),
             Expression::Separated { child, separator } => {
                 if self.shape_projected(separator, visiting, enum_nodes)?.kind != Kind::Text {
                     return Err("mapped separator".into());
                 }
-                Ok(wrap_node(
-                    self.shape_projected(child, visiting, enum_nodes)?,
-                    Cardinality::Many,
-                ))
+                (child, Cardinality::Many)
             }
-            Expression::Sequence(elements) => {
-                let mut nodes = Vec::new();
-                for element in elements {
-                    let shape = self.shape_projected(element, visiting, enum_nodes)?;
-                    if shape.kind != Kind::Text {
-                        nodes.push(shape);
-                    }
-                }
-                Ok(match nodes.len() {
-                    0 => text_shape(),
-                    1 => nodes[0].clone(),
-                    _ => Shape {
-                        kind: nodes
-                            .iter()
-                            .map(|s| s.kind.clone())
-                            .reduce(join_kind)
-                            .expect("nonempty nodes"),
-                        cardinality: Cardinality::Many,
-                    },
-                })
+            _ => unreachable!("collection shaped by variant"),
+        };
+        Ok(wrap_node(
+            self.shape_projected(child, visiting, enum_nodes)?,
+            cardinality,
+        ))
+    }
+
+    #[inline(never)]
+    fn sequence_shape_projected(
+        &self,
+        elements: &[Expression],
+        visiting: &mut HashSet<usize>,
+        enum_nodes: bool,
+    ) -> Result<Shape> {
+        let mut nodes = Vec::new();
+        for element in elements {
+            let shape = self.shape_projected(element, visiting, enum_nodes)?;
+            if shape.kind != Kind::Text {
+                nodes.push(shape);
             }
-            Expression::Choice(elements) => {
-                let mut result = self.shape_projected(&elements[0], visiting, enum_nodes)?;
-                for element in &elements[1..] {
-                    result = merge(
-                        result,
-                        self.shape_projected(element, visiting, enum_nodes)?,
-                        false,
-                    )?;
-                }
-                Ok(result)
-            }
-            Expression::PredictiveChoice { alternatives, .. } => {
-                let mut result = self.shape_projected(&alternatives[0], visiting, enum_nodes)?;
-                for element in &alternatives[1..] {
-                    result = merge(
-                        result,
-                        self.shape_projected(element, visiting, enum_nodes)?,
-                        false,
-                    )?;
-                }
-                Ok(result)
-            }
-            _ => Ok(text_shape()),
         }
+        Ok(match nodes.len() {
+            0 => text_shape(),
+            1 => nodes[0].clone(),
+            _ => Shape {
+                kind: nodes
+                    .iter()
+                    .map(|s| s.kind.clone())
+                    .reduce(join_kind)
+                    .expect("nonempty nodes"),
+                cardinality: Cardinality::Many,
+            },
+        })
+    }
+
+    #[inline(never)]
+    fn choice_shape_projected(
+        &self,
+        alternatives: &[Expression],
+        visiting: &mut HashSet<usize>,
+        enum_nodes: bool,
+    ) -> Result<Shape> {
+        let mut result = self.shape_projected(&alternatives[0], visiting, enum_nodes)?;
+        for element in &alternatives[1..] {
+            result = merge(
+                result,
+                self.shape_projected(element, visiting, enum_nodes)?,
+                false,
+            )?;
+        }
+        Ok(result)
     }
 
     /// Preserve a helper's scalar semantic value, but never collapse its collection.
@@ -2561,192 +2665,223 @@ impl Lowering<'_> {
 
     /// Preserve each lexical alternative as a CST node before a value mapper visits it.
     /// The original bodies remain untouched for shape analysis (including recursive references).
+    // Each nesting level of a helper or mapped body holds this frame. On a debug build every
+    // temporary `Expression` of every arm takes its own slot (about 12 KiB in one frame on
+    // rustc 1.100), so the arms are separate non-inline functions and only the taken one
+    // stays on the stack while its child is projected (#1205).
     fn project_text_values(
         &self,
         expression: &Expression,
         mapping: Option<&Mapping>,
     ) -> Result<Expression> {
         let _depth = self.enter_analysis()?;
+        match expression {
+            Expression::OwnedCapture { .. }
+            | Expression::CaptureScope(_)
+            | Expression::Commit { .. }
+            | Expression::Label { .. }
+            | Expression::Delimited(_)
+            | Expression::CaptureEquality { .. } => {
+                self.project_wrapper_values(expression, mapping)
+            }
+            Expression::CatchLabels { .. } => self.project_catch_values(expression, mapping),
+            Expression::Choice(_)
+            | Expression::LongestChoice(_)
+            | Expression::UniqueLongestChoice(_)
+            | Expression::PredictiveChoice { .. } => {
+                self.project_choice_values(expression, mapping)
+            }
+            Expression::Capture { .. } => self.project_capture_values(expression, mapping),
+            Expression::Sequence(elements) => self.project_sequence_values(elements, mapping),
+            Expression::OptionalExpr(_)
+            | Expression::Repeat { .. }
+            | Expression::Separated { .. } => self.project_collection_values(expression, mapping),
+            _ => Ok(expression.clone()),
+        }
+    }
+
+    #[inline(never)]
+    fn project_wrapper_values(
+        &self,
+        expression: &Expression,
+        mapping: Option<&Mapping>,
+    ) -> Result<Expression> {
+        let child = match expression {
+            Expression::OwnedCapture { child, .. }
+            | Expression::CaptureScope(child)
+            | Expression::Commit { child, .. }
+            | Expression::Label { child, .. }
+            | Expression::Delimited(child)
+            | Expression::CaptureEquality { child, .. } => child,
+            _ => unreachable!("wrapper projected by variant"),
+        };
+        let child = Box::new(self.project_text_values(child, mapping)?);
+        Ok(rewrap(expression, child))
+    }
+
+    #[inline(never)]
+    fn project_catch_values(
+        &self,
+        expression: &Expression,
+        mapping: Option<&Mapping>,
+    ) -> Result<Expression> {
+        let Expression::CatchLabels {
+            child,
+            alternative,
+            labels,
+        } = expression
+        else {
+            unreachable!("catch projected by variant")
+        };
+        let child = Box::new(self.project_text_values(child, mapping)?);
+        let alternative = Box::new(self.project_text_values(alternative, mapping)?);
+        Ok(Expression::CatchLabels {
+            child,
+            alternative,
+            labels: labels.clone(),
+        })
+    }
+
+    #[inline(never)]
+    fn project_choice_values(
+        &self,
+        expression: &Expression,
+        mapping: Option<&Mapping>,
+    ) -> Result<Expression> {
+        let alternatives = match expression {
+            Expression::Choice(alternatives)
+            | Expression::LongestChoice(alternatives)
+            | Expression::UniqueLongestChoice(alternatives)
+            | Expression::PredictiveChoice { alternatives, .. } => alternatives,
+            _ => unreachable!("choice projected by variant"),
+        };
+        let mixed = self.choice_has_value_shape(expression)?;
+        let mut projected = Vec::with_capacity(alternatives.len());
+        for alternative in alternatives {
+            projected.push(self.project_alternative_values(alternative, mapping, mixed)?);
+        }
         Ok(match expression {
-            Expression::OwnedCapture { name, child } => Expression::OwnedCapture {
-                name: name.clone(),
-                child: Box::new(self.project_text_values(child, mapping)?),
+            Expression::Choice(_) => Expression::Choice(projected),
+            Expression::LongestChoice(_) => Expression::LongestChoice(projected),
+            Expression::UniqueLongestChoice(_) => Expression::UniqueLongestChoice(projected),
+            Expression::PredictiveChoice { predictors, .. } => Expression::PredictiveChoice {
+                alternatives: projected,
+                predictors: predictors.clone(),
             },
-            Expression::CaptureScope(child) => {
-                Expression::CaptureScope(Box::new(self.project_text_values(child, mapping)?))
-            }
-            Expression::Commit { child, message } => Expression::Commit {
-                child: Box::new(self.project_text_values(child, mapping)?),
-                message: message.clone(),
+            _ => unreachable!("choice projected by variant"),
+        })
+    }
+
+    /// Whether the choice, as an ordinary choice, has a value shape.
+    #[inline(never)]
+    fn choice_has_value_shape(&self, expression: &Expression) -> Result<bool> {
+        let shape = match expression {
+            Expression::Choice(_) => self.shape(expression, &mut HashSet::new())?,
+            Expression::LongestChoice(alternatives)
+            | Expression::UniqueLongestChoice(alternatives)
+            | Expression::PredictiveChoice { alternatives, .. } => self.shape(
+                &Expression::Choice(alternatives.clone()),
+                &mut HashSet::new(),
+            )?,
+            _ => unreachable!("choice projected by variant"),
+        };
+        Ok(shape.kind == Kind::Value)
+    }
+
+    #[inline(never)]
+    fn project_alternative_values(
+        &self,
+        alternative: &Expression,
+        mapping: Option<&Mapping>,
+        mixed: bool,
+    ) -> Result<Expression> {
+        let projected = self.project_text_values(alternative, mapping)?;
+        Ok(
+            if mixed && self.shape(alternative, &mut HashSet::new())?.kind == Kind::Text {
+                Expression::TextValue(Box::new(projected))
+            } else {
+                projected
             },
-            Expression::Label { label, child } => Expression::Label {
-                label: label.clone(),
-                child: Box::new(self.project_text_values(child, mapping)?),
-            },
-            Expression::CatchLabels {
+        )
+    }
+
+    #[inline(never)]
+    fn project_capture_values(
+        &self,
+        expression: &Expression,
+        mapping: Option<&Mapping>,
+    ) -> Result<Expression> {
+        let Expression::Capture {
+            name,
+            expression: child,
+        } = expression
+        else {
+            unreachable!("capture projected by variant")
+        };
+        let projected = self.project_text_values(child, mapping)?;
+        let is_value = mapping.is_some_and(|m| {
+            m.fields
+                .iter()
+                .any(|f| f.name == *name && f.kind == Kind::Value)
+        });
+        let shape = self.shape(child, &mut HashSet::new())?;
+        let projected = if is_value && shape.kind == Kind::Text {
+            Expression::TextValue(Box::new(projected))
+        } else if is_value && shape.kind == Kind::Value && shape.cardinality != Cardinality::Many {
+            Expression::ValueBoundary(Box::new(projected))
+        } else {
+            projected
+        };
+        Ok(Expression::Capture {
+            name: name.clone(),
+            expression: Box::new(projected),
+        })
+    }
+
+    // A plain loop: the iterator adapters of `collect::<Result<_>>` add about ten frames
+    // per nesting level on a debug build (#1205).
+    #[inline(never)]
+    fn project_sequence_values(
+        &self,
+        elements: &[Expression],
+        mapping: Option<&Mapping>,
+    ) -> Result<Expression> {
+        let mut projected = Vec::with_capacity(elements.len());
+        for element in elements {
+            projected.push(self.project_text_values(element, mapping)?);
+        }
+        Ok(Expression::Sequence(projected))
+    }
+
+    #[inline(never)]
+    fn project_collection_values(
+        &self,
+        expression: &Expression,
+        mapping: Option<&Mapping>,
+    ) -> Result<Expression> {
+        let child = match expression {
+            Expression::OptionalExpr(child)
+            | Expression::Repeat { child, .. }
+            | Expression::Separated { child, .. } => child,
+            _ => unreachable!("collection projected by variant"),
+        };
+        let child = Box::new(if mapping.is_none() {
+            self.project_helper_value(child)?
+        } else {
+            self.project_text_values(child, mapping)?
+        });
+        Ok(match expression {
+            Expression::OptionalExpr(_) => Expression::OptionalExpr(child),
+            Expression::Repeat { min, max, .. } => Expression::Repeat {
                 child,
-                alternative,
-                labels,
-            } => Expression::CatchLabels {
-                child: Box::new(self.project_text_values(child, mapping)?),
-                alternative: Box::new(self.project_text_values(alternative, mapping)?),
-                labels: labels.clone(),
-            },
-            Expression::Choice(alternatives) => {
-                let mixed = self.shape(expression, &mut HashSet::new())?.kind == Kind::Value;
-                Expression::Choice(
-                    alternatives
-                        .iter()
-                        .map(|alternative| {
-                            let projected = self.project_text_values(alternative, mapping)?;
-                            Ok(
-                                if mixed
-                                    && self.shape(alternative, &mut HashSet::new())?.kind
-                                        == Kind::Text
-                                {
-                                    Expression::TextValue(Box::new(projected))
-                                } else {
-                                    projected
-                                },
-                            )
-                        })
-                        .collect::<Result<_>>()?,
-                )
-            }
-            Expression::LongestChoice(alternatives) => {
-                let ordinary = Expression::Choice(alternatives.clone());
-                let mixed = self.shape(&ordinary, &mut HashSet::new())?.kind == Kind::Value;
-                Expression::LongestChoice(
-                    alternatives
-                        .iter()
-                        .map(|alternative| {
-                            let projected = self.project_text_values(alternative, mapping)?;
-                            Ok(
-                                if mixed
-                                    && self.shape(alternative, &mut HashSet::new())?.kind
-                                        == Kind::Text
-                                {
-                                    Expression::TextValue(Box::new(projected))
-                                } else {
-                                    projected
-                                },
-                            )
-                        })
-                        .collect::<Result<_>>()?,
-                )
-            }
-            Expression::UniqueLongestChoice(alternatives) => {
-                let ordinary = Expression::Choice(alternatives.clone());
-                let mixed = self.shape(&ordinary, &mut HashSet::new())?.kind == Kind::Value;
-                Expression::UniqueLongestChoice(
-                    alternatives
-                        .iter()
-                        .map(|alternative| {
-                            let projected = self.project_text_values(alternative, mapping)?;
-                            Ok(
-                                if mixed
-                                    && self.shape(alternative, &mut HashSet::new())?.kind
-                                        == Kind::Text
-                                {
-                                    Expression::TextValue(Box::new(projected))
-                                } else {
-                                    projected
-                                },
-                            )
-                        })
-                        .collect::<Result<_>>()?,
-                )
-            }
-            Expression::PredictiveChoice {
-                alternatives,
-                predictors,
-            } => {
-                let ordinary = Expression::Choice(alternatives.clone());
-                let mixed = self.shape(&ordinary, &mut HashSet::new())?.kind == Kind::Value;
-                Expression::PredictiveChoice {
-                    alternatives: alternatives
-                        .iter()
-                        .map(|alternative| {
-                            let projected = self.project_text_values(alternative, mapping)?;
-                            Ok(
-                                if mixed
-                                    && self.shape(alternative, &mut HashSet::new())?.kind
-                                        == Kind::Text
-                                {
-                                    Expression::TextValue(Box::new(projected))
-                                } else {
-                                    projected
-                                },
-                            )
-                        })
-                        .collect::<Result<_>>()?,
-                    predictors: predictors.clone(),
-                }
-            }
-            Expression::Capture {
-                name,
-                expression: child,
-            } => {
-                let projected = self.project_text_values(child, mapping)?;
-                let is_value = mapping.is_some_and(|m| {
-                    m.fields
-                        .iter()
-                        .any(|f| f.name == *name && f.kind == Kind::Value)
-                });
-                let shape = self.shape(child, &mut HashSet::new())?;
-                let projected = if is_value && shape.kind == Kind::Text {
-                    Expression::TextValue(Box::new(projected))
-                } else if is_value
-                    && shape.kind == Kind::Value
-                    && shape.cardinality != Cardinality::Many
-                {
-                    Expression::ValueBoundary(Box::new(projected))
-                } else {
-                    projected
-                };
-                Expression::Capture {
-                    name: name.clone(),
-                    expression: Box::new(projected),
-                }
-            }
-            Expression::Sequence(elements) => Expression::Sequence(
-                elements
-                    .iter()
-                    .map(|element| self.project_text_values(element, mapping))
-                    .collect::<Result<_>>()?,
-            ),
-            Expression::OptionalExpr(child) => {
-                Expression::OptionalExpr(Box::new(if mapping.is_none() {
-                    self.project_helper_value(child)?
-                } else {
-                    self.project_text_values(child, mapping)?
-                }))
-            }
-            Expression::Repeat { child, min, max } => Expression::Repeat {
-                child: Box::new(if mapping.is_none() {
-                    self.project_helper_value(child)?
-                } else {
-                    self.project_text_values(child, mapping)?
-                }),
                 min: *min,
                 max: *max,
             },
-            Expression::Separated { child, separator } => Expression::Separated {
-                child: Box::new(if mapping.is_none() {
-                    self.project_helper_value(child)?
-                } else {
-                    self.project_text_values(child, mapping)?
-                }),
+            Expression::Separated { separator, .. } => Expression::Separated {
+                child,
                 separator: Box::new(self.project_text_values(separator, mapping)?),
             },
-            Expression::Delimited(child) => {
-                Expression::Delimited(Box::new(self.project_text_values(child, mapping)?))
-            }
-            Expression::CaptureEquality { child, name } => Expression::CaptureEquality {
-                child: Box::new(self.project_text_values(child, mapping)?),
-                name: name.clone(),
-            },
-            _ => expression.clone(),
+            _ => unreachable!("collection projected by variant"),
         })
     }
 
@@ -3550,4 +3685,50 @@ pub(crate) fn validate_enum_rules(grammar: &ast::GrammarDecl) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// `expression` with its single child replaced; for the wrappers projected together (#1205).
+fn rewrap(expression: &Expression, child: Box<Expression>) -> Expression {
+    match expression {
+        Expression::OwnedCapture { name, .. } => Expression::OwnedCapture {
+            name: name.clone(),
+            child,
+        },
+        Expression::CaptureScope(_) => Expression::CaptureScope(child),
+        Expression::Commit { message, .. } => Expression::Commit {
+            child,
+            message: message.clone(),
+        },
+        Expression::Label { label, .. } => Expression::Label {
+            label: label.clone(),
+            child,
+        },
+        Expression::Delimited(_) => Expression::Delimited(child),
+        Expression::CaptureEquality { name, .. } => Expression::CaptureEquality {
+            child,
+            name: name.clone(),
+        },
+        _ => unreachable!("wrapper rebuilt by variant"),
+    }
+}
+
+/// The child of a repeat, delimited or wrapped in a sequence. Kept out of the recursive
+/// `repeated_atom` frame (#1205).
+#[inline(never)]
+fn repeated_child(atom: &ast::AtomicElement, child: Expression) -> Expression {
+    if matches!(
+        child,
+        Expression::Choice(_)
+            | Expression::Literal(_)
+            | Expression::LexicalLiteral(_)
+            | Expression::EmptyWordToken
+    ) {
+        Expression::Delimited(Box::new(child))
+    } else if matches!(atom.kind, ElementKind::RuleRef { .. })
+        || matches!(child, Expression::Sequence(_))
+    {
+        child
+    } else {
+        Expression::Sequence(vec![child])
+    }
 }
