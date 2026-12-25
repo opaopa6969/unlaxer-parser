@@ -72,7 +72,8 @@ class WorkflowRunnerTest(unittest.TestCase):
 class WorkflowTempDirectoryTest(unittest.TestCase):
 
     def test_no_job_runs_for_a_pull_request_from_a_fork(self):
-        # The runners are our own machines, so a fork's change must never reach one of them.
+        # The guard for our own machines is the approval that every outside contributor needs, since a
+        # fork can edit these files too. The conditions cover an approval given by mistake.
         ours = ("github.event_name != 'pull_request' || "
                 'github.event.pull_request.head.repo.full_name == github.repository')
         for name, document, triggers in workflows():
