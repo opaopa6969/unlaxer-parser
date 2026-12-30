@@ -182,10 +182,11 @@ public class TextCaptureSpanConformanceTest {
         var compiler = ToolProvider.getSystemJavaCompiler();
         assertNotNull("tests require a JDK, not a JRE", compiler);
         var diagnostics = new DiagnosticCollector<JavaFileObject>();
+        // -jdk17 の module でも同じ試験が JDK 17 で流れるので、動いている JVM の版でコンパイルする。
         Path output = temporary.newFolder().toPath();
         try (var manager = compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
             boolean compiled = compiler.getTask(null, manager, diagnostics,
-                List.of("--release", "21", "-classpath", System.getProperty("java.class.path") + File.pathSeparator,
+                List.of("--release", String.valueOf(Runtime.version().feature()), "-classpath", System.getProperty("java.class.path") + File.pathSeparator,
                     "-d", output.toString()), null, units).call();
             assertTrue(diagnostics.getDiagnostics().toString(), compiled);
         }
