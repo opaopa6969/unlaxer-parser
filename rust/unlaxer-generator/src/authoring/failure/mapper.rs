@@ -509,6 +509,20 @@ mod tests {
         let span = grammar.tokens[0].name_span;
         assert_eq!((span.codepoint_start, span.codepoint_end), (19, 20));
         assert_eq!((span.byte_start, span.byte_end), (22, 23));
+
+        // #1215: 最初の規則以降では tokenA は従来どおり規則名になる。
+        let parsed = parse_module(
+            "grammar T { R ::= 'r'; tokenA ::= 'a'; }".into(),
+            Path::new("t"),
+        )
+        .unwrap();
+        let grammar = &parsed.ast().grammars[0];
+        assert!(grammar.tokens.is_empty());
+        assert_eq!(grammar.rules[1].name, "tokenA");
+        assert_eq!(
+            parsed.slice(grammar.rules[1].span).unwrap(),
+            "tokenA ::= 'a';"
+        );
     }
 
     #[test]
