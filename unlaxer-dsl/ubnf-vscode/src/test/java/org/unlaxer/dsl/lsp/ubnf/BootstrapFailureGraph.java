@@ -37,7 +37,9 @@ public final class BootstrapFailureGraph {
             if (parser instanceof TerminalSymbol terminal)
                 terminal.expectedDisplayTexts().forEach(hints::add);
             node.add("hints", hints);
-            if (parser instanceof WordParser word) {
+            if (parser.getClass().getSimpleName().equals("DeclarationChoice")) {
+                node.addProperty("kind", "declarations");
+            } else if (parser instanceof WordParser word) {
                 node.addProperty("kind", "word");
                 node.addProperty("word", word.word.sourceAsString());
                 if (word.ignoreCase) throw new IllegalStateException("unexpected insensitive word");

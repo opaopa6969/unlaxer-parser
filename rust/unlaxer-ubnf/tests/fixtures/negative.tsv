@@ -17,7 +17,6 @@ empty-range	grammar G { token T=CHAR_RANGE('','a') R ::= T; }
 long-range	grammar G { token T=CHAR_RANGE('ab','z') R ::= T; }
 supplementary-range	grammar G { token T=CHAR_RANGE('😀','😇') R ::= T; }
 reversed-range	grammar G { token T=CHAR_RANGE('z','a') R ::= T; }
-late-token	grammar G { R ::= 'x'; token T=ANY }
 late-import	grammar G { R ::= 'x'; @import a from 'b' }
 lexical-context-missing-tokens	grammar G { @lexicalContext(literals=['x']) R ::= 'x'; }
 lexical-context-trailing-comma	grammar G { @lexicalContext(tokens=['T',]) R ::= 'x'; }
