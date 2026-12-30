@@ -147,3 +147,27 @@ Java/native Rust frontend の AST、両 generator の出力、生成 Java/Rust �
 consumed/matched cursor、raw span、失敗/先読み/choice の rollback を共通 fixture で比較する。
 NUMBER/STRING/fence は現行実装とも比較する。LF/CRLF/CR、非 BMP、空入力、未閉じ delimiter、
 capture の shadowing と呼出し間の漏出を含める。
+
+## Unicode 識別子の境界（#1213）
+
+`@ubnf: v2` の token 式では `XID_START` / `XID_CONTINUE` が、それぞれ
+Unicode 17.0.0 の XID_Start / XID_Continue に属する **1 scalar** を読む。
+`XID_IDENTIFIER` と同じ生成表を共有し、JDK や OS の Unicode 版には依存しない。
+
+```ubnf
+token IF ::= 'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE);
+token NAME ::= XID_START XID_CONTINUE*;
+token STOP ::= 'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE);
+token WORD ::= (NEGATIVE_LOOKAHEAD(STOP) CHAR_RANGE('a','z'))+;
+```
+
+IF は `if`・`if(`・`if x` で成功し、`ifx`・`ifé`・`if2`・`if_` で失敗する。
+非 BMP の識別子文字や結合文字が続く場合も失敗する。EOF は両字句で失敗するため、
+否定先読みは EOF で成功する。境界検査は次の 1 scalar だけを調べ、後続の語全体を走査しない。
+
+新しい名前は予約語にしない。同じ文法に同名の token または規則の宣言があれば、
+前方参照も含めて宣言を優先する。宣言がない token 式の単純名だけを組込み字句にする。
+修飾名と通常の規則本体の参照は従来どおり扱う。規則や非宣言的 token を token 式から
+参照できない制約も変わらない。これにより、以前から `XID_START` / `XID_CONTINUE` を
+宣言している文法の意味を保つ。新字句は `token T ::= XID_CONTINUE;` の形式で使う。
+従来の `token T = XID_CONTINUE` はクラス指定の意味を保つ。
