@@ -98,7 +98,7 @@ public class UbnfAuthoringProtocolConformanceTest {
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareAuthoringFixtures() throws Exception {
-        runProtocol("baseline", 180);
+        runProtocol("baseline", 181);
     }
 
     @Test(timeout=240000) public void nativeAndJavaServersShareNavigationFixtures() throws Exception {
