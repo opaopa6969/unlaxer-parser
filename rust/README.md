@@ -283,6 +283,18 @@ Rustの生成ASTはもともとspanを所有するため、別parseや別thread�
 上書きされるglobal source mapを持たない。両言語で後続・並行mappingとUnicode位置の
 保持を検証する。これはJavaのpreferred型探索そのものがRustへ移植済みという意味ではない。
 
+文字のcapture（`String` のfield）は位置を持たないため、Javaの`parseWithSourceMap(source).sourceSpanOf(text)`に当たる口として、生成mapperの`map_with_source_map(&tree)`を使う（[#1216](https://github.com/opaopa6969/unlaxer-parser/issues/1216)）。
+
+```rust
+let tree = generated::parser::parse_tree("  abc /* x */ = de")?;
+let mapped = generated::mapper::map_with_source_map(&tree)?;
+let Ast::Doc { key, value, .. } = mapped.ast() else { unreachable!() };
+assert_eq!(mapped.source_span_of(key), Some(Span { start: 2, end: 5 }));   // 原文のCP、終わりを含まない
+assert_eq!(mapped.source_span_of(value), Some(Span { start: 16, end: 18 }));
+```
+
+`ast()`が返す`Ast`は`map`と同じ値で、型は変えない。引くのはfieldの文字列そのもの（heap上の位置）で、文字列の値ではないため、同じ文字列や空文字列が何度出ても別の位置を返し、`clone()`した写しは`None`になる。単独・`Option`・`Vec`・入れ子の container・mapped nodeの中の文字のcaptureが対象で、混在値（`AstValue::Text`・`NestedValue::Text`）は自身の`span`と同じ値を返す。`into_ast()`で表を捨ててASTだけを取り出せる。位置の表は`map_with_source_map`のときだけ作るので、`map`の処理と生成物の型は変わらない。`MappedTree`（`map_parsed_tree`など）にはまだこの口がない。共通corpusは[`spec-corpus/text-capture-spans`](../spec-corpus/text-capture-spans/)で、Java・Java frontendが生成したRust・native生成器のRustを同じ期待値と比べる。
+
 `[ Item ] @head`はoptionalの中へcaptureを置き、`{ Item } @items`、`Item+ @items`、`Item{1,2} @items`、`Item % ',' @items`は各要素をcaptureする。区切り文字はitemsに入れない。量指定子の内側に置いた`{ Item @items }`も扱う。同名captureの履歴は平坦な列で、順序を保つ。透明なunmapped ruleが複数のmapped nodeを包む場合も、mapperはそのnode列を収集する。
 
 `[[ Item ]] @head`など入れ子container全体のcaptureは、`Option<Option<_>>`を失わないよう現時点では明示拒否する。内側の要素に名前を付けるか、各階層をmapped ruleに分ける。再帰的なunmapped ruleの型推論、入れ子container型、全Java capture規則との互換性は今後の作業。scalarからoptionalに変わると手書きSemanticsも型変更が必要になり、古い引数型は`E0053`で検出される。

@@ -4,7 +4,7 @@
 pub mod recovered;
 
 use crate::{Span, Tree};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ops::Deref;
 
 pub const MAX_NODES: usize = 1_048_576;
@@ -21,6 +21,17 @@ pub struct Context<'a> {
     work_limit: usize,
     recovered: Vec<bool>,
     text_bytes: Cell<usize>,
+    /// `Some` only for `map_with_source_map`; ordinary mapping never records.
+    text_spans: Option<RefCell<Vec<TextSpan>>>,
+    paused: Cell<usize>,
+}
+
+/// One owned text of the AST: its heap buffer (stable across moves) and original span.
+#[derive(Debug, Clone, Copy)]
+struct TextSpan {
+    address: usize,
+    len: usize,
+    span: Span,
 }
 
 impl<'a> Context<'a> {
@@ -161,7 +172,61 @@ impl<'a> Context<'a> {
             work_limit: work_limit.min(MAX_WORK),
             recovered,
             text_bytes: Cell::new(0),
+            text_spans: None,
+            paused: Cell::new(0),
         })
+    }
+
+    /// Record the original code-point span of each plain text capture the mapper owns.
+    pub fn with_text_spans(mut self) -> Self {
+        self.text_spans = Some(RefCell::new(Vec::new()));
+        self
+    }
+
+    /// Own one plain text capture. While recording, each text gets its own allocation, even
+    /// an empty one, so the AST string itself identifies its occurrence (#1216).
+    #[inline]
+    pub fn owned_text(&self, text: &str, span: Span) -> String {
+        match &self.text_spans {
+            None => text.to_owned(),
+            Some(spans) => self.record_text(spans, text, span),
+        }
+    }
+
+    #[inline(never)]
+    fn record_text(&self, spans: &RefCell<Vec<TextSpan>>, text: &str, span: Span) -> String {
+        if self.paused.get() != 0 {
+            return text.to_owned();
+        }
+        let mut owned = String::with_capacity(text.len().max(1));
+        owned.push_str(text);
+        spans.borrow_mut().push(TextSpan {
+            address: owned.as_ptr() as usize,
+            len: owned.len(),
+            span,
+        });
+        owned
+    }
+
+    /// Stop recording while the generated mapper computes values it later drops; a dropped
+    /// buffer must not stay in the table, since a later allocation may reuse its address.
+    pub fn pause_text_spans(&self) -> PausedTextSpans<'_> {
+        self.paused.set(self.paused.get() + 1);
+        PausedTextSpans(&self.paused)
+    }
+
+    /// Attach the recorded spans to the AST built by this context.
+    pub fn source_mapped<T>(&self, ast: T) -> SourceMapped<T> {
+        let mut spans = self
+            .text_spans
+            .as_ref()
+            .map(RefCell::take)
+            .unwrap_or_default();
+        // The latest registration of an address wins; ordinary mapping drops none of them.
+        spans.reverse();
+        spans.sort_by_key(|entry| entry.address);
+        spans.dedup_by_key(|entry| entry.address);
+        SourceMapped { ast, spans }
     }
 
     pub fn ensure_mappable(&self, root: usize) -> Result<(), String> {
@@ -224,6 +289,48 @@ impl<'a> Context<'a> {
         } else {
             Ok(())
         }
+    }
+}
+
+/// Resumes recording when dropped.
+pub struct PausedTextSpans<'a>(&'a Cell<usize>);
+
+impl Drop for PausedTextSpans<'_> {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
+}
+
+/// A mapped AST with the original code-point span of each plain text capture it owns
+/// (`String` fields, including optional, list and nested container elements). Lookup is by
+/// identity, like Java `SourceMappedAst.sourceSpanOf`: equal or empty texts at different
+/// fields stay distinct, and a copy (`clone`) is not found. Mixed values (`AstValue::Text`,
+/// `NestedValue::Text`) and mapped nodes carry their own `span`. Not `Clone`, since a copy
+/// of the AST owns other buffers.
+#[derive(Debug)]
+pub struct SourceMapped<T> {
+    ast: T,
+    spans: Vec<TextSpan>,
+}
+
+impl<T> SourceMapped<T> {
+    pub fn ast(&self) -> &T {
+        &self.ast
+    }
+
+    pub fn into_ast(self) -> T {
+        self.ast
+    }
+
+    /// Original code-point span (end exclusive) of a text borrowed from [`Self::ast`].
+    pub fn source_span_of(&self, text: &str) -> Option<Span> {
+        let address = text.as_ptr() as usize;
+        let index = self
+            .spans
+            .binary_search_by_key(&address, |entry| entry.address)
+            .ok()?;
+        let entry = self.spans[index];
+        (entry.len == text.len()).then_some(entry.span)
     }
 }
 

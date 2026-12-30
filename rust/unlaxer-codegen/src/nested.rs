@@ -61,14 +61,11 @@ pub(crate) fn mapped(
                 mapped
             };
         }
-        return format!(
-            "nested_{}({value})",
-            if *leaf == Kind::Integer {
-                "integer"
-            } else {
-                "text"
-            }
-        );
+        return if *leaf == Kind::Integer {
+            format!("nested_integer({value})")
+        } else {
+            format!("nested_text(tree, {value})")
+        };
     };
     let child = format!("nested_{depth}");
     let inner = mapped(leaf, tail, &child, depth + 1, projection);
@@ -94,12 +91,16 @@ fn nested_capture(tree: &Tree, capture: &unlaxer_runtime::Capture) -> Result<unl
     }
     Ok(snapshot)
 }
-fn nested_text(value: &unlaxer_runtime::capture_tree::Element) -> Result<String, String> {
+fn nested_str(value: &unlaxer_runtime::capture_tree::Element) -> Result<&str, String> {
     if value.kind() != unlaxer_runtime::capture_tree::Kind::Value { return Err("expected nested value boundary".into()); }
-    Ok(value.text().to_owned())
+    Ok(value.text())
+}
+#[allow(dead_code)]
+fn nested_text(tree: &Tree, value: &unlaxer_runtime::capture_tree::Element) -> Result<String, String> {
+    Ok(tree.owned_text(nested_str(value)?, value.span()))
 }
 fn nested_integer(value: &unlaxer_runtime::capture_tree::Element) -> Result<i32, String> {
-    nested_text(value)?.trim_matches(|ch: char| ch <= '\u{20}').parse().map_err(|_| format!("invalid i32 nested capture at {}..{}", value.span().start, value.span().end))
+    nested_str(value)?.trim_matches(|ch: char| ch <= '\u{20}').parse().map_err(|_| format!("invalid i32 nested capture at {}..{}", value.span().start, value.span().end))
 }
 fn nested_optional<T>(value: &unlaxer_runtime::capture_tree::Element, map: impl FnMut(&unlaxer_runtime::capture_tree::Element) -> Result<T, String>) -> Result<Option<T>, String> {
     if value.kind() != unlaxer_runtime::capture_tree::Kind::Optional || value.children().len() > 1 { return Err("expected nested optional boundary".into()); }
@@ -174,7 +175,7 @@ const CONTAINER_ITEMS: &str = "\n// Items of a container alternative: each direc
 
 pub(crate) fn mixed_mapper(ir: &crate::GrammarIr) -> String {
     use std::fmt::Write;
-    let mut out=String::from("\nfn map_nested_values(tree: &Tree, ids: &[usize]) -> Result<Vec<NestedValue>, String> {\n    let mut found = Vec::new();\n    for &id in ids {\n        tree.visit(id)?;\n        let node = &tree.nodes[id];\n        match node.rule {\n            unlaxer_runtime::TEXT_VALUE_RULE => found.push(NestedValue::Text { text: tree.text(node.span)?.to_owned(), span: node.span }),\n            unlaxer_runtime::VALUE_BOUNDARY_RULE => found.push(NestedValue::Integer { value: tree.text(node.span)?.trim_matches(|ch: char| ch <= '\\u{20}').parse().map_err(|_| format!(\"invalid i32 nested mixed capture at {}..{}\", node.span.start, node.span.end))?, span: node.span }),\n");
+    let mut out=String::from("\nfn map_nested_values(tree: &Tree, ids: &[usize]) -> Result<Vec<NestedValue>, String> {\n    let mut found = Vec::new();\n    for &id in ids {\n        tree.visit(id)?;\n        let node = &tree.nodes[id];\n        match node.rule {\n            unlaxer_runtime::TEXT_VALUE_RULE => found.push(NestedValue::Text { text: tree.owned_text(tree.text(node.span)?, node.span), span: node.span }),\n            unlaxer_runtime::VALUE_BOUNDARY_RULE => found.push(NestedValue::Integer { value: tree.text(node.span)?.trim_matches(|ch: char| ch <= '\\u{20}').parse().map_err(|_| format!(\"invalid i32 nested mixed capture at {}..{}\", node.span.start, node.span.end))?, span: node.span }),\n");
     for (id, rule) in ir
         .rules
         .iter()

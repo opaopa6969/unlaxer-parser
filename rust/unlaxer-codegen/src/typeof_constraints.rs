@@ -94,7 +94,8 @@ pub(super) fn rule(ir: &GrammarIr, id: usize) -> String {
     let fields = fields(rule);
     let mut out = format!("\n#[inline(never)]\nfn map_rule_{id}(tree: &Tree, id: usize) -> Result<Vec<Ast>, String> {{\n    let node = &tree.nodes[id];\n");
     if rule.mapping.is_none() {
-        out.push_str("    let projected = map_nodes(tree, &node.children)?;\n");
+        // The checked values are dropped; only `projected` reaches the AST (#1216).
+        out.push_str("    let projected = map_nodes(tree, &node.children)?;\n    let _paused = tree.pause_text_spans();\n");
     }
     for (index, field) in fields.iter().enumerate() {
         writeln!(out,"    let _value_{index} = {{\n        let mut values = Vec::new();\n        for capture in node.captures.iter().filter(|capture| capture.name == {}) {{",quote(&field.name)).unwrap();
@@ -123,8 +124,8 @@ pub(super) fn rule(ir: &GrammarIr, id: usize) -> String {
             Kind::Node => out.push_str("            values.extend(map_nodes(tree, &capture.nodes)?);\n"),
             Kind::Value => out.push_str("            values.extend(map_values(tree, &capture.nodes)?);\n"),
             Kind::Integer => out.push_str("            values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).parse::<i32>().map_err(|_| format!(\"invalid i32 capture {} at {}..{}\", capture.name, capture.span.start, capture.span.end))?);\n"),
-            Kind::Text if grapheme_capture(ir, &rule.body, &field.name) => out.push_str("            values.push(tree.text(capture.span)?.to_owned());\n"),
-            Kind::Text => out.push_str("            values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());\n"),
+            Kind::Text if grapheme_capture(ir, &rule.body, &field.name) => out.push_str("            values.push(tree.owned_text(tree.text(capture.span)?, capture.span));\n"),
+            Kind::Text => out.push_str("            values.push(tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(capture.span)?), capture.span));\n"),
         }
         }
         let value = mapped_value(field);

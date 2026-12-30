@@ -890,7 +890,12 @@
       "title": "parity: Rust の型付き AST から文字の capture の位置を取れない（Java は sourceSpanOf で取れる）"
     }
   },
-  "open_issue_exclusions": [],
+  "open_issue_exclusions": [
+    {
+      "issue": 1216,
+      "reason": "#1216 の差（Rust の型付き AST から文字の capture の位置を取れない）は、生成 mapper の map_with_source_map で解消した。共通 corpus は spec-corpus/text-capture-spans。統合ブランチの merge のあとで issue を閉じるまで open なので、台帳の外に置く。閉じたらこの除外を消す。"
+    }
+  ],
   "entries": [
     {
       "id": "package-credentials-json",
@@ -1192,7 +1197,7 @@
         653,
         660
       ],
-      "observation": "Java の List/Optional/Object・node 引数と Rust の Vec/Option/AstValue・borrowed 引数は異なる。java/rust、FieldTypes、Type、Methods、Args、Changes、rustCheck は各言語の compile/map/eval oracle。値・CP span の不一致を許可するものではない。numeric-capture の javaInt は同じ i32 範囲の期待値で、host 別の許容範囲ではない。",
+      "observation": "Java の List/Optional/Object・node 引数と Rust の Vec/Option/AstValue・borrowed 引数は異なる。java/rust、FieldTypes、Type、Methods、Args、Changes、rustCheck、rustWalk は各言語の compile/map/eval oracle（rustWalk は Rust の AST を field の宣言順にたどる probe のコードで、Java は record を同じ順にたどる）。値・CP span の不一致を許可するものではない。numeric-capture の javaInt は同じ i32 範囲の期待値で、host 別の許容範囲ではない。",
       "evidence": [
         "docs/common-fields.md",
         "docs/numeric-captures.md",
@@ -3191,20 +3196,6 @@
         "spec-corpus/disk-reader-replacements.tsv",
         "spec-corpus/disk-reader-open-errors.tsv"
       ]
-    },
-    {
-      "id": "typed-ast-capture-spans",
-      "category": "unresolved",
-      "title": "型付き AST の文字の capture の元の位置",
-      "hosts": "Java / Rust（Java-host・native）",
-      "issues": [
-        1216
-      ],
-      "observation": "Java は parseWithSourceMap の sourceSpanOf で、文字の capture の元の範囲を引ける。Rust の型付き AST は節の span だけを持ち、文字の field の位置を引く口がない。今は、語ごとに @mapping の規則を足すか、CST の Capture.span をたどる。#1216 で扱う。",
-      "evidence": [
-        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/MapperGenerator.java",
-        "docs/java-api-rust-parity.md"
-      ]
     }
   ],
   "corpora": [
@@ -3593,6 +3584,15 @@
       "fields": {
         "javaFieldTypes": 17,
         "rustFieldTypes": 17
+      },
+      "entries": [
+        "host-types"
+      ]
+    },
+    {
+      "path": "spec-corpus/text-capture-spans/corpus.json",
+      "fields": {
+        "rustWalk": 2
       },
       "entries": [
         "host-types"

@@ -14,6 +14,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 - `@predictiveChoice` が候補をどれだけ省けたかを規則ごとに数える、既定で無効の計測を Java・Rust に追加した（#204）。`ParseContext.enablePredictiveChoiceMetrics()` / `enable_predictive_choice_metrics()`。[使い方](docs/predictive-choice-metrics.md)。
 
+- Rust の生成 mapper に `map_with_source_map(&tree)` を追加した（#1216）。返す `SourceMappedAst` の `source_span_of(text)` で、型付き AST の文字の capture（単独・optional・list・入れ子の container・mapped node の中）の元の CP 範囲（終わりを含まない）を、Java の `parseWithSourceMap(source).sourceSpanOf(text)` と同じ値で取れる。field の文字列そのもので引くので、同じ文字列や空文字列が何度出ても区別できる。`Ast` の型と `map` は変わらず、使わないときの解析・mapping の処理も変わらない。Java の `@nestedCaptures` の入れ子の container の中の文字列も、`sourceSpanOf` で位置を返すようにした。共通 corpus は `spec-corpus/text-capture-spans/`。
+
 - `DeclaresFirstSet`（Java）。独自の `parse` を持つ終端の parser が、先頭に来る文字を `FirstSets` に申告できる（#262）。
 
 ### Changed
