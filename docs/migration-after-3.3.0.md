@@ -90,6 +90,17 @@
 探し、空白を許さないものは、くり返しを token の中へ移すか `@whitespace(none)` を付けます。
 [変わる点](rule-trivia.md#くり返しの要素の間1211)。
 
+## 4.0.0 の後の変更: 字句の定義の置き場（#1210）
+
+生成した `parser.rs` は、宣言的 token・名前付き空白・`@lexicalContext` の字句の定義を、非公開の関数 `__lexical_0()`、
+`__lexical_1()`、… に 1 回ずつ書く。`grammar()`・優先 AST 用の文法（`__preferred_cst`）・`lexical_terminals()` は、
+その関数を呼ぶ。番号は規則の順で最初に使った順に付く。Java 生成は、前から token ごとの class を共有しているので変わらない。
+
+- 再生成すると `parser.rs` と、`mapper.rs` の `__PREFERRED_MARKER` の値が変わる。`parser.rs` と `mapper.rs` は同じ生成の組で使う。
+- 解析の結果・診断・`Expr::Lexical` などの公開する型は変わらない。呼び出し側の修正はいらない。
+- `parser.rs` の文字列から字句の定義を読んでいる道具は、関数の中を読むように直す。番号は文法を変えると動くので、名前に依存しない。
+- `unlaxer_codegen::preferred::parser` を直接呼ぶ場合、出力は同じ IR から作った `parser.rs` の子 module に置く（`super::__lexical_N` を呼ぶため）。
+
 ## native CLI の出力先パス（#952）
 
 `unlaxer generate` の成功 stdout（`--check` の `Verified` も含む）は Java の `Path.of` と同じ綴りになります。

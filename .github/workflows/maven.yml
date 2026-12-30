@@ -656,6 +656,7 @@ jobs:
           unlaxer-dsl/target/semantic-cardinality-rust.tsv
           unlaxer-dsl/target/semantic-cardinality-both.tsv
           unlaxer-dsl/target/rust-native-generator.tsv
+          unlaxer-dsl/target/rust-shared-lexical-definitions.tsv
           unlaxer-dsl/target/rust-rule-trivia.tsv
           unlaxer-dsl/target/rust-global-comment.tsv
           unlaxer-dsl/target/rust-global-comment-invalid.tsv

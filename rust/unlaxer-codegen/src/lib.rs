@@ -53,9 +53,45 @@ pub fn lexing_api_with_profile(
     named_trivia: Option<&lexical::LexicalExpression>,
     contextual: bool,
 ) -> String {
+    lexing_api_with(
+        terminals,
+        root,
+        whitespace,
+        named_trivia,
+        contextual,
+        &LexicalDefinitions::default(),
+    )
+}
+
+/// [`lexing_api_with_profile`] for text appended to the `parser.rs` that [`generate`] made from the
+/// same IR: programs which that file already defines are called instead of written again.
+pub fn lexing_api_for_grammar(
+    ir: &GrammarIr,
+    terminals: &[(String, bool, lexical::LexicalExpression)],
+    named_trivia: Option<&lexical::LexicalExpression>,
+    contextual: bool,
+) -> String {
+    lexing_api_with(
+        terminals,
+        ir.root,
+        ir.java_whitespace,
+        named_trivia,
+        contextual,
+        &LexicalDefinitions::of(ir),
+    )
+}
+
+fn lexing_api_with(
+    terminals: &[(String, bool, lexical::LexicalExpression)],
+    root: usize,
+    whitespace: bool,
+    named_trivia: Option<&lexical::LexicalExpression>,
+    contextual: bool,
+    definitions: &LexicalDefinitions,
+) -> String {
     let mut out = String::from("\npub fn lexical_terminals() -> &'static std::sync::Arc<[unlaxer_runtime::lexing::Terminal]> {\n    static TERMINALS: OnceLock<std::sync::Arc<[unlaxer_runtime::lexing::Terminal]>> = OnceLock::new();\n    TERMINALS.get_or_init(|| vec![\n");
     for (name, literal, expression) in terminals {
-        writeln!(out, "        unlaxer_runtime::lexing::Terminal {{ name: {}, literal: {}, expression: {} }},", quote(name), literal, lexical_expression(expression)).unwrap();
+        writeln!(out, "        unlaxer_runtime::lexing::Terminal {{ name: {}, literal: {}, expression: {} }},", quote(name), literal, definitions.reference_or_inline(expression)).unwrap();
     }
     out.push_str("    ].into())\n}\n\npub fn parse_with_lexing(source: &str, options: unlaxer_runtime::lexing::Options) -> Result<unlaxer_runtime::lexing::Outcome<'_>, String> {\n    unlaxer_runtime::lexing::");
     out.push_str(match (contextual, named_trivia.is_some()) {
@@ -65,7 +101,7 @@ pub fn lexing_api_with_profile(
         (false, false) => "parse(grammar(), ",
     });
     if let Some(trivia) = named_trivia {
-        writeln!(out, "{root}, {whitespace}, source, options, std::sync::Arc::clone(lexical_terminals()), Some({}))\n}}", lexical_expression(trivia)).unwrap();
+        writeln!(out, "{root}, {whitespace}, source, options, std::sync::Arc::clone(lexical_terminals()), Some({}))\n}}", definitions.reference_or_inline(trivia)).unwrap();
     } else {
         writeln!(out, "{root}, {whitespace}, source, options, std::sync::Arc::clone(lexical_terminals()))\n}}").unwrap();
     }
@@ -76,6 +112,71 @@ fn lexical_expression(e: &lexical::LexicalExpression) -> String {
     let text = quote_text(&e.text);
     format!("unlaxer_runtime::lexical::LexicalExpression {{ op: unlaxer_runtime::lexical::Op::{:?}, text: {text}, min: {}, max: {}, children: vec![{}] }}",
         e.op, e.min, e.max, e.children.iter().map(lexical_expression).collect::<Vec<_>>().join(", "))
+}
+
+/// Lexical definitions of one `parser.rs`: each distinct program is written once as a private
+/// function, and every use site calls it (#1210). Numbers follow the first use in rule order, which
+/// the Java frontend's `LexicalDefinitions` shares.
+#[derive(Default)]
+struct LexicalDefinitions {
+    numbers: std::collections::HashMap<String, usize>,
+    programs: Vec<String>,
+    /// The definitions already exist in the parent module (`__preferred_cst`).
+    in_parent: bool,
+}
+
+impl LexicalDefinitions {
+    fn in_parent() -> Self {
+        Self {
+            in_parent: true,
+            ..Self::default()
+        }
+    }
+
+    fn of(ir: &GrammarIr) -> Self {
+        let mut definitions = Self::default();
+        for rule in &ir.rules {
+            expression(&rule.body, &mut definitions);
+        }
+        definitions
+    }
+
+    fn call(&self, number: usize) -> String {
+        let path = if self.in_parent { "super::" } else { "" };
+        format!("{path}__lexical_{number}()")
+    }
+
+    fn reference(&mut self, program: &lexical::LexicalExpression) -> String {
+        let source = lexical_expression(program);
+        if let Some(number) = self.numbers.get(&source) {
+            return self.call(*number);
+        }
+        let number = self.programs.len();
+        self.programs.push(source.clone());
+        self.numbers.insert(source, number);
+        self.call(number)
+    }
+
+    /// A call when the grammar already defines the program, otherwise the program itself.
+    fn reference_or_inline(&self, program: &lexical::LexicalExpression) -> String {
+        let source = lexical_expression(program);
+        match self.numbers.get(&source) {
+            Some(number) => self.call(*number),
+            None => source,
+        }
+    }
+
+    fn functions(&self) -> String {
+        let mut out = String::new();
+        if self.in_parent || self.programs.is_empty() {
+            return out;
+        }
+        out.push_str("\n// Lexical definitions, written once and called by every reference.\n");
+        for (number, program) in self.programs.iter().enumerate() {
+            writeln!(out, "fn __lexical_{number}() -> unlaxer_runtime::lexical::LexicalExpression {{\n    {program}\n}}").unwrap();
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -373,6 +474,10 @@ fn enum_imports(ir: &GrammarIr) -> String {
 }
 
 fn parser(ir: &GrammarIr) -> String {
+    parser_with(ir, &mut LexicalDefinitions::default())
+}
+
+fn parser_with(ir: &GrammarIr, definitions: &mut LexicalDefinitions) -> String {
     let mut out = String::from(HEADER);
     out.push_str("use std::sync::OnceLock;\n#[cfg(test)]\nuse std::sync::atomic::{AtomicUsize, Ordering};\nuse unlaxer_runtime::{Expr, Rule, SharedGrammar, Tree, ParseError, ParseDiagnostic, ParseContext, ParseOptions, ParseResult, Parser};\n\n#[cfg(test)]\nstatic GRAMMAR_INITIALIZATIONS: AtomicUsize = AtomicUsize::new(0);\n\npub struct GeneratedParser;\n\nimpl Parser for GeneratedParser {\n    fn parse(&self, context: &mut ParseContext<'_>) -> ParseResult {\n        parse_context(context)\n    }\n}\n\npub fn parse_tree(source: &str) -> Result<Tree, ParseError> {\n    parse_tree_with_options(source, ParseOptions::default())\n}\n\npub fn parse_tree_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseError> {\n    parse_tree_detailed_with_options(source, options).map_err(ParseDiagnostic::into_error)\n}\n\n/// Compatibility snapshot of the generated rules. Parsing uses `grammar()` and does not clone them.\npub fn rules() -> Vec<Rule> {\n    grammar().iter().cloned().collect()\n}\n\n/// Immutable grammar graph, initialized once and shared by every parse.\npub fn grammar() -> &'static SharedGrammar {\n    static GRAMMAR: OnceLock<SharedGrammar> = OnceLock::new();\n    GRAMMAR.get_or_init(|| {\n        #[cfg(test)]\n        GRAMMAR_INITIALIZATIONS.fetch_add(1, Ordering::Relaxed);\n        vec![\n");
     for rule in &ir.rules {
@@ -380,11 +485,13 @@ fn parser(ir: &GrammarIr) -> String {
             out,
             "            Rule {{ name: {}, expression: {} }},",
             quote(&rule.name),
-            expression(&rule.body)
+            expression(&rule.body, definitions)
         )
         .unwrap();
     }
-    out.push_str("        ].into()\n    })\n}\n\n/// Test-only evidence for the process-wide `OnceLock` construction contract.\n#[cfg(test)]\n#[doc(hidden)]\npub fn grammar_initialization_count() -> usize {\n    GRAMMAR_INITIALIZATIONS.load(Ordering::Relaxed)\n}\n\npub fn parse_context(context: &mut ParseContext<'_>) -> ParseResult {\n    context.parse_shared_grammar(grammar(), ");
+    out.push_str("        ].into()\n    })\n}\n");
+    out.push_str(&definitions.functions());
+    out.push_str("\n/// Test-only evidence for the process-wide `OnceLock` construction contract.\n#[cfg(test)]\n#[doc(hidden)]\npub fn grammar_initialization_count() -> usize {\n    GRAMMAR_INITIALIZATIONS.load(Ordering::Relaxed)\n}\n\npub fn parse_context(context: &mut ParseContext<'_>) -> ParseResult {\n    context.parse_shared_grammar(grammar(), ");
     write!(out, "{}, {})\n}}\n", ir.root, ir.java_whitespace).unwrap();
     out.push_str("\npub fn parse_tree_detailed(source: &str) -> Result<Tree, ParseDiagnostic> {\n    parse_tree_detailed_with_options(source, ParseOptions::default())\n}\n\npub fn parse_tree_detailed_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseDiagnostic> {\n    unlaxer_runtime::parse_detailed_shared_with_options(grammar(), ");
     write!(
@@ -525,7 +632,7 @@ fn parser(ir: &GrammarIr) -> String {
 // formatter needs about 10 KiB, so retaining it at every IR level overflows a
 // 2 MiB stack before the frontend's nesting limit. Finish children first and
 // enter the non-recursive formatter only after their frames have returned.
-fn expression(expr: &Expression) -> String {
+fn expression(expr: &Expression, definitions: &mut LexicalDefinitions) -> String {
     use Expression::*;
     match expr {
         Capture {
@@ -552,8 +659,8 @@ fn expression(expr: &Expression) -> String {
         | SemanticPredicate { child, .. }
         | NameResolutionScope { child, .. }
         | SemanticPredicateScope { child, .. } => {
-            let child = expression(child);
-            format_expression(expr, &child, "")
+            let child = expression(child, definitions);
+            format_expression(expr, &child, "", definitions)
         }
         Sequence(items)
         | Choice(items)
@@ -563,20 +670,20 @@ fn expression(expr: &Expression) -> String {
             alternatives: items,
             ..
         } => {
-            let children = expressions(items);
-            format_expression(expr, &children, "")
+            let children = expressions(items, definitions);
+            format_expression(expr, &children, "", definitions)
         }
         Separated { child, separator } => {
-            let child = expression(child);
-            let separator = expression(separator);
-            format_expression(expr, &child, &separator)
+            let child = expression(child, definitions);
+            let separator = expression(separator, definitions);
+            format_expression(expr, &child, &separator, definitions)
         }
         CatchLabels {
             child, alternative, ..
         } => {
-            let child = expression(child);
-            let alternative = expression(alternative);
-            format_expression(expr, &child, &alternative)
+            let child = expression(child, definitions);
+            let alternative = expression(alternative, definitions);
+            format_expression(expr, &child, &alternative, definitions)
         }
         Literal(_)
         | LexicalLiteral(_)
@@ -603,7 +710,7 @@ fn expression(expr: &Expression) -> String {
         | UntilToken(_)
         | LookaheadToken { .. }
         | Reference(_)
-        | Replay(_) => format_expression(expr, "", ""),
+        | Replay(_) => format_expression(expr, "", "", definitions),
     }
 }
 
@@ -611,7 +718,12 @@ fn expression(expr: &Expression) -> String {
 // recursive path. `rendered` is the child (or joined list of children);
 // `other` is the second operand of Separated / CatchLabels.
 #[inline(never)]
-fn format_expression(expr: &Expression, rendered: &str, other: &str) -> String {
+fn format_expression(
+    expr: &Expression,
+    rendered: &str,
+    other: &str,
+    definitions: &mut LexicalDefinitions,
+) -> String {
     use Expression::*;
     match expr {
         Recovery { child: _, mode, tokens, message } => format!(
@@ -658,7 +770,7 @@ fn format_expression(expr: &Expression, rendered: &str, other: &str) -> String {
         } => format!(
             "Expr::Lexical({}, {})",
             quote(name),
-            lexical_expression(program)
+            definitions.reference(program)
         ),
         CustomToken(path) => format!("Expr::Custom({path})"),
         AnyToken => "Expr::Any".into(),
@@ -688,13 +800,13 @@ fn format_expression(expr: &Expression, rendered: &str, other: &str) -> String {
             "{}.lexical_context_scope(vec![{}])", rendered,
             terminals.iter().map(|(name, literal, definition)| format!(
                 "unlaxer_runtime::lexing::Terminal {{ name: {}, literal: {}, expression: {} }}",
-                quote(name), literal, lexical_expression(definition))).collect::<Vec<_>>().join(", ")
+                quote(name), literal, definitions.reference(definition))).collect::<Vec<_>>().join(", ")
         ),
         IndentationScope(_) => format!("{}.indentation_scope()", rendered),
         LexicalTriviaScope { child: _, definition } => format!(
             "{}.lexical_trivia_scope({})",
             rendered,
-            lexical_expression(definition)
+            definitions.reference(definition)
         ),
         TriviaScope {
             child: _,
@@ -792,8 +904,12 @@ fn option_text(value: Option<&str>) -> String {
     value.map_or_else(|| "None".into(), |text| format!("Some({})", quote(text)))
 }
 
-fn expressions(items: &[Expression]) -> String {
-    items.iter().map(expression).collect::<Vec<_>>().join(", ")
+fn expressions(items: &[Expression], definitions: &mut LexicalDefinitions) -> String {
+    items
+        .iter()
+        .map(|item| expression(item, definitions))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 // Only the new grapheme-containing text capture opts out of legacy whitespace/quote stripping.

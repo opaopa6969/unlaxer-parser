@@ -116,7 +116,8 @@ final class PreferredAstEmitter {
                                 + "#[allow(dead_code)]\n"
                                 + "mod __preferred_cst {\n"
                                 + backend.parser(
-                                        new GrammarIR(rules, ir.root(), ir.javaWhitespace()))
+                                        new GrammarIR(rules, ir.root(), ir.javaWhitespace()),
+                                        new LexicalDefinitions(true))
                                 + "}\n";
         var out =
                 new StringBuilder(

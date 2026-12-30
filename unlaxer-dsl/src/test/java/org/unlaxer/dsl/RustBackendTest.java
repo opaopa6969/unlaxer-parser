@@ -48,6 +48,26 @@ public class RustBackendTest {
         assertFalse(parser.contains("parse_detailed(&rules()"));
     }
 
+    /** #1210: a lexical definition is written once per parser.rs, as Java shares one class per token. */
+    @Test public void lexicalDefinitionsAreWrittenOnceForEveryReference() throws Exception {
+        for (String[] row : new String[][] {{"token", "alpha", "!"}, {"whitespace", "//", "."}, {"token-stream", "alpha", "#"}}) {
+            String source = java.nio.file.Files.readString(java.nio.file.Path.of("../spec-corpus/shared-lexical-definitions/" + row[0] + ".ubnf"));
+            var grammar = UBNFMapper.parse(source).grammars().get(0);
+            String parser = new RustBackend().generate(grammar).get(2).content();
+            assertEquals(row[0], 2, occurrences(parser, "\nfn __lexical_"));
+            assertTrue(row[0], occurrences(parser, " super::__lexical_") + occurrences(parser, "(super::__lexical_") > 0);
+            for (int i = 1; i < row.length; i++)
+                assertEquals(row[0] + " " + row[i], 1, occurrences(parser, "Op::LITERAL, text: \"" + row[i] + "\""));
+            String java = new org.unlaxer.dsl.codegen.ParserGenerator().generate(grammar).source();
+            for (int i = 1; i < row.length; i++)
+                assertEquals("Java " + row[0] + " " + row[i], 1, occurrences(java, "\"" + row[i] + "\""));
+        }
+    }
+
+    private static int occurrences(String text, String part) {
+        return text.split(java.util.regex.Pattern.quote(part), -1).length - 1;
+    }
+
     @Test public void generatedMapperDispatchesToBoundedRuleFunctions() {
         String source = """
             grammar SplitMapper {
