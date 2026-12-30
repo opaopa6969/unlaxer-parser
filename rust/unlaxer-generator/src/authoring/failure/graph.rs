@@ -11,6 +11,7 @@ enum Kind {
     Character,
     Chain,
     Choice,
+    Declarations,
     Repeat,
     Zero,
     Not,
@@ -30,6 +31,7 @@ impl Kind {
             "character" => Self::Character,
             "chain" => Self::Chain,
             "choice" => Self::Choice,
+            "declarations" => Self::Declarations,
             "repeat" => Self::Repeat,
             "zero" => Self::Zero,
             "not" => Self::Not,
@@ -203,6 +205,15 @@ impl Replay<'_> {
             self.limit = Some(self.at);
             return None;
         }
+        // Java の宣言振り分けはフレームを増やさない。
+        if nodes()[id].kind == Kind::Declarations {
+            for &child in &nodes()[id].children {
+                if self.run(child, invert)? {
+                    return Some(true);
+                }
+            }
+            return Some(false);
+        }
         self.stack.push(id);
         let start = self.at;
         let marks = self.marks.len();
@@ -253,7 +264,7 @@ impl Replay<'_> {
                 }
                 success
             }
-            Kind::Choice => {
+            Kind::Choice | Kind::Declarations => {
                 let mut success = false;
                 for &child in &node.children {
                     if self.run(child, invert)? {
