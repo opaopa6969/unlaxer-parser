@@ -853,6 +853,9 @@ fn grapheme_capture(ir: &GrammarIr, body: &Expression, name: &str) -> bool {
     false
 }
 
+/// Shared with the Java frontend's Rust backend: the doc of the generated `SourceMappedAst`.
+pub const SOURCE_MAP_DOC: &str = "/// Typed AST with the original code-point span of each plain text capture (`String` fields,\n/// also inside `Option`, `Vec` and nested containers), like Java `parseWithSourceMap(source)\n/// .sourceSpanOf(text)`. Look a text up by the field itself: `source_span_of(&doc.key)`.\n/// Equal or empty texts of different fields stay distinct.\n";
+
 fn mapper(ir: &GrammarIr) -> String {
     let mut out = String::from(HEADER);
     if needs_values(ir) {
@@ -862,10 +865,10 @@ fn mapper(ir: &GrammarIr) -> String {
         out.push_str("use super::ast::NestedValue;\n");
     }
     out.push_str(&enum_imports(ir));
-    out.push_str("use super::ast::Ast;\nuse unlaxer_runtime::mapping::Context as Tree;\n\npub fn map(tree: &unlaxer_runtime::Tree) -> Result<Ast, String> {\n");
+    out.push_str("use super::ast::Ast;\nuse unlaxer_runtime::mapping::Context as Tree;\n\n");
     writeln!(
         out,
-        "    let tree = &Tree::new(tree, {})?;\n    tree.ensure_mappable(tree.root)?;",
+        "pub fn map(tree: &unlaxer_runtime::Tree) -> Result<Ast, String> {{\n    map_root(&Tree::new(tree, {0})?)\n}}\n\n{SOURCE_MAP_DOC}pub type SourceMappedAst = unlaxer_runtime::mapping::SourceMapped<Ast>;\n\n/// [`map`] plus the original code-point span of each plain text capture; see [`SourceMappedAst`].\npub fn map_with_source_map(tree: &unlaxer_runtime::Tree) -> Result<SourceMappedAst, String> {{\n    let tree = &Tree::new(tree, {0})?.with_text_spans();\n    let ast = map_root(tree)?;\n    Ok(tree.source_mapped(ast))\n}}\n\nfn map_root(tree: &Tree) -> Result<Ast, String> {{\n    tree.ensure_mappable(tree.root)?;",
         ir.rules.len()
     )
     .unwrap();
@@ -1031,9 +1034,9 @@ fn mapper(ir: &GrammarIr) -> String {
                     Kind::NullableNode => unreachable!("validated associative projection"),
                     Kind::Node => "                values.extend(map_nodes(tree, &capture.nodes)?);\n",
                     Kind::Value => "                values.extend(map_values(tree, &capture.nodes)?);\n",
-                    Kind::Text if grapheme_capture(ir, &rule.body, &field.name) => "                values.push(tree.text(capture.span)?.to_owned());\n",
+                    Kind::Text if grapheme_capture(ir, &rule.body, &field.name) => "                values.push(tree.owned_text(tree.text(capture.span)?, capture.span));\n",
                     Kind::Enum(_) => unreachable!("handled enum field"),
-                    Kind::Text => "                values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());\n",
+                    Kind::Text => "                values.push(tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(capture.span)?), capture.span));\n",
                 });
                 }
                 writeln!(

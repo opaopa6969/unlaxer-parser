@@ -640,13 +640,27 @@ public final class RustBackend {
         return expressions.stream().map(this::expression).collect(Collectors.joining(", "));
     }
 
+    /** Same text as the native generator's {@code SOURCE_MAP_DOC} (#1216). */
+    private static final String SOURCE_MAP_DOC = """
+        /// Typed AST with the original code-point span of each plain text capture (`String` fields,
+        /// also inside `Option`, `Vec` and nested containers), like Java `parseWithSourceMap(source)
+        /// .sourceSpanOf(text)`. Look a text up by the field itself: `source_span_of(&doc.key)`.
+        /// Equal or empty texts of different fields stay distinct.
+        """;
+
     private String mapper(GrammarIR ir) {
         StringBuilder out = new StringBuilder(HEADER);
         if (needsValues(ir)) out.append("use super::ast::AstValue;\n");
         if (hasNestedValues(ir)) out.append("use super::ast::NestedValue;\n");
         out.append(enumImports(ir));
-        out.append("use super::ast::Ast;\nuse unlaxer_runtime::mapping::Context as Tree;\n\npub fn map(tree: &unlaxer_runtime::Tree) -> Result<Ast, String> {\n");
-        out.append("    let tree = &Tree::new(tree, ").append(ir.rules().size()).append(")?;\n    tree.ensure_mappable(tree.root)?;\n");
+        int ruleCount = ir.rules().size();
+        out.append("use super::ast::Ast;\nuse unlaxer_runtime::mapping::Context as Tree;\n\n");
+        out.append("pub fn map(tree: &unlaxer_runtime::Tree) -> Result<Ast, String> {\n    map_root(&Tree::new(tree, ").append(ruleCount).append(")?)\n}\n\n");
+        out.append(SOURCE_MAP_DOC).append("pub type SourceMappedAst = unlaxer_runtime::mapping::SourceMapped<Ast>;\n\n");
+        out.append("/// [`map`] plus the original code-point span of each plain text capture; see [`SourceMappedAst`].\n");
+        out.append("pub fn map_with_source_map(tree: &unlaxer_runtime::Tree) -> Result<SourceMappedAst, String> {\n    let tree = &Tree::new(tree, ")
+            .append(ruleCount).append(")?.with_text_spans();\n    let ast = map_root(tree)?;\n    Ok(tree.source_mapped(ast))\n}\n\n");
+        out.append("fn map_root(tree: &Tree) -> Result<Ast, String> {\n    tree.ensure_mappable(tree.root)?;\n");
         if (ir.rules().stream().anyMatch(rule -> containsRecovery(rule.body()))) {
             out.append("    if !tree.recoveries().is_empty() { return Err(\"cannot map recovered syntax\".into()); }\n");
         }
@@ -803,8 +817,8 @@ public final class RustBackend {
                 else if (field.kind() == Kind.NODE) out.append("                values.extend(map_nodes(tree, &capture.nodes)?);\n");
                 else if (field.kind() == Kind.VALUE) out.append("                values.extend(map_values(tree, &capture.nodes)?);\n");
                 else if (graphemeCapture(ir, ir.rules().get(i).body(), field.name()))
-                    out.append("                values.push(tree.text(capture.span)?.to_owned());\n");
-                else out.append("                values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());\n");
+                    out.append("                values.push(tree.owned_text(tree.text(capture.span)?, capture.span));\n");
+                else out.append("                values.push(tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(capture.span)?), capture.span));\n");
                 out.append("            }\n            ").append(NestedEmitter.repeated(ir.rules().get(i),field)?"values":mappedValue(field)).append("\n        },\n");
             }
             out.append("    }])\n}\n");
