@@ -55,3 +55,16 @@ mvn -pl unlaxer-common,unlaxer-dsl -am test -Dtest=XidScalarScalingTest -DfailIf
 Java は同形の短い入力を 12,000 回実行し、その後に実測サイズでも 2 秒以上温める。
 長短の測定順を交互に変え、各標本は最低 100ms とする。Java の結果は
 `unlaxer-dsl/target/xid-scalar-scaling.tsv` に残る。
+
+### p52 での計測（2026-12-30、共有負荷あり）
+
+| 言語・境界 | 8,000 字 | 16,000 字 | 比 |
+|---|---:|---:|---:|
+| Java・旧 `XID_IDENTIFIER` | 1,489.64 ms | 6,416.42 ms | 4.31 |
+| Java・新 `XID_CONTINUE` | 19.42 ms | 39.45 ms | **2.03** |
+| Rust・旧 `XID_IDENTIFIER` | 508.15 ms | 2,408.36 ms | 4.74 |
+| Rust・新 `XID_CONTINUE` | 2.16 ms | 6.17 ms | **2.85** |
+
+OpenJDK 21.0.13.1、Rust 1.85.0 の最適化 build。同じ文法の境界の字句だけを置き換えた比較。
+共有マシンのため絶対時間を言語間で比較せず、各方式で長さを倍にした比を見る。
+両言語とも新方式は受け入れ条件の 3 倍以内に収まった。

@@ -29,7 +29,8 @@ grammar Numbers {
 - `ANY` は Unicode scalar 一つ、`EOF` / `BOF` / `BOL` / `EOL` は零幅の位置検査。
 
 Java の `String` は孤立 UTF-16 surrogate を保持できるが、`ANY` / `CHAR_RANGE` /
-`NEGATION` はこれを scalar として消費せず失敗する。Rust の `str` は同じ不正文字を
+`NEGATION` / `XID_START` / `XID_CONTINUE` はこれを scalar として消費せず失敗する。
+Rust の `str` は同じ不正文字を
 表現できない。正しい surrogate pair / UTF-8 非 BMP 文字は両側で 1 scalar として扱う。
 設定値は識別子成分のみを値とし、`@ubnf: v2` の後などに置く `//` コメントは
 版・package・空白設定へ混入しない。コメントは機械可読定義を補足する prose である。

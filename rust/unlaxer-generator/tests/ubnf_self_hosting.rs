@@ -104,7 +104,7 @@ fn the_generated_frontend_regenerates_itself_and_agrees_with_the_bootstrap_front
     .unwrap();
     let valid = cases["valid"].as_array().unwrap();
     let invalid = cases["invalid"].as_array().unwrap();
-    assert_eq!((valid.len(), invalid.len()), (5, 14));
+    assert_eq!((valid.len(), invalid.len()), (8, 14));
     let mut sources = vec![grammar.as_str()];
     sources.extend(
         valid

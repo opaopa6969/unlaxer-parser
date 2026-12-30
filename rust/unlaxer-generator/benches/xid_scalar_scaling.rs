@@ -12,6 +12,7 @@ fn runtime(e: &Syntax) -> Runtime {
         Op::XID_CONTINUE => RuntimeOp::XID_CONTINUE,
         Op::NOT => RuntimeOp::NOT,
         Op::SEQUENCE => RuntimeOp::SEQUENCE,
+        Op::CHOICE => RuntimeOp::CHOICE,
         Op::REPEAT => RuntimeOp::REPEAT,
         Op::RANGE => RuntimeOp::RANGE,
         Op::SCOPE => RuntimeOp::SCOPE,
@@ -57,11 +58,11 @@ fn main() {
         for input in &inputs {
             sample(&word, input);
         }
-        let mut samples = [[0.0; 9]; 2];
+        let mut samples = [Vec::with_capacity(9), Vec::with_capacity(9)];
         for sample_index in 0..9 {
             for turn in 0..2 {
                 let size = (sample_index + turn) % 2;
-                samples[size][sample_index] = sample(&word, &inputs[size]);
+                samples[size].push(sample(&word, &inputs[size]));
             }
         }
         samples[0].sort_by(f64::total_cmp);
