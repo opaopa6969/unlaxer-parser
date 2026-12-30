@@ -56,3 +56,20 @@ JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
 
 この入力では CPU 時間の悪化を観測しなかった（約 0.2% 減で、ほぼ同等）。
 実時間には大きな揺れがあり、一般的な高速化を示す結果とはしない。
+
+## 手元の検証（2026-12-31、検証継続中）
+
+- 導入済み stable 1.100.1 の全 Rust workspace 試験、rustfmt、clippy は成功。
+- 最終コードの frontend・source・自己ホスト・recovery・コメントの共通試験は、
+  `-DrustConformance=true` で 14 件成功、失敗・skip ともに 0 件。
+  ソース位置の LF / CRLF 証跡は 88 行（ヘッダーを除く）。
+- authoring は追加した token 配置を含む validator 139 入力が一致。
+  全体 19 試験のうち、既存の 64 MiB import ケースだけ Java の応答待ち 480 秒で失敗した。
+  このケースは他の検証後に単独で再確認する。
+- 全 module Maven では、変更していない共通モジュールの
+  `NestedLongestChoiceTest`（30 秒）と `MemoResourceDepthTest`（120 秒）がタイムアウトした。
+  単独再試験では MemoResourceDepthTest が成功し、NestedLongestChoiceTest は再び 30 秒でタイムアウトした。
+  残りの module の検証を進めている。
+- 軽量 preflight（chrome-flags・ledger・workflow・evidence）は成功。
+  JDK 17、xvfb-run、Rust 1.85.0 の rustfmt / clippy、最新版 stable 1.101.0 は未導入。
+  AGENTS.md に従いネットワークから自動導入せず、未検証として扱う。
