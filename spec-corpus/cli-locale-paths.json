@@ -568,12 +568,12 @@
       "javaAscii": {
         "exit": 3,
         "stdout": "",
-        "lastError": "UBNF ?????: grammar Main { ?? }"
+        "lastError": "UBNF ?????: 1:16: expected ' ' or '(' or ')' or ',' or '//' or ':' or '::=' or ';' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@import' or '@interleave' or '@leftAssoc'"
       },
       "javaUtf8": {
         "exit": 3,
         "stdout": "",
-        "lastError": "UBNF パース失敗: grammar Main { é😀 }"
+        "lastError": "UBNF パース失敗: 1:16: expected ' ' or '(' or ')' or ',' or '//' or ':' or '::=' or ';' or '=' or '@' or '@backref' or '@catalog' or '@commonField' or '@declares' or '@doc' or '@enum' or '@eval' or '@import' or '@interleave' or '@leftAssoc'"
       },
       "native": {
         "exit": 3,

@@ -67,11 +67,13 @@
      {
       "code": "P-STRUCTURE",
       "severity": "error",
+      "source": "lib/part.ubnf",
       "span": {
-       "start": 0,
-       "end": 87
+       "start": 55,
+       "end": 107
       },
-      "subject": "Rust structural constraints"
+      "subject": "Item",
+      "causeCode": "E-MAPPING-MISSING-CAPTURE"
      }
     ]
    }

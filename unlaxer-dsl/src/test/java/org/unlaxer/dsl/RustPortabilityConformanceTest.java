@@ -210,6 +210,7 @@ public class RustPortabilityConformanceTest {
     }
 
     @Test public void structuralDiagnosticPriorityMatchesJavaForEveryLineEnding() throws Exception {
+        syntaxAndStructuralLocationsMatchAuthoringAndBothHosts();
         Path binary = binary();
         var cases = JsonParser.parseString(Files.readString(repo.resolve(
             "rust/unlaxer-generator/tests/fixtures/portability/structure-priority.json"))).getAsJsonArray();
@@ -592,6 +593,62 @@ public class RustPortabilityConformanceTest {
         return observed.out();
     }
 
+    private void syntaxAndStructuralLocationsMatchAuthoringAndBothHosts() throws Exception {
+        Path binary = binary();
+        var fixtures = JsonParser.parseString(Files.readString(repo.resolve(
+            "rust/unlaxer-generator/tests/fixtures/portability/diagnostic-positions.json"))).getAsJsonArray();
+        assertEquals(5, fixtures.size());
+        for (var entry : fixtures) {
+            var fixture = entry.getAsJsonObject();
+            for (String ending : List.of("LF", "CRLF")) {
+                String source = fixture.get("source").getAsString().replace("\n", ending.equals("LF") ? "\n" : "\r\n");
+                Path input = temporary.newFile().toPath();
+                Files.writeString(input, source);
+                for (String target : List.of("rust", "java")) {
+                    String[] args = {"check", "--target", target, "--grammar", input.toString(), "--format", "json"};
+                    Run java = javaRun(args);
+                    var command = new ArrayList<>(List.of(binary.toString()));
+                    command.addAll(List.of(args));
+                    Run rust = nativeRun(command, true, temporary.getRoot().toPath());
+                    var expected = fixture.getAsJsonObject("expected").getAsJsonObject(ending).getAsJsonObject(target);
+                    String label = fixture.get("name").getAsString() + " / " + ending + " / " + target;
+                    assertEquals(label + java.err(), 3, java.code());
+                    assertEquals(label + rust.err(), 3, rust.code());
+                    assertEquals(label, "", java.err());
+                    assertEquals(label, "", rust.err());
+                    assertEquals(label, expected, JsonParser.parseString(java.out()));
+                    assertEquals(label, expected, JsonParser.parseString(rust.out()));
+                    assertEquals(label, expected, JsonParser.parseString(PortabilityCheckCommand.toJson(target,
+                        PortabilityCheck.check(source, target.equals("rust") ? PortabilityCheck.Target.RUST : PortabilityCheck.Target.JAVA))));
+                    var diagnostic = expected.getAsJsonArray("diagnostics").get(0).getAsJsonObject();
+                    if (!diagnostic.get("code").getAsString().equals("P-SYNTAX")) continue;
+                    // authoring LSP が読む base parser の失敗候補を、固定期待値と別に照合する。
+                    try (var context = new org.unlaxer.context.ParseContext(org.unlaxer.StringSource.createRootSource(source))) {
+                        var parsed = org.unlaxer.dsl.bootstrap.UBNFParsers.getRootParser().parse(context);
+                        var failure = context.getParseFailureDiagnostics();
+                        int start = parsed.isSucceeded() ? context.getConsumedPosition().value() : failure.getFarthestOffset();
+                        if (failure.hasFailureCandidate()) start = Math.max(start, failure.getFarthestOffset());
+                        assertEquals(label, start, diagnostic.getAsJsonObject("span").get("start").getAsInt());
+                        assertEquals(label, new Gson().toJsonTree(failure.getExpectedTokens().stream()
+                            .filter(v -> v != null && !v.isBlank()).distinct().sorted().limit(20).toList()), diagnostic.get("expectedTokens"));
+                    }
+                    int cp = diagnostic.getAsJsonObject("span").get("start").getAsInt();
+                    String before = source.substring(0, source.offsetByCodePoints(0, cp));
+                    int line = (int) before.chars().filter(c -> c == '\n').count() + 1;
+                    String tail = before.substring(before.lastIndexOf('\n') + 1);
+                    int column = tail.codePointCount(0, tail.length()) + 1;
+                    Path output = temporary.getRoot().toPath().resolve("never-generated");
+                    Run generated = target.equals("rust")
+                        ? javaRun("generate", "--target", target, "--grammar", input.toString(), "--output", output.toString())
+                        : javaRun("--grammar", input.toString(), "--output", output.toString());
+                    assertTrue(label + generated.err(), generated.code() != 0);
+                    assertTrue(label + generated.err(), generated.err().contains(line + ":" + column + ": expected "));
+                    assertFalse(Files.exists(output));
+                }
+            }
+        }
+    }
+
     private JsonObject compare(Path binary, Path cwd, String source) throws Exception {
         Path input = temporary.newFile().toPath();
         Files.writeString(input, source);
@@ -619,7 +676,7 @@ public class RustPortabilityConformanceTest {
             if (!diagnostic.has("source") && !diagnostic.get("span").isJsonNull()) {
                 JsonObject span = diagnostic.getAsJsonObject("span");
                 int start = span.get("start").getAsInt(), end = span.get("end").getAsInt();
-                assertTrue(start >= 0 && end > start && end <= source.codePointCount(0, source.length()));
+                assertTrue(start >= 0 && end >= start && end <= source.codePointCount(0, source.length()));
             }
         }
         assertEquals(source, Files.readString(input));

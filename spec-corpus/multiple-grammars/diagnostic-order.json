@@ -65,42 +65,72 @@
    "phase": "validator",
    "javaCode": "E-UBNF-VERSION",
    "java": "@ubnf must be format version v1 or v2",
-   "native": "@ubnf must be format version v1 or v2"
+   "native": "@ubnf must be format version v1 or v2",
+   "structureDiagnostic": [
+    "E-UBNF-VERSION",
+    "$grammar",
+    ""
+   ]
   },
   "ubnf-duplicate": {
    "body": "@ubnf: v1\n@ubnf: v2\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
    "phase": "validator",
    "javaCode": "E-UBNF-VERSION-DUPLICATE",
    "java": "duplicate global @ubnf setting",
-   "native": "duplicate global @ubnf setting"
+   "native": "duplicate global @ubnf setting",
+   "structureDiagnostic": [
+    "E-UBNF-VERSION-DUPLICATE",
+    "$grammar",
+    ""
+   ]
   },
   "undefined": {
    "body": "@root @mapping(Root, params=[value]) Start ::= Missing @value;",
    "phase": "validator",
    "javaCode": "E-RULE-UNDEFINED",
    "java": "rule Start references undefined rule or token 'Missing'",
-   "native": "E-RULE-UNDEFINED: unknown reference Missing"
+   "native": "E-RULE-UNDEFINED: unknown reference Missing",
+   "structureDiagnostic": [
+    "E-RULE-UNDEFINED",
+    "Start",
+    "@root @mapping(Root, params=[value]) Start ::= Missing @value;"
+   ]
   },
   "lexical": {
    "body": "@ubnf: v2\ntoken A ::= Missing;\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
    "phase": "validator",
    "javaCode": "E-LEXICAL",
    "java": "E-LEXICAL: undefined declarative token Missing",
-   "native": "E-LEXICAL: undefined declarative token Missing"
+   "native": "E-LEXICAL: undefined declarative token Missing",
+   "structureDiagnostic": [
+    "E-LEXICAL",
+    "$grammar",
+    ""
+   ]
   },
   "feature": {
    "body": "@ubnf: v2\n@feature: nope\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
    "phase": "validator",
    "javaCode": "E-FEATURE-UNKNOWN",
    "java": "E-FEATURE-UNKNOWN: feature",
-   "native": "E-FEATURE-UNKNOWN: feature"
+   "native": "E-FEATURE-UNKNOWN: feature",
+   "structureDiagnostic": [
+    "E-FEATURE-UNKNOWN",
+    "$grammar",
+    ""
+   ]
   },
   "left-recursion": {
    "body": "@root @mapping(Root, params=[value]) Start ::= Start 'x' @value | 'y' @value;",
    "phase": "validator",
    "javaCode": "E-LEFT-RECURSION",
    "java": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
-   "native": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion"
+   "native": "E-LEFT-RECURSION: left recursion at Start -> Start; rewrite using repetition or input-consuming right recursion",
+   "structureDiagnostic": [
+    "E-LEFT-RECURSION",
+    "$grammar",
+    ""
+   ]
   },
   "whitespace": {
    "body": "@whitespace: bad\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
@@ -121,7 +151,12 @@
    "phase": "validator",
    "javaCode": "E-MAPPING-MISSING-CAPTURE",
    "java": "rule Start @mapping(Root) param 'other' has no matching capture",
-   "native": "E-MAPPING-MISSING-CAPTURE: @mapping params must match capture names on Start"
+   "native": "E-MAPPING-MISSING-CAPTURE: @mapping params must match capture names on Start",
+   "structureDiagnostic": [
+    "E-MAPPING-MISSING-CAPTURE",
+    "Start",
+    "@root @mapping(Root, params=[value, other]) Start ::= 'x' @value;"
+   ]
   },
   "common-field": {
    "body": "@root @mapping(Root, params=[value]) @commonField(value) Start ::= A @value | B @value;\n@mapping(A, params=[a]) A ::= 'a' @a;\n@mapping(B, params=[value]) B ::= 'b' @value;",
@@ -156,14 +191,24 @@
    "phase": "validator",
    "javaCode": "E-ENUM",
    "java": "E-ENUM: E: requires uncaptured literal alternatives",
-   "native": "E-ENUM: requires literal alternatives"
+   "native": "E-ENUM: requires literal alternatives",
+   "structureDiagnostic": [
+    "E-ENUM",
+    "$grammar",
+    ""
+   ]
   },
   "memo-safe-token": {
    "body": "@memoSafeToken: NOPE\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
    "phase": "validator",
    "javaCode": "E-MEMO-SAFE-TOKEN-UNDEFINED",
    "java": "global @memoSafeToken references undefined token alias: NOPE",
-   "native": "memoSafeToken undefined token alias NOPE"
+   "native": "memoSafeToken undefined token alias NOPE",
+   "structureDiagnostic": [
+    "E-MEMO-SAFE-TOKEN-UNDEFINED",
+    "$grammar",
+    ""
+   ]
   },
   "token-stream": {
    "body": "@tokenStream: bad\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;",
@@ -203,7 +248,12 @@
    "phase": "validator",
    "javaCode": "E-NAME-PREDICATE-CAPTURE",
    "java": "E-NAME-PREDICATE-CAPTURE: B:x",
-   "native": "E-NAME-PREDICATE-CAPTURE: B"
+   "native": "E-NAME-PREDICATE-CAPTURE: B",
+   "structureDiagnostic": [
+    "E-NAME-PREDICATE-CAPTURE",
+    "$grammar",
+    ""
+   ]
   },
   "catch-empty": {
    "body": "@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= CATCH('x' | 'y', none);",
@@ -224,7 +274,12 @@
    "phase": "validator",
    "javaCode": "E-PRECEDENCE-NO-ASSOC",
    "java": "rule B uses @precedence but has no @leftAssoc/@rightAssoc",
-   "native": "E-PRECEDENCE-NO-ASSOC: associativity and @precedence must occur together on B"
+   "native": "E-PRECEDENCE-NO-ASSOC: associativity and @precedence must occur together on B",
+   "structureDiagnostic": [
+    "E-PRECEDENCE-NO-ASSOC",
+    "B",
+    "@precedence(level=10) B ::= 'y';"
+   ]
   },
   "adapter": {
    "body": "@ubnf: v2\ntoken X = ADAPTER('example.missing', version=1)\n@root @mapping(Root, params=[value]) Start ::= 'x' @value;\nB ::= X;",
@@ -245,7 +300,12 @@
    "phase": "validator",
    "javaCode": "E-TYPEOF-MAPPING",
    "java": "@typeof requires a non-skipped @mapping rule",
-   "native": "E-TYPEOF-MISSING-CAPTURE: @typeof must be paired with its own capture"
+   "native": "E-TYPEOF-MISSING-CAPTURE: @typeof must be paired with its own capture",
+   "structureDiagnostic": [
+    "E-TYPEOF-MAPPING",
+    "B",
+    "B ::= @typeof(absent) 'y';"
+   ]
   }
  },
  "cases": [

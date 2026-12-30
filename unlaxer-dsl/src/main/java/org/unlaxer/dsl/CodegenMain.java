@@ -147,11 +147,12 @@ public class CodegenMain {
             err.println("I/O error: " + e.getMessage());
             return EXIT_GENERATION_ERROR;
         } catch (RuntimeException e) {
+            String message = e instanceof UBNFMapper.SyntaxException syntax ? syntax.diagnosticMessage() : e.getMessage();
             if (ndjsonRequested) {
-                emitNdjsonCliError(out, "E-RUNTIME", normalizeMessage("Generation failed", e.getMessage()), null);
+                emitNdjsonCliError(out, "E-RUNTIME", normalizeMessage("Generation failed", message), null);
                 return EXIT_GENERATION_ERROR;
             }
-            err.println("Generation failed: " + e.getMessage());
+            err.println("Generation failed: " + message);
             return EXIT_GENERATION_ERROR;
         }
     }

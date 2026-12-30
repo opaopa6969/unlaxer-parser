@@ -141,6 +141,8 @@ public class JavaTargetCheckConformanceTest {
                     if (fields.size() > 3) diagnostic.add("source", fields.get(3));
                     diagnostic.add("span", span);
                     diagnostic.add("subject", fields.get(1));
+                    if (row.has("expectedTokens") && fields.get(0).getAsString().equals("P-SYNTAX"))
+                        diagnostic.add("expectedTokens", row.get("expectedTokens"));
                     diagnostics.add(diagnostic);
                 }
                 JsonObject expected = new JsonObject();

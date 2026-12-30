@@ -43,8 +43,8 @@
     "name": "enum-only",
     "source": "grammar G {\n  @root @enum A ::= 'x' 'y';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 42}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 44}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 42}, "subject": "G", "causeCode": "E-ENUM"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 44}, "subject": "G", "causeCode": "E-ENUM"}]}
     }
   },
   {
@@ -67,8 +67,8 @@
     "name": "embedding-only",
     "source": "grammar G {\n  @embedding: invalid\n  @root A ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 54}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 57}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 54}, "subject": "G", "causeCode": "E-EMBEDDING"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 57}, "subject": "G", "causeCode": "E-EMBEDDING"}]}
     }
   },
   {
@@ -91,8 +91,8 @@
     "name": "undefined-reference-only",
     "source": "grammar G {\n  @root A ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 36}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 38}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 14, "end": 34}, "subject": "A", "causeCode": "E-RULE-UNDEFINED"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 15, "end": 35}, "subject": "A", "causeCode": "E-RULE-UNDEFINED"}]}
     }
   },
   {
@@ -115,40 +115,40 @@
     "name": "typeof-only",
     "source": "grammar G {\n  @root @mapping(A,params=[value]) A ::= @typeof(missing) 'x' @value;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 83}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 85}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 14, "end": 81}, "subject": "A", "causeCode": "E-TYPEOF-UNKNOWN-CAPTURE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 15, "end": 82}, "subject": "A", "causeCode": "E-TYPEOF-UNKNOWN-CAPTURE"}]}
     }
   },
   {
     "name": "bounded-before-common",
     "source": "grammar G {\n  @root A ::= 'x'{3,2};\n  @commonField(left)\n  B ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 71}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 75}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 14, "end": 35}, "subject": "A", "causeCode": "E-BOUNDED-INVALID"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 15, "end": 36}, "subject": "A", "causeCode": "E-BOUNDED-INVALID"}]}
     }
   },
   {
     "name": "bounded-before-common-reversed",
     "source": "grammar G {\n  @commonField(left)\n  B ::= 'x';\n  @root A ::= 'x'{3,2};\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 71}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 75}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 48, "end": 69}, "subject": "A", "causeCode": "E-BOUNDED-INVALID"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 51, "end": 72}, "subject": "A", "causeCode": "E-BOUNDED-INVALID"}]}
     }
   },
   {
     "name": "precedence-before-common",
     "source": "grammar G {\n  @root @precedence(level=2147483648) A ::= 'x';\n  @commonField(left)\n  B ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 96}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 100}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 63, "end": 94}, "subject": "B", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 65, "end": 97}, "subject": "B", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
     "name": "precedence-before-common-reversed",
     "source": "grammar G {\n  @commonField(left)\n  B ::= 'x';\n  @root @precedence(level=2147483648) A ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 96}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 100}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 14, "end": 45}, "subject": "B", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 15, "end": 47}, "subject": "B", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
@@ -171,8 +171,8 @@
     "name": "eval-only",
     "source": "grammar G {\n  @root @eval(kind='variable_ref', strip_prefix='$')\n  A ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 79}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 82}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 79}, "subject": "G", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 82}, "subject": "G", "causeCode": "E-EVAL"}]}
     }
   },
   {
@@ -211,8 +211,8 @@
     "name": "multiple-without-common",
     "source": "grammar G {\n  @root @eval(kind='literal') A ::= Missing;\n  @enum B ::= 'x' 'y';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 81}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 84}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 81}, "subject": "G", "causeCode": "E-ENUM"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 84}, "subject": "G", "causeCode": "E-ENUM"}]}
     }
   },
   {
@@ -251,16 +251,16 @@
     "name": "syntax-before-structure",
     "source": "grammar G {\n  @root @eval(kind='variable_ref', strip_prefix='$')\n  A ::= 'x';\n  @commonField(left)\n  B ::= 'x';\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": null, "subject": "UBNF syntax"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": {"start": 112, "end": 112}, "subject": "UBNF syntax", "expectedTokens": ["' '", "'('", "')'", "','", "'//'", "'::='", "';'", "'='", "'@'", "'@backref'", "'@catalog'", "'@commonField'", "'@declares'", "'@doc'", "'@enum'", "'@eval'", "'@interleave'", "'@leftAssoc'", "'@lexicalContext'", "'@longestChoice'"]}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "unavailable", "diagnostics": [{"code": "P-SYNTAX", "severity": "error", "span": {"start": 117, "end": 117}, "subject": "UBNF syntax", "expectedTokens": ["' '", "'('", "')'", "','", "'//'", "'::='", "';'", "'='", "'@'", "'@backref'", "'@catalog'", "'@commonField'", "'@declares'", "'@doc'", "'@enum'", "'@eval'", "'@interleave'", "'@leftAssoc'", "'@lexicalContext'", "'@longestChoice'"]}]}
     }
   },
   {
     "name": "multiple-grammars",
     "source": "// 😀\ngrammar First {\n  @root @eval(kind='variable_ref', strip_prefix='$')\n  A ::= 'x';\n  @commonField(left)\n  B ::= 'x';\n}\ngrammar Second {\n  @root @nestedCaptures A ::= 'x';\n}\ngrammar Third {\n  @root @eval(kind='literal') A ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 89, "end": 120}, "subject": "commonField schema"}, {"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 142, "end": 174}, "subject": "nested capture schema"}, {"code": "P-STRUCTURE", "severity": "error", "span": {"start": 177, "end": 235}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 93, "end": 125}, "subject": "commonField schema"}, {"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 150, "end": 182}, "subject": "nested capture schema"}, {"code": "P-STRUCTURE", "severity": "error", "span": {"start": 187, "end": 247}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 89, "end": 120}, "subject": "commonField schema"}, {"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 142, "end": 174}, "subject": "nested capture schema"}, {"code": "P-STRUCTURE", "severity": "error", "span": {"start": 177, "end": 235}, "subject": "Third", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-COMMONFIELD", "severity": "error", "span": {"start": 93, "end": 125}, "subject": "commonField schema"}, {"code": "P-NESTED-SHAPE", "severity": "error", "span": {"start": 150, "end": 182}, "subject": "nested capture schema"}, {"code": "P-STRUCTURE", "severity": "error", "span": {"start": 187, "end": 247}, "subject": "Third", "causeCode": "E-EVAL"}]}
     }
   },
   {
@@ -371,80 +371,80 @@
     "name": "valid-schema-Flat-with-eval",
     "source": "grammar Flat {\n @package: commonprobe\n @whitespace: none\n @root @mapping(Node) @commonField(text,maybe,many,mode)\n Root ::= A | B;\n @enum Mode ::= 'on' | 'off';\n @mapping(A, params=[text,maybe,many,mode])\n A ::= 'a' '😀' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n @mapping(B, params=[text,maybe,many,mode])\n B ::= 'b' 'é' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 446}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 458}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 446}, "subject": "Flat", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 458}, "subject": "Flat", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-Dotted-with-eval",
     "source": "grammar Dotted {\n @package: commonprobe\n @whitespace: none\n @root @mapping(Node) @commonField(text,maybe,many,mode)\n Root ::= A | B;\n @enum Mode ::= 'on' | 'off';\n @mapping(Node.A, params=[text,maybe,many,mode])\n A ::= 'a' '😀' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n @mapping(Node.B, params=[text,maybe,many,mode])\n B ::= 'b' 'é' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 458}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 470}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 458}, "subject": "Dotted", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 470}, "subject": "Dotted", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-Nodes-with-eval",
     "source": "grammar Nodes {\n @package: commonprobe\n @root @mapping(Node) @commonField(child)\n Root ::= A | B;\n @mapping(A,params=[child]) A ::= 'a' Leaf @child;\n @mapping(B,params=[child]) B ::= 'b' Leaf @child;\n @mapping(Leaf,params=[value]) Leaf ::= 'l' @value;\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 292}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 301}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 292}, "subject": "Nodes", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 301}, "subject": "Nodes", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-Numeric-with-eval",
     "source": "grammar Numeric {\n @package: commonprobe\n token NUMBER = org.unlaxer.parser.elementary.NumberParser\n @root @mapping(Node) @commonField(value)\n Root ::= A | B;\n @mapping(A,params=[value]) A ::= 'a' NUMBER @value;\n @mapping(B,params=[value]) B ::= 'b' NUMBER @value;\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 305}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 314}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 305}, "subject": "Numeric", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 314}, "subject": "Numeric", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-EnumContainers-with-eval",
     "source": "grammar EnumContainers {\n @package: commonprobe\n @root @mapping(Node) @commonField(maybe,many)\n Root ::= A | B;\n @enum Mode ::= 'on' | 'off';\n Alias ::= Mode;\n @mapping(A,params=[maybe,many]) A ::= 'a' '[' [ Mode @maybe ] ']' '{' { Mode @many } '}';\n @mapping(B,params=[maybe,many]) B ::= 'b' '[' [ Alias @maybe ] ']' '{' { Alias @many } '}';\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 383}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 393}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 383}, "subject": "EnumContainers", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 393}, "subject": "EnumContainers", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-Nested-with-eval",
     "source": "grammar Nested {\n @package: commonprobe\n @whitespace: none\n @root @mapping(Node) @commonField(text,maybe,many,mode)\n Root ::= Branch | C;\n @mapping(Branch) Branch ::= A | B;\n @mapping(C,params=[text,maybe,many,mode]) C ::= 'c' '😀' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n @enum Mode ::= 'on' | 'off';\n @mapping(A, params=[text,maybe,many,mode])\n A ::= 'a' '😀' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n @mapping(B, params=[text,maybe,many,mode])\n B ::= 'b' 'é' @text '[' [ 'x' @maybe ] ']' '{' { 'z' @many } '}' Mode @mode;\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 609}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 623}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 609}, "subject": "Nested", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 623}, "subject": "Nested", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-NodeContainers-with-eval",
     "source": "grammar NodeContainers {\n @package: commonprobe\n @root @mapping(Node) @commonField(maybe,many)\n Root ::= A | B;\n @mapping(A,params=[maybe,many]) A ::= 'a' '[' [ Leaf @maybe ] ']' '{' { Leaf @many } '}';\n @mapping(B,params=[maybe,many]) B ::= 'b' '[' [ Leaf @maybe ] ']' '{' { Leaf @many } '}';\n @mapping(Leaf,params=[value]) Leaf ::= 'l' @value;\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 386}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 395}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 386}, "subject": "NodeContainers", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 395}, "subject": "NodeContainers", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-MixedFields-with-eval",
     "source": "grammar MixedFields {\n @package: commonprobe\n @whitespace: none\n @root @mapping(Node) @commonField(value,maybe,many)\n Root ::= A | B;\n @enum Mode ::= 'on' | '😀';\n @enum Heat ::= 'hot' | 'cold';\n @mapping(Leaf,params=[text]) Leaf ::= '<' 'node' @text '>';\n Item ::= Mode | Heat | Leaf | 'text';\n @mapping(A,params=[value,maybe,many]) A ::= 'a' Item @value '[' [Item] @maybe ']' '{' {Item} @many '}';\n @mapping(B,params=[value,maybe,many]) B ::= 'b' Item @value '[' [Item] @maybe ']' '{' {Item} @many '}';\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 544}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 557}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 544}, "subject": "MixedFields", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 557}, "subject": "MixedFields", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-DottedMixedFields-with-eval",
     "source": "grammar DottedMixedFields {\n @package: commonprobe\n @whitespace: none\n @root @mapping(Node) @commonField(value,maybe,many)\n Root ::= A | B;\n @enum Mode ::= 'on' | '😀';\n @enum Heat ::= 'hot' | 'cold';\n @mapping(Leaf,params=[text]) Leaf ::= '<' 'node' @text '>';\n Item ::= Mode | Heat | Leaf | 'text';\n @mapping(Node.A,params=[value,maybe,many]) A ::= 'a' Item @value '[' [Item] @maybe ']' '{' {Item} @many '}';\n @mapping(Node.B,params=[value,maybe,many]) B ::= 'b' Item @value '[' [Item] @maybe ']' '{' {Item} @many '}';\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 560}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 573}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 560}, "subject": "DottedMixedFields", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 573}, "subject": "DottedMixedFields", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "valid-schema-SharedMixedFields-with-eval",
     "source": "grammar SharedMixedFields {\n @package: commonprobe\n @whitespace: none\n @root @mapping(Node) @commonField(value,maybe,many)\n Root ::= AEnum | AText | ANode | B;\n @enum Mode ::= 'on' | '😀';\n @enum Heat ::= 'hot' | 'cold';\n @mapping(Leaf,params=[text]) Leaf ::= '<' 'node' @text '>';\n Item ::= Mode | Heat | Leaf | 'text';\n @mapping(A,params=[value,maybe,many]) AEnum ::= 'm' Mode @value '[' [Mode] @maybe ']' '{' {Mode} @many '}';\n @mapping(A,params=[value,maybe,many]) AText ::= 't' 'text' @value '[' ['text'] @maybe ']' '{' {'text'} @many '}';\n @mapping(A,params=[value,maybe,many]) ANode ::= 'n' Leaf @value '[' [Leaf] @maybe ']' '{' {Leaf} @many '}';\n @mapping(B,params=[value,maybe,many]) B ::= 'b' Item @value '[' [Item] @maybe ']' '{' {Item} @many '}';\n\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 798}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 813}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 798}, "subject": "SharedMixedFields", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 813}, "subject": "SharedMixedFields", "causeCode": "E-EVAL"}]}
     }
   },
   {
@@ -467,8 +467,8 @@
     "name": "valid-enum-alias-annotated-with-eval",
     "source": "grammar G {\n @root @mapping(Family) @commonField(value) Root ::= A | B;\n @enum Mode ::= 'on' | 'off';\n @whitespace Alias ::= Mode;\n @mapping(A,params=[value]) A ::= Mode @value;\n @mapping(B,params=[value]) B ::= Alias @value;\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 265}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 272}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 265}, "subject": "G", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 272}, "subject": "G", "causeCode": "E-EVAL"}]}
     }
   },
   {
@@ -483,8 +483,8 @@
     "name": "valid-enum-alias-captured-with-eval",
     "source": "grammar G {\n @root @mapping(Family) @commonField(value) Root ::= A | B;\n @enum Mode ::= 'on' | 'off';\n Alias ::= Mode @inner;\n @mapping(A,params=[value]) A ::= Mode @value;\n @mapping(B,params=[value]) B ::= Alias @value;\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 260}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 267}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 260}, "subject": "G", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 267}, "subject": "G", "causeCode": "E-EVAL"}]}
     }
   },
   {
@@ -499,8 +499,8 @@
     "name": "valid-enum-alias-recursive-with-eval",
     "source": "grammar G {\n @root @mapping(Family) @commonField(value) Root ::= A | B;\n @enum Mode ::= 'on' | 'off';\n Alias ::= Mode | 'x' Alias;\n @mapping(A,params=[value]) A ::= Mode @value;\n @mapping(B,params=[value]) B ::= Alias @value;\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 265}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 272}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 265}, "subject": "G", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 272}, "subject": "G", "causeCode": "E-EVAL"}]}
     }
   },
   {
@@ -515,48 +515,48 @@
     "name": "valid-overlapping-text-captures-with-eval",
     "source": "grammar G {\n @root @mapping(Family) @commonField(v) Root ::= A | B;\n @mapping(A,params=[v]) A ::= ('a' @v) @v;\n @mapping(B,params=[v]) B ::= 'b' @v 'c' @v;\n @eval(kind='literal') Other ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 195}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 200}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 195}, "subject": "G", "causeCode": "E-EVAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 200}, "subject": "G", "causeCode": "E-EVAL"}]}
     }
   },
   {
     "name": "shared-schema-before-later-duplicate-field",
     "source": "grammar G {\n @root @mapping(Node) @commonField(text,text)\n Root ::= A | B;\n @mapping(A, params=[text]) A ::= 'a' 'x' @text;\n @mapping(A, params=[text]) A2 ::= 'c' [ 'x' @text ];\n @mapping(B, params=[text]) B ::= 'b' 'y' @text;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 228}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 234}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 228}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 234}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
     "name": "shared-schema-before-later-field-duplicate",
     "source": "grammar G {\n @root @mapping(Node) @commonField(u,t,u)\n Root ::= A | B;\n @mapping(A, params=[t,u]) A ::= 'a' 'x' @t 'k' @u;\n @mapping(A, params=[t,u]) A2 ::= 'c' [ 'x' @t ] 'k' @u;\n @mapping(B, params=[t,u]) B ::= 'b' 'y' @t 'k' @u;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 233}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 239}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 233}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 239}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
     "name": "shared-schema-before-later-leaf-missing-field",
     "source": "grammar G {\n @root @mapping(Node) @commonField(text)\n Root ::= A | B;\n @mapping(A, params=[text]) A ::= 'a' 'x' @text;\n @mapping(A, params=[text]) A2 ::= 'c' [ 'x' @text ];\n @mapping(B, params=[other]) B ::= 'b' 'y' @other;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 225}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 231}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 225}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 231}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
     "name": "shared-schema-before-later-missing-capture",
     "source": "grammar G {\n @root @mapping(Node) @commonField(text)\n Root ::= A | B;\n @mapping(B, params=[text]) B ::= 'b' 'y' @text;\n @mapping(A, params=[text]) A ::= 'a' 'x' @text;\n @mapping(A, params=[text]) A2 ::= 'c' [ 'x' @text ];\n @mapping(B, params=[text]) B2 ::= 'd' 'y';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 267}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 274}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 267}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 274}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
     "name": "shared-schema-family-before-later-family",
     "source": "grammar G {\n @root @mapping(Node) @commonField(t) Root ::= A | B;\n @mapping(Node2) @commonField(t) Root2 ::= A | C;\n @mapping(A, params=[t]) A ::= 'a' 'x' @t;\n @mapping(A, params=[t]) A2 ::= 'c' [ 'x' @t ];\n @mapping(B, params=[t]) B ::= 'b' 'y' @t;\n @mapping(C, params=[u]) C ::= 'k' 'y' @u;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 294}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 301}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 294}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 301}, "subject": "G", "causeCode": "E-COMMONFIELD-MISMATCH"}]}
     }
   },
   {
@@ -571,48 +571,48 @@
     "name": "spec-rootless-mapping",
     "source": "// 😀\ngrammar G {\n  @mapping(X, params=[a]) R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 55}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 58}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 53}, "subject": "R", "causeCode": "E-MAPPING-MISSING-CAPTURE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 55}, "subject": "R", "causeCode": "E-MAPPING-MISSING-CAPTURE"}]}
     }
   },
   {
     "name": "spec-rooted-mapping",
     "source": "// 😀\ngrammar G {\n  @root @mapping(X, params=[a]) R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 61}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 64}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 59}, "subject": "R", "causeCode": "E-MAPPING-MISSING-CAPTURE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 61}, "subject": "R", "causeCode": "E-MAPPING-MISSING-CAPTURE"}]}
     }
   },
   {
     "name": "spec-rootless-precedence",
     "source": "// 😀\ngrammar G {\n  @precedence(level=1) R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 52}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 55}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 50}, "subject": "R", "causeCode": "E-PRECEDENCE-NO-ASSOC"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 52}, "subject": "R", "causeCode": "E-PRECEDENCE-NO-ASSOC"}]}
     }
   },
   {
     "name": "spec-rooted-precedence",
     "source": "// 😀\ngrammar G {\n  @root @precedence(level=1) R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 58}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 61}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 56}, "subject": "R", "causeCode": "E-PRECEDENCE-NO-ASSOC"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 58}, "subject": "R", "causeCode": "E-PRECEDENCE-NO-ASSOC"}]}
     }
   },
   {
     "name": "spec-rootless-reference",
     "source": "// 😀\ngrammar G {\n  R ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 35}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 38}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 33}, "subject": "R", "causeCode": "E-RULE-UNDEFINED"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 35}, "subject": "R", "causeCode": "E-RULE-UNDEFINED"}]}
     }
   },
   {
     "name": "spec-rooted-reference",
     "source": "// 😀\ngrammar G {\n  @root R ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 41}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 44}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 39}, "subject": "R", "causeCode": "E-RULE-UNDEFINED"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 41}, "subject": "R", "causeCode": "E-RULE-UNDEFINED"}]}
     }
   },
   {
@@ -643,16 +643,16 @@
     "name": "remaining-duplicate-interleave-valid-profiles-rootless",
     "source": "// 😀\ngrammar G {\n  @mapping(R) @interleave(profile=javaStyle) @interleave(profile=javaStyle) R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 105}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 108}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 103}, "subject": "R", "causeCode": "E-ANNOTATION-DUPLICATE-INTERLEAVE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 105}, "subject": "R", "causeCode": "E-ANNOTATION-DUPLICATE-INTERLEAVE"}]}
     }
   },
   {
     "name": "remaining-duplicate-interleave-valid-profiles-rooted",
     "source": "// 😀\ngrammar G {\n  @mapping(R) @interleave(profile=javaStyle) @interleave(profile=javaStyle) @root R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 111}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 114}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 109}, "subject": "R", "causeCode": "E-ANNOTATION-DUPLICATE-INTERLEAVE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 111}, "subject": "R", "causeCode": "E-ANNOTATION-DUPLICATE-INTERLEAVE"}]}
     }
   },
   {
@@ -675,48 +675,48 @@
     "name": "remaining-assoc-no-mapping-before-undefined-rootless",
     "source": "// 😀\ngrammar G {\n  @leftAssoc @precedence(level=1) Expr ::= 'x'; B ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 81}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 84}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 64}, "subject": "Expr", "causeCode": "E-ASSOC-NO-MAPPING"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 66}, "subject": "Expr", "causeCode": "E-ASSOC-NO-MAPPING"}]}
     }
   },
   {
     "name": "remaining-assoc-no-mapping-before-undefined-rooted",
     "source": "// 😀\ngrammar G {\n  @leftAssoc @precedence(level=1) @root Expr ::= 'x'; B ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 87}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 90}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 70}, "subject": "Expr", "causeCode": "E-ASSOC-NO-MAPPING"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 72}, "subject": "Expr", "causeCode": "E-ASSOC-NO-MAPPING"}]}
     }
   },
   {
     "name": "remaining-rightassoc-noncanonical-before-undefined-rootless",
     "source": "// 😀\ngrammar G {\n  @mapping(R, params=[left,op,right]) @rightAssoc @precedence(level=1) R ::= 'x' @left { '+' @op 'y' @right }; B ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 144}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 147}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 127}, "subject": "R", "causeCode": "E-RIGHTASSOC-NONCANONICAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 129}, "subject": "R", "causeCode": "E-RIGHTASSOC-NONCANONICAL"}]}
     }
   },
   {
     "name": "remaining-rightassoc-noncanonical-before-undefined-rooted",
     "source": "// 😀\ngrammar G {\n  @mapping(R, params=[left,op,right]) @rightAssoc @precedence(level=1) @root R ::= 'x' @left { '+' @op 'y' @right }; B ::= Missing;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 150}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 153}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 133}, "subject": "R", "causeCode": "E-RIGHTASSOC-NONCANONICAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 135}, "subject": "R", "causeCode": "E-RIGHTASSOC-NONCANONICAL"}]}
     }
   },
   {
     "name": "remaining-longest-choice-shape-rootless",
     "source": "// 😀\ngrammar G {\n  @mapping(R) @longestChoice R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 58}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 61}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 56}, "subject": "R", "causeCode": "E-LONGEST-CHOICE-SHAPE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 58}, "subject": "R", "causeCode": "E-LONGEST-CHOICE-SHAPE"}]}
     }
   },
   {
     "name": "remaining-longest-choice-shape-rooted",
     "source": "// 😀\ngrammar G {\n  @mapping(R) @longestChoice @root R ::= 'x';\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 5, "end": 64}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 6, "end": 67}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 19, "end": 62}, "subject": "R", "causeCode": "E-LONGEST-CHOICE-SHAPE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 21, "end": 64}, "subject": "R", "causeCode": "E-LONGEST-CHOICE-SHAPE"}]}
     }
   },
   {
@@ -946,8 +946,8 @@
     "why": "Java の型は一致し、Rust の field の比較は IR の後なので、先に結合規則の誤りで止まる",
     "source": "grammar G {\n  @root @commonField(v) @mapping(S)\n  S ::= A | B;\n  @mapping(A, params=[v])\n  A ::= ERROR('e') @v ID;\n  @leftAssoc @precedence(level=1) @mapping(B, params=[v])\n  B ::= 'b' @v T3 @v;\n  T3 ::= M S;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 210}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 218}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 117, "end": 194}, "subject": "B", "causeCode": "E-ASSOC-MAPPING-PARAM"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 122, "end": 200}, "subject": "B", "causeCode": "E-ASSOC-MAPPING-PARAM"}]}
     }
   },
   {
@@ -955,8 +955,8 @@
     "why": "nested の規則でも @typeof の参照は capture の数より先に調べる。E-TYPEOF-* は E-NESTED-SHAPE でないので P-STRUCTURE",
     "source": "grammar G {\n  @root @nestedCaptures @mapping(Root, params=[value])\n  Root ::= ('a' @value) @typeof(missing) ['b'] @value;\n}\n",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 123}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 126}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 14, "end": 121}, "subject": "Root", "causeCode": "E-NESTED-SHAPE"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 15, "end": 123}, "subject": "Root", "causeCode": "E-NESTED-SHAPE"}]}
     }
   },
   {
@@ -982,8 +982,8 @@
     "why": "Java の keyword は語の境界を要らない。tokenA は token A と読み、@ubnf: v2 のない宣言的 token として E-LEXICAL になる",
     "source": "grammar T { tokenA ::= 'a'; }",
     "expected": {
-      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 29}, "subject": "Rust structural constraints"}]},
-      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 29}, "subject": "Rust structural constraints"}]}
+      "LF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 29}, "subject": "T", "causeCode": "E-LEXICAL"}]},
+      "CRLF": {"schemaVersion": 1, "target": "rust", "portable": false, "structure": "failed", "diagnostics": [{"code": "P-STRUCTURE", "severity": "error", "span": {"start": 0, "end": 29}, "subject": "T", "causeCode": "E-LEXICAL"}]}
     }
   },
   {

@@ -157,7 +157,7 @@ public class RustUbnfFrontendConformanceTest {
             assertEquals(parts[0], javaError.getMessage(), snapshotError.getMessage());
             if (parts[0].startsWith("non-ascii-")) {
                 // These must fail in grammar recognition, before any numeric conversion.
-                assertEquals(parts[0], IllegalArgumentException.class, javaError.getClass());
+                assertEquals(parts[0], UBNFMapper.SyntaxException.class, javaError.getClass());
                 assertTrue(javaError.getMessage(), javaError.getMessage().startsWith("UBNF パース失敗"));
                 // The native lexer must stop at the first non-ASCII digit itself (CP offset).
                 int firstDigit = input.codePoints().boxed().toList().indexOf(input.codePoints()

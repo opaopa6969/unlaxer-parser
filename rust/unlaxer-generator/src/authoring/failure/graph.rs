@@ -415,6 +415,15 @@ pub(super) fn recognize(
 
 /// The base LSP parse. The error is the frame limit of [`recognize`].
 pub(super) fn replay(source: &str) -> Result<super::Replay, usize> {
+    replay_for(source, false)
+}
+
+// mapper の意味変換で拒否された場合にも base parser の最終位置と候補を返す。
+pub(super) fn replay_failure(source: &str) -> Result<super::Replay, usize> {
+    replay_for(source, true)
+}
+
+fn replay_for(source: &str, force_diagnostic: bool) -> Result<super::Replay, usize> {
     let mut r = Replay::new(source, &[]);
     let success = r.run(0, false).ok_or_else(|| r.abandoned())?;
     let consumed = if success { r.at } else { 0 };
@@ -425,7 +434,7 @@ pub(super) fn replay(source: &str) -> Result<super::Replay, usize> {
         .filter(|s| !s.trim().is_empty())
         .take(20)
         .collect::<Vec<_>>();
-    let root_diagnostic = (!complete).then(|| {
+    let root_diagnostic = (force_diagnostic || !complete).then(|| {
         diagnostic(
             source,
             r.failure.at.max(consumed),

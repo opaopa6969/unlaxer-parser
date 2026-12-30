@@ -64,7 +64,12 @@ final class PortabilityCheckCommand {
             Span span = diagnostic.span();
             if (span == null) json.append("null");
             else json.append("{\"start\":").append(span.start()).append(",\"end\":").append(span.end()).append('}');
-            json.append(",\"subject\":").append(quote(diagnostic.subject())).append('}');
+            json.append(",\"subject\":").append(quote(diagnostic.subject()));
+            if (diagnostic.expectedTokens() != null) json.append(",\"expectedTokens\":[")
+                .append(diagnostic.expectedTokens().stream().map(PortabilityCheckCommand::quote)
+                    .collect(java.util.stream.Collectors.joining(","))).append(']');
+            if (diagnostic.causeCode() != null) json.append(",\"causeCode\":").append(quote(diagnostic.causeCode()));
+            json.append('}');
         }
         return json.append("]}").toString();
     }
