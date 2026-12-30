@@ -1996,15 +1996,7 @@ impl Lowering<'_> {
             _ => unreachable!("wrapper lowered by kind"),
         };
         let child = Box::new(self.single_body(body, only_reference)?);
-        let child = match (&atom.kind, body.alternatives.as_slice()) {
-            (ElementKind::Repeat(_), [sequence])
-                if sequence.elements.len() == 1
-                    && self.repeats_token(&sequence.elements[0].element) =>
-            {
-                Box::new(Expression::Delimited(child))
-            }
-            _ => child,
-        };
+        let child = self.delimit_token(atom, child);
         Ok(match &atom.kind {
             ElementKind::OwnedCapture { name, .. } => Expression::OwnedCapture {
                 name: name.clone(),
@@ -2027,6 +2019,24 @@ impl Lowering<'_> {
             },
             _ => unreachable!("wrapper lowered by kind"),
         })
+    }
+
+    /// The items of `{ T }` read the trivia of this rule when `T` is one token (#1211). Kept out of
+    /// the recursive `atomic_wrapped` frame (#1205).
+    #[inline(never)]
+    fn delimit_token(&self, atom: &ast::AtomicElement, child: Box<Expression>) -> Box<Expression> {
+        let ElementKind::Repeat(body) = &atom.kind else {
+            return child;
+        };
+        match body.alternatives.as_slice() {
+            [sequence]
+                if sequence.elements.len() == 1
+                    && self.repeats_token(&sequence.elements[0].element) =>
+            {
+                Box::new(Expression::Delimited(child))
+            }
+            _ => child,
+        }
     }
 
     #[inline(never)]
