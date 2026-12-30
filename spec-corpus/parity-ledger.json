@@ -883,6 +883,10 @@
     "1063": {
       "state": "CLOSED",
       "title": "Classic LSP: semantic tokens の range/delta と文法由来の色付け"
+    },
+    "1216": {
+      "state": "OPEN",
+      "title": "parity: Rust の型付き AST から文字の capture の位置を取れない（Java は sourceSpanOf で取れる）"
     }
   },
   "open_issue_exclusions": [],
@@ -3179,6 +3183,20 @@
         "spec-corpus/windows-device-paths.tsv",
         "spec-corpus/disk-reader-replacements.tsv",
         "spec-corpus/disk-reader-open-errors.tsv"
+      ]
+    },
+    {
+      "id": "typed-ast-capture-spans",
+      "category": "unresolved",
+      "title": "型付き AST の文字の capture の元の位置",
+      "hosts": "Java / Rust（Java-host・native）",
+      "issues": [
+        1216
+      ],
+      "observation": "Java は parseWithSourceMap の sourceSpanOf で、文字の capture の元の範囲を引ける。Rust の型付き AST は節の span だけを持ち、文字の field の位置を引く口がない。今は、語ごとに @mapping の規則を足すか、CST の Capture.span をたどる。#1216 で扱う。",
+      "evidence": [
+        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/MapperGenerator.java",
+        "docs/java-api-rust-parity.md"
       ]
     }
   ],
