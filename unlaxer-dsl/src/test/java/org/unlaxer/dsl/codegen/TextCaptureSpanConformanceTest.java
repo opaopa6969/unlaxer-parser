@@ -123,7 +123,8 @@ public class TextCaptureSpanConformanceTest {
         Path runtime = root.resolve("libunlaxer_runtime.rlib");
         success(run(List.of("rustc", "--edition=2021", "--crate-type=rlib", "--crate-name=unlaxer_runtime",
             repo.resolve("rust/unlaxer-runtime/src/lib.rs").toString(), "-o", runtime.toString())));
-        Path nativeTarget = Path.of("target/text-capture-spans-native").toAbsolutePath();
+        // Shared with NestedMappedCaptureConformanceTest: the same generator, built once per run.
+        Path nativeTarget = Path.of("target/nested-mapped-native").toAbsolutePath();
         success(run(List.of("cargo", "build", "--locked", "--manifest-path", repo.resolve("rust/Cargo.toml").toString(),
             "-p", "unlaxer-generator", "--target-dir", nativeTarget.toString())));
         String probe = Files.readString(corpusDir.resolve("probe.rs"));
