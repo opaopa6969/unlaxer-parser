@@ -275,6 +275,7 @@ public sealed interface UBNFAST permits
      * @recovery(sync=';') or @recovery(auto) or @recovery(skip)
      * Declarative error recovery: when this rule's parser fails,
      * recover by skipping to a sync point and continue parsing.
+     * SYNC without tokens (every written entry was blank) is rejected by GrammarValidator.
      */
     record RecoveryAnnotation(RecoveryMode mode, List<String> syncTokens) implements Annotation {}
 

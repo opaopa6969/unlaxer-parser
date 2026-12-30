@@ -534,7 +534,7 @@ class ParserRuleEmitter {
 
         RecoveryMode mode = recovery.mode();
         List<String> tokens = mode == RecoveryMode.SYNC
-            ? (recovery.syncTokens().isEmpty() ? List.of(";") : recovery.syncTokens())
+            ? RecoverySupport.syncTokens(ruleName, recovery)
             : computeFollowTokens(ctx, ruleName);
         tokens = RecoverySupport.validateSyncTokens(tokens);
         String runtimeMode;

@@ -384,6 +384,12 @@ fn validate_declarations(
                 ));
             }
         }
+        if crate::validation::empty_recovery_sync(rule) {
+            return Err(format!(
+                "E-ANNOTATION-RECOVERY-SYNC: @recovery(sync=...) has no sync token on {}",
+                rule.name
+            ));
+        }
         validate_typeof(rule)?;
     }
     // Java checks missing precedence only after all rule-local diagnostics.
@@ -726,12 +732,9 @@ impl Lowering<'_> {
     ) -> (RecoveryMode, Vec<String>) {
         match mode {
             ast::RecoveryMode::Sync => (
+                // validate_declarations rejects an empty list; it never means ";" (#1212).
                 RecoveryMode::Sync,
-                if sync_tokens.is_empty() {
-                    vec![";".into()]
-                } else {
-                    sync_tokens.to_vec()
-                },
+                sync_tokens.to_vec(),
             ),
             ast::RecoveryMode::Auto => {
                 let follow = self.follow_tokens(rule_name);

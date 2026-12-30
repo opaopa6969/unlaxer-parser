@@ -415,6 +415,8 @@ Marks a rule for error recovery. Either give a sync-token string via `sync='...'
 Statement ::= Assignment ';' ;
 ```
 
+For line-oriented languages, write `sync='\n'`. A `sync` whose entries are all blank (`''` or spaces) is rejected with `E-ANNOTATION-RECOVERY-SYNC`. See the [recovery contract](error-recovery.md) for CRLF and CR.
+
 ### `@catalog(context='...')`
 
 Tags a rule with a catalog context string, consumed by the LSP generator to drive context-aware completion. Takes a single string literal:

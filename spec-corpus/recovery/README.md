@@ -11,15 +11,19 @@
 - `failureDetail`: 指定したケースでは、full-input失敗の`offset/expected`も独立期待値と比較する。
   同期点より先で起きたchildの失敗履歴を、回復成功時に消さないことを固定する。
 
-`partial.json`は、同じ形式に部分AST（#1060）の独立期待値`partial`を足したcorpus（5文法24入力）。
+`partial.json`は、同じ形式に部分AST（#1060）の独立期待値`partial`を足したcorpus（6文法29入力）。
 正常、1件・複数の回復、隣り合う回復、24段の入れ子、fieldの外・`@skip`規則・文字列captureの中の回復、
 root全体の回復、`@leftAssoc`、回復できない入力を含む。`partialError`は、回復した木の中の正常な規則で
 通常のmapperの値変換が失敗し、部分ASTも拒否されることを表す。`corpus.json`の入力でも、
 JavaとRustの部分ASTが一致することを確かめる。
 
-`corpus.json`の18文法43入力を、`Auto` / `Detailed` / `DetailedOnFailure` × memo `Off` / `SafeFailures`の
-6設定で検証する。root annotation、UTF-16/code-point境界、同期tokenのprefix競合、CRLF、
+`corpus.json`の20文法52入力を、`Auto` / `Detailed` / `DetailedOnFailure` × memo `Off` / `SafeFailures`の
+6設定で検証する。root annotation、UTF-16/code-point境界、同期tokenのprefix競合、改行の同期（LF・CRLF・CR）、
 NBSP/EM SPACE、sync/auto/skip、反復、ordered/predictive/longest choice、scope rollbackを含む。
+
+`invalid.json`は、`sync`に書いた値がすべて空の4文法（#1212）。両hostの生成と`check`が
+`E-ANNOTATION-RECOVERY-SYNC`で拒否する（`JavaRecoveryGenerationTest`と`recovery_sync.rs`）。
+`partial.json`の`Lines`は、改行で同期し、誤りのある行だけを飛ばす。
 
 `RecoveryConformanceTest`は全5生成fileのbyte一致、実javac/rustcコンパイルと実行を検査する。
 native generatorと生成済みprobeは`PATH=''`、無効な`JAVA_HOME`で起動する。

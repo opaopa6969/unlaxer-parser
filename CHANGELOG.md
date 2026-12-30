@@ -26,6 +26,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- `@recovery(sync='\n')` で改行を同期点にできる（#1212、Java・Rust）。空白だけの片にある改行（LF・CR）を同期 token として残す。これまでは黙って `;` に置き換わっていた。**互換性の注意:** `sync` に書いた値がすべて空の文法（`sync=''`・`sync=' '`）は、生成と `check` が `E-ANNOTATION-RECOVERY-SYNC` で拒否する。`;` で同期するなら `sync=';'` と書く。[書き方と CRLF・CR の扱い](docs/error-recovery.md#同期tokenとunicode)。
 - くり返しの中身が宣言した token 1 つ（`{ T }`・`T*`・`T+`・`T{n,m}`、`@f` 付きも）のときも、要素の間の空白とコメントを読み飛ばす（#1211、Java・Rust）。リテラル・group のくり返しや `T T` と同じになった。**互換性の注意:** `{ SEP } NAME` が `; ; x` も受理するなど、今まで拒否していた入力を受理する。1 文字の token から語を作る `Word ::= LETTER+;` は `a b c` も 1 語として読む。語の中を原子的にするには、くり返しを token の中に書くか、rule に `@whitespace(none)` を付ける。空白を読み飛ばさない rule の結果と生成物は変わらない。反映には再生成が要る。[契約と移行](docs/rule-trivia.md#くり返しの要素の間1211)。
 - UBNF の VS Code 拡張で server が起動できないとき、通知を 1 つにした（#1116、Java・Rust の両 backend）。前は `vscode-languageclient` の通知と重なり、確かめる設定の名前が途中で切れていた。通知から出力を開ける。
 - 深い式に間違いがあり、試し直しで解析の深さの上限に達したとき、それまでに見つけた最遠の構文の失敗も返す（#1194、Java・Rust）。Java は `ParseLimitException` の `farthestFailureOffset()`・`farthestExpected()`、Rust は `resource_limit` の `ParseDiagnostic.farthest`。上限で止まることと、上限の位置・文言は変わらない。生成した mapper で使うには再生成する。[契約](docs/java-parser-limits.md#間違いのある深い式)。
