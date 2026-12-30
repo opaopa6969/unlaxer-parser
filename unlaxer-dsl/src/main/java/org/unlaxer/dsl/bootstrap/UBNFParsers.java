@@ -1950,10 +1950,18 @@ public class UBNFParsers {
         @Override
         public org.unlaxer.Parsed parse(org.unlaxer.context.ParseContext context,
                 org.unlaxer.TokenKind kind, boolean invertMatch) {
+            // 各宣言の前後の空白・コメントは UBNFLazyChain が消費している。
+            // tokenized は規則を優先し、旧 tokenA = ... は失敗後に token 宣言として読む。
+            String prefix = context.peek(kind, new org.unlaxer.CodePointLength(6)).sourceAsString();
+            char next = prefix.length() > 5 ? prefix.charAt(5) : 0;
+            boolean ruleFirst = prefix.startsWith("token") &&
+                (next >= 'a' && next <= 'z' || next >= 'A' && next <= 'Z' ||
+                 next >= '0' && next <= '9' || next == '_');
+            int firstIndex = ruleFirst ? 1 : 0;
             // 両候補は失敗時に自分のトランザクションを巻き戻す。
-            var token = getChildren().get(0).parse(context, kind, invertMatch);
-            if (token.isSucceeded() || context.hasRaisedFailure()) return token;
-            return getChildren().get(1).parse(context, kind, invertMatch);
+            var first = getChildren().get(firstIndex).parse(context, kind, invertMatch);
+            if (first.isSucceeded() || context.hasRaisedFailure()) return first;
+            return getChildren().get(1 - firstIndex).parse(context, kind, invertMatch);
         }
     }
 

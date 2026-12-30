@@ -7,8 +7,8 @@
   },
   {
     "id": "interleaved",
-    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= DIGIT+;\n token ::= 'a';\n token DIGIT ::= CHAR_RANGE('0','9');\n}",
-    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= DIGIT+;\n token DIGIT ::= CHAR_RANGE('0','9');\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token ::= 'a';\n}",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= DIGIT+;\n token ::= 'a';\n tokenized ::= 'b';\n token DIGIT ::= CHAR_RANGE('0','9');\n}",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= DIGIT+;\n token DIGIT ::= CHAR_RANGE('0','9');\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token ::= 'a';\n tokenized ::= 'b';\n}",
     "expected": []
   },
   {

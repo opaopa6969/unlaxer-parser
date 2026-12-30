@@ -54,7 +54,7 @@ grammar UBNF {
     '{'
       { ImportDecl }    @imports
       { GlobalSetting } @settings
-      { TokenDecl @tokens | RuleDecl @rules }
+      { RuleDecl @rules | TokenDecl @tokens }
     '}' ;
 
   // ===== グローバル設定 =====

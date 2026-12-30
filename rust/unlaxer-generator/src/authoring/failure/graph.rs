@@ -207,8 +207,14 @@ impl Replay<'_> {
         }
         // Java の宣言振り分けはフレームを増やさない。
         if nodes()[id].kind == Kind::Declarations {
-            for &child in &nodes()[id].children {
-                if self.run(child, invert)? {
+            // tokenized は規則を優先し、空白なしの旧 tokenA = ... も再現する。
+            let rule_first = self.source[self.at..]
+                .strip_prefix("token")
+                .and_then(|rest| rest.chars().next())
+                .is_some_and(text::word);
+            let order = if rule_first { [1, 0] } else { [0, 1] };
+            for index in order {
+                if self.run(nodes()[id].children[index], invert)? {
                     return Some(true);
                 }
             }

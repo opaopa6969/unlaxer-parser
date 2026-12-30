@@ -3,7 +3,8 @@
 Classic UBNF では、grammar 内を import → 設定 → token 宣言または規則宣言の順に読む。
 token 宣言と規則宣言は交互に置いてよい。規則のあとにも token 宣言を受け付ける案を選ぶ。
 規則の近くに、その規則で使う token をまとめたい用途に対応するためである。
-既存の文法は引き続き受理し、`token ::= 'a';` も名前が token の規則として扱う。
+従来の token を先に集めた並びも受理し、`token ::= 'a';` も名前が token の規則として扱う。
+`tokenized` のように token で始まる規則名も規則として扱い、規則名の先頭を token 宣言のキーワードとして切り出さない。
 
 AST の tokens と rules は、それぞれソース上の宣言順を保つ。
 token を前に集めても各一覧の順序を変えなければ、生成物は同じになる。
@@ -21,6 +22,9 @@ Java は token 宣言と規則を同じ反復で読み、宣言の選択では�
 Java の構造から再生成し、この選択を同じように扱う。
 Rust は `token` の次に識別子がある場合だけ token 宣言として読み、
 `token ::= 'a';` を規則として扱う。
+Java は token に続いて識別子文字がある場合に規則を先に試し、tokenized などの規則名を token 宣言と誤認しない。
+空白なしの旧形式 `tokenA = ...` の Java 互換動作も保つ。
+自己ホスト用文法でも同じ順に選択し、生成した Java / Rust の frontend でも共通入力を比較する。
 
 `spec-corpus/token-declaration-order.json` を生成器・check・authoring LSP で共有する。
 規則のあと、交互の配置、従来の `=`、コメントと Unicode、複数 grammar を含み、

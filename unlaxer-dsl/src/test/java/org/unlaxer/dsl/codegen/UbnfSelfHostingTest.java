@@ -60,7 +60,7 @@ public class UbnfSelfHostingTest {
 
     @Test public void theGeneratedFrontendAgreesWithTheBootstrapFrontend() throws Exception {
         var cases = cases("valid");
-        assertEquals(5, cases.size());
+        assertEquals(10, cases.size());
         for (var fixture : cases) {
             String name = fixture.get("name").getAsString(), source = fixture.get("source").getAsString();
             var tree = read(source);
@@ -139,8 +139,19 @@ public class UbnfSelfHostingTest {
     }
 
     private static List<JsonObject> cases(String kind) throws Exception {
-        return JsonParser.parseString(Files.readString(Path.of("../spec-corpus/ubnf-self-hosting/cases.json"))).getAsJsonObject()
-            .getAsJsonArray(kind).asList().stream().map(JsonElement::getAsJsonObject).toList();
+        var result = new ArrayList<>(JsonParser.parseString(Files.readString(Path.of("../spec-corpus/ubnf-self-hosting/cases.json"))).getAsJsonObject()
+            .getAsJsonArray(kind).asList().stream().map(JsonElement::getAsJsonObject).toList());
+        if (kind.equals("valid")) {
+            // #1215: 生成した Java / Rust の frontend にも同じ宣言順の入力を渡す。
+            var order = JsonParser.parseString(Files.readString(Path.of("../spec-corpus/token-declaration-order.json"))).getAsJsonArray();
+            assertEquals(5, order.size());
+            for (var item : order) {
+                var row = item.getAsJsonObject().deepCopy();
+                row.add("name", row.get("id"));
+                result.add(row);
+            }
+        }
+        return result;
     }
 
     private static void nodes(JsonElement value, Set<String> types, JsonArray out) {
