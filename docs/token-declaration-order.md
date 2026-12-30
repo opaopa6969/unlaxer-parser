@@ -78,3 +78,14 @@ JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
 - 軽量 preflight（chrome-flags・ledger・workflow・evidence）は成功。
   JDK 17、xvfb-run、Rust 1.85.0 の rustfmt / clippy、最新版 stable 1.101.0 は未導入。
   AGENTS.md に従いネットワークから自動導入せず、未検証として扱う。
+
+## 統合への引き継ぎ
+
+[PR #1221](https://github.com/opaopa6969/unlaxer-parser/pull/1221) は draft で提出した。
+上記の未解消項目を確認し、統括の統合ブランチで CI を 1 回実行してから merge する。
+この作業では CI と merge を行わず、issue #1215 は開いたままにする。
+merge 後の作業結果コメントは統括側で行う。
+
+#1212 など他の frontend 変更と統合する際は、統合後の Java から
+`rust/unlaxer-generator/src/authoring/failure/bootstrap-graph.json` を再生成し、
+共通 frontend・source・authoring の試験で一致を確認する。
