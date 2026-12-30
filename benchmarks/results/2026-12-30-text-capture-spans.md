@@ -29,3 +29,18 @@ Rust の生成 mapper に `map_with_source_map` を足した。使わない人�
 | `map` だけを使う bin（strip 後、`Pos`） | 1,084,248 B | 1,085,208 B（+0.09%） |
 
 `Ast` の型は変わらない。`map` の中の文字の capture は `Context::owned_text` を通るが、位置の表を作らないときは `to_owned()` と同じ処理になる。
+
+## Java（`@nestedCaptures` の入れ子の文字列も位置を登録する）
+
+Java は今までも、平らな文字の capture を `new String` にして位置を登録していた（`parseWithSourceMap` を使わなくても登録する）。#1216 で、入れ子の container の中の文字列も同じように登録する。増える仕事は、その文字列 1 つにつき `new String` と `IdentityHashMap.put` 1 回。
+
+- 文法 `Shapes`、入力は上の入力の 3000 を 1000 にしたもの。1 回解析した token を `ShapesMapper.mapParsedToken` で写す。1 回の写しで、入れ子の文字列の登録は 2,002 回（全体の登録は 6,007 → 8,009）。
+- 前の mapper は、生成した Java の `nestedText` だけを前の形に戻して作った（ほかの byte 列は同じ）。JDK 21。この計測の間、機械の load average は 130〜155 だった。
+
+| 計り方 | 前 | 後 |
+|---|---|---|
+| 命令数（温め 100 回のあと、300 回と 100 回の差 ÷ 200、`-XX:+UseSerialGC -Xms2g -Xmx2g`、2 回） | 173.4M・228.8M | 187.6M・173.6M |
+| 命令数（同じ、既定の GC、2 回） | 192.9M・251.8M | 212.2M・206.6M |
+| 時間（同じ JVM に前と後を別の class loader で読み、交互に 80 組。中央値） | 360.25 ms / 395.42 ms | 219.87 ms / 290.10 ms |
+
+命令数は GC と JIT の仕事も数えるので、同じ前の mapper でも 1.7〜2.5 億と揺れ、差はこの揺れより小さい。交互の時間は、読み込む順を入れ替えても後のほうが速く、JIT の違いが支配している。どの計り方でも、後が遅くなったとは言えない。
