@@ -13,3 +13,17 @@ Java / native の生成器・check・authoring LSP に共通の frontend で適�
 Classic（このリポジトリ）を正本とし、受け付ける側の ubnfc には
 [対応 issue #301](https://github.com/opaopa6969/ubnfc/issues/301) を設けた。
 ubnfc 側の対応はその issue で追跡する。
+
+## 実装と回帰試験
+
+Java は token 宣言と規則を同じ反復で読み、宣言の選択では解析フレームを増やさない。
+これにより、既存の規則本体の深さ上限を保つ。native の診断再現用 graph も
+Java の構造から再生成し、この選択を同じように扱う。
+Rust は `token` の次に識別子がある場合だけ token 宣言として読み、
+`token ::= 'a';` を規則として扱う。
+
+`spec-corpus/token-declaration-order.json` を生成器・check・authoring LSP で共有する。
+規則のあと、交互の配置、従来の `=`、コメントと Unicode、複数 grammar を含み、
+Java / Rust の AST・生成物の並べ替え前後の一致を確かめる。
+ソース位置は共通入力の全ノードについて、LF / CRLF の両方で比較する。
+import → 設定の順序と、宣言開始後に設定を置けない制約は、共通の拒否入力で検証する。
