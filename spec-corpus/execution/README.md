@@ -7,7 +7,7 @@
 
 | scope | Java | Java-host Rust | Rust native | 独立 oracle |
 |---|---|---|---|---|
-| validate (18 件) | `validationCorpusRunsOnEveryHost` の `GrammarValidator` | 同メソッドの `RustGrammarLowering` / `RustBackend` | `validate_corpus_on_native` の lowering / generate | 元 corpus の `expectation.code`、overflow の元 CP `18..33` |
+| validate (19 件) | `validationCorpusRunsOnEveryHost` の `GrammarValidator` | 同メソッドの `RustGrammarLowering` / `RustBackend` | `validate_corpus_on_native` の lowering / generate | 元 corpus の `expectation.code`、overflow の元 CP `18..33` |
 | runtime (3 件) | `runtimeCorpusRunsOnEveryHost` の生成 Java parser | 同メソッドの生成 Rust parser | `runtime_corpus_on_native` の生成 Rust parser | manifest の仕様由来入力・prefix 成否・consumed/matched CP・ERROR hint/CP |
 
 各 ID のファイルと driver は manifest に記録する。Java frontend の validator 実行、
@@ -25,14 +25,14 @@ Rust の generator は root AST node を必須とするため、指定 entry に
 元の rule body・token・入力は変更しない。実行記録には補う前の原文を記録する。
 
 validate は元入力のまま、syntax 受理後に validator / lowering / generator の拒否を検査する。
-全 18 件が Java validator と同じ独立診断コードに一致する（#833/#834/#835）。
+全 19 件が Java validator と同じ独立診断コードに一致する（#833/#834/#835）。
 量指定子 overflow は元入力の CP 範囲も比較する。コードだけの仕様に新しい CP 契約は推測で追加しない。
 16 件の旧診断は manifest から削除した。位置付きでない元 corpus には独立した有効な root を
 追加する別検査も行い、元入力の実行記録とは別に同じコードを確認する。将来差を登録する場合も `parity-ledger.json` の未修正項目・
 OPEN issue を必須とし、`observation` の backtick で列挙する corpus ID と既知差の集合を完全一致させる。
 解消後に未修正項目だけ残すことも検査で落ちる。
 
-`diagnostic-priority.json` は別途、単一・複数エラーを持つ 61 入力を root なし／root 付きで
+`diagnostic-priority.json` は別途、単一・複数エラーを持つ 63 入力を root なし／root 付きで
 実行する。Java validator の最初の ERROR と独立期待値を照合し、両 Rust host の lowering / generator が
 同じコードを選ぶことを確認する。既存入力は独立した有効な root を追加し、#843 の入力は
 `rootRule` で指定した対象規則に root を付ける。`detail` がある入力は両 host の従来説明も
@@ -40,7 +40,7 @@ OPEN issue を必須とし、`observation` の backtick で列挙する corpus I
 whitespace（style→重複）→mapping（重複param→欠落→未列挙）→左右の結合性競合→
 結合性の mapping 欠如→params の left/op/right 欠落→repeat 欠如→rightAssoc 非canonical（precedence が1つの場合。
 Java の validateAssoc の最初のエラー）→choice profile→precedence→
-interleave（重複→profile）→scopeTree（重複→mode）、その後に全規則の precedence 欠如→未定義参照。
+interleave（重複→profile）→scopeTree（重複→mode）→recovery（空の sync）、その後に全規則の precedence 欠如→未定義参照。
 Java の root 欠如は `W-GENERAL-NO-ROOT` なのでこれらを遮らない。Rust の root 必須エラーは
 対象診断が無い場合の従来の説明を保つ。
 

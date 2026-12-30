@@ -298,6 +298,13 @@ fn whitespace(grammar: &GrammarDecl, style: &str) -> bool {
             || definitions.get(style).is_some_and(|e| !e.nullable())
     })
 }
+/// `@recovery(sync='...')` whose entries are all blank. It used to mean `;` silently (#1212).
+pub(crate) fn empty_recovery_sync(rule: &RuleDecl) -> bool {
+    has(
+        rule,
+        |a| matches!(a, AnnotationKind::Recovery { mode: RecoveryMode::Sync, sync_tokens } if sync_tokens.is_empty()),
+    )
+}
 /// Code, message and hint of a bad `@literalBoundary`. A literal of the Classic parsers matches
 /// without a word boundary: `none` states that, and `word` belongs to ubnfc.
 pub(crate) fn literal_boundary(

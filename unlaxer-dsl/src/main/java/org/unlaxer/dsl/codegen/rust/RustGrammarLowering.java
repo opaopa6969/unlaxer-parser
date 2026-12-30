@@ -124,6 +124,7 @@ public final class RustGrammarLowering {
                 .filter(ScopeTreeAnnotation.class::isInstance).map(ScopeTreeAnnotation.class::cast).findFirst().orElseThrow().mode();
             case "E-ANNOTATION-DUPLICATE-INTERLEAVE" -> detail = "duplicate @interleave on " + issue.rule();
             case "E-ANNOTATION-DUPLICATE-SCOPETREE" -> detail = "duplicate @scopeTree on " + issue.rule();
+            case "E-ANNOTATION-RECOVERY-SYNC" -> detail = "@recovery(sync=...) has no sync token on " + issue.rule();
             case "E-LONGEST-CHOICE-SHAPE" -> detail = "@longestChoice requires multiple alternatives on " + issue.rule();
             case "E-ASSOC-NO-MAPPING", "E-ASSOC-MAPPING-PARAM", "E-ASSOC-MISSING-CAPTURE", "E-ASSOC-NO-REPEAT",
                  "E-RIGHTASSOC-NONCANONICAL" -> {
@@ -503,7 +504,7 @@ public final class RustGrammarLowering {
             if (recoveries.get(i) != null) {
                 RecoveryAnnotation recovery = recoveries.get(i);
                 List<String> tokens = recovery.mode() == org.unlaxer.dsl.bootstrap.UBNFAST.RecoveryMode.SYNC
-                    ? recovery.syncTokens().isEmpty() ? List.of(";") : recovery.syncTokens()
+                    ? RecoverySupport.syncTokens(rule.name(), recovery)
                     : RecoverySupport.followTokens(grammar, rule.name());
                 GrammarIR.RecoveryMode mode = switch (recovery.mode()) {
                     case SYNC -> GrammarIR.RecoveryMode.SYNC;

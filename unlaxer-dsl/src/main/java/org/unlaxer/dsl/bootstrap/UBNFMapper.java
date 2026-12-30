@@ -968,7 +968,7 @@ public class UBNFMapper {
         if (false == quoted.isEmpty()) {
             String syncValue = stripQuotes(quoted.get(0).source.toString().trim());
             List<String> syncTokens = java.util.Arrays.stream(syncValue.split(","))
-                .map(String::trim)
+                .map(UBNFMapper::syncToken)
                 .filter(s -> false == s.isEmpty())
                 .toList();
             return new RecoveryAnnotation(UBNFAST.RecoveryMode.SYNC, syncTokens);
@@ -981,6 +981,30 @@ public class UBNFMapper {
             return new RecoveryAnnotation(UBNFAST.RecoveryMode.AUTO, List.of());
         }
         return new RecoveryAnnotation(UBNFAST.RecoveryMode.SKIP, List.of());
+    }
+
+    /**
+     * One entry of a {@code sync='...'} list. An entry is trimmed like {@link String#trim()}, except
+     * that a blank entry keeps its line breaks: {@code '\n'} is a sync token, not an empty entry (#1212).
+     */
+    private static String syncToken(String entry) {
+        String trimmed = entry.trim();
+        if (false == trimmed.isEmpty()) {
+            return trimmed;
+        }
+        int start = 0;
+        int end = entry.length();
+        while (start < end && false == isLineBreak(entry.charAt(start))) {
+            start++;
+        }
+        while (start < end && false == isLineBreak(entry.charAt(end - 1))) {
+            end--;
+        }
+        return entry.substring(start, end);
+    }
+
+    private static boolean isLineBreak(char c) {
+        return c == '\n' || c == '\r';
     }
 
     UBNFAST.CommonFieldAnnotation toCommonFieldAnnotation(Token token) {

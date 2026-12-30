@@ -194,6 +194,20 @@
       "oracle": "spec-corpus expectation.code; Java GrammarValidator"
     },
     {
+      "id": "annotation/recovery-blank-sync",
+      "file": "annotations.json",
+      "scope": "validate",
+      "excluded_from": [
+        "rust-frontend"
+      ],
+      "drivers": [
+        "java-validate",
+        "java-host-validate",
+        "native-validate"
+      ],
+      "oracle": "spec-corpus expectation.code; Java GrammarValidator"
+    },
+    {
       "id": "spec-contradiction/minilang-leftassoc",
       "file": "annotations.json",
       "scope": "validate",
