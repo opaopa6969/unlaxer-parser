@@ -3974,8 +3974,8 @@
     {
       "path": "spec-corpus/nested-trivia/cases.json",
       "fields": {
-        "java": 5,
-        "rust": 5
+        "java": 6,
+        "rust": 6
       },
       "entries": [
         "host-types"

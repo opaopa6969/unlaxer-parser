@@ -241,7 +241,7 @@ header のない `jdk*-legacy-delta.tsv` は4列を検査し、JDK比較列を `
 | [conformance/parser-construction/construction.tsv](../conformance/parser-construction/construction.tsv) | `java` (1), `rust` (1) | parser-construction-boundary |
 | [conformance/diagnostic-format/safety.tsv](../conformance/diagnostic-format/safety.tsv) | `java` (1), `rust` (1) | deferred-diagnostics-safety |
 | [spec-corpus/nested-token-stream/cases.json](../spec-corpus/nested-token-stream/cases.json) | `java` (7), `rust` (7) | host-types |
-| [spec-corpus/nested-trivia/cases.json](../spec-corpus/nested-trivia/cases.json) | `java` (5), `rust` (5) | host-types |
+| [spec-corpus/nested-trivia/cases.json](../spec-corpus/nested-trivia/cases.json) | `java` (6), `rust` (6) | host-types |
 | [spec-corpus/nested-grouped-sum/cases.json](../spec-corpus/nested-grouped-sum/cases.json) | `java` (6), `rust` (6) | host-types |
 | [conformance/nested-separated/snapshot-limits.tsv](../conformance/nested-separated/snapshot-limits.tsv) | `javaMapperGuard` (1), `rustMapperGuard` (1) | resource-limits |
 
