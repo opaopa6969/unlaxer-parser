@@ -18,6 +18,9 @@ long-range	grammar G { token T=CHAR_RANGE('ab','z') R ::= T; }
 supplementary-range	grammar G { token T=CHAR_RANGE('😀','😇') R ::= T; }
 reversed-range	grammar G { token T=CHAR_RANGE('z','a') R ::= T; }
 late-import	grammar G { R ::= 'x'; @import a from 'b' }
+import-after-setting	grammar G { @ubnf: v2 @import a from 'b' R ::= 'x'; }
+setting-after-rule	grammar G { R ::= 'x'; @whitespace: none }
+setting-after-token	grammar G { @ubnf: v2 token X ::= 'x'; @whitespace: none R ::= X; }
 lexical-context-missing-tokens	grammar G { @lexicalContext(literals=['x']) R ::= 'x'; }
 lexical-context-trailing-comma	grammar G { @lexicalContext(tokens=['T',]) R ::= 'x'; }
 lexical-context-wrong-order	grammar G { @lexicalContext(literals=['x'], tokens=[]) R ::= 'x'; }
