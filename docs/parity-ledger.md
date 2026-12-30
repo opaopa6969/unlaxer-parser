@@ -150,6 +150,7 @@ CI はネットワークに依存せず、この記録を検査する。状態�
 
 | ID / 対象 | 観測・理由 | issue（監査時）/ 根拠 |
 |---|---|---|
+| `typed-string-capture-spans`<br>型付き AST の文字 capture と元の位置の対応<br>Java の型付き AST / Rust の型付き AST | Java は parseWithSourceMap(source).sourceSpanOf(field) から文字 capture の元の CP 範囲を取れるが、Rust の String field には対応する位置を引く入口がない。節の span や CST の Capture.span だけでは型付き field との対応を提供できない。単独・optional・list・入れ子と、同値・空文字列・非 BMP を含む共通 fixture による照合を #1216 に残す。#1213 の一文字字句追加ではこの差を解消しない。 | [#1216](https://github.com/opaopa6969/unlaxer-parser/issues/1216) OPEN<br>[unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/MapperGenerator.java](../unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/MapperGenerator.java)<br>[rust/unlaxer-codegen/src/lib.rs](../rust/unlaxer-codegen/src/lib.rs)<br>[rust/unlaxer-runtime/src/mapping.rs](../rust/unlaxer-runtime/src/mapping.rs) |
 
 ## 両方とも未対応
 
