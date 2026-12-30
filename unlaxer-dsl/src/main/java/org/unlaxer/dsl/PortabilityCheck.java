@@ -21,7 +21,8 @@ public final class PortabilityCheck {
     private PortabilityCheck() {}
 
     /** {@code source} is the source ID of a {@code span} in an imported grammar, otherwise null (#1065). */
-    public record Diagnostic(String code, Span span, String subject, String source) {
+    public record Diagnostic(String code, Span span, String subject, String source, List<String> expectedTokens, String causeCode) {
+        public Diagnostic(String code, Span span, String subject, String source) { this(code, span, subject, source, null, null); }
         public Diagnostic(String code, Span span, String subject) { this(code, span, subject, null); }
         public String severity() { return "error"; }
         @Override public String toString() {
@@ -47,7 +48,9 @@ public final class PortabilityCheck {
             return new Result(false, "unavailable", List.of(new Diagnostic(
                 error.code(), new Span(error.start(), error.end()), error.diagnostic())));
         } catch (IllegalArgumentException error) {
-            return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", null, "UBNF syntax")));
+            var syntax = UBNFMapper.syntaxFailure(source, error);
+            return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", syntax.span(),
+                "UBNF syntax", null, syntax.expectedTokens(), null)));
         }
         return check(snapshot, snapshot.ast(), target);
     }
@@ -59,9 +62,10 @@ public final class PortabilityCheck {
 
     public static Result checkFile(java.nio.file.Path path, Target target) throws java.io.IOException {
         path = path.toAbsolutePath().normalize();
+        String source = java.nio.file.Files.readString(path);
         UBNFSourceSnapshot snapshot;
         try {
-            snapshot = UBNFMapper.parseWithSource(java.nio.file.Files.readString(path));
+            snapshot = UBNFMapper.parseWithSource(source);
         } catch (org.unlaxer.dsl.bootstrap.RegexRetirement.MigrationException error) {
             return new Result(false, "unavailable", List.of(new Diagnostic(
                 org.unlaxer.dsl.bootstrap.RegexRetirement.CODE, new Span(error.start(), error.end()),
@@ -70,7 +74,9 @@ public final class PortabilityCheck {
             return new Result(false, "unavailable", List.of(new Diagnostic(
                 error.code(), new Span(error.start(), error.end()), error.diagnostic())));
         } catch (IllegalArgumentException error) {
-            return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", null, "UBNF syntax")));
+            var syntax = UBNFMapper.syntaxFailure(source, error);
+            return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", syntax.span(),
+                "UBNF syntax", null, syntax.expectedTokens(), null)));
         }
         if (snapshot.ast().grammars().stream().noneMatch(g -> !g.imports().isEmpty()
                 && g.settings().stream().anyMatch(s -> s.key().equals("ubnf")
@@ -106,13 +112,9 @@ public final class PortabilityCheck {
                 // Lowering is a pure IR conversion. The common validator's token
                 // suggestion path is excluded to avoid probing Java classes.
                 RustGrammarLowering.lower(grammar);
-                boolean invalid = GrammarValidator.validateWithoutClassLoading(grammar).stream()
-                    .anyMatch(issue -> "ERROR".equals(issue.severity()));
-                invalid |= grammar.rules().stream().anyMatch(rule ->
-                    rule.annotations().stream().anyMatch(annotation -> annotation instanceof LeftAssocAnnotation
-                        || annotation instanceof RightAssocAnnotation)
-                        && rule.annotations().stream().noneMatch(annotation -> annotation instanceof PrecedenceAnnotation));
-                if (invalid) add(diagnostics, "P-STRUCTURE", snapshot, grammar, "Rust structural constraints");
+                var issue = GrammarValidator.validateWithoutClassLoading(grammar).stream()
+                    .filter(value -> "ERROR".equals(value.severity())).findFirst();
+                if (issue.isPresent()) addStructure(diagnostics, snapshot, grammar, issue.get().code(), issue.get().rule());
             } catch (RuntimeException error) {
                 var nestedIssues = error.getMessage() != null && error.getMessage().contains("E-NESTED-SHAPE")
                     ? org.unlaxer.dsl.codegen.NestedCaptures.problems(grammar) : List.<GrammarValidator.ValidationIssue>of();
@@ -123,10 +125,58 @@ public final class PortabilityCheck {
                 } else if(commonRule.isPresent()) {
                     var origin=grammar.rules().stream().filter(r->r.name().equals(commonRule.get())).findFirst().orElseThrow();
                     add(diagnostics,"P-COMMONFIELD",snapshot,origin,"commonField schema");
-                } else add(diagnostics, "P-STRUCTURE", snapshot, grammar, "Rust structural constraints");
+                } else addStructure(diagnostics, snapshot, grammar, error);
             }
         }
         return diagnostics.isEmpty() ? result(true, "passed", diagnostics) : result(false, "failed", diagnostics);
+    }
+
+    /** 共通 validator の最初の診断を使い、候補がなければ lowering の安定したコードを補足する。 */
+    private static void addStructure(List<Diagnostic> out, UBNFSourceSnapshot snapshot, GrammarDecl grammar,
+            RuntimeException error) {
+        String message = error.getMessage();
+        if (message != null && message.startsWith("Rust subset: ")) message = message.substring("Rust subset: ".length());
+        String prefix = message == null ? "" : message.split(":", 2)[0];
+        String code = prefix.matches("E-[A-Z0-9-]+") ? prefix : null;
+        String name = null;
+        try {
+            // 深さ上限に達した解析を繰り返さない。
+            if (message == null || !message.contains("depth exceeds")) {
+                var issues = GrammarValidator.validateForDiagnostics(grammar);
+                for (var issue : issues) {
+                    if (!"ERROR".equals(issue.severity())) continue;
+                    code = issue.code();
+                    name = issue.rule();
+                    break;
+                }
+            }
+        } catch (RuntimeException ignored) { /* validator 自体が止まる場合は grammar に位置を限定する。 */ }
+        if (code == null) add(out, "P-STRUCTURE", snapshot, grammar, "Rust structural constraints");
+        else addStructure(out, snapshot, grammar, code, name);
+    }
+
+    private static void addStructure(List<Diagnostic> out, UBNFSourceSnapshot snapshot, GrammarDecl grammar,
+            String code, String name) {
+        // token 固有の単純な不変条件は AST から対象を確定できる。
+        if (name == null) for (TokenDecl token : grammar.tokens()) {
+            boolean matches = token instanceof TokenDecl.CaseInsensitive ci
+                && ((code.equals("E-CI-EMPTY") && ci.word().isEmpty())
+                    || (code.equals("E-CI-SCALAR") && ci.word().codePoints().anyMatch(cp -> cp >= 0xd800 && cp <= 0xdfff)));
+            matches |= code.equals("E-TOKEN-RANGE-SURROGATE") && token instanceof TokenDecl.CharRange range
+                && range.min() <= 0xdfff && range.max() >= 0xd800;
+            if (matches) { name = token.name(); break; }
+        }
+        Object origin = grammar;
+        String subject = grammar.name();
+        // 同名の規則があっても、token 固有の原因は token 宣言へ位置を付ける。
+        boolean tokenCause = Set.of("E-CI-EMPTY", "E-CI-SCALAR", "E-TOKEN-RANGE-SURROGATE").contains(code);
+        for (RuleDecl rule : grammar.rules()) if (!tokenCause && rule.name().equals(name)) { origin = rule; subject = name; break; }
+        if (origin == grammar) for (TokenDecl token : grammar.tokens())
+            if (token.name().equals(name)) { origin = token; subject = name; break; }
+        var imported = snapshot.importedOriginOf(origin);
+        out.add(new Diagnostic("P-STRUCTURE",
+            imported.isPresent() ? imported.get().span() : snapshot.spanOf(origin).orElse(null), subject,
+            imported.isPresent() ? imported.get().source().id() : null, null, code));
     }
 
     static Result result(boolean portable, String structure, List<Diagnostic> diagnostics) {

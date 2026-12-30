@@ -175,8 +175,19 @@ public class MultiGrammarConformanceTest {
                         (List.of("P-COMMONFIELD", "P-NESTED-SHAPE").contains(code) ? structure : inventory)
                             .add(diagnostic(code, check.get(1).getAsString(), at, at + text.codePointCount(0, text.length())));
                     } else if (!part.get("phase").isJsonNull()) {
-                        structure.add(diagnostic("P-STRUCTURE", "Rust structural constraints",
-                            start, start + grammar.codePointCount(0, grammar.length())));
+                        var diagnostic = diagnostic("P-STRUCTURE", "Rust structural constraints",
+                            start, start + grammar.codePointCount(0, grammar.length()));
+                        if (part.has("structureDiagnostic")) {
+                            var detail = part.getAsJsonArray("structureDiagnostic");
+                            String subject = detail.get(1).getAsString().replace("$grammar", String.valueOf(letter));
+                            String fragment = detail.get(2).getAsString().replace("\n", newline);
+                            int from = start + grammar.codePointCount(0, grammar.indexOf(fragment));
+                            diagnostic = diagnostic("P-STRUCTURE", subject, from, fragment.isEmpty()
+                                ? start + grammar.codePointCount(0, grammar.length())
+                                : from + fragment.codePointCount(0, fragment.length()));
+                            diagnostic.add("causeCode", detail.get(0));
+                        }
+                        structure.add(diagnostic);
                     }
                     prefixes.add("grammar " + letter + " [" + start + "," + (start + grammar.codePointCount(0, grammar.length())) + "): ");
                     source.append(grammar).append(newline);

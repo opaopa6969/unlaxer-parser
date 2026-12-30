@@ -347,6 +347,9 @@ def validator_diagnostics(clients, directory):
     features = json.loads((ROOT / 'spec-corpus/feature-diagnostics/authoring.json').read_text())
     assert len(features) == 24, 'feature fixtures must not silently disappear'
     cases += features
+    order = json.loads((ROOT / 'spec-corpus/token-declaration-order.json').read_text())
+    assert len(order) == 5
+    cases += order
     evidence, failures = [], []
     for case in cases:
         for client in clients:

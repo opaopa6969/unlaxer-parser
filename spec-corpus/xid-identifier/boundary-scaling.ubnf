@@ -1,0 +1,7 @@
+grammar XidBoundaryScaling {
+  @ubnf: v2
+  token STOP ::= 'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE);
+  token WORD ::= (NEGATIVE_LOOKAHEAD(STOP) CHAR_RANGE('a','z'))+;
+  @root @mapping(Value, params=[value])
+  Root ::= WORD @value;
+}

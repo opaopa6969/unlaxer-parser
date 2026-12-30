@@ -25,6 +25,28 @@ rule の有効設定は次の順で決める。
 skip を加えるものではない。引用符や code fence の内部は原子的な字句のまま。
 group、optional、repeat、separated list、alias の境界も共通 corpus で比較する。
 
+### くり返しの要素の間（#1211）
+
+`{ X }`・`X*`・`X+`・`X{n,m}` の要素の前後では、X がリテラル・宣言した token・group のどれでも、
+くり返しを書いた rule の trivia を読み飛ばす。`@f` を付けても同じで、capture の値に trivia は入らない。
+X が rule の参照なら、読み飛ばすかどうかは呼ばれた rule の設定で決まる。
+
+4.0.0 までは、X が宣言した token 1 つのときだけ読み飛ばさなかった（Java / Rust とも）。`SEP SEP` は `; ;` を
+読めて `SEP{2}` は読めない、`';'` を token に置き換えると読める入力が減る、という食い違いがあったため、
+リテラルと `{ ( T ) }` に揃えた。次の点が変わる。
+
+- 今まで拒否していた入力を受理する。`{ SEP } NAME` は `;;x` に加えて `; ; x` も読む。
+- 1 文字の token をくり返して語や数を作る rule は、文字の間の空白も読み飛ばす。`Word ::= LETTER+;` は
+  `a b c` も 1 語として読むので、`Name Name` のように語を並べた文法では区切りが変わり、今まで読めた入力を
+  拒否することもある。語の中を原子的にするには、くり返しを token の中に書く
+  （`token WORD ::= CHAR_RANGE('a','z')+;`）か、その rule に `@whitespace(none)` を付ける。
+- 空白や `/` を読む token（`NOT_QUOTE` など）のくり返しは、要素の前の空白・コメントを token としては読まず、
+  読み飛ばす。引用符の中のような原文を読む rule にも、上と同じ書き方を使う。
+- 有効な trivia がない rule（`@whitespace: none`・省略・`@whitespace(none)`）では、結果も生成物も変わらない。
+
+Java では、くり返しの要素を無名の `<Grammar>LazyChain`（設定に応じた chain）で包む。既存の helper class の
+名前と番号は変わらない。反映には再生成が要る。
+
 whitespace style は trim 後に大文字小文字を区別しない。interleave profile は trim 後の
 `javaStyle` / `commentsAndSpaces` を正確に指定する。不正値と重複設定・重複 annotation
 は Java 検証器と両 Rust lowerer で拒否する。Java の `ParserGenerator` を直接呼ぶ場合は
@@ -55,7 +77,7 @@ scope が AST の node/field を増やすことはない。
 `RuleTriviaConformanceTest` は生成した Java parser/AST/mapper と生成 Rust を実行し、
 受理・全入力判定・consumed/matched cursor・AST 全 field/node span を独立期待値で
 照合する。Java frontend と native Rust frontend の全5生成ファイルも byte 比較する。
-共通 corpus は15文法・33入力で、各文法を Java 検証器にも通す。
+共通 corpus は48文法・384入力（うち `token-repeat-*` の10文法が #1211）で、各文法を Java 検証器にも通す。
 native 生成は PATH が空でも実行し、Java を起動しない。
 
 ```sh

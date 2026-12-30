@@ -320,35 +320,38 @@ impl Parser<'_> {
             });
         }
         let mut tokens = Vec::new();
-        // A rule may itself be called token. Distinguish the complete declaration prefix.
-        while self.word_is("token")
-            && self
-                .tokens
-                .get(self.pos + 1)
-                .is_some_and(|t| matches!(t.kind, Kind::Identifier(_)))
-        {
-            tokens.push(self.token_decl(settings.iter().any(|setting| {
-                setting.key == "ubnf"
-                    && matches!(&setting.value, SettingValue::String(value) if value == "v2")
-            }))?);
-        }
         let mut rules = Vec::new();
         let mut rule_params = Vec::new();
         while !self.is('}') && self.current().kind != Kind::Eof {
-            let (rule, params) = self.rule()?;
-            rules.push(rule);
-            rule_params.push(params);
+            // token ::= は規則。宣言の接頭辞だけで振り分け、各一覧の順序を保つ。
+            if self.word_is("token")
+                && self
+                    .tokens
+                    .get(self.pos + 1)
+                    .is_some_and(|t| matches!(t.kind, Kind::Identifier(_)))
+            {
+                tokens.push(self.token_decl(settings.iter().any(|setting| {
+                    setting.key == "ubnf"
+                        && matches!(&setting.value, SettingValue::String(value) if value == "v2")
+                }))?);
+            } else {
+                let (rule, params) = self.rule()?;
+                rules.push(rule);
+                rule_params.push(params);
+            }
         }
         self.expect('}')?;
         self.rule_params.push(rule_params);
-        Ok(GrammarDecl {
+        let mut grammar = GrammarDecl {
             name,
             imports,
             settings,
             tokens,
             rules,
             span: self.span_from(start),
-        })
+        };
+        crate::lexical::resolve_scalar_builtins(&mut grammar);
+        Ok(grammar)
     }
     fn token_decl(&mut self, format_two: bool) -> Result<TokenDecl> {
         let start = self.current().span;

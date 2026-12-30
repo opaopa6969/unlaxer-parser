@@ -60,7 +60,7 @@ final class RustGenerateCommand {
                 throw new IllegalArgumentException("required: --target rust --grammar <file.ubnf> --output <directory>");
             }
         } catch (IllegalArgumentException error) {
-            err.println(error.getMessage());
+            err.println(error instanceof UBNFMapper.SyntaxException syntax ? syntax.diagnosticMessage() : error.getMessage());
             return CodegenMain.EXIT_CLI_ERROR;
         }
         try {
@@ -112,7 +112,7 @@ final class RustGenerateCommand {
             out.println((check ? "Verified " : "Generated ") + generated.size() + " Rust module files in " + output);
             return CodegenMain.EXIT_OK;
         } catch (IllegalArgumentException error) {
-            err.println(error.getMessage());
+            err.println(error instanceof UBNFMapper.SyntaxException syntax ? syntax.diagnosticMessage() : error.getMessage());
             return CodegenMain.EXIT_VALIDATION_ERROR;
         } catch (IOException error) {
             err.println(error.getMessage());

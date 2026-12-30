@@ -29,7 +29,8 @@
     "2026-10-27 #845: parser構築・名前参照・identity の移植境界を conformance/parser-construction に固定した。Java 6経路（ReferenceByName・ReferenceParser名前/predicate・Class/Supplier factory・newInstance）と Rust 5経路（Rule index・RuleNames・構築時predicate・OnceLock・都度構築）が同じ cases.tsv を全memo/diagnosticsで実行する。台帳全体の再監査ではない。",
     "2026-10-31 #1007: 凍結した共有 parser graph を別 context で並行解析する契約を conformance/parser-construction/shared-graph.tsv と cases.tsv の N thread × M round 実行で固定した。台帳全体の再監査ではない。",
     "2026-10-31 #1014: supplier で作る lazy 子の list が supplier の失敗後に途中までの子を公開する欠陥を直し、失敗後の再構築・Error・空・null・再入・同一性・並行 first-use を conformance/parser-construction で Java/Rust 共通に固定した。台帳全体の再監査ではない。",
-    "2026-12-12 の更新（基準 commit は上）: Java/Rust の差の解消（#111 の 6 列と #1111・#1118・#1133・#1135）で変わった項目、issue の状態、Java API 対応表の件数を更新した。最初の監査（2026-10-26、`fed09774`）の横断検索をやり直したものではない。"
+    "2026-12-12 の更新（基準 commit は上）: Java/Rust の差の解消（#111 の 6 列と #1111・#1118・#1133・#1135）で変わった項目、issue の状態、Java API 対応表の件数を更新した。最初の監査（2026-10-26、`fed09774`）の横断検索をやり直したものではない。",
+    "2026-12-30 #1214 の check / generate 診断の位置付き契約と、新規 #1216 の型付き AST の文字 capture 位置の未修正の差を追記した。全体の再監査ではなく、監査日と revision は更新しない。"
   ],
   "issues": {
     "111": {
@@ -884,12 +885,21 @@
       "state": "CLOSED",
       "title": "Classic LSP: semantic tokens の range/delta と文法由来の色付け"
     },
+    "1214": {
+      "state": "OPEN",
+      "title": "check: 構文エラーの位置が null、Rust 向けの構造エラーが grammar 全体の範囲になり、直す所が分からない"
+    },
     "1216": {
       "state": "OPEN",
       "title": "parity: Rust の型付き AST から文字の capture の位置を取れない（Java は sourceSpanOf で取れる）"
     }
   },
-  "open_issue_exclusions": [],
+  "open_issue_exclusions": [
+    {
+      "issue": 1216,
+      "reason": "#1216 の差（Rust の型付き AST から文字の capture の位置を取れない）は、生成 mapper の map_with_source_map で解消した。共通 corpus は spec-corpus/text-capture-spans。統合ブランチの merge のあとで issue を閉じるまで open なので、台帳の外に置く。閉じたらこの除外を消す。"
+    }
+  ],
   "entries": [
     {
       "id": "package-credentials-json",
@@ -1191,7 +1201,7 @@
         653,
         660
       ],
-      "observation": "Java の List/Optional/Object・node 引数と Rust の Vec/Option/AstValue・borrowed 引数は異なる。java/rust、FieldTypes、Type、Methods、Args、Changes、rustCheck は各言語の compile/map/eval oracle。値・CP span の不一致を許可するものではない。numeric-capture の javaInt は同じ i32 範囲の期待値で、host 別の許容範囲ではない。",
+      "observation": "Java の List/Optional/Object・node 引数と Rust の Vec/Option/AstValue・borrowed 引数は異なる。java/rust、FieldTypes、Type、Methods、Args、Changes、rustCheck、rustWalk は各言語の compile/map/eval oracle（rustWalk は Rust の AST を field の宣言順にたどる probe のコードで、Java は record を同じ順にたどる）。値・CP span の不一致を許可するものではない。numeric-capture の javaInt は同じ i32 範囲の期待値で、host 別の許容範囲ではない。",
       "evidence": [
         "docs/common-fields.md",
         "docs/numeric-captures.md",
@@ -1250,9 +1260,10 @@
         869,
         917,
         930,
-        931
+        931,
+        1214
       ],
-      "observation": "nativeError/nativeMessage/javaGeneratorError は構造検証の fail-first 順序・説明文を区別する。例: family cyclic-sum の Java generator は E-LEFT-RECURSION、schema validator は E-COMMONFIELD-MISMATCH。受理してよい差ではなく、両経路の拒否を固定する。公開 check の共通診断契約とは区別する。 #825では公開checkをJava-hostの優先順位に揃える。syntax/module/inventoryで前段が失敗したら構造検証しない。grammarごとにbounded/precedence/nested検証がcommonField schemaに先行し、schemaエラーはeval/enum/embedding/通常lowering/IR検証より先に問題ruleのCP spanで返す。schemaの宣言順と複数grammarの診断順を固定し、単一エラーとJSON schemaVersion 1は維持する。共通structure-priority.jsonの114ケースをLF/CRLFでJSON全体・終了コードに照合する。issue #825はPR #831でmerge済み/CLOSED。#833/#834/#835のroot有無・参照・mappingとcommonField競合の7入力も同じ公開check契約で検証する。 #843の残る宣言診断7入力のrootあり/なし14変種も、変更前のcheck JSONを固定して検証する。 #832ではJava-hostのcheckとRust emitterがnested representationとIR fieldの型比較を共有し、直接混在の不一致をnativeと同じP-COMMONFIELD・rule span・subject・終了コード3で拒否する。Java向け生成は維持する。8入力を追加し、LF/CRLFのJSON全体・診断順、7入力のRust生成の可否、正常な3構成の全5ファイル一致、5入力のJava生成成功を固定する。直接混在でRust field型が一致する例は現行契約にないため、同じnested schema・nested sumと通常leaf・通常leafから同じnested node参照を正常例とする。issue #832はPR #868でmerge済み/CLOSED。 #869ではnativeのnested型比較を正規化したshapeとmapped nominalに揃え、通常groupの子の名義型を生成時に再比較しない。3再現例は両hostともpassed・終了コード0に揃え、通常leafの容器の綴り違いとnestedの数値/text不一致は拒否を維持する。14入力（再現例・順反転・非BMP各3、拒否3、mapped nodeの受理と名義型違いの拒否）をLF/CRLFで検証し、成功する10入力は全5生成ファイルのbyte一致と両生成物のcompile・AST型/値/CP span・無効入力拒否を固定する。issue #869はレビュー・merge待ち。 #930ではnative generateのソース左再帰解析をregex直後へ接続し、宣言・schema・loweringエラーより先にJavaと同じE-LEFT-RECURSIONを返す。13文法をLF/CRLFで両CLIの先頭エラー・終了3・無出力とcheck JSON全体へ照合する。checkのinventory/schema優先順位は維持する。 循環sumのnative CLIもE-LEFT-RECURSIONを先に返す。Java/Rustの直接emitterにおけるE-COMMONFIELD-MISMATCHとの層の違いは維持し、family-projectionの共通拒否fixtureで両CLIの先頭診断を照合する。 #931では複数grammarのnative generateもJavaと同じく全grammarのvalidator段階を先に終えてからloweringする。58通りの並びをLF/CRLFで両CLIの先頭エラー（grammar名とCP範囲の前置き）・終了3・無出力とcheck JSON全体へ照合する。",
+      "observation": "nativeError/nativeMessage/javaGeneratorError は構造検証の fail-first 順序・説明文を区別する。例: family cyclic-sum の Java generator は E-LEFT-RECURSION、schema validator は E-COMMONFIELD-MISMATCH。受理してよい差ではなく、両経路の拒否を固定する。公開 check の共通診断契約とは区別する。 #825では公開checkをJava-hostの優先順位に揃える。syntax/module/inventoryで前段が失敗したら構造検証しない。grammarごとにbounded/precedence/nested検証がcommonField schemaに先行し、schemaエラーはeval/enum/embedding/通常lowering/IR検証より先に問題ruleのCP spanで返す。schemaの宣言順と複数grammarの診断順を固定し、単一エラーとJSON schemaVersion 1は維持する。共通structure-priority.jsonの114ケースをLF/CRLFでJSON全体・終了コードに照合する。issue #825はPR #831でmerge済み/CLOSED。#833/#834/#835のroot有無・参照・mappingとcommonField競合の7入力も同じ公開check契約で検証する。 #843の残る宣言診断7入力のrootあり/なし14変種も、変更前のcheck JSONを固定して検証する。 #832ではJava-hostのcheckとRust emitterがnested representationとIR fieldの型比較を共有し、直接混在の不一致をnativeと同じP-COMMONFIELD・rule span・subject・終了コード3で拒否する。Java向け生成は維持する。8入力を追加し、LF/CRLFのJSON全体・診断順、7入力のRust生成の可否、正常な3構成の全5ファイル一致、5入力のJava生成成功を固定する。直接混在でRust field型が一致する例は現行契約にないため、同じnested schema・nested sumと通常leaf・通常leafから同じnested node参照を正常例とする。issue #832はPR #868でmerge済み/CLOSED。 #869ではnativeのnested型比較を正規化したshapeとmapped nominalに揃え、通常groupの子の名義型を生成時に再比較しない。3再現例は両hostともpassed・終了コード0に揃え、通常leafの容器の綴り違いとnestedの数値/text不一致は拒否を維持する。14入力（再現例・順反転・非BMP各3、拒否3、mapped nodeの受理と名義型違いの拒否）をLF/CRLFで検証し、成功する10入力は全5生成ファイルのbyte一致と両生成物のcompile・AST型/値/CP span・無効入力拒否を固定する。issue #869はレビュー・merge待ち。 #930ではnative generateのソース左再帰解析をregex直後へ接続し、宣言・schema・loweringエラーより先にJavaと同じE-LEFT-RECURSIONを返す。13文法をLF/CRLFで両CLIの先頭エラー・終了3・無出力とcheck JSON全体へ照合する。checkのinventory/schema優先順位は維持する。 循環sumのnative CLIもE-LEFT-RECURSIONを先に返す。Java/Rustの直接emitterにおけるE-COMMONFIELD-MISMATCHとの層の違いは維持し、family-projectionの共通拒否fixtureで両CLIの先頭診断を照合する。 #931では複数grammarのnative generateもJavaと同じく全grammarのvalidator段階を先に終えてからloweringする。58通りの並びをLF/CRLFで両CLIの先頭エラー（grammar名とCP範囲の前置き）・終了3・無出力とcheck JSON全体へ照合する。 #1214では両hostのP-STRUCTUREにcauseCodeと対象名を付け、特定できる規則・tokenのCP範囲を返す。token固有の原因は同名規則よりtoken宣言を優先する。schemaVersion 1を維持して項目を追加し、既存の構造診断の優先順位は保つ。",
       "evidence": [
         "docs/portability-check.md",
         "spec-corpus/associative-projection/invalid-cases.json",
@@ -1265,7 +1276,8 @@
         "rust/unlaxer-generator/tests/portability.rs",
         "unlaxer-dsl/src/test/java/org/unlaxer/dsl/RustPortabilityConformanceTest.java",
         "spec-corpus/feature-diagnostics/left-recursion-priority.json",
-        "spec-corpus/multiple-grammars/diagnostic-order.json"
+        "spec-corpus/multiple-grammars/diagnostic-order.json",
+        "rust/unlaxer-generator/tests/fixtures/portability/diagnostic-positions.json"
       ]
     },
     {
@@ -1397,12 +1409,15 @@
       "hosts": "Java frontend / Rust native frontend",
       "issues": [
         318,
-        538
+        538,
+        1214
       ],
-      "observation": "Java SequenceBody と Rust Vec<Sequence> は canonical比較時に正規化する。Java構文失敗は先頭80文字中心、nativeはkind/spanを持ち、すべての構文失敗位置の同値を保証しない。known fixture は #538 等の修正済み回帰であり現在の例外リストではない。",
+      "observation": "Java SequenceBody と Rust Vec<Sequence> は canonical比較時に正規化する。Java frontendの既存例外のgetMessage()は従来の表現を保つ。#1214ではcheckのP-SYNTAXにauthoring LSPと同じbase parserの最遠失敗のCP範囲と期待候補を付け、Java生成CLIは行:桁を表示する。直接frontendのkind/spanや資源上限の表現は別契約であり、すべての例外表現の同値を保証するものではない。known fixture は #538 等の修正済み回帰であり現在の例外リストではない。",
       "evidence": [
         "rust/unlaxer-ubnf/README.md",
-        "docs/ubnf-source-snapshot.md"
+        "docs/ubnf-source-snapshot.md",
+        "docs/portability-check.md",
+        "rust/unlaxer-generator/tests/fixtures/portability/diagnostic-positions.json"
       ]
     },
     {
@@ -2396,8 +2411,8 @@
         "spec-corpus/parse-forest/select-java-names.ubnf",
         "docs/language-semantics-typescript.md",
         "spec-corpus/parse-forest/select-typescript-calls.ubnf",
-  "docs/language-semantics-rust.md",
-  "spec-corpus/parse-forest/select-rust-exprs.ubnf",
+        "docs/language-semantics-rust.md",
+        "spec-corpus/parse-forest/select-rust-exprs.ubnf",
         "docs/indentation.md",
         "spec-corpus/indentation/corpus.json",
         "spec-corpus/indentation/invalid.json",
@@ -2889,9 +2904,10 @@
       "title": "名前空間参照の接頭辞だけの連続性と最後の名前のtrivia",
       "hosts": "Java UBNFMapper / native Rust frontend / authoring LSP",
       "issues": [
-        986
+        986,
+        1214
       ],
-      "observation": "Java製品を維持し、(IDENTIFIER dot)*の接頭辞内の空白・改行・行コメントをnativeでも構文エラーにする。a .N / a. b.NはP-SYNTAX/null/UBNF syntax、a. N / a.b. N / 最後の名前の前のコメントはJava同様に構文受理する。旧REGEXより全体構文を優先する#949の順序、importのP-MODULEラップ、#937のhost別構文表示を維持する。18形×入口/local importと正常token import2形、LF/CRLFの608CLI観測・成功後--check16回・frontend36入力を固定期待値に照合し、無出力/入力不変と正常生成物の全hashを検証する。authoringのspaced-namespace-*は既存の編集拒否を維持。正常な未解決参照のE-RULE-UNDEFINED本文は既存#843契約、module拒否のパスは#988で共通期待値へ統合し、追加4形と合わせて672CLI観測、#999の20形と合わせて992CLI観測を固定する。途中値検証は#983で追跡する。公開3.3.0とJava診断は不変。",
+      "observation": "Java製品を維持し、(IDENTIFIER dot)*の接頭辞内の空白・改行・行コメントをnativeでも構文エラーにする。a .N / a. b.NはP-SYNTAX/UBNF syntax（#1214以後は最遠失敗のCP範囲と期待候補付き）、a. N / a.b. N / 最後の名前の前のコメントはJava同様に構文受理する。旧REGEXより全体構文を優先する#949の順序、importのP-MODULEラップ、#937のhost別構文表示を維持する。18形×入口/local importと正常token import2形、LF/CRLFの608CLI観測・成功後--check16回・frontend36入力を固定期待値に照合し、無出力/入力不変と正常生成物の全hashを検証する。authoringのspaced-namespace-*は既存の編集拒否を維持。正常な未解決参照のE-RULE-UNDEFINED本文は既存#843契約、module拒否のパスは#988で共通期待値へ統合し、追加4形と合わせて672CLI観測、#999の20形と合わせて992CLI観測を固定する。途中値検証は#983で追跡する。公開3.3.0は不変。開発版のcheckとJava generateの構文表示は#1214の位置付き契約へ更新する。",
       "evidence": [
         "docs/ubnf-packages.md",
         "spec-corpus/cli-stderr.json",
@@ -3183,20 +3199,6 @@
         "spec-corpus/windows-device-paths.tsv",
         "spec-corpus/disk-reader-replacements.tsv",
         "spec-corpus/disk-reader-open-errors.tsv"
-      ]
-    },
-    {
-      "id": "typed-ast-capture-spans",
-      "category": "unresolved",
-      "title": "型付き AST の文字の capture の元の位置",
-      "hosts": "Java / Rust（Java-host・native）",
-      "issues": [
-        1216
-      ],
-      "observation": "Java は parseWithSourceMap の sourceSpanOf で、文字の capture の元の範囲を引ける。Rust の型付き AST は節の span だけを持ち、文字の field の位置を引く口がない。今は、語ごとに @mapping の規則を足すか、CST の Capture.span をたどる。#1216 で扱う。",
-      "evidence": [
-        "unlaxer-dsl/src/main/java/org/unlaxer/dsl/codegen/MapperGenerator.java",
-        "docs/java-api-rust-parity.md"
       ]
     }
   ],
@@ -3586,6 +3588,15 @@
       "fields": {
         "javaFieldTypes": 17,
         "rustFieldTypes": 17
+      },
+      "entries": [
+        "host-types"
+      ]
+    },
+    {
+      "path": "spec-corpus/text-capture-spans/corpus.json",
+      "fields": {
+        "rustWalk": 2
       },
       "entries": [
         "host-types"
@@ -3992,8 +4003,8 @@
     {
       "path": "spec-corpus/nested-trivia/cases.json",
       "fields": {
-        "java": 5,
-        "rust": 5
+        "java": 6,
+        "rust": 6
       },
       "entries": [
         "host-types"

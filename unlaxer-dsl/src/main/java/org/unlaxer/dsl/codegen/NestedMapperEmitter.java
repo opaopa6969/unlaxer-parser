@@ -40,12 +40,19 @@ final class NestedMapperEmitter {
             }
             return snapshot;
         }
-        private static String nestedText(org.unlaxer.capture.CaptureSnapshot.Element value) {
+        private static String nestedString(org.unlaxer.capture.CaptureSnapshot.Element value) {
             if (value.kind() != org.unlaxer.parser.combinator.CaptureBoundaryParser.Kind.VALUE) throw new IllegalArgumentException("expected nested value boundary");
             return value.text();
         }
+        // Each text leaf is its own object with its code-point span, like a flat text capture (#1216).
+        private static String nestedText(org.unlaxer.capture.CaptureSnapshot.Element value) {
+            String text = new String(nestedString(value));
+            if (NODE_SOURCE_SPANS.frozen) NODE_SOURCE_SPANS = new SpanLayer(NODE_SOURCE_SPANS);
+            NODE_SOURCE_SPANS.spans.put(text, new int[]{value.startCP(), value.endCP()});
+            return text;
+        }
         private static Integer nestedInteger(org.unlaxer.capture.CaptureSnapshot.Element value) {
-            try { return Integer.valueOf(nestedText(value).trim()); }
+            try { return Integer.valueOf(nestedString(value).trim()); }
             catch (NumberFormatException error) { throw new IllegalArgumentException("invalid i32 nested capture at " + value.startCP() + ".." + value.endCP(),error); }
         }
         private static <T> Optional<T> nestedOptional(org.unlaxer.capture.CaptureSnapshot.Element value, java.util.function.Function<org.unlaxer.capture.CaptureSnapshot.Element,T> map) {

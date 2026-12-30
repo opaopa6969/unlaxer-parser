@@ -41,6 +41,41 @@ public class RustUbnfFrontendConformanceTest {
      */
     private static final Set<String> POSITIONED_REJECTIONS = Set.of("trailing-input", "trailing-input-no-space");
 
+    /** #1215: 共通入力で宣言順・生成物・check・元の位置を比較する。 */
+    @Test public void tokenDeclarationsMayFollowRules() throws Exception {
+        assumeTrue("-DrustConformance=true が必要", Boolean.getBoolean("rustConformance"));
+        Path binary = inspectBinary();
+        var cases = JsonParser.parseString(Files.readString(repo.resolve("spec-corpus/token-declaration-order.json"))).getAsJsonArray();
+        assertEquals(5, cases.size());
+        for (var item : cases) {
+            var row = item.getAsJsonObject();
+            for (String ending : List.of("\n", "\r\n")) {
+                String source = row.get("source").getAsString().replace("\n", ending);
+                String grouped = row.get("grouped").getAsString().replace("\n", ending);
+                var snapshot = UBNFMapper.parseWithSource(source);
+                var ast = snapshot.ast();
+                assertEquals(row.toString(), UBNFMapper.parse(grouped), ast);
+                assertEquals(ast, UBNFMapper.parse(source));
+                Path input = temporary.newFile().toPath();
+                Files.writeString(input, source);
+                assertEquals(canonical(ast), inspect(binary, input).get("ast"));
+                for (var target : org.unlaxer.dsl.PortabilityCheck.Target.values()) {
+                    var check = org.unlaxer.dsl.PortabilityCheck.check(source, target);
+                    assertTrue(row + " " + check, check.portable());
+                    assertEquals(org.unlaxer.dsl.PortabilityCheck.check(grouped, target), check);
+                }
+                for (int i = 0; i < ast.grammars().size(); i++) {
+                    var grammar = ast.grammars().get(i);
+                    var before = UBNFMapper.parse(grouped).grammars().get(i);
+                    for (CodeGenerator generator : List.of(new ASTGenerator(), new ParserGenerator(), new MapperGenerator()))
+                        assertEquals(generator.generate(before), generator.generate(grammar));
+                    assertEquals(new org.unlaxer.dsl.codegen.rust.RustBackend().generate(before),
+                        new org.unlaxer.dsl.codegen.rust.RustBackend().generate(grammar));
+                }
+            }
+        }
+    }
+
     /** #949: syntax of the whole file precedes mapping a retired token. */
     @Test public void regexMigrationWaitsForCompleteSyntax() throws Exception {
         checkSyntaxCases("regex", 254);
@@ -157,7 +192,7 @@ public class RustUbnfFrontendConformanceTest {
             assertEquals(parts[0], javaError.getMessage(), snapshotError.getMessage());
             if (parts[0].startsWith("non-ascii-")) {
                 // These must fail in grammar recognition, before any numeric conversion.
-                assertEquals(parts[0], IllegalArgumentException.class, javaError.getClass());
+                assertEquals(parts[0], UBNFMapper.SyntaxException.class, javaError.getClass());
                 assertTrue(javaError.getMessage(), javaError.getMessage().startsWith("UBNF パース失敗"));
                 // The native lexer must stop at the first non-ASCII digit itself (CP offset).
                 int firstDigit = input.codePoints().boxed().toList().indexOf(input.codePoints()

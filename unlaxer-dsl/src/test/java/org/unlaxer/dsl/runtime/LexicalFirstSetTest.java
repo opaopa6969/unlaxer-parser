@@ -42,6 +42,8 @@ public class LexicalFirstSetTest {
         result.put("range-beyond-ascii", range('~', 0x3b1));
         result.put("range-non-ascii", range(0x3b1, 0x3c9));
         result.put("xid", leaf(Op.XID_IDENTIFIER, ""));
+        result.put("xidStart", leaf(Op.XID_START, ""));
+        result.put("xidContinue", leaf(Op.XID_CONTINUE, ""));
         result.put("whitespace", node(Op.SCOPE, repeat(blanks, 0, -1)));
         result.put("sequence-after-nullable", node(Op.SEQUENCE, repeat(literal("-"), 0, 1), digit, literal("z")));
         result.put("lookahead-then-digit", node(Op.SEQUENCE, node(Op.NOT, literal("0x")), leaf(Op.BOL, ""), digit));

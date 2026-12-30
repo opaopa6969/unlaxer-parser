@@ -83,6 +83,13 @@
    printf '%s\n' 'if(0,neg(2*3),4+5)' | rust/target/release/unlaxer-evolution-example
    ```
 
+## 4.0.0 の後の変更: token のくり返しと空白（#1211）
+
+4.0.0 の次の版で再生成すると、空白を読み飛ばす rule の `{ T }`・`T*`・`T+`・`T{n,m}`（T は宣言した token 1 つ）も、
+要素の間の空白とコメントを読み飛ばします。1 文字の token をくり返して語や数を作っている rule（`Word ::= LETTER+;`）を
+探し、空白を許さないものは、くり返しを token の中へ移すか `@whitespace(none)` を付けます。
+[変わる点](rule-trivia.md#くり返しの要素の間1211)。
+
 ## native CLI の出力先パス（#952）
 
 `unlaxer generate` の成功 stdout（`--check` の `Verified` も含む）は Java の `Path.of` と同じ綴りになります。

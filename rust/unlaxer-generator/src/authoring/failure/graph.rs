@@ -11,6 +11,7 @@ enum Kind {
     Character,
     Chain,
     Choice,
+    Declarations,
     Repeat,
     Zero,
     Not,
@@ -30,6 +31,7 @@ impl Kind {
             "character" => Self::Character,
             "chain" => Self::Chain,
             "choice" => Self::Choice,
+            "declarations" => Self::Declarations,
             "repeat" => Self::Repeat,
             "zero" => Self::Zero,
             "not" => Self::Not,
@@ -203,6 +205,15 @@ impl Replay<'_> {
             self.limit = Some(self.at);
             return None;
         }
+        // Java の宣言振り分けはフレームを増やさない。
+        if nodes()[id].kind == Kind::Declarations {
+            for index in 0..2 {
+                if self.run(nodes()[id].children[index], invert)? {
+                    return Some(true);
+                }
+            }
+            return Some(false);
+        }
         self.stack.push(id);
         let start = self.at;
         let marks = self.marks.len();
@@ -253,7 +264,7 @@ impl Replay<'_> {
                 }
                 success
             }
-            Kind::Choice => {
+            Kind::Choice | Kind::Declarations => {
                 let mut success = false;
                 for &child in &node.children {
                     if self.run(child, invert)? {
@@ -415,6 +426,15 @@ pub(super) fn recognize(
 
 /// The base LSP parse. The error is the frame limit of [`recognize`].
 pub(super) fn replay(source: &str) -> Result<super::Replay, usize> {
+    replay_for(source, false)
+}
+
+// mapper の意味変換で拒否された場合にも base parser の最終位置と候補を返す。
+pub(super) fn replay_failure(source: &str) -> Result<super::Replay, usize> {
+    replay_for(source, true)
+}
+
+fn replay_for(source: &str, force_diagnostic: bool) -> Result<super::Replay, usize> {
     let mut r = Replay::new(source, &[]);
     let success = r.run(0, false).ok_or_else(|| r.abandoned())?;
     let consumed = if success { r.at } else { 0 };
@@ -425,7 +445,7 @@ pub(super) fn replay(source: &str) -> Result<super::Replay, usize> {
         .filter(|s| !s.trim().is_empty())
         .take(20)
         .collect::<Vec<_>>();
-    let root_diagnostic = (!complete).then(|| {
+    let root_diagnostic = (force_diagnostic || !complete).then(|| {
         diagnostic(
             source,
             r.failure.at.max(consumed),

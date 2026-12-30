@@ -200,6 +200,13 @@ v1の `\u` は従来の未定義escapeとして扱い、v2へ黙って読み替�
 > `IdentifierParser` は「英字・数字・アンダースコア」を読みますが、
 > 「小文字のみ」「16進数の文字」などをピンポイントで定義できます。
 
+#### `XID_START` / `XID_CONTINUE` — 識別子の 1 文字
+
+宣言的 token 式で、Unicode 17.0.0 の対応する属性に属する 1 scalar を読む。
+`token IF ::= 'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE);` で Unicode の識別子境界を表せる。
+表は `XID_IDENTIFIER` と共有する。新しい名前は予約せず、同名の token / 規則の宣言を優先する。
+詳細は [宣言的 token の境界](../../docs/declarative-tokens.md#unicode-識別子の境界1213) を参照。
+
 #### `XID_IDENTIFIER` — Unicode 識別子
 
 ```ubnf
@@ -967,7 +974,8 @@ TypeAnnotation ::=
 
 ```
 UBNFFile     ::= { '//' LINE_COMMENT } GrammarDecl+
-GrammarDecl  ::= 'grammar' IDENTIFIER '{' { GlobalSetting } { TokenDecl } { RuleDecl } '}'
+GrammarDecl  ::= 'grammar' IDENTIFIER '{' { ImportDecl } { GlobalSetting } { RuleDecl | TokenDecl } '}'
+ImportDecl   ::= '@import' IDENTIFIER 'from' STRING
 GlobalSetting::= '@' IDENTIFIER ':' SettingValue
 SettingValue ::= DottedIdentifier | '{' { IDENTIFIER ':' STRING } '}'
 

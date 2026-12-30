@@ -26,7 +26,8 @@ fn shared_corpus_inventory_and_readiness_are_deterministic() {
             assert_eq!(report, check(&source));
             for diagnostic in &report.diagnostics {
                 if diagnostic.code == "P-SYNTAX" {
-                    assert!(diagnostic.span.is_none());
+                    assert!(diagnostic.span.is_some());
+                    assert!(!diagnostic.expected_tokens.as_ref().unwrap().is_empty());
                     continue;
                 }
                 let span = diagnostic.span.unwrap();
@@ -436,4 +437,36 @@ fn cli_is_read_only_without_java_and_has_stable_exit_codes() {
         fs::read_to_string(dir.0.join("sentinel.rs")).unwrap()
     );
     assert_eq!(4, fs::read_dir(&dir.0).unwrap().count());
+}
+
+#[test]
+fn shared_diagnostic_positions_and_candidates() {
+    use unlaxer_generator::portability::{check_for, Target};
+    let cases: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/portability/diagnostic-positions.json"
+    ))
+    .unwrap();
+    assert_eq!(cases.as_array().unwrap().len(), 5);
+    for case in cases.as_array().unwrap() {
+        for (ending, separator) in [("LF", "\n"), ("CRLF", "\r\n")] {
+            let source = case["source"].as_str().unwrap().replace('\n', separator);
+            for target in [Target::Rust, Target::Java] {
+                let report = check_for(&source, target);
+                let actual: serde_json::Value =
+                    serde_json::from_str(&report.to_json_for(target)).unwrap();
+                assert_eq!(
+                    case["expected"][ending][target.name()],
+                    actual,
+                    "{} / {ending}",
+                    case["name"]
+                );
+                let span = report.diagnostics[0].span.unwrap();
+                assert_eq!(
+                    source[..span.byte_start].chars().count(),
+                    span.codepoint_start
+                );
+                assert_eq!(source[..span.byte_end].chars().count(), span.codepoint_end);
+            }
+        }
+    }
 }

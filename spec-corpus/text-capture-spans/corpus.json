@@ -1,0 +1,71 @@
+{
+  "description": "文字の capture（単独・optional・list・入れ子の container・mapped node の中）の元の CP 範囲。Java は parseWithSourceMap(source).sourceSpanOf(text)、Rust は mapper::map_with_source_map(&tree)?.source_span_of(text)（#1216）。spans は AST を field の宣言順にたどった [経路, 文字列, 始点, 終点]。",
+  "fixtures": [
+    {
+      "name": "Pos",
+      "grammar": "grammar Pos {\n  @package: example.pos\n  @ubnf: v2\n  @whitespace: javaStyle\n  token NAME ::= CHAR_RANGE('a','z')+;\n  @root @mapping(Doc, params=[key, value])\n  Doc ::= NAME @key '=' NAME @value;\n}",
+      "rustWalk": "let Ast::Doc { key, value, .. } = ast;\nemit(\"key\", key);\nemit(\"value\", value);",
+      "cases": [
+        {
+          "id": "issue",
+          "input": "  abc /* x */ = de",
+          "spans": [
+            ["key", "abc", 2, 5],
+            ["value", "de", 16, 18]
+          ]
+        },
+        {
+          "id": "non-bmp-comment",
+          "input": "  abc /* 😀😀 */ = de",
+          "spans": [
+            ["key", "abc", 2, 5],
+            ["value", "de", 17, 19]
+          ]
+        },
+        {
+          "id": "same-text",
+          "input": "abc=abc",
+          "spans": [
+            ["key", "abc", 0, 3],
+            ["value", "abc", 4, 7]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shapes",
+      "grammar": "grammar Shapes {\n  @package: example.shapes\n  @ubnf: v2\n  @whitespace: javaStyle\n  token NAME ::= CHAR_RANGE('a','z')+;\n  token EMOJI ::= CHAR_RANGE('😀','😏')+;\n  token WORD ::= { CHAR_RANGE('a','z') };\n  @root @mapping(Doc, params=[head, tags, note, mark, other, item])\n  Doc ::= NAME @head '(' { NAME @tags ',' } ')' [ ':' EMOJI @note ] '<' WORD @mark '>' '<' WORD @other '>' Item @item ;\n  @nestedCaptures @mapping(Item, params=[groups, pairs])\n  Item ::= '[' [ NAME % ',' ] @groups ']' { Pair } @pairs ;\n  @mapping(Pair, params=[key, value])\n  Pair ::= NAME @key '=' [ NAME @value ] ';' ;\n}",
+      "rustWalk": "let Ast::Doc { head, tags, note, mark, other, item, .. } = ast else { panic!(\"Doc\") };\nemit(\"head\", head);\nfor (i, text) in tags.iter().enumerate() { emit(&format!(\"tags[{i}]\"), text); }\nif let Some(text) = note { emit(\"note\", text); }\nemit(\"mark\", mark);\nemit(\"other\", other);\nlet Ast::Item { groups, pairs, .. } = item.as_ref() else { panic!(\"Item\") };\nif let Some(group) = groups { for (i, text) in group.iter().enumerate() { emit(&format!(\"item.groups[{i}]\"), text); } }\nfor (i, pair) in pairs.iter().enumerate() {\n    let Ast::Pair { key, value, .. } = pair.as_ref() else { panic!(\"Pair\") };\n    emit(&format!(\"item.pairs[{i}].key\"), key);\n    if let Some(text) = value { emit(&format!(\"item.pairs[{i}].value\"), text); }\n}",
+      "cases": [
+        {
+          "id": "all",
+          "input": "doc (ab, ab ,cd,) : 😀😁 <> <> [ x , y,x ] a = b ; c = ;",
+          "spans": [
+            ["head", "doc", 0, 3],
+            ["tags[0]", "ab", 5, 7],
+            ["tags[1]", "ab", 9, 11],
+            ["tags[2]", "cd", 13, 15],
+            ["note", "😀😁", 20, 22],
+            ["mark", "", 24, 24],
+            ["other", "", 27, 27],
+            ["item.groups[0]", "x", 31, 32],
+            ["item.groups[1]", "y", 35, 36],
+            ["item.groups[2]", "x", 37, 38],
+            ["item.pairs[0].key", "a", 41, 42],
+            ["item.pairs[0].value", "b", 45, 46],
+            ["item.pairs[1].key", "c", 49, 50]
+          ]
+        },
+        {
+          "id": "absent",
+          "input": "/*😀*/doc()<xy><>[]",
+          "spans": [
+            ["head", "doc", 5, 8],
+            ["mark", "xy", 11, 13],
+            ["other", "", 15, 15]
+          ]
+        }
+      ]
+    }
+  ]
+}

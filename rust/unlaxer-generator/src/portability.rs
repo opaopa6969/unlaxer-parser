@@ -11,6 +11,8 @@ pub struct Diagnostic {
     pub span: Option<Span>,
     /// Source ID when `span` is a position of an imported grammar (#1065).
     pub source: Option<String>,
+    pub expected_tokens: Option<Vec<String>>,
+    pub cause_code: Option<String>,
 }
 
 impl Diagnostic {
@@ -65,8 +67,12 @@ impl Report {
                 let source = d.source.as_ref().map_or_else(String::new, |source| {
                     format!(",\"source\":{}", quote(source))
                 });
+                let expected = d.expected_tokens.as_ref().map_or_else(String::new, |values| {
+                    format!(",\"expectedTokens\":[{}]", values.iter().map(|s| quote(s)).collect::<Vec<_>>().join(","))
+                });
+                let cause = d.cause_code.as_ref().map_or_else(String::new, |code| format!(",\"causeCode\":{}", quote(code)));
                 format!(
-                    "{{\"code\":{},\"severity\":\"error\"{source},\"span\":{},\"subject\":{}}}",
+                    "{{\"code\":{},\"severity\":\"error\"{source},\"span\":{},\"subject\":{}{expected}{cause}}}",
                     quote(d.code),
                     span,
                     quote(&d.subject)
@@ -142,6 +148,8 @@ pub fn check_for(source: &str, target: Target) -> Report {
                     subject: "E-REGEX-RETIRED: REGEX execution was removed; use token NAME ::= expression; (see docs/regex-retirement.md)".into(),
                     span: Some(span),
                     source: None,
+                    expected_tokens: None,
+                    cause_code: None,
                 }],
             };
         }
@@ -154,20 +162,25 @@ pub fn check_for(source: &str, target: Target) -> Report {
                     subject: error.message,
                     span: Some(error.span),
                     source: None,
+                    expected_tokens: None,
+                    cause_code: None,
                 }],
             }
         }
         Err(_) => {
+            let (span, expected) = crate::authoring::failure::syntax_failure(source);
             return Report {
                 portable: false,
                 structure: "unavailable",
                 diagnostics: vec![Diagnostic {
                     code: "P-SYNTAX",
                     subject: "UBNF syntax".into(),
-                    span: None,
+                    span: Some(span),
                     source: None,
+                    expected_tokens: Some(expected),
+                    cause_code: None,
                 }],
-            }
+            };
         }
     };
     check_ast_for(snapshot.ast(), target)
@@ -226,6 +239,8 @@ pub fn check_file_for(path: &std::path::Path, target: Target) -> Report {
                 subject: "UBNF module resolution".into(),
                 span: None,
                 source: None,
+                expected_tokens: None,
+                cause_code: None,
             }],
         },
     }
@@ -289,7 +304,7 @@ fn report(file: &UbnfFile, target: Target, source: impl Fn(Span) -> Option<Strin
                 {
                     inventory.add("P-NESTED-SHAPE", "nested capture schema", rule.span);
                 } else {
-                    inventory.add("P-STRUCTURE", "Rust structural constraints", grammar.span);
+                    inventory.structure(grammar, &error);
                 }
             }
         }
@@ -433,7 +448,69 @@ impl Inventory {
             subject: subject.into(),
             span: Some(span),
             source: None,
+            expected_tokens: None,
+            cause_code: None,
         });
+    }
+    // 例外の説明文から対象を推測せず、共通 validator の最初の診断を参照する。
+    fn structure(&mut self, grammar: &GrammarDecl, error: &str) {
+        let prefix = error.split(':').next().unwrap_or("");
+        let mut code = (prefix.starts_with("E-")
+            && prefix
+                .bytes()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'-'))
+        .then(|| prefix.to_owned());
+        let mut name = None;
+        if !error.contains("depth exceeds") {
+            if let Some(issue) = crate::validation::collect(grammar)
+                .into_iter()
+                .find(|issue| !issue.code.starts_with("W-") && issue.code != "E-JAVA-TOKEN-FINAL")
+            {
+                code = Some(issue.code);
+                name = issue.rule;
+            }
+        }
+        let Some(code) = code else {
+            self.add("P-STRUCTURE", "Rust structural constraints", grammar.span);
+            return;
+        };
+        if name.is_none() {
+            name = grammar
+                .tokens
+                .iter()
+                .find(|token| match &token.kind {
+                    TokenKind::CaseInsensitive { word } => code == "E-CI-EMPTY" && word.is_empty(),
+                    TokenKind::CharRange { min, max } => {
+                        code == "E-TOKEN-RANGE-SURROGATE"
+                            && (*min as u32) <= 0xdfff
+                            && (*max as u32) >= 0xd800
+                    }
+                    _ => false,
+                })
+                .map(|token| token.name.clone());
+        }
+        // 同名の規則より、原因が確定している token 宣言を優先する。
+        let token_cause = matches!(
+            code.as_str(),
+            "E-CI-EMPTY" | "E-CI-SCALAR" | "E-TOKEN-RANGE-SURROGATE"
+        );
+        let origin = name.as_ref().and_then(|name| {
+            grammar
+                .rules
+                .iter()
+                .find(|rule| !token_cause && rule.name == *name)
+                .map(|rule| (&rule.name, rule.span))
+                .or_else(|| {
+                    grammar
+                        .tokens
+                        .iter()
+                        .find(|token| token.name == *name)
+                        .map(|token| (&token.name, token.span))
+                })
+        });
+        let (subject, span) = origin.unwrap_or((&grammar.name, grammar.span));
+        self.add("P-STRUCTURE", subject, span);
+        self.diagnostics.last_mut().unwrap().cause_code = Some(code);
     }
     fn grammar(&mut self, grammar: &GrammarDecl) {
         // Java recompiles the lexical tokens for every lookup; the result is the same for one

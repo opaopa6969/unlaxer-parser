@@ -99,6 +99,9 @@ fn every_case_matches_the_shared_expectations_without_writing_files() {
                     });
                     let mut value = json!({"code": expected[0], "severity": "error", "span": span,
                         "subject": expected[1]});
+                    if expected[0] == "P-SYNTAX" {
+                        value["expectedTokens"] = case["expectedTokens"].clone();
+                    }
                     if let Some(source) = source {
                         value["source"] = source.into();
                     }

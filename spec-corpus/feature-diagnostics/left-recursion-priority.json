@@ -17,7 +17,8 @@
               "start": 5,
               "end": 96
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -34,7 +35,8 @@
               "start": 6,
               "end": 99
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -103,7 +105,8 @@
               "start": 5,
               "end": 142
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -120,7 +123,8 @@
               "start": 6,
               "end": 147
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -189,7 +193,8 @@
               "start": 5,
               "end": 111
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -206,7 +211,8 @@
               "start": 6,
               "end": 115
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -232,7 +238,8 @@
               "start": 5,
               "end": 98
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -249,7 +256,8 @@
               "start": 6,
               "end": 101
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -275,7 +283,8 @@
               "start": 5,
               "end": 120
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -292,7 +301,8 @@
               "start": 6,
               "end": 124
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -318,7 +328,8 @@
               "start": 5,
               "end": 106
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -335,7 +346,8 @@
               "start": 6,
               "end": 110
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -361,7 +373,8 @@
               "start": 5,
               "end": 116
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -378,7 +391,8 @@
               "start": 6,
               "end": 121
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -404,7 +418,8 @@
               "start": 5,
               "end": 90
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -421,7 +436,8 @@
               "start": 6,
               "end": 93
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -447,7 +463,8 @@
               "start": 5,
               "end": 107
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -464,7 +481,8 @@
               "start": 6,
               "end": 110
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -490,7 +508,8 @@
               "start": 5,
               "end": 127
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -507,7 +526,8 @@
               "start": 6,
               "end": 132
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }
@@ -533,7 +553,8 @@
               "start": 5,
               "end": 127
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       },
@@ -550,7 +571,8 @@
               "start": 6,
               "end": 131
             },
-            "subject": "Rust structural constraints"
+            "subject": "G",
+            "causeCode": "E-LEFT-RECURSION"
           }
         ]
       }

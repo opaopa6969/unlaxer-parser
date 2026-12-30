@@ -33,6 +33,19 @@ fn tables_match_independent_unicode_property_boundaries() {
             continue;
         };
         let scalar = character.to_string();
+        for (op, expected) in [
+            (Op::XID_START, starts[codepoint as usize]),
+            (Op::XID_CONTINUE, continues[codepoint as usize]),
+        ] {
+            let one = LexicalExpression {
+                op,
+                ..expression.clone()
+            };
+            assert_eq!(
+                one.match_at(&format!("{scalar}A"), 0),
+                expected.then_some(scalar.len())
+            );
+        }
         assert_eq!(
             expression.match_at(&scalar, 0),
             starts[codepoint as usize].then_some(scalar.len()),

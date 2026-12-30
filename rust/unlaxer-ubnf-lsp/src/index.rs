@@ -183,7 +183,13 @@ impl Index {
                 if let TokenKind::Declarative { expression } = &token.kind {
                     let mut expected = Vec::new();
                     lexical_refs(expression, &mut expected);
-                    let actual = lexical_uses(source, &lex, token.span);
+                    let actual: Vec<_> = lexical_uses(source, &lex, token.span)
+                        .into_iter()
+                        .filter(|(name, _, _)| {
+                            !["XID_START", "XID_CONTINUE"].contains(&name.as_str())
+                                || expected.contains(name)
+                        })
+                        .collect();
                     if expected.iter().eq(actual.iter().map(|u| &u.0)) {
                         scope.uses.extend(actual);
                     } else {

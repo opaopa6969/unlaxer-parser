@@ -71,11 +71,12 @@
       "diagnostics": [
         {
           "code": "P-STRUCTURE",
-          "subject": "Rust structural constraints",
           "span": {
-            "start": 175,
-            "end": 335
-          }
+            "start": 274,
+            "end": 333
+          },
+          "subject": "Root",
+          "causeCode": "E-MAPPING-MISSING-CAPTURE"
         }
       ]
     },
@@ -86,11 +87,12 @@
       "diagnostics": [
         {
           "code": "P-STRUCTURE",
-          "subject": "Rust structural constraints",
           "span": {
-            "start": 192,
-            "end": 356
-          }
+            "start": 291,
+            "end": 354
+          },
+          "subject": "Root",
+          "causeCode": "E-RULE-UNDEFINED"
         }
       ]
     },
@@ -131,11 +133,12 @@
       "diagnostics": [
         {
           "code": "P-STRUCTURE",
-          "subject": "Rust structural constraints",
           "span": {
             "start": 175,
             "end": 365
-          }
+          },
+          "subject": "Beta",
+          "causeCode": "E-EVAL"
         }
       ]
     }

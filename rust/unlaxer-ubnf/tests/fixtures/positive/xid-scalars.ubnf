@@ -1,0 +1,1 @@
+grammar G { @ubnf: v2 token S ::= XID_START; token C ::= XID_CONTINUE; token IF ::= 'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE); token ID ::= XID_START XID_CONTINUE*; @root R ::= IF | ID; }

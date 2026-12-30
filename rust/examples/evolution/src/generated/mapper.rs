@@ -3,7 +3,23 @@ use super::ast::Ast;
 use unlaxer_runtime::mapping::Context as Tree;
 
 pub fn map(tree: &unlaxer_runtime::Tree) -> Result<Ast, String> {
-    let tree = &Tree::new(tree, 6)?;
+    map_root(&Tree::new(tree, 6)?)
+}
+
+/// Typed AST with the original code-point span of each plain text capture (`String` fields,
+/// also inside `Option`, `Vec` and nested containers), like Java `parseWithSourceMap(source)
+/// .sourceSpanOf(text)`. Look a text up by the field itself: `source_span_of(&doc.key)`.
+/// Equal or empty texts of different fields stay distinct.
+pub type SourceMappedAst = unlaxer_runtime::mapping::SourceMapped<Ast>;
+
+/// [`map`] plus the original code-point span of each plain text capture; see [`SourceMappedAst`].
+pub fn map_with_source_map(tree: &unlaxer_runtime::Tree) -> Result<SourceMappedAst, String> {
+    let tree = &Tree::new(tree, 6)?.with_text_spans();
+    let ast = map_root(tree)?;
+    Ok(tree.source_mapped(ast))
+}
+
+fn map_root(tree: &Tree) -> Result<Ast, String> {
     tree.ensure_mappable(tree.root)?;
     required(map_node(tree, tree.root)?, "root")
 }
@@ -45,7 +61,7 @@ fn map_rule_1(tree: &Tree, id: usize) -> Result<Vec<Ast>, String> {
         r#op: {
             let mut values = Vec::new();
             for capture in node.captures.iter().filter(|c| c.name == "op") {
-                values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());
+                values.push(tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(capture.span)?), capture.span));
             }
             required(values, "op")?
         },
@@ -67,7 +83,7 @@ fn map_rule_2(tree: &Tree, id: usize) -> Result<Vec<Ast>, String> {
         r#value: {
             let mut values = Vec::new();
             for capture in node.captures.iter().filter(|c| c.name == "value") {
-                values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());
+                values.push(tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(capture.span)?), capture.span));
             }
             required(values, "value")?
         },

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "token-after-rule",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= CHAR_RANGE('0','9')+;\n}",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= CHAR_RANGE('0','9')+;\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n}",
+    "expected": []
+  },
+  {
+    "id": "interleaved",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= DIGIT+;\n token ::= 'a';\n tokenized ::= 'b';\n token DIGIT ::= CHAR_RANGE('0','9');\n}",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= DIGIT+;\n token DIGIT ::= CHAR_RANGE('0','9');\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token ::= 'a';\n tokenized ::= 'b';\n}",
+    "expected": []
+  },
+  {
+    "id": "legacy-after-rule",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM = org.unlaxer.parser.elementary.NumberParser\n}",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM = org.unlaxer.parser.elementary.NumberParser\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n}",
+    "expected": []
+  },
+  {
+    "id": "trivia-token-rule",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) token /* token NUM ::= */ ::= NUM @value;\n token /* 😀 */ NUM ::= CHAR_RANGE('0','9')+;\n}",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token /* 😀 */ NUM ::= CHAR_RANGE('0','9')+;\n @root @mapping(Doc, params=[value]) token /* token NUM ::= */ ::= NUM @value;\n}",
+    "expected": []
+  },
+  {
+    "id": "multiple-grammars",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= CHAR_RANGE('0','9')+;\n}\ngrammar Other { @root @mapping(Other, params=[value]) token ::= 'a' @value; }",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= CHAR_RANGE('0','9')+;\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n}\ngrammar Other { @root @mapping(Other, params=[value]) token ::= 'a' @value; }",
+    "expected": []
+  }
+]

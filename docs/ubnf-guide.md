@@ -27,6 +27,11 @@ UBNF (Unlaxer BNF) is the grammar definition language for unlaxer-parser. It is 
 
 ## Grammar File Structure
 
+Within a grammar, declarations follow **imports → global settings → token and rule declarations**.
+Token and rule declarations may be interleaved: a token may appear after a rule.
+Each kind retains its declaration order. `token ::= 'a';` remains a rule named `token`.
+This allows tokens to stay near the rules that use them ([decision, Japanese](token-declaration-order.md)).
+
 A `.ubnf` file contains one or more `grammar` blocks:
 
 ```ubnf
@@ -483,10 +488,15 @@ grammar MyGrammar {
   // This rule gets javaStyle whitespace skipping
   Statement ::= KEYWORD Expression ';' ;
 
-  // Override: no whitespace skipping inside a raw string
-  // (not yet supported per-rule in 3.0.1 — global setting only)
+  // Override: no whitespace skipping inside this rule
+  @whitespace(none)
+  Digits ::= DIGIT+ ;
 }
 ```
+
+The items of `{ X }`, `X*`, `X+` and `X{n,m}` are separated the same way, whether X is a literal, a declared token or a group (token repeats: from the release after 4.0.0). When X references a rule, that rule's own setting applies.
+
+A rule that builds a word or number by repeating a one-character token therefore also skips whitespace between the characters: without the override above, `Digits ::= DIGIT+ ;` reads `1 2`. To keep it atomic, put the repeat inside the token (`token DIGITS ::= CHAR_RANGE('0','9')+;`) or annotate the rule with `@whitespace(none)`. See the [rule trivia contract](rule-trivia.md#くり返しの要素の間1211).
 
 ---
 

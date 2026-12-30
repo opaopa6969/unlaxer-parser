@@ -145,7 +145,7 @@ public class UBNFLanguageServerExt extends UBNFLanguageServer {
 
     static final List<String> CORE_KEYWORDS = AuthoringCatalog.keywords();
     static final List<String> LEXICAL_KEYWORDS = List.of("CHAR_RANGE", "NEGATION", "LOOKAHEAD", "NEGATIVE_LOOKAHEAD",
-        "ANY", "EOF", "BOF", "BOL", "EOL", "CAPTURE", "SAME_AS");
+        "ANY", "XID_START", "XID_CONTINUE", "EOF", "BOF", "BOL", "EOL", "CAPTURE", "SAME_AS");
     private static final com.google.gson.JsonObject CATALOG = com.google.gson.JsonParser.parseString(AuthoringCatalog.json()).getAsJsonObject();
 
     record BlockSnippet(String label, String detail, String body) {}

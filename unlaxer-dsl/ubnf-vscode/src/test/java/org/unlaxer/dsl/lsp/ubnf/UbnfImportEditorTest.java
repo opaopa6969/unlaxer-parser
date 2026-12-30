@@ -136,7 +136,11 @@ public class UbnfImportEditorTest {
         Path main = file("completion.ubnf", text); open(main, text);
         var labels = completion(main, text, "N ::= ").stream().map(CompletionItem::getLabel).toList();
         assertTrue(labels.containsAll(UBNFLanguageServerExt.LEXICAL_KEYWORDS));
-        assertTrue(UBNFLanguageServerExt.CORE_KEYWORDS.containsAll(UBNFLanguageServerExt.LEXICAL_KEYWORDS));
+        // 新字句は補完するが、同名宣言の rename を妨げる予約語にはしない。
+        var contextual = java.util.Set.of("XID_START", "XID_CONTINUE");
+        assertTrue(UBNFLanguageServerExt.CORE_KEYWORDS.containsAll(UBNFLanguageServerExt.LEXICAL_KEYWORDS.stream()
+            .filter(word -> !contextual.contains(word)).toList()));
+        for (String word : contextual) assertFalse(UBNFLanguageServerExt.CORE_KEYWORDS.contains(word));
         assertFalse(labels.contains("REGEX")); assertFalse(labels.contains("Start")); assertFalse(labels.contains("ERROR"));
     }
 

@@ -7,6 +7,8 @@ pub enum Op {
     LITERAL,
     ANY,
     XID_IDENTIFIER,
+    XID_START,
+    XID_CONTINUE,
     EOF,
     BOF,
     BOL,
@@ -57,6 +59,9 @@ impl LexicalExpression {
     ) -> Option<usize> {
         match self.op {
             Op::LITERAL => s[p..].starts_with(self.text).then_some(p + self.text.len()),
+            Op::XID_START | Op::XID_CONTINUE => {
+                crate::unicode_xid::scalar_end(s, p, self.op == Op::XID_CONTINUE)
+            }
             Op::XID_IDENTIFIER => crate::unicode_xid::identifier_end(s, p),
             Op::ANY => s[p..].chars().next().map(|c| p + c.len_utf8()),
             Op::EOF => (p == s.len()).then_some(p),

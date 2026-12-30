@@ -27,6 +27,8 @@ public class UnicodeXidTest {
         }
         for (int codePoint : boundaries) {
             String scalar = new String(Character.toChars(codePoint));
+            assertEquals(starts[codePoint] ? scalar.length() : -1, UnicodeXid.scalarEnd(scalar + "A", 0, false));
+            assertEquals(continues[codePoint] ? scalar.length() : -1, UnicodeXid.scalarEnd(scalar + "A", 0, true));
             String label = "U+" + Integer.toHexString(codePoint);
             assertEquals(label + " start", starts[codePoint] ? scalar.length() : -1,
                 UnicodeXid.identifierEnd(scalar, 0));

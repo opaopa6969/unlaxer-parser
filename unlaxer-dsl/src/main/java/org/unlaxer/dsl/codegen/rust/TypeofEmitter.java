@@ -133,7 +133,8 @@ final class TypeofEmitter {
                                 + "(tree: &Tree, id: usize) -> Result<Vec<Ast>, String> {\n"
                                 + "    let node = &tree.nodes[id];\n");
         if (rule.mapping() == null)
-            out.append("    let projected = map_nodes(tree, &node.children)?;\n");
+            // The checked values are dropped; only `projected` reaches the AST (#1216).
+            out.append("    let projected = map_nodes(tree, &node.children)?;\n    let _paused = tree.pause_text_spans();\n");
         for (int index = 0; index < fields.size(); index++) {
             Field field = fields.get(index);
             out.append("    let _value_")
@@ -223,9 +224,9 @@ final class TypeofEmitter {
                             out.append(
                                     RustBackend.graphemeCapture(ir, rule.body(), field.name())
                                             ? "           "
-                                                  + " values.push(tree.text(capture.span)?.to_owned());\n"
+                                                  + " values.push(tree.owned_text(tree.text(capture.span)?, capture.span));\n"
                                             : "           "
-                                                  + " values.push(unlaxer_runtime::java_capture_text(tree.text(capture.span)?).to_owned());\n");
+                                                  + " values.push(tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(capture.span)?), capture.span));\n");
                 }
             out.append("        }\n        ")
                     .append(RustBackend.mappedValue(field))

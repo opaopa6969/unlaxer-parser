@@ -30,6 +30,11 @@ UBNF（Unlaxer BNF）は unlaxer-parser の文法定義言語です。認識セ�
 
 ## 文法ファイル構造
 
+grammar 内は **import → グローバル設定 → token 宣言・規則宣言** の順に置きます。
+token 宣言と規則宣言は交互に置いてよく、規則のあとにも token を宣言できます。
+各種類の宣言順は保たれます。`token ::= 'a';` は名前が `token` の規則です。
+規則の近くに token をまとめられるよう、この形を採用しています（[方針](token-declaration-order.md)）。
+
 `.ubnf` ファイルは1つ以上の `grammar` ブロックを含みます：
 
 ```ubnf
@@ -487,6 +492,19 @@ grammar MyGrammar {
   Statement ::= KEYWORD Expression ';' ;
 }
 ```
+
+`{ X }`・`X*`・`X+`・`X{n,m}` の要素の間も同じで、X がリテラルでも、宣言した token でも、グループでもスキップされます（token のくり返しは 4.0.0 の次の版から）。X がルールの参照なら、参照先のルールの設定に従います。
+
+1 文字の token をくり返して語や数を作ると、文字の間の空白もスキップされます。`Digits ::= DIGIT+ ;` は `1 2` も読みます。空白を許さないときは、くり返しを token の中に書くか、そのルールに `@whitespace(none)` を付けます。
+
+```ubnf
+token DIGITS ::= CHAR_RANGE('0','9')+;       // token の中は空白をスキップしない
+
+@whitespace(none)
+Digits ::= DIGIT+ ;                          // このルールだけスキップしない
+```
+
+詳しくは [ルール単位の空白の契約](rule-trivia.md#くり返しの要素の間1211) を参照してください。
 
 ---
 

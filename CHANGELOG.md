@@ -10,7 +10,11 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- 宣言的 token の式に `XID_START` / `XID_CONTINUE` を追加した（#1213、Java・Rust）。Unicode 17.0.0 の表を `XID_IDENTIFIER` と共有し、1 scalar だけを読む。`'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE)` で数字・下線・非 BMP 文字を含む識別子の境界を検査できる。同名の宣言を優先し、authoring LSP の補完にも追加した。[境界の書き方](docs/declarative-tokens.md#unicode-識別子の境界1213)。
+
 - `@predictiveChoice` が候補をどれだけ省けたかを規則ごとに数える、既定で無効の計測を Java・Rust に追加した（#204）。`ParseContext.enablePredictiveChoiceMetrics()` / `enable_predictive_choice_metrics()`。[使い方](docs/predictive-choice-metrics.md)。
+
+- Rust の生成 mapper に `map_with_source_map(&tree)` を追加した（#1216）。返す `SourceMappedAst` の `source_span_of(text)` で、型付き AST の文字の capture（単独・optional・list・入れ子の container・mapped node の中）の元の CP 範囲（終わりを含まない）を、Java の `parseWithSourceMap(source).sourceSpanOf(text)` と同じ値で取れる。field の文字列そのもので引くので、同じ文字列や空文字列が何度出ても区別できる。`Ast` の型と `map` は変わらず、使わないときの解析・mapping の処理も変わらない。Java の `@nestedCaptures` の入れ子の container の中の文字列も、`sourceSpanOf` で位置を返すようにした。共通 corpus は `spec-corpus/text-capture-spans/`。
 
 - `DeclaresFirstSet`（Java）。独自の `parse` を持つ終端の parser が、先頭に来る文字を `FirstSets` に申告できる（#262）。
 
@@ -22,6 +26,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- くり返しの中身が宣言した token 1 つ（`{ T }`・`T*`・`T+`・`T{n,m}`、`@f` 付きも）のときも、要素の間の空白とコメントを読み飛ばす（#1211、Java・Rust）。リテラル・group のくり返しや `T T` と同じになった。**互換性の注意:** `{ SEP } NAME` が `; ; x` も受理するなど、今まで拒否していた入力を受理する。1 文字の token から語を作る `Word ::= LETTER+;` は `a b c` も 1 語として読む。語の中を原子的にするには、くり返しを token の中に書くか、rule に `@whitespace(none)` を付ける。空白を読み飛ばさない rule の結果と生成物は変わらない。反映には再生成が要る。[契約と移行](docs/rule-trivia.md#くり返しの要素の間1211)。
 - UBNF の VS Code 拡張で server が起動できないとき、通知を 1 つにした（#1116、Java・Rust の両 backend）。前は `vscode-languageclient` の通知と重なり、確かめる設定の名前が途中で切れていた。通知から出力を開ける。
 - 深い式に間違いがあり、試し直しで解析の深さの上限に達したとき、それまでに見つけた最遠の構文の失敗も返す（#1194、Java・Rust）。Java は `ParseLimitException` の `farthestFailureOffset()`・`farthestExpected()`、Rust は `resource_limit` の `ParseDiagnostic.farthest`。上限で止まることと、上限の位置・文言は変わらない。生成した mapper で使うには再生成する。[契約](docs/java-parser-limits.md#間違いのある深い式)。
 - Rust の debug build を rustc 1.100（stable）で作ると、深い入力・深い文法で上限のエラーの前に 2 MiB の thread stack を溢れて abort していたのを直した（#1205、Rust だけ）。再帰の経路にある runtime の `expression` と、generator の lowering・構造解析の関数の frame を小さくした。上限の値・診断・受理する入力は変わらない。1.85.0 と 1.100.1 で、上限に達するのに要る stack は最も深い形でも 2 MiB の約 71%。最新の stable で深さの試験を流す CI（`rust-stable-stack`）を足した。[約束する stack と計測](docs/java-parser-limits.md#rust-の-stack-の余裕と-rustc-の版1205)。

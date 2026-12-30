@@ -46,9 +46,9 @@
   {"token":"SingleQuotedParser", "extra":"token L = LOOKAHEAD('a') token N = LOOKAHEAD('b')", "body":"L [ T ] N 'ab' @value", "cases":[
     {"input":"ab", "value":"ab", "prefix":[true,2,2]}]},
   {"token":"IdentifierParser", "body":"T+ @value", "whitespace":true, "cases":[
-    {"input":"a", "value":["a"]}, {"input":"a b", "prefix":[true,2,2]}]},
+    {"input":"a", "value":["a"]}, {"input":"a b", "value":["a","b"], "prefix":[true,3,3]}]},
   {"token":"SingleQuotedParser", "body":"T+ @value", "whitespace":true, "cases":[
-    {"input":"'a''b'", "value":["a","b"]}, {"input":"'a' 'b'", "prefix":[true,4,4]}]},
+    {"input":"'a''b'", "value":["a","b"]}, {"input":"'a' 'b'", "value":["a","b"], "prefix":[true,7,7]}]},
   {"token":"SingleQuotedParser", "extra":"@mapping(Item, params=[text]) Part ::= T @text;", "body":"'😀' Part @value", "cases":[
     {"input":"😀'a'", "value":{"type":"Item", "span":[1,4], "fields":{"text":"a"}}}]},
   {"token":"SingleQuotedParser", "body":"T @value", "cases":[
