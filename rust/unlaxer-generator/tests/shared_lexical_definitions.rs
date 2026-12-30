@@ -15,19 +15,37 @@ fn parser(source: &str) -> String {
     parser.unwrap().content
 }
 
+// The same rows as Java's `RustBackendTest`: each grammar, and the grammar with one more reference.
+const ROWS: [(&str, &str, &str, [&str; 2]); 3] = [
+    ("token", "';' WORD;", "';' WORD WORD;", ["alpha", "!"]),
+    (
+        "whitespace",
+        "@mapping(N0, params=[word]) R0",
+        "@mapping(N0, params=[word]) @whitespace(DOTS) R0",
+        ["//", "."],
+    ),
+    (
+        "token-stream",
+        "ID @first ID @second;",
+        "ID @first ID @second ID;",
+        ["alpha", "#"],
+    ),
+];
+
 #[test]
 fn definitions_are_written_once_for_every_reference() {
-    for (name, literals) in [
-        ("token", ["alpha", "!"]),
-        ("whitespace", ["//", "."]),
-        ("token-stream", ["alpha", "#"]),
-    ] {
-        let parser = parser(&corpus(name));
-        assert_eq!(parser.matches("\nfn __lexical_").count(), 2, "{name}");
-        assert!(parser.contains("super::__lexical_0()"), "{name}");
-        for literal in literals {
-            let text = format!("Op::LITERAL, text: \"{literal}\"");
-            assert_eq!(parser.matches(&text).count(), 1, "{name} {literal}");
+    for (name, from, to, literals) in ROWS {
+        let source = corpus(name);
+        let more = source.replace(from, to);
+        assert_ne!(source, more, "{name}");
+        for source in [source, more] {
+            let parser = parser(&source);
+            assert_eq!(parser.matches("\nfn __lexical_").count(), 2, "{name}");
+            assert!(parser.contains("super::__lexical_0()"), "{name}");
+            for literal in literals {
+                let text = format!("Op::LITERAL, text: \"{literal}\"");
+                assert_eq!(parser.matches(&text).count(), 1, "{name} {literal}");
+            }
         }
     }
 }
