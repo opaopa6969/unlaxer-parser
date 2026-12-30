@@ -47,6 +47,7 @@ fn shared_rejections_have_exact_codepoint_origins() {
             assert_eq!(expected["code"], actual["code"], "{row}");
             assert_eq!(expected["subject"], actual["subject"], "{row}");
             assert_eq!(expected["span"], actual["span"], "{row}");
+            assert_eq!(expected["causeCode"], actual["causeCode"], "{row}");
         }
         assert_eq!(
             row["diagnostics"].as_array().unwrap().len(),
@@ -104,12 +105,28 @@ fn validator_errors_of_any_grammar_precede_lowering_errors() {
                     }
                 }
                 if part["phase"].is_string() && part["check"].is_null() {
-                    structure.push(row(
-                        "P-STRUCTURE",
-                        "Rust structural constraints",
-                        start,
-                        end,
-                    ));
+                    let mut diagnostic =
+                        row("P-STRUCTURE", "Rust structural constraints", start, end);
+                    if let Some(detail) = part["structureDiagnostic"].as_array() {
+                        let subject = detail[1]
+                            .as_str()
+                            .unwrap()
+                            .replace("$grammar", &letter.to_string());
+                        let fragment = detail[2].as_str().unwrap();
+                        let from = start + width(&grammar[..grammar.find(fragment).unwrap()]);
+                        diagnostic = row(
+                            "P-STRUCTURE",
+                            &subject,
+                            from,
+                            if fragment.is_empty() {
+                                end
+                            } else {
+                                from + width(fragment)
+                            },
+                        );
+                        diagnostic["causeCode"] = detail[0].clone();
+                    }
+                    structure.push(diagnostic);
                 }
                 spans.push(format!("grammar {letter} [{start},{end}): "));
                 source.push_str(&grammar);

@@ -50,7 +50,7 @@ java -cp "unlaxer-dsl/target/classes:$(tr -d '\n' < unlaxer-dsl/target/rust-clas
   import と無関係な grammar の node の両方が対象。import 由来の合成 token や出典不明の
   node は、出典不明なら `span: null` とし、呼び出し側の参照位置を借用しない。import 先で宣言された node は
   `"source"` に [source ID](ubnf-rule-modules.md#source-id) を加え、`span` をその source の CP 範囲にする（#1065）。
-  `P-STRUCTURE` は診断対象が root の grammar 宣言なので、その宣言の範囲を返す。
+  `P-STRUCTURE` も対象の規則・token を特定できればその出典と範囲を返す。特定できなければ grammar 宣言の範囲を返す。
   schemaVersion 1 と既存フィールドを維持する。`source` があるのは import 先の診断だけで、
   root の診断と位置不明の診断の形は変わらない。
 
@@ -110,10 +110,12 @@ JSON 値と配列順を両 host で比較する。空白や `\n` / `\u000a` 等�
 | `unavailable` | UBNF の構文 AST を取得できない |
 
 [複数 grammar](multiple-grammars.md) は独立に構造検証し、後続 grammar の失敗も収集する。
-**各 grammar 内の構造検証は依然 fail-first**。`P-STRUCTURE` は grammar 全体の範囲であり、すべての
-構造エラーやその最小位置を列挙するものではない。例外文言の正規表現解析で code や位置を
-推測しない。UBNF 構文失敗 `P-SYNTAX` は Java frontend の精密な位置 API がないため
-両 host とも `span: null`。部分 AST からの recovery は行わない。
+**各 grammar 内の構造検証は依然 fail-first**。`P-STRUCTURE` はすべての構造エラーや最小の参照位置を
+列挙するものではない。構造検証が拒否した後、両 host の共通 validator の最初のエラーから
+`causeCode` と対象を取得する。lowering の内部の検査順は host ごとに異なるため、例外の説明文から
+対象名を推測しない。validator に対象がなければ grammar の範囲に限定する。
+UBNF 構文失敗 `P-SYNTAX` は authoring LSP と同じ base parser の最遠失敗を CP 範囲と
+`expectedTokens` で返す。部分 AST からの recovery は行わない。
 
 `@lexicalContext` の検査中に宣言的 token の `E-LEXICAL:` が発生しても、inventory は例外で中断せず構造検査へ委ねる（#916）。他の inventory 診断がない場合、両 host とも終了コード3・`failed`・grammar 全体の `P-STRUCTURE` を返す。`E-LEXICAL-CONTEXT-*` の診断位置と、generate が返す最初の `E-LEXICAL:` は従来どおり。terminal 数の上限（`E-LEXICAL-CONTEXT-LIMIT`）と字句エラーが同居する場合も、native は Java と同じく字句エラーを優先し、check は `P-STRUCTURE`、generate は最初の `E-LEXICAL:` を返す。
 
@@ -146,8 +148,8 @@ JSON 値と配列順を両 host で比較する。空白や `\n` / `\u000a` 等�
 | `P-EMPTY-LITERAL` | 旧版の空 literal 未対応診断。#713 以降は [Java 互換生成](empty-literal.md)により発行しない（別用途へ転用しない） |
 | `P-NESTED-SHAPE` | nested capture schema の失敗 / `nested capture schema`（rule の範囲） |
 | `P-COMMONFIELD` | commonField schema の失敗 / `commonField schema`（rule の範囲） |
-| `P-STRUCTURE` | その他の構造検証失敗 / `Rust structural constraints`（grammar の範囲） |
-| `P-SYNTAX` | 構文失敗 / `UBNF syntax` |
+| `P-STRUCTURE` | その他の構造検証失敗。`causeCode` と規則・token・grammar の名前。原因未確定なら `Rust structural constraints` |
+| `P-SYNTAX` | 構文失敗 / `UBNF syntax`。最遠失敗の CP 範囲と `expectedTokens` |
 
 mapping 型・field 名は `[A-Za-z][A-Za-z0-9_]*` で、`Self/self/super/crate` を除く。
 field はさらに `span/semantics` を予約する。その他の衝突・型不整合は構造段階で検出する。
@@ -168,7 +170,7 @@ Java-host の検証順を参照実装とし、native も同じ公開診断を返
    raising operator の順に検証し、その後に commonField schema を検証する。
    前の段階で失敗したら後の schema エラーは選ばない。nested capture の失敗は
    `P-NESTED-SHAPE` / `nested capture schema` と問題の rule 全体の CP span、
-   bounded / precedence の失敗は `P-STRUCTURE` と grammar 全体の span になる。
+   bounded / precedence の失敗は `P-STRUCTURE` になり、共通 validator から取得できる原因と対象の範囲を付ける。
    raising operator など inventory でも検出するものは通常 2 の段階で止まる。
 4. commonField schema の失敗は `P-COMMONFIELD` / `commonField schema` と問題の
    rule 全体（annotation を含む）の CP span。後段の enum・typeof・eval・embedding・
@@ -181,9 +183,9 @@ Java-host の検証順を参照実装とし、native も同じ公開診断を返
    IR 生成前に確認する。型の解析で同じ mapping を共有する規則どうしの引数・cardinality の
    不一致が先に見つかれば、それは schema の失敗ではないので 5 の `P-STRUCTURE` になり、
    後の field・leaf・規則の schema エラーは選ばない。
-5. 残る lowering / validator エラーは `P-STRUCTURE` / `Rust structural constraints` と
-   grammar 全体の span にまとめる。複数の通常エラーがあっても一件で、内部で最初に失敗した
-   検証の説明文は JSON に公開しない。
+5. 残る lowering / validator エラーは `P-STRUCTURE` とし、共通 validator の最初のエラーの
+   原因コードと対象を返す。対象を特定できなければ grammar 全体の span とする。
+   複数の通常エラーがあっても一件で、内部の例外の説明文は JSON に公開しない。
 
 #833/#834/#835 で、通常の lowering 内の spec corpus 診断は global whitespace、宣言順の
 規則診断（whitespace→mapping→結合性競合→precedence→interleave→scopeTree）、全規則の
@@ -356,3 +358,23 @@ Java のテストは、同じ文法を実際の生成 CLI にも渡して、答�
 `P-SYNTAX` には `expectedTokens`、原因を特定できる `P-STRUCTURE` には `causeCode` を追加する。
 未知の項目を読み飛ばす既存の利用者はそのまま読み取れる。既存コードを別のコードへ置き換えたり、
 必須の版分岐を増やしたりせず、従来 nullable だった位置を具体化する追加変更として扱う。
+
+`P-SYNTAX.span` は最遠失敗の CP から次の 1 CP までの半開区間。EOF では `start == end` となる。
+`expectedTokens` は authoring LSP と同じく空白だけの候補を除き、重複を除いて辞書順に最大 20 件を返す。
+LSP の UTF-16 の offset・range は JSON に流用せず、元ソースの CP に換算する。CRLF の CR と LF は
+それぞれ 1 CP、補助平面文字は 1 CP と数える。mapper の意味変換が拒否し base parser が全文を
+受理した場合は、その parser の最終位置と候補を使う。
+
+`P-STRUCTURE.causeCode` は例として `E-RULE-UNDEFINED`。このとき `subject` は参照を含む規則名で、
+`span` はその規則の注釈から末尾の `;` まで。token 固有の診断で対象を確定できる場合は token 宣言を
+返す。原因コードのない lowering 固有の失敗は従来の grammar 範囲と `Rust structural constraints` を保ち、
+`causeCode` を省略する。従来の `P-COMMONFIELD` / `P-NESTED-SHAPE` の優先順位は変えない。
+
+Java の生成 CLI（通常の `--grammar ...` と `generate --target rust ...`）は構文失敗を
+`UBNF パース失敗: 行:桁: expected ...` と表示する。行・桁は 1 始まり、桁は CP 単位で、CRLF は 1 改行。
+`UBNFMapper.SyntaxException` の `span()`・`expectedTokens()`・`line()`・`column()` を再利用できる。
+module 読み込みなど既存の利用者向けの `getMessage()` は保ち、CLI は `diagnosticMessage()` を使う。
+
+固定期待値は [diagnostic-positions.json](../rust/unlaxer-generator/tests/fixtures/portability/diagnostic-positions.json)。
+`;` 忘れ・未宣言の規則・EOF・token の失敗を、補助平面文字を含む LF / CRLF の入力で両 host・両 target に
+照合する。Java 側では authoring LSP が使う base parser の失敗情報とも比較する。

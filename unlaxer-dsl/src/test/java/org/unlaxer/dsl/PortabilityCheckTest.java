@@ -70,7 +70,8 @@ public class PortabilityCheckTest {
         var syntax = PortabilityCheck.check("grammar Broken {");
         assertEquals("unavailable", syntax.structure());
         assertEquals("P-SYNTAX", syntax.diagnostics().get(0).code());
-        assertNull(syntax.diagnostics().get(0).span());
+        assertTrue(syntax.diagnostics().get(0).span().start() >= 0);
+        assertFalse(syntax.diagnostics().get(0).expectedTokens().isEmpty());
 
         String noRoot = "grammar NoRoot { Item ::= 'a' ; }";
         var structural = PortabilityCheck.check(noRoot);

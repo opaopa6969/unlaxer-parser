@@ -63,3 +63,44 @@ fn diagnostic(
         }
     })
 }
+
+/// check が返す CP 範囲と候補。authoring LSP と同じ最遠失敗の再生を使う。
+pub fn syntax_failure(source: &str) -> (unlaxer_ubnf::Span, Vec<String>) {
+    let replay = graph::replay_failure(source)
+        .ok()
+        .and_then(|value| value.root_diagnostic);
+    let utf16 = replay
+        .as_ref()
+        .and_then(|d| d["data"]["offset"].as_u64())
+        .unwrap_or(0) as usize;
+    let mut units = 0;
+    let mut start = source.len();
+    for (byte, ch) in source.char_indices() {
+        if units >= utf16 {
+            start = byte;
+            break;
+        }
+        units += ch.len_utf16();
+    }
+    let end = start + source[start..].chars().next().map_or(0, char::len_utf8);
+    let cp = source[..start].chars().count();
+    let expected = replay
+        .as_ref()
+        .and_then(|d| d["data"]["expectedTokens"].as_array())
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    (
+        unlaxer_ubnf::Span {
+            byte_start: start,
+            byte_end: end,
+            codepoint_start: cp,
+            codepoint_end: cp + usize::from(start < end),
+        },
+        expected,
+    )
+}

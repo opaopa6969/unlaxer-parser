@@ -160,6 +160,59 @@ public class UBNFMapper {
         return new UBNFSourceSnapshot(ast, builder);
     }
 
+    /** 構文失敗の位置と候補。既存の例外文言を保ち、CLI は diagnosticMessage() を使う。 */
+    public static final class SyntaxException extends IllegalArgumentException {
+        private final UBNFSourceSnapshot.Span span;
+        private final List<String> expectedTokens;
+        private final int line;
+        private final int column;
+
+        private SyntaxException(String message, String source, int offset, List<String> expectedTokens) {
+            super(message);
+            int total = source.codePointCount(0, source.length());
+            int start = Math.max(0, Math.min(offset, total));
+            this.span = new UBNFSourceSnapshot.Span(start, Math.min(start + 1, total));
+            this.expectedTokens = List.copyOf(expectedTokens);
+            int row = 1, col = 1, previous = -1;
+            int limit = source.offsetByCodePoints(0, start);
+            for (int at = 0; at < limit;) {
+                int cp = source.codePointAt(at);
+                at += Character.charCount(cp);
+                if (cp == '\n' && previous == '\r') { /* CRLF は一つの改行 */ }
+                else if (cp == '\r' || cp == '\n') { row++; col = 1; }
+                else col++;
+                previous = cp;
+            }
+            this.line = row;
+            this.column = col;
+        }
+        public UBNFSourceSnapshot.Span span() { return span; }
+        public List<String> expectedTokens() { return expectedTokens; }
+        public int line() { return line; }
+        public int column() { return column; }
+        public String diagnosticMessage() {
+            return "UBNF パース失敗: " + line + ":" + column + ": expected "
+                + String.join(" or ", expectedTokens);
+        }
+    }
+
+    /** authoring LSP と同じ base parser の最遠失敗を取得する。失敗時にだけ呼ぶ。 */
+    public static SyntaxException syntaxFailure(String source, String message) {
+        try (ParseContext context = new ParseContext(StringSource.createRootSource(source))) {
+            Parsed parsed = UBNFParsers.getRootParser().parse(context);
+            return syntaxFailure(source, message, context, parsed);
+        }
+    }
+
+    private static SyntaxException syntaxFailure(String source, String message, ParseContext context, Parsed parsed) {
+        var failure = context.getParseFailureDiagnostics();
+        int offset = parsed.isSucceeded() ? context.getConsumedPosition().value() : failure.getFarthestOffset();
+        if (failure.hasFailureCandidate()) offset = Math.max(offset, failure.getFarthestOffset());
+        var expected = failure.getExpectedTokens().stream()
+            .filter(value -> value != null && !value.isBlank()).distinct().sorted().limit(20).toList();
+        return new SyntaxException(message, source, offset, expected);
+    }
+
     private UBNFFile parseInternal(String source, List<ParameterizedRules.Region> parameterized) {
         StringSource stringSource = StringSource.createRootSource(source);
         try (ParseContext context = new ParseContext(stringSource)) {
@@ -170,13 +223,13 @@ public class UBNFMapper {
             Parser rootParser = UBNFParsers.getRootParser();
             Parsed parsed = rootParser.parse(context);
             if (false == parsed.isSucceeded()) {
-                throw new IllegalArgumentException("UBNF パース失敗: " + source.substring(0, Math.min(80, source.length())));
+                throw syntaxFailure(source, "UBNF パース失敗: " + source.substring(0, Math.min(80, source.length())), context, parsed);
             }
             int consumed = consumedLength(parsed.getConsumed());
             if (consumed != source.length()) {
-                throw new IllegalArgumentException("UBNF パース失敗: " + positionOf(source, consumed)
+                throw syntaxFailure(source, "UBNF パース失敗: " + positionOf(source, consumed)
                     + " に未消費の入力があります: "
-                    + source.substring(consumed, Math.min(consumed + 80, source.length())));
+                    + source.substring(consumed, Math.min(consumed + 80, source.length())), context, parsed);
             }
             UBNFFile file = toUBNFFile(parsed.getRootToken());
             return sourceSnapshot == null ? file : ParameterizedRules.expand(file, ruleParams, calls, sourceSnapshot);

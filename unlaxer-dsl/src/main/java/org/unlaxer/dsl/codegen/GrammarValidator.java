@@ -110,6 +110,11 @@ public final class GrammarValidator {
         return validate(grammar, false, false);
     }
 
+    /** 診断表示用。外部 class を探索せず、型解析の拒否も構造化した診断として返す。 */
+    public static List<ValidationIssue> validateForDiagnostics(GrammarDecl grammar) {
+        return validate(grammar, false, true);
+    }
+
     private static List<ValidationIssue> validate(
             GrammarDecl grammar, boolean resolveParserClasses, boolean editor) {
         List<ValidationIssue> errors = new ArrayList<>();

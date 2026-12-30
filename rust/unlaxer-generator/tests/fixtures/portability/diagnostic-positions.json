@@ -1,0 +1,592 @@
+[
+  {
+    "name": "セミコロン忘れ",
+    "source": "// 😀\ngrammar Demo {\n  @ubnf: v2\n  token NUM ::= CHAR_RANGE('0','9')+\n  @root Doc ::= NUM;\n}\n",
+    "expected": {
+      "LF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 48,
+                "end": 49
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'//'",
+                "LexicalBodyParser"
+              ]
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 48,
+                "end": 49
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'//'",
+                "LexicalBodyParser"
+              ]
+            }
+          ]
+        }
+      },
+      "CRLF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 51,
+                "end": 52
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'//'",
+                "LexicalBodyParser"
+              ]
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 51,
+                "end": 52
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'//'",
+                "LexicalBodyParser"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "未宣言の規則",
+    "source": "// 😀\ngrammar Demo {\n  @root Doc ::= '😀' Missing;\n}\n",
+    "expected": {
+      "LF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "P-STRUCTURE",
+              "severity": "error",
+              "span": {
+                "start": 22,
+                "end": 48
+              },
+              "subject": "Doc",
+              "causeCode": "E-RULE-UNDEFINED"
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "E-RULE-UNDEFINED",
+              "severity": "error",
+              "span": {
+                "start": 22,
+                "end": 48
+              },
+              "subject": "Doc"
+            }
+          ]
+        }
+      },
+      "CRLF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "P-STRUCTURE",
+              "severity": "error",
+              "span": {
+                "start": 24,
+                "end": 50
+              },
+              "subject": "Doc",
+              "causeCode": "E-RULE-UNDEFINED"
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "E-RULE-UNDEFINED",
+              "severity": "error",
+              "span": {
+                "start": 24,
+                "end": 50
+              },
+              "subject": "Doc"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "末尾の構文失敗",
+    "source": "// 😀\ngrammar Demo { @root Doc ::= '😀'",
+    "expected": {
+      "LF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 37,
+                "end": 37
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 37,
+                "end": 37
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        }
+      },
+      "CRLF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 38,
+                "end": 38
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 38,
+                "end": 38
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "規則のセミコロン忘れ",
+    "source": "// 😀\ngrammar Demo { @root Doc ::= '😀'\n}\n",
+    "expected": {
+      "LF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 38,
+                "end": 39
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 38,
+                "end": 39
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        }
+      },
+      "CRLF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 40,
+                "end": 41
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "unavailable",
+          "diagnostics": [
+            {
+              "code": "P-SYNTAX",
+              "severity": "error",
+              "span": {
+                "start": 40,
+                "end": 41
+              },
+              "subject": "UBNF syntax",
+              "expectedTokens": [
+                "' '",
+                "'%'",
+                "'''",
+                "'('",
+                "')'",
+                "'*'",
+                "'+'",
+                "','",
+                "'.'",
+                "'//'",
+                "';'",
+                "'?'",
+                "'@'",
+                "'@typeof'",
+                "'CAPTURE'",
+                "'CAPTURE_SCOPE'",
+                "'CATCH'",
+                "'COMMIT'",
+                "'ERROR'",
+                "'LABEL'"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "空の CI token",
+    "source": "// 😀\ngrammar Demo {\n token EMPTY = CI('')\n @root @mapping(Root, params=[value]) Doc ::= EMPTY @value;\n}\n",
+    "expected": {
+      "LF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "P-STRUCTURE",
+              "severity": "error",
+              "span": {
+                "start": 21,
+                "end": 41
+              },
+              "subject": "EMPTY",
+              "causeCode": "E-CI-EMPTY"
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "E-CI-EMPTY",
+              "severity": "error",
+              "span": {
+                "start": 5,
+                "end": 103
+              },
+              "subject": "Demo"
+            }
+          ]
+        }
+      },
+      "CRLF": {
+        "rust": {
+          "schemaVersion": 1,
+          "target": "rust",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "P-STRUCTURE",
+              "severity": "error",
+              "span": {
+                "start": 23,
+                "end": 43
+              },
+              "subject": "EMPTY",
+              "causeCode": "E-CI-EMPTY"
+            }
+          ]
+        },
+        "java": {
+          "schemaVersion": 1,
+          "target": "java",
+          "portable": false,
+          "structure": "failed",
+          "diagnostics": [
+            {
+              "code": "E-CI-EMPTY",
+              "severity": "error",
+              "span": {
+                "start": 6,
+                "end": 107
+              },
+              "subject": "Demo"
+            }
+          ]
+        }
+      }
+    }
+  }
+]
