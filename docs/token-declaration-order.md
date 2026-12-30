@@ -59,7 +59,8 @@ JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
 
 ## 手元の検証（2026-12-31、検証継続中）
 
-- 導入済み stable 1.100.1 の全 Rust workspace 試験、rustfmt、clippy は成功。
+- Rust 1.85.0 と導入済み stable 1.100.1 の全 workspace 試験は最終コードで成功。
+  stable の rustfmt と clippy も成功。
 - 最終コードの frontend・source・自己ホスト・recovery・コメントの共通試験は、
   `-DrustConformance=true` で 14 件成功、失敗・skip ともに 0 件。
   ソース位置の LF / CRLF 証跡は 88 行（ヘッダーを除く）。
@@ -69,7 +70,9 @@ JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
 - 全 module Maven では、変更していない共通モジュールの
   `NestedLongestChoiceTest`（30 秒）と `MemoResourceDepthTest`（120 秒）がタイムアウトした。
   単独再試験では MemoResourceDepthTest が成功し、NestedLongestChoiceTest は再び 30 秒でタイムアウトした。
-  残りの module の検証を進めている。
+  残りの module の通常試験は、surefire の失敗・エラーが 0 件。
+  JDK 17 用 module の試験は、JDK 21 上では POM の既定設定で skip される。
+- CLI 比較は 12 試験中 11 件成功。regex の 1 件は 900 秒でタイムアウトし、単独再確認を進めている。
 - 軽量 preflight（chrome-flags・ledger・workflow・evidence）は成功。
   JDK 17、xvfb-run、Rust 1.85.0 の rustfmt / clippy、最新版 stable 1.101.0 は未導入。
   AGENTS.md に従いネットワークから自動導入せず、未検証として扱う。
