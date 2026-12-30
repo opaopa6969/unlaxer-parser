@@ -37,6 +37,8 @@ public final class RustGrammarLowering {
     private final Set<Integer> nullableRules = new HashSet<>();
     private int analysisDepth;
     private boolean nestedRule;
+    /** Whether the rule being lowered reads trivia between the elements of a sequence. */
+    private boolean ruleTrivia;
     /** Lowering the inside of a nested capture, where container alternatives keep their boundaries (#693). */
     private boolean nestedCaptured;
     private String deferredAssocError;
@@ -367,8 +369,13 @@ public final class RustGrammarLowering {
             catalogs.add(catalog);
         }
         if (root == -1) throw unsupported("exactly one @root is required");
-        for (var rule : grammar.rules()) { nestedRule=org.unlaxer.dsl.codegen.NestedCaptures.enabled(rule); bodies.add(body(rule.body())); }
+        for (var rule : grammar.rules()) {
+            nestedRule=org.unlaxer.dsl.codegen.NestedCaptures.enabled(rule);
+            ruleTrivia=lineComments && inheritsTrivia(rule) || !ruleStyle(rule, globalStyle).trim().equalsIgnoreCase("none");
+            bodies.add(body(rule.body()));
+        }
         nestedRule=false;
+        ruleTrivia=false;
         boolean changed;
         do {
             changed = false;
@@ -483,14 +490,11 @@ public final class RustGrammarLowering {
                 expression = rightAssocBody(expression);
             }
             // Every rule resolves against the grammar default, never against its caller.
-            String style = grammar.rules().get(i).annotations().stream().filter(WhitespaceAnnotation.class::isInstance)
-                .map(WhitespaceAnnotation.class::cast).map(a -> a.style().orElse("javaStyle")).findFirst()
-                .orElse(grammar.rules().get(i).annotations().stream().anyMatch(InterleaveAnnotation.class::isInstance) ? "javaStyle" : globalStyle);
+            String style = ruleStyle(grammar.rules().get(i), globalStyle);
             var definition = org.unlaxer.dsl.bootstrap.WhitespaceDefinitions.resolve(style, lexical);
             if (definition != null) expression = new LexicalTriviaScope(expression, definition);
             else if (hasLocalTrivia || lineComments || !globalStyle.equalsIgnoreCase("none") && !globalStyle.equalsIgnoreCase("javaStyle"))
-                expression = new TriviaScope(expression, ruleWhitespace.get(i), lineComments && grammar.rules().get(i).annotations().stream()
-                    .noneMatch(a -> a instanceof WhitespaceAnnotation || a instanceof InterleaveAnnotation));
+                expression = new TriviaScope(expression, ruleWhitespace.get(i), lineComments && inheritsTrivia(grammar.rules().get(i)));
             for (var annotation : grammar.rules().get(i).annotations()) if (annotation instanceof LexicalContextAnnotation context)
                 expression = new LexicalContextScope(expression, org.unlaxer.dsl.codegen.LexicalContexts.terminals(grammar, context));
             if (org.unlaxer.dsl.codegen.Indentations.isBlock(grammar, grammar.rules().get(i))) expression = new IndentationScope(expression);
@@ -560,6 +564,16 @@ public final class RustGrammarLowering {
             .filter(value -> value.name().equals(field.name())).findFirst().orElse(field);
         return bound.kind() != Kind.NESTED && integerConstraint(grammar, sourceRule, field.name())
             ? new Field(field.name(), Kind.INTEGER, field.cardinality()) : bound;
+    }
+
+    /** The whitespace style of {@code rule}: its own annotation, then {@code @interleave}, then the grammar's. */
+    private static String ruleStyle(UBNFAST.RuleDecl rule, String globalStyle) {
+        return rule.annotations().stream().filter(WhitespaceAnnotation.class::isInstance)
+            .map(WhitespaceAnnotation.class::cast).map(a -> a.style().orElse("javaStyle")).findFirst()
+            .orElse(inheritsTrivia(rule) ? globalStyle : "javaStyle");
+    }
+    private static boolean inheritsTrivia(UBNFAST.RuleDecl rule) {
+        return rule.annotations().stream().noneMatch(a -> a instanceof WhitespaceAnnotation || a instanceof InterleaveAnnotation);
     }
 
     private static boolean whitespaceStyle(String style) {
@@ -851,7 +865,8 @@ public final class RustGrammarLowering {
             return new OptionalExpr(singleBody(optional.body(), false));
         }
         if (element instanceof RepeatElement repeat) {
-            return new Repeat(singleBody(repeat.body(), true), 0, null);
+            Expression child = singleBody(repeat.body(), true);
+            return new Repeat(repeatsToken(repeat.body()) ? new Delimited(child) : child, 0, null);
         }
         if (element instanceof OneOrMoreElement repeat) {
             return new Repeat(repeatedAtom(repeat.body()), 1, null);
@@ -881,10 +896,21 @@ public final class RustGrammarLowering {
         return lowered;
     }
 
+    /** Whether a repeat of {@code body} is one token whose items need the trivia of this rule (#1211). */
+    private boolean repeatsToken(RuleBody body) {
+        SequenceBody sequence = body instanceof ChoiceBody choice
+            ? choice.alternatives().size() == 1 ? choice.alternatives().get(0) : null : (SequenceBody) body;
+        return sequence != null && sequence.elements().size() == 1 && repeatsToken(sequence.elements().get(0).element());
+    }
+    private boolean repeatsToken(AtomicElement atom) {
+        return ruleTrivia && atom instanceof RuleRefElement reference
+            && grammar.tokens().stream().anyMatch(token -> token.name().equals(reference.name()));
+    }
+
     private Expression repeatedAtom(AtomicElement atom) {
         Expression child = atomic(atom);
-        // Java wraps repeated choices/literals in a DelimitedChain outside their capture site.
-        if (child instanceof Choice || child instanceof Literal || child instanceof LexicalLiteral || child instanceof EmptyWordToken) return new Delimited(child);
+        // Java wraps repeated choices/literals/tokens in a DelimitedChain outside their capture site.
+        if (repeatsToken(atom) || child instanceof Choice || child instanceof Literal || child instanceof LexicalLiteral || child instanceof EmptyWordToken) return new Delimited(child);
         return atom instanceof RuleRefElement || child instanceof Sequence
             ? child : new Sequence(List.of(child));
     }
