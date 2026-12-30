@@ -1,0 +1,13 @@
+grammar SharedToken {
+  @package: example.sharedtoken
+  @ubnf: v2
+  @whitespace: none
+  token WORD ::= 'alpha' | 'beta' | 'gamma';
+  token MARK ::= '!'+;
+  @root @mapping(Doc, params=[items])
+  Doc ::= { Item @items };
+  Item ::= R0 | R1 | R2;
+  @mapping(N0, params=[word]) R0 ::= 'k0' WORD @word MARK;
+  @mapping(N1, params=[word]) R1 ::= 'k1' WORD @word MARK;
+  @mapping(N2, params=[word]) R2 ::= 'k2' WORD @word ';' WORD;
+}

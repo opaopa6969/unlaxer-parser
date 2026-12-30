@@ -20,6 +20,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Changed
 
+- Rust 生成は、宣言的 token と名前付き空白の定義を `parser.rs` に 1 回だけ書き、参照はそれを呼ぶ（#1210、Java host・native）。解析の結果と公開 API は変わらない。40 語の token を 40 規則から参照する文法で、`parser.rs` が 927 KB から 39 KB に、playground の wasm が 1,065 KB から 845 KB に減り、生成した crate の release の組み立て直し（wasm32）が 9.3 秒から 0.7 秒になる。解析の命令数は変わらない。[移行の説明](docs/migration-after-3.3.0.md#400-の後の変更-字句の定義の置き場1210)。
 - 名前付き空白（`@whitespace: 名前`）の文法でも、次の文字に合わない候補を試さずに飛ばす（#262、Java・Rust）。結果は変わらない。既定の設定で、TinyExpression の式の Rust の命令数が 44〜84%、Java の確保が 28〜72% 減る。`FirstSets.of` / `FirstSets::of` は、この文法の規則に「不明」でなく実際の先頭集合を返す。[記録](docs/performance-tuning-ja.md)。
 - Rust の構文木は、1 要素の一覧に余分な容量を持たない（#211）。TinyExpression の式で、残る木のメモリが 20〜35% 減る。公開する型は変わらない。[記録](docs/performance-tuning-ja.md)。
 - Rust の詳細診断（`Diagnostics::Detailed`）は、期待値の小さい集合を確保なしで記録する（#795）。Number の多い入力で Safe memoization を使うときの命令数が最大 8% 減る。結果と診断は変わらない。[記録](docs/performance-tuning-ja.md)。

@@ -17,7 +17,8 @@ final class PreferredAstEmitter {
             GrammarIR ir,
             RustBackend backend,
             String parserSource,
-            String astSource) {
+            String astSource,
+            LexicalDefinitions definitions) {
         String unsupported = null;
         List<List<PreferredAstPlan.Call>> calls;
         try {
@@ -116,7 +117,8 @@ final class PreferredAstEmitter {
                                 + "#[allow(dead_code)]\n"
                                 + "mod __preferred_cst {\n"
                                 + backend.parser(
-                                        new GrammarIR(rules, ir.root(), ir.javaWhitespace()))
+                                        new GrammarIR(rules, ir.root(), ir.javaWhitespace()),
+                                        definitions.inParent())
                                 + "}\n";
         var out =
                 new StringBuilder(

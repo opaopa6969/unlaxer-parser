@@ -5,6 +5,8 @@ pub const DEPTH: &str = "#preferred-depth:";
 pub const EXTRA: &str = "#preferred-extra:2";
 
 /// Emit a second parser with validated source-site depth metadata; normal IR and CST stay unchanged.
+/// The source belongs in a child module of the `parser.rs` generated from the same IR: it calls the
+/// lexical definitions of that file (`super::__lexical_N`) instead of repeating them.
 pub fn parser(
     ir: &GrammarIr,
     calls: &[Vec<(usize, usize)>],
@@ -36,7 +38,10 @@ pub fn parser(
             expression: Box::new(body.clone()),
         };
     }
-    Ok(crate::parser(&copy))
+    Ok(crate::parser_with(
+        &copy,
+        &mut crate::LexicalDefinitions::of(ir).in_parent(),
+    ))
 }
 fn error() -> GenerateError {
     GenerateError("E-PREFERRED: source call sites do not match lowered references".into())

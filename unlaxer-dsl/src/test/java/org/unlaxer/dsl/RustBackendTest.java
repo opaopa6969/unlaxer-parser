@@ -48,6 +48,39 @@ public class RustBackendTest {
         assertFalse(parser.contains("parse_detailed(&rules()"));
     }
 
+    /**
+     * #1210: a lexical definition is written once per parser.rs, and another reference adds only a
+     * call. Java shares one class per token already: its per-grammar tables (token-stream terminals,
+     * named trivia) are fixed, so another reference adds no copy there either.
+     */
+    @Test public void lexicalDefinitionsAreWrittenOnceForEveryReference() throws Exception {
+        String[][] rows = {
+            {"token", "';' WORD;", "';' WORD WORD;", "alpha", "!"},
+            {"whitespace", "@mapping(N0, params=[word]) R0", "@mapping(N0, params=[word]) @whitespace(DOTS) R0", "//", "."},
+            {"token-stream", "ID @first ID @second", "ID @first ID @second ID", "alpha", "#"}};
+        for (String[] row : rows) {
+            String source = java.nio.file.Files.readString(java.nio.file.Path.of("../spec-corpus/shared-lexical-definitions/" + row[0] + ".ubnf"));
+            String more = source.replace(row[1], row[2]);
+            assertTrue(row[0], !more.equals(source));
+            String[] java = new String[2];
+            for (int variant = 0; variant < 2; variant++) {
+                var grammar = UBNFMapper.parse(variant == 0 ? source : more).grammars().get(0);
+                String parser = new RustBackend().generate(grammar).get(2).content();
+                assertEquals(row[0], 2, occurrences(parser, "\nfn __lexical_"));
+                assertTrue(row[0], occurrences(parser, " super::__lexical_") + occurrences(parser, "(super::__lexical_") > 0);
+                for (int i = 3; i < row.length; i++)
+                    assertEquals(row[0] + " " + row[i], 1, occurrences(parser, "Op::LITERAL, text: \"" + row[i] + "\""));
+                java[variant] = new org.unlaxer.dsl.codegen.ParserGenerator().generate(grammar).source();
+            }
+            for (int i = 3; i < row.length; i++)
+                assertEquals("Java " + row[0] + " " + row[i], occurrences(java[0], "\"" + row[i] + "\""), occurrences(java[1], "\"" + row[i] + "\""));
+        }
+    }
+
+    private static int occurrences(String text, String part) {
+        return text.split(java.util.regex.Pattern.quote(part), -1).length - 1;
+    }
+
     @Test public void generatedMapperDispatchesToBoundedRuleFunctions() {
         String source = """
             grammar SplitMapper {
