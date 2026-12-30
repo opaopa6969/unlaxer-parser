@@ -40,7 +40,7 @@ OPEN issue を必須とし、`observation` の backtick で列挙する corpus I
 whitespace（style→重複）→mapping（重複param→欠落→未列挙）→左右の結合性競合→
 結合性の mapping 欠如→params の left/op/right 欠落→repeat 欠如→rightAssoc 非canonical（precedence が1つの場合。
 Java の validateAssoc の最初のエラー）→choice profile→precedence→
-interleave（重複→profile）→scopeTree（重複→mode）、その後に全規則の precedence 欠如→未定義参照。
+interleave（重複→profile）→scopeTree（重複→mode）→recovery（空の sync）、その後に全規則の precedence 欠如→未定義参照。
 Java の root 欠如は `W-GENERAL-NO-ROOT` なのでこれらを遮らない。Rust の root 必須エラーは
 対象診断が無い場合の従来の説明を保つ。
 
