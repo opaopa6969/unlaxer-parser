@@ -349,3 +349,10 @@ import した規則（[rule module](ubnf-rule-modules.md)）の診断は、Rust 
 
 共通の期待値は [`spec-corpus/java-target-check`](../spec-corpus/java-target-check/README.md) にある。
 Java のテストは、同じ文法を実際の生成 CLI にも渡して、答えと生成の成否が一致することを確かめる。
+
+## 診断位置の拡張（#1214）
+
+`schemaVersion` は 1 を維持する。既存の `code`・`severity`・`span`・`subject`・`source` の型と意味を保持し、
+`P-SYNTAX` には `expectedTokens`、原因を特定できる `P-STRUCTURE` には `causeCode` を追加する。
+未知の項目を読み飛ばす既存の利用者はそのまま読み取れる。既存コードを別のコードへ置き換えたり、
+必須の版分岐を増やしたりせず、従来 nullable だった位置を具体化する追加変更として扱う。
