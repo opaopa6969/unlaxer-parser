@@ -899,8 +899,8 @@ fn mapper(ir: &GrammarIr) -> String {
         writeln!(out, "        if node.rule == {index} {{\n            found.push({}::from_text(tree.text(node.span)?)?);\n        }} else {{\n            found.extend(map_enum_{index}(tree, &node.children)?);\n        }}\n    }}\n    Ok(found)\n}}",rule.name).unwrap();
     }
     if needs_values(ir) {
-        out.push_str("\nfn map_values(tree: &Tree, ids: &[usize]) -> Result<Vec<AstValue>, String> {\n    let mut found = Vec::new();\n    for &id in ids {\n        tree.visit(id)?;\n        let node = &tree.nodes[id];\n        match node.rule {\n            unlaxer_runtime::TEXT_VALUE_RULE => found.push(AstValue::Text {\n                text: unlaxer_runtime::java_capture_text(tree.text(node.span)?).to_owned(),\n                span: node.span,\n            }),\n");
-        out.push_str("            unlaxer_runtime::VALUE_BOUNDARY_RULE => {\n                let values = map_values(tree, &node.children)?;\n                if !values.is_empty() && values.iter().all(|value| matches!(value, AstValue::Text { .. })) {\n                    found.push(AstValue::Text {\n                        text: unlaxer_runtime::java_capture_text(tree.text(node.span)?).to_owned(),\n                        span: node.span,\n                    });\n                } else {\n                    found.extend(values);\n                }\n            },\n");
+        out.push_str("\nfn map_values(tree: &Tree, ids: &[usize]) -> Result<Vec<AstValue>, String> {\n    let mut found = Vec::new();\n    for &id in ids {\n        tree.visit(id)?;\n        let node = &tree.nodes[id];\n        match node.rule {\n            unlaxer_runtime::TEXT_VALUE_RULE => found.push(AstValue::Text {\n                text: tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(node.span)?), node.span),\n                span: node.span,\n            }),\n");
+        out.push_str("            unlaxer_runtime::VALUE_BOUNDARY_RULE => {\n                let values = map_values(tree, &node.children)?;\n                if !values.is_empty() && values.iter().all(|value| matches!(value, AstValue::Text { .. })) {\n                    found.push(AstValue::Text {\n                        text: tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(node.span)?), node.span),\n                        span: node.span,\n                    });\n                } else {\n                    found.extend(values);\n                }\n            },\n");
         for (id, rule) in ir
             .rules
             .iter()
@@ -929,7 +929,7 @@ fn mapper(ir: &GrammarIr) -> String {
             .map(|(id, _)| id.to_string())
             .collect();
         if !skipped.is_empty() {
-            writeln!(out, "            {} => found.push(AstValue::Text {{\n                text: unlaxer_runtime::java_capture_text(tree.text(node.span)?).to_owned(),\n                span: node.span,\n            }}),", skipped.join(" | ")).unwrap();
+            writeln!(out, "            {} => found.push(AstValue::Text {{\n                text: tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(node.span)?), node.span),\n                span: node.span,\n            }}),", skipped.join(" | ")).unwrap();
         }
         out.push_str("            _ => found.extend(map_values(tree, &node.children)?),\n        }\n    }\n    Ok(found)\n}\n");
     }

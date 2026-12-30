@@ -712,14 +712,14 @@ public final class RustBackend {
                         let node = &tree.nodes[id];
                         match node.rule {
                             unlaxer_runtime::TEXT_VALUE_RULE => found.push(AstValue::Text {
-                                text: unlaxer_runtime::java_capture_text(tree.text(node.span)?).to_owned(),
+                                text: tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(node.span)?), node.span),
                                 span: node.span,
                             }),
                             unlaxer_runtime::VALUE_BOUNDARY_RULE => {
                                 let values = map_values(tree, &node.children)?;
                                 if !values.is_empty() && values.iter().all(|value| matches!(value, AstValue::Text { .. })) {
                                     found.push(AstValue::Text {
-                                        text: unlaxer_runtime::java_capture_text(tree.text(node.span)?).to_owned(),
+                                        text: tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(node.span)?), node.span),
                                         span: node.span,
                                     });
                                 } else {
@@ -740,7 +740,7 @@ public final class RustBackend {
             for (int i = 0; i < ir.rules().size(); i++) if (ir.rules().get(i).skip()) skipped.add(Integer.toString(i));
             if (!skipped.isEmpty()) out.append("            ").append(String.join(" | ", skipped)).append("""
                  => found.push(AstValue::Text {
-                                text: unlaxer_runtime::java_capture_text(tree.text(node.span)?).to_owned(),
+                                text: tree.owned_text(unlaxer_runtime::java_capture_text(tree.text(node.span)?), node.span),
                                 span: node.span,
                             }),
                 """);
