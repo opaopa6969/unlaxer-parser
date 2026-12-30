@@ -6,5 +6,6 @@ grammar SharedTokenStream {
   token GAP ::= '#'+;
   token ID ::= 'alpha' | 'beta';
   @root @mapping(Doc, params=[first, second]) @lexicalContext(tokens=['ID'])
-  Doc ::= ID @first ID @second;
+  Doc ::= ID @first ID @second [ Bang ];
+  Bang ::= '!';
 }

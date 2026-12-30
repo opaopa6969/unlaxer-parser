@@ -57,7 +57,7 @@ public class RustBackendTest {
         String[][] rows = {
             {"token", "';' WORD;", "';' WORD WORD;", "alpha", "!"},
             {"whitespace", "@mapping(N0, params=[word]) R0", "@mapping(N0, params=[word]) @whitespace(DOTS) R0", "//", "."},
-            {"token-stream", "ID @first ID @second;", "ID @first ID @second ID;", "alpha", "#"}};
+            {"token-stream", "ID @first ID @second", "ID @first ID @second ID", "alpha", "#"}};
         for (String[] row : rows) {
             String source = java.nio.file.Files.readString(java.nio.file.Path.of("../spec-corpus/shared-lexical-definitions/" + row[0] + ".ubnf"));
             String more = source.replace(row[1], row[2]);

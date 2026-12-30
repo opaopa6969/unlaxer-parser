@@ -26,8 +26,8 @@ const ROWS: [(&str, &str, &str, [&str; 2]); 3] = [
     ),
     (
         "token-stream",
-        "ID @first ID @second;",
-        "ID @first ID @second ID;",
+        "ID @first ID @second",
+        "ID @first ID @second ID",
         ["alpha", "#"],
     ),
 ];
