@@ -37,7 +37,7 @@ import → 設定の順序と、宣言開始後に設定を置けない制約は
 
 Java の宣言選択の構造を変更したため、従来の並びで前後を測定した。
 同一のビルドに対し、変更前の `UBNFParsers` だけを別の classpath の先頭に置く条件と、
-変更後の条件を比較した。比較元は `55e0480e`、変更後は先頭の token 宣言列を保持した本変更の最終版。
+変更後の条件を比較した。比較元は `55e0480e`、変更後は `2323dd91`（先頭の token 宣言列を保持した実装）。
 JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
 入力は `grammar Bench { @ubnf: v2 ... }` の中に
 `token T0 ::= CHAR_RANGE('0','9')+;` から T19 までを置き、
@@ -57,7 +57,7 @@ JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
 この入力では CPU 時間の悪化を観測しなかった（約 0.2% 減で、ほぼ同等）。
 実時間には大きな揺れがあり、一般的な高速化を示す結果とはしない。
 
-## 手元の検証（2026-12-31、検証継続中）
+## 手元の検証（2026-12-31）
 
 - Rust 1.85.0 と導入済み stable 1.100.1 の全 workspace 試験は最終コードで成功。
   stable の rustfmt と clippy も成功。
@@ -66,13 +66,15 @@ JDK 21.0.13.1、`-Xms512m -Xmx512m`、各条件 3 JVM。
   ソース位置の LF / CRLF 証跡は 88 行（ヘッダーを除く）。
 - authoring は追加した token 配置を含む validator 139 入力が一致。
   全体 19 試験のうち、既存の 64 MiB import ケースだけ Java の応答待ち 480 秒で失敗した。
-  このケースは他の検証後に単独で再確認する。
+  他の検証後に単独で再実行しても同じ 480 秒でタイムアウトし、未解消として残す。
 - 全 module Maven では、変更していない共通モジュールの
   `NestedLongestChoiceTest`（30 秒）と `MemoResourceDepthTest`（120 秒）がタイムアウトした。
-  単独再試験では MemoResourceDepthTest が成功し、NestedLongestChoiceTest は再び 30 秒でタイムアウトした。
+  再試験で MemoResourceDepthTest は 3 件成功。NestedLongestChoiceTest は一度再びタイムアウトしたが、
+  他の検証後の最終再試験で 3 件成功した（28.2 秒、skip 0）。
   残りの module の通常試験は、surefire の失敗・エラーが 0 件。
   JDK 17 用 module の試験は、JDK 21 上では POM の既定設定で skip される。
-- CLI 比較は 12 試験中 11 件成功。regex の 1 件は 900 秒でタイムアウトし、単独再確認を進めている。
+- CLI 比較は初回 12 試験中 11 件成功。regex の 1 件は 900 秒でタイムアウトしたが、
+  単独再試験は成功した（571.7 秒、失敗・skip 0）。
 - 軽量 preflight（chrome-flags・ledger・workflow・evidence）は成功。
   JDK 17、xvfb-run、Rust 1.85.0 の rustfmt / clippy、最新版 stable 1.101.0 は未導入。
   AGENTS.md に従いネットワークから自動導入せず、未検証として扱う。
