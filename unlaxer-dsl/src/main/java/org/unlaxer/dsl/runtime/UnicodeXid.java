@@ -6,6 +6,13 @@ package org.unlaxer.dsl.runtime;
 final class UnicodeXid {
     private UnicodeXid() {}
 
+    static int scalarEnd(String source, int position, boolean continuing) {
+        if (position < 0 || position >= source.length()) { return -1; }
+        int codePoint = source.codePointAt(position);
+        return contains(continuing ? CONTINUE : START, codePoint)
+            ? position + Character.charCount(codePoint) : -1;
+    }
+
     static int identifierEnd(String source, int position) {
         if (position < 0 || position >= source.length()) { return -1; }
         int codePoint = source.codePointAt(position);

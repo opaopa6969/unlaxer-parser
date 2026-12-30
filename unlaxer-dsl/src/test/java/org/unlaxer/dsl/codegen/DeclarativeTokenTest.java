@@ -48,6 +48,36 @@ public class DeclarativeTokenTest {
         }
     }
 
+    @Test public void xidScalarsRejectInvalidUtf16AndReadOneScalar() {
+        for (String op : List.of("XID_START", "XID_CONTINUE")) {
+            var parser = parser("token T ::= " + op + ";");
+            for (String input : List.of("", "\ud800", "\udfff")) {
+                try (var context = new ParseContext(StringSource.createRootSource(input))) {
+                    assertTrue(parser.parse(context).isFailed());
+                    assertEquals(0, context.position());
+                    assertEquals(0, context.matchedPosition());
+                }
+            }
+            try (var context = new ParseContext(StringSource.createRootSource("𐐀ab"))) {
+                assertTrue(parser.parse(context).isSucceeded());
+                assertEquals(1, context.position());
+                assertEquals(1, context.matchedPosition());
+            }
+        }
+    }
+
+    @Test public void scalarBuiltinNamesKeepDeclarationAndClassCompatibility() throws Exception {
+        var grammar = UBNFMapper.parse("grammar G { @ubnf: v2 token T = XID_START token U = XID_CONTINUE "
+            + "@root R ::= T; }").grammars().get(0);
+        assertTrue(grammar.tokens().get(0) instanceof org.unlaxer.dsl.bootstrap.UBNFAST.TokenDecl.Simple);
+        assertTrue(grammar.tokens().get(1) instanceof org.unlaxer.dsl.bootstrap.UBNFAST.TokenDecl.Simple);
+        var shadow = UBNFMapper.parse(java.nio.file.Files.readString(java.nio.file.Path.of(
+            "../rust/unlaxer-ubnf/tests/fixtures/positive/xid-scalars-rule-shadow.ubnf"))).grammars().get(0);
+        var error = assertThrows(IllegalArgumentException.class, () -> LexicalCompiler.compile(shadow));
+        assertEquals("E-LEXICAL: undefined declarative token XID_START", error.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> parser("token T ::= XID_CONTINUE; token XID_CONTINUE ::= T;"));
+    }
+
     @Test public void commentedSettingsRetainTheirSemanticValues() throws Exception {
         var path = java.nio.file.Path.of("../rust/unlaxer-ubnf/tests/fixtures/positive/settings-comments.ubnf");
         var grammar = UBNFMapper.parse(java.nio.file.Files.readString(path)).grammars().get(0);

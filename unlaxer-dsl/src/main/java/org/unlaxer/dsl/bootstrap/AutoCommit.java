@@ -614,7 +614,7 @@ public final class AutoCommit {
                 case LITERAL:
                     return expression.text().isEmpty() ? First.EPSILON
                         : First.consuming(Chars.of(expression.text().codePointAt(0)));
-                case ANY: case XID_IDENTIFIER: case EXCEPT:
+                case ANY: case XID_START: case XID_CONTINUE: case XID_IDENTIFIER: case EXCEPT:
                     return First.consuming(Chars.ANY);
                 case RANGE:
                     return First.consuming(Chars.range(expression.min(), expression.max()));

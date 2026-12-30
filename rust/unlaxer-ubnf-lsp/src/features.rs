@@ -267,6 +267,8 @@ pub fn completion(
                 "LOOKAHEAD",
                 "NEGATIVE_LOOKAHEAD",
                 "ANY",
+                "XID_START",
+                "XID_CONTINUE",
                 "EOF",
                 "BOF",
                 "BOL",

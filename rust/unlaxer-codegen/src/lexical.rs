@@ -5,6 +5,8 @@ pub enum Op {
     LITERAL,
     ANY,
     XID_IDENTIFIER,
+    XID_START,
+    XID_CONTINUE,
     EOF,
     BOF,
     BOL,
@@ -175,7 +177,12 @@ impl LexicalExpression {
     pub fn nullable(&self) -> bool {
         match self.op {
             Op::LITERAL => self.text.is_empty(),
-            Op::ANY | Op::XID_IDENTIFIER | Op::RANGE | Op::EXCEPT => false,
+            Op::ANY
+            | Op::XID_IDENTIFIER
+            | Op::XID_START
+            | Op::XID_CONTINUE
+            | Op::RANGE
+            | Op::EXCEPT => false,
             Op::SEQUENCE => self.children.iter().all(Self::nullable),
             Op::CHOICE => self.children.iter().any(Self::nullable),
             Op::REPEAT => self.min == 0 || self.children[0].nullable(),

@@ -28,3 +28,7 @@ path = "src/main.rs"
 # credentials-home adapter. Parser/runtime crates retain workspace forbid.
 [lints.rust]
 unsafe_code = "deny"
+
+[[bench]]
+name = "xid_scalar_scaling"
+harness = false

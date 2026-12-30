@@ -250,7 +250,7 @@
       "route": "既存UBNF `token Boundary ::= BOL;` / `Expr::Lexical(.., LexicalExpression { op: Op::BOL, .. })`。Classicは `conformance/line-boundary/probe.rs` の `Expr::Custom` adapterがtoken_modeとposition/matched_positionを読み、同じLexicalExpression境界を検査する。語彙tokenとは零幅tokenの生成とinvertの契約を分ける。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfLineParser.java#L15", "anchor": "public class StartOfLineParser extends AbstractParser"},
-        {"location": "rust/unlaxer-runtime/src/lexical.rs#L64", "anchor": "Op::BOL =>"},
+        {"location": "rust/unlaxer-runtime/src/lexical.rs#L69", "anchor": "Op::BOL =>"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L140", "anchor": "Lexical(&'static str, lexical::LexicalExpression),"},
         {"location": "conformance/line-boundary/probe.rs#L20", "anchor": "fn boundary(context: &mut ParseContext<'_>, op: Op) -> ParseResult {"}
       ],
@@ -1094,7 +1094,7 @@
       "route": "既存UBNF `token Boundary ::= BOF;` / `Expr::Lexical(.., LexicalExpression { op: Op::BOF, .. })`。Classicは `conformance/line-boundary/probe.rs` の `Expr::Custom` adapterがtoken_modeとposition/matched_positionを読み、同じLexicalExpression境界を検査する。語彙tokenとは零幅tokenの生成とinvertの契約を分ける。",
       "code": [
         {"location": "unlaxer-common/src/main/java/org/unlaxer/parser/elementary/StartOfSourceParser.java#L13", "anchor": "public class StartOfSourceParser extends AbstractParser"},
-        {"location": "rust/unlaxer-runtime/src/lexical.rs#L63", "anchor": "Op::BOF => (p == 0).then_some(p),"},
+        {"location": "rust/unlaxer-runtime/src/lexical.rs#L68", "anchor": "Op::BOF => (p == 0).then_some(p),"},
         {"location": "rust/unlaxer-runtime/src/lib.rs#L140", "anchor": "Lexical(&'static str, lexical::LexicalExpression),"},
         {"location": "conformance/line-boundary/probe.rs#L20", "anchor": "fn boundary(context: &mut ParseContext<'_>, op: Op) -> ParseResult {"}
       ],

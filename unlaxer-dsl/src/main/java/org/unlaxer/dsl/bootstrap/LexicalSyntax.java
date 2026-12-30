@@ -12,7 +12,7 @@ public final class LexicalSyntax {
         return switch (e.op()) {
             case LITERAL -> quote(e.text());
             case REF -> e.text();
-            case ANY, XID_IDENTIFIER, EOF, BOF, BOL, EOL -> e.op().name();
+            case ANY, XID_START, XID_CONTINUE, XID_IDENTIFIER, EOF, BOF, BOL, EOL -> e.op().name();
             case RANGE -> "CHAR_RANGE(" + quote(new String(Character.toChars(e.min()))) + ", "
                 + quote(new String(Character.toChars(e.max()))) + ")";
             case EXCEPT -> "NEGATION(" + quote(e.text()) + ")";

@@ -1,5 +1,8 @@
 {
  "valid": [
+  {"name": "xid-scalars", "source": "grammar G { @ubnf: v2 token S ::= XID_START; token C ::= XID_CONTINUE; token IF ::= 'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE); token ID ::= XID_START XID_CONTINUE*; @root R ::= IF | ID; }\n"},
+  {"name": "xid-scalars-shadow", "source": "grammar G { @ubnf: v2 token T ::= XID_START XID_CONTINUE; token XID_START ::= '!'; token XID_CONTINUE ::= '?'; @root R ::= T; }\n"},
+  {"name": "xid-scalars-rule-shadow", "source": "grammar G { @ubnf: v2 token T ::= XID_START; @root R ::= XID_START XID_CONTINUE; XID_START ::= '!'; XID_CONTINUE ::= '?'; }\n"},
   {
    "name": "positions-crlf-comments-non-bmp",
    "source": "// 😀\r\n/* 😀 grammar No { */ grammar G { // 一\r\n  @ubnf: v2\r\n  token A ::= '😀' /* ; */ ;\r\n  token B = CHAR_RANGE('😀', '\\u{1F64F}')\r\n  @root /* @skip */ R ::= A @x /* } */ [ '\\'' ] | { B } @y ;\r\nS ::= R/**/+ ;\r\n}\r\ngrammar H { R ::= a.b. /* 😀 */ C; }\r\n",

@@ -143,6 +143,8 @@ fn convert(e: &Syntax) -> Program {
         Op::LITERAL => ProgramOp::LITERAL,
         Op::ANY => ProgramOp::ANY,
         Op::XID_IDENTIFIER => ProgramOp::XID_IDENTIFIER,
+        Op::XID_START => ProgramOp::XID_START,
+        Op::XID_CONTINUE => ProgramOp::XID_CONTINUE,
         Op::EOF => ProgramOp::EOF,
         Op::BOF => ProgramOp::BOF,
         Op::BOL => ProgramOp::BOL,
@@ -176,5 +178,19 @@ pub(crate) fn lower_text(value: &unlaxer_ubnf::SourceText) -> unlaxer_codegen::l
         unlaxer_ubnf::SourceText::Scalar(text) => {
             unlaxer_codegen::lexical::Text::Scalar(text.to_string())
         }
+    }
+}
+
+#[cfg(test)]
+mod xid_compatibility {
+    #[test]
+    fn rule_declaration_keeps_the_lexical_reference_rejection() {
+        let source =
+            include_str!("../../unlaxer-ubnf/tests/fixtures/positive/xid-scalars-rule-shadow.ubnf");
+        let file = unlaxer_ubnf::parse(source).unwrap();
+        assert_eq!(
+            super::compile(&file.grammars[0]).unwrap_err(),
+            "undefined declarative token XID_START"
+        );
     }
 }

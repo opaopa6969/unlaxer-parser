@@ -714,7 +714,9 @@ impl<'a> Analysis<'a> {
     fn lexical(&self, expression: &LexicalExpression, visiting: &mut Vec<String>) -> First {
         match expression.op {
             Op::LITERAL => literal_first(&expression.text),
-            Op::ANY | Op::XID_IDENTIFIER | Op::EXCEPT => First::consuming(Chars::ANY),
+            Op::ANY | Op::XID_IDENTIFIER | Op::XID_START | Op::XID_CONTINUE | Op::EXCEPT => {
+                First::consuming(Chars::ANY)
+            }
             Op::RANGE => {
                 First::consuming(Chars::range(expression.min as u32, expression.max as u32))
             }

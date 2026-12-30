@@ -44,7 +44,8 @@ Java の `String` は孤立 UTF-16 surrogate を保持できるが、`ANY` / `CH
 
 token 内では空白・コメントを暗黙には消費しない。文法規則からの呼出し位置では従来の
 trivia 規則が適用される。literal は文字列そのものへ一致し、暗黙の単語境界を付けない。
-境界は `NEGATIVE_LOOKAHEAD(...)` で宣言できる。
+Unicode 識別子の境界は `'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE)` で宣言できる。
+[Unicode 識別子の境界](#unicode-識別子の境界1213) に消費量と同名宣言の規約を示す。
 
 ## 可変長 fence
 

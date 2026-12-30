@@ -30,9 +30,9 @@ final class UbnfSelfHostingBridge {
     private GrammarDecl grammar(JsonObject node) {
         var settings = list(node, "settings", UbnfSelfHostingBridge::setting);
         formatTwo = settings.contains(new GlobalSetting("ubnf", new StringSettingValue("v2")));
-        return new GrammarDecl(text(node, "name"),
+        return org.unlaxer.dsl.bootstrap.LexicalCompiler.resolveScalarBuiltins(new GrammarDecl(text(node, "name"),
             list(node, "imports", value -> new ImportDecl(text(value, "alias"), literal(value, "path"))),
-            settings, list(node, "tokens", this::token), list(node, "rules", this::rule));
+            settings, list(node, "tokens", this::token), list(node, "rules", this::rule)));
     }
 
     private static GlobalSetting setting(JsonObject node) {

@@ -319,7 +319,7 @@ fn grammar(node: &Value) -> GrammarDecl {
     let format_two = settings
         .iter()
         .any(|setting| setting.key == "ubnf" && setting.value == SettingValue::String("v2".into()));
-    GrammarDecl {
+    let mut grammar = GrammarDecl {
         name: text(node, "name"),
         imports: list(node, "imports", |node| ImportDecl {
             alias: text(node, "alias"),
@@ -338,7 +338,9 @@ fn grammar(node: &Value) -> GrammarDecl {
             span: span(node),
         }),
         span: span(node),
-    }
+    };
+    unlaxer_ubnf::lexical::resolve_scalar_builtins(&mut grammar);
+    grammar
 }
 
 fn token(node: &Value, format_two: bool) -> TokenDecl {

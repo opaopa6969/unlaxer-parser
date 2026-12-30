@@ -18,6 +18,8 @@ fn lexical(
         A::LITERAL => B::LITERAL,
         A::ANY => B::ANY,
         A::XID_IDENTIFIER => B::XID_IDENTIFIER,
+        A::XID_START => B::XID_START,
+        A::XID_CONTINUE => B::XID_CONTINUE,
         A::EOF => B::EOF,
         A::BOF => B::BOF,
         A::BOL => B::BOL,

@@ -34,6 +34,13 @@ package org.unlaxer.dsl.runtime;
 final class UnicodeXid {
     private UnicodeXid() {}
 
+    static int scalarEnd(String source, int position, boolean continuing) {
+        if (position < 0 || position >= source.length()) { return -1; }
+        int codePoint = source.codePointAt(position);
+        return contains(continuing ? CONTINUE : START, codePoint)
+            ? position + Character.charCount(codePoint) : -1;
+    }
+
     static int identifierEnd(String source, int position) {
         if (position < 0 || position >= source.length()) { return -1; }
         int codePoint = source.codePointAt(position);
@@ -60,6 +67,12 @@ final class UnicodeXid {
     }
 '''
     rust = '// ' + notice + '''
+
+pub(crate) fn scalar_end(source: &str, position: usize, continuing: bool) -> Option<usize> {
+    let character = source.get(position..)?.chars().next()?;
+    let ranges = if continuing { CONTINUE } else { START };
+    contains(ranges, character as u32).then_some(position + character.len_utf8())
+}
 
 pub(crate) fn identifier_end(source: &str, position: usize) -> Option<usize> {
     let mut characters = source.get(position..)?.char_indices();

@@ -1,0 +1,1 @@
+grammar G { @ubnf: v2 token T ::= XID_START XID_CONTINUE; token XID_START ::= '!'; token XID_CONTINUE ::= '?'; @root R ::= T; }
