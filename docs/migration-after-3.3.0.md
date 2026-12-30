@@ -94,7 +94,7 @@
 
 生成した `parser.rs` は、宣言的 token・名前付き空白・`@lexicalContext` の字句の定義を、非公開の関数 `__lexical_0()`、
 `__lexical_1()`、… に 1 回ずつ書く。`grammar()`・優先 AST 用の文法（`__preferred_cst`）・`lexical_terminals()` は、
-その関数を呼ぶ。番号は規則の順で最初に使った順に付く。Java 生成は、前から token ごとの class を共有しているので変わらない。
+その関数を呼ぶ。番号は規則の順で最初に使った順に付く。優先 AST 用の文法は親の番号をそのまま使う（親にない定義はその場に書く）。Java 生成は、前から token ごとの class を共有しているので変わらない。
 
 - 再生成すると `parser.rs` と、`mapper.rs` の `__PREFERRED_MARKER` の値が変わる。`parser.rs` と `mapper.rs` は同じ生成の組で使う。
 - 解析の結果・診断・`Expr::Lexical` などの公開する型は変わらない。呼び出し側の修正はいらない。
