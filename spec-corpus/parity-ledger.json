@@ -894,12 +894,7 @@
       "title": "parity: Rust の型付き AST から文字の capture の位置を取れない（Java は sourceSpanOf で取れる）"
     }
   },
-  "open_issue_exclusions": [
-    {
-      "issue": 1216,
-      "reason": "#1216 の差（Rust の型付き AST から文字の capture の位置を取れない）は、生成 mapper の map_with_source_map で解消した。共通 corpus は spec-corpus/text-capture-spans。統合ブランチの merge のあとで issue を閉じるまで open なので、台帳の外に置く。閉じたらこの除外を消す。"
-    }
-  ],
+  "open_issue_exclusions": [],
   "entries": [
     {
       "id": "package-credentials-json",
