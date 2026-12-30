@@ -33,10 +33,9 @@ fn generated_mapper_returns_the_corpus_spans() {
     let corpus: Value =
         serde_json::from_str(&fs::read_to_string(dir.join("corpus.json")).unwrap()).unwrap();
     let probe = fs::read_to_string(dir.join("probe.rs")).unwrap();
-    let temp = Temp(std::env::temp_dir().join(format!(
-        "unlaxer-text-capture-spans-{}",
-        std::process::id()
-    )));
+    let temp = Temp(
+        std::env::temp_dir().join(format!("unlaxer-text-capture-spans-{}", std::process::id())),
+    );
     fs::create_dir_all(&temp.0).unwrap();
     let runtime = temp.0.join("libunlaxer_runtime.rlib");
     let runtime_source =

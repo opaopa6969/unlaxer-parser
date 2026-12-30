@@ -12,6 +12,7 @@
     "- #848: 行境界4型の共通検証に続き、#846 の任意 terminator 付き反復で EmptyLine / WildCardLine の2型を検証。詳細は conformance/line-boundary/README.md。",
     "- #853 first-predictors: `c8495067` を基準に公開 FIRST 照会を共通 corpus（conformance/first-sets）で検証。同 issue の legacy-not / core-combinators / empty-eof / graph-utilities は共通 corpus（conformance/core-combinators）で検証し、Java Not の写しとして `Expr::JavaNot` を追加。宣言の棚卸し基準revisionは据え置く。",
     "- #851: tag・meta node・解析後の条件（meta-function / tag-wrapper / not-ast-node / parsed-predicate）を共通 corpus（conformance/cst-tags）で検証し、Rust に `unlaxer_runtime::cst` を追加。詳細は docs/cst-tags.md。",
+    "- #1216: 生成 mapper の `parseWithSourceMap(source).sourceSpanOf(text)`（文字の capture の元の CP 範囲）に当たる Rust の口は、生成 mapper の `map_with_source_map(&tree)?.source_span_of(text)`（`unlaxer_runtime::mapping::SourceMapped`）。field の文字列そのもので引き、同じ文字列・空文字列も区別する。`Ast` の型と `map` は変えない。単独・optional・list・入れ子の container・mapped node の中の文字列を、共通 corpus（spec-corpus/text-capture-spans）で Java と両生成器の Rust で照合する。DSL 生成 API なのでこの parser 宣言一覧の行には含めない。説明は rust/README.md。",
     "#716 再監査（2026-12-11）: origin/master `ce26e979` に #1023・#852・#851・#716 のブランチを積んだ状態で、455宣言（型337・static118）を再走査した。対応済み393・言語固有62・未対応0・共通検証なし0。#716 本文が名指しした12項目はすべて対応済み。",
     "この表の範囲外の公開型: `org.unlaxer` の `ast` / `base` / `editor` / `expressiontree` / `mapper` / `pipeline` / `source` / `util` 系 package と、root package の残り（座標・source・listener 以外の補助）。parser の公開 API ではないので #716 の対象にせず、機能群表（rust/FULL-SPEC.md）と既知差台帳で扱う。"
   ],
