@@ -348,7 +348,7 @@ Java 既定、Rust は明示選択のままとする。Rust 選択時に Java �
 
 | platform / target triple | artifact 名を採用する場合の規約 | 現段階 |
 |---|---|---|
-| Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | **検証済み**: build、実 stdio、外部 path での packaged IDE、起動失敗 |
+| Linux x64 / `x86_64-unknown-linux-gnu` | `ubnf-language-server-<revision>-x86_64-unknown-linux-gnu` | **検証済み**: build、実 stdio、外部 path での packaged IDE、起動失敗。[JVM の見えない実際の VS Code](#jvm-のない実際の-vs-code-で確かめたこと1116)でも確認 |
 | Linux arm64 / `aarch64-unknown-linux-gnu` | 同じ規約で target triple を置換 | 未提供・未検証（#1116）。URI の規則は同じ |
 | macOS arm64 / `aarch64-apple-darwin` | 同じ規約 | **検証済み**（未提供）: build、`cargo test`、実 stdio の入力の境界。packaged IDE は未検証（#1116） |
 | macOS x64 / `x86_64-apple-darwin` | 同じ規約 | 未提供・未検証（#1116）。URI の規則は同じ |
@@ -363,7 +363,7 @@ Java 既定、Rust は明示選択のままとする。Rust 選択時に Java �
 | 選択 | `ubnfLsp.server.backend=rust` と `ubnfLsp.server.rustPath`。絶対パスを勧める。既定値の `ubnf-language-server` は PATH から探す |
 | hash の確認 | 自分で build したものは、下の再現コマンドで作り、`sha256sum` で記録する。将来配布するときは、`<artifact 名>.sha256` を並べ、展開の前に照合する |
 | 実行 bit | 拡張は付けない。`cargo build` の出力には付いている。ない場合は起動失敗になる |
-| 起動失敗 | `UBNF language server failed to start (rust). Check ubnfLsp.server.rustPath. …` を表示し、原因を出力 `UBNF LSP` に残す。子 process は残らず、Java へ自動で切り替えない。文書は編集できる |
+| 起動失敗 | `UBNF language server failed to start (rust). Check ubnfLsp.server.rustPath. …` を表示し、原因を出力 `UBNF LSP` に残す。通知はこの 1 つだけで、`Go to output` で出力を開く。子 process は残らず、Java へ自動で切り替えない。文書は編集できる |
 | 非対応 platform | Java の既定を使う。自動で取得・更新しない |
 
 ```sh
@@ -415,6 +415,41 @@ python3 scripts/check-ubnf-authoring-lsp.py --rust-only --suite input-boundaries
 ```
 
 Windows では `--java`・`--classpath`・`--rust …\ubnf-language-server.exe` を渡し、`PYTHONUTF8=1` にして `JAVA_TOOL_OPTIONS` を外す。
+
+### JVM のない実際の VS Code で確かめたこと（#1116）
+
+2026-12-30 に、packaged VSIX を実際の VS Code に入れ、JVM の見えない環境で操作した。手で流した結果で、CI には入れていない。
+CI の `vsix-smoke.mjs` は VSIX を展開して API で確かめる。こちらは VSIX を `--install-extension` で入れ、キー入力と画面、窓を閉じた後まで見る。
+
+| | |
+|---|---|
+| OS | Ubuntu 22.04.3（WSL2、kernel 6.18.33.2）、x64。画面は WSLg |
+| VS Code | 1.151.1（`5333c1dd678257d8b3d71cbd683e0923ad2d3d0d`、linux-x64 の tar.gz） |
+| VSIX | `ubnf-lsp-4.0.0.vsix`（`55e0480e` に、下の通知の修正を加えて build） |
+| native server | 同じ commit の `ubnf-language-server`（rustc 1.85.0、release） |
+| 設定 | `ubnfLsp.server.backend=rust` と `rustPath` の絶対パスだけ。`javaPath` は既定の `java` のまま |
+| JVM のない環境 | `java*` を除いた PATH、`JAVA_HOME` なし。拡張ホストの中から `java` が見えないことを確かめる |
+
+| 項目 | 結果 | 画像 |
+|---|---|---|
+| 補完 | API と Ctrl+Space の候補一覧の両方に規則が出る | [候補一覧](images/ubnf-vsix-1116/edit-completion.png) |
+| 定義 | API の範囲が正しい（非 BMP 文字の後）。F12 で規則へ移る | [移動後](images/ubnf-vsix-1116/edit-definition.png) |
+| rename | F2 で名前を打つと、宣言と 2 つの参照が変わる。既にある名前は断り、文書は変わらない | [入力](images/ubnf-vsix-1116/edit-rename-input.png)・[確定後](images/ubnf-vsix-1116/edit-rename-applied.png) |
+| 診断 | 未定義の規則が波線と Problems に出る。構文の間違いも出て、直すと消える | [間違い](images/ubnf-vsix-1116/edit-diagnostics.png)・[直した後](images/ubnf-vsix-1116/edit-repaired.png) |
+| Reload Window | 前の server が終わり、新しい server 1 つで補完できる | — |
+| 終了 | VS Code を閉じると、native server を含めて起動したプロセスが残らない。VS Code 本体を SIGKILL しても残らない | — |
+| 起動失敗（存在しない `rustPath`） | 通知が出て、出力に `ENOENT` が残る。server も java も起動せず、文書は編集・保存できる | [通知](images/ubnf-vsix-1116/missing-notification.png) |
+| 起動失敗（実行 bit のない `rustPath`） | 同じ。原因は `EACCES` | [出力](images/ubnf-vsix-1116/plain-output.png) |
+
+画面で見て分かった不具合を 1 つ直した。起動に失敗すると `vscode-languageclient` の通知と拡張の通知が重なり、拡張の通知が
+「Check ubnfLsp.se…」で切れて、どの設定を見ればよいか読めなかった。起動するまでは拡張の通知だけを出す。
+
+流し方（VS Code は公式の tar.gz を展開する。HOME・user-data・extensions は毎回一時ディレクトリに作り、終わると消す）:
+
+```sh
+unlaxer-dsl/ubnf-vscode/scripts/vscode-check/run.sh <VS Code の展開先> unlaxer-dsl/ubnf-vscode/target/ubnf-lsp-4.0.0.vsix \
+  "$PWD/rust/target/release/ubnf-language-server" <新しく作る出力先>
+```
 
 ## 入力の境界（#902）
 
