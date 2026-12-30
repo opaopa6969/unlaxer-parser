@@ -14,14 +14,28 @@ final class LexicalDefinitions {
     /** The definitions already exist in the parent module ({@code __preferred_cst}). */
     private final boolean inParent;
 
-    LexicalDefinitions(boolean inParent) {
-        this.inParent = inParent;
+    LexicalDefinitions() {
+        this.inParent = false;
+    }
+
+    private LexicalDefinitions(Map<String, Integer> numbers) {
+        this.numbers.putAll(numbers);
+        this.inParent = true;
+    }
+
+    /**
+     * Definitions for a child module ({@code __preferred_cst}) of the {@code parser.rs} that already
+     * wrote these: calls keep the parent's numbers, and a program the parent lacks is written inline.
+     */
+    LexicalDefinitions inParent() {
+        return new LexicalDefinitions(numbers);
     }
 
     String reference(LexicalExpression program) {
         String source = RustBackend.lexicalExpression(program);
         Integer number = numbers.get(source);
         if (number == null) {
+            if (inParent) return source;
             number = numbers.size();
             numbers.put(source, number);
         }

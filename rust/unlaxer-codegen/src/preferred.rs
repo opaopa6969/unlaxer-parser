@@ -40,7 +40,7 @@ pub fn parser(
     }
     Ok(crate::parser_with(
         &copy,
-        &mut crate::LexicalDefinitions::in_parent(),
+        &mut crate::LexicalDefinitions::of(ir).in_parent(),
     ))
 }
 fn error() -> GenerateError {

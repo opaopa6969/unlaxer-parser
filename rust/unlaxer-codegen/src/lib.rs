@@ -126,10 +126,12 @@ struct LexicalDefinitions {
 }
 
 impl LexicalDefinitions {
-    fn in_parent() -> Self {
+    /// Definitions for a child module (`__preferred_cst`) of the `parser.rs` that already wrote
+    /// these: calls keep the parent's numbers, and a program the parent lacks is written inline.
+    fn in_parent(self) -> Self {
         Self {
             in_parent: true,
-            ..Self::default()
+            ..self
         }
     }
 
@@ -150,6 +152,9 @@ impl LexicalDefinitions {
         let source = lexical_expression(program);
         if let Some(number) = self.numbers.get(&source) {
             return self.call(*number);
+        }
+        if self.in_parent {
+            return source;
         }
         let number = self.programs.len();
         self.programs.push(source.clone());

@@ -19,9 +19,9 @@ public final class RustBackend {
     public List<GeneratedFile> generate(GrammarDecl grammar) {
         GrammarIR ir = RustGrammarLowering.lower(grammar);
         String astSource = ast(ir) + CommonFieldEmitter.emit(grammar, ir);
-        var definitions = new LexicalDefinitions(false);
+        var definitions = new LexicalDefinitions();
         String parserSource = parser(ir, definitions);
-        var preferred = PreferredAstEmitter.emit(grammar, ir, this, parserSource, astSource);
+        var preferred = PreferredAstEmitter.emit(grammar, ir, this, parserSource, astSource, definitions);
         return List.of(
             new GeneratedFile("mod.rs", HEADER + """
                 pub mod ast;
@@ -285,7 +285,7 @@ public final class RustBackend {
     }
 
     String parser(GrammarIR ir) {
-        return parser(ir, new LexicalDefinitions(false));
+        return parser(ir, new LexicalDefinitions());
     }
 
     String parser(GrammarIR ir, LexicalDefinitions definitions) {
