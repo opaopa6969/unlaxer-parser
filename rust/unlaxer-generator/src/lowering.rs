@@ -26,6 +26,26 @@ fn named_whitespace_style(
     }
     Ok(false)
 }
+/// The whitespace style of `rule`: its own annotation, then `@interleave`, then the grammar's.
+fn rule_style<'a>(rule: &'a ast::RuleDecl, global: &'a str) -> &'a str {
+    rule.annotations
+        .iter()
+        .find_map(|a| match &a.kind {
+            AnnotationKind::Whitespace { style } => Some(style.as_deref().unwrap_or("javaStyle")),
+            _ => None,
+        })
+        .unwrap_or_else(|| {
+            if rule
+                .annotations
+                .iter()
+                .any(|a| matches!(a.kind, AnnotationKind::Interleave { .. }))
+            {
+                "javaStyle"
+            } else {
+                global
+            }
+        })
+}
 fn whitespace_style(style: &str) -> Result<bool> {
     match style.trim() {
         value if value.eq_ignore_ascii_case("javaStyle") => Ok(true),
@@ -603,6 +623,7 @@ fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<Gr
     let mut ir = Lowering {
         grammar,
         nested_rule: false,
+        rule_trivia: false,
         nested_captured: std::cell::Cell::new(false),
         ids: HashMap::new(),
         tokens: HashMap::new(),
@@ -631,6 +652,8 @@ fn lower_in_order(grammar: &ast::GrammarDecl, schema_checked: bool) -> Result<Gr
 struct Lowering<'a> {
     grammar: &'a ast::GrammarDecl,
     nested_rule: bool,
+    /// Whether the rule being lowered reads trivia between the elements of a sequence.
+    rule_trivia: bool,
     /// Lowering the inside of a nested capture, where container alternatives keep their boundaries.
     nested_captured: std::cell::Cell<bool>,
     ids: HashMap<String, usize>,
@@ -1265,8 +1288,12 @@ impl Lowering<'_> {
             return Err("exactly one @root is required".into());
         }
         self.check_parser_names()?;
-        for rule in &self.grammar.rules {
+        for (i, rule) in self.grammar.rules.iter().enumerate() {
             self.nested_rule = crate::nested_captures::enabled(rule);
+            self.rule_trivia = rule_line_comments[i]
+                || !rule_style(rule, &global_style)
+                    .trim()
+                    .eq_ignore_ascii_case("none");
             self.bodies.push(self.body(&rule.body)?);
         }
         loop {
@@ -1587,26 +1614,7 @@ impl Lowering<'_> {
                 rule.body = right_associative_body(&rule.body);
             }
             // Resolve unannotated callees against the grammar, not a caller's local mode.
-            let style = self.grammar.rules[i]
-                .annotations
-                .iter()
-                .find_map(|a| match &a.kind {
-                    AnnotationKind::Whitespace { style } => {
-                        Some(style.as_deref().unwrap_or("javaStyle"))
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| {
-                    if self.grammar.rules[i]
-                        .annotations
-                        .iter()
-                        .any(|a| matches!(a.kind, AnnotationKind::Interleave { .. }))
-                    {
-                        "javaStyle"
-                    } else {
-                        &global_style
-                    }
-                });
+            let style = rule_style(&self.grammar.rules[i], &global_style);
             if let Some(definition) = whitespace_definitions
                 .get(style.trim())
                 .filter(|_| whitespace_style(style).is_err())
@@ -1988,6 +1996,7 @@ impl Lowering<'_> {
             _ => unreachable!("wrapper lowered by kind"),
         };
         let child = Box::new(self.single_body(body, only_reference)?);
+        let child = self.delimit_token(atom, child);
         Ok(match &atom.kind {
             ElementKind::OwnedCapture { name, .. } => Expression::OwnedCapture {
                 name: name.clone(),
@@ -2010,6 +2019,24 @@ impl Lowering<'_> {
             },
             _ => unreachable!("wrapper lowered by kind"),
         })
+    }
+
+    /// The items of `{ T }` read the trivia of this rule when `T` is one token (#1211). Kept out of
+    /// the recursive `atomic_wrapped` frame (#1205).
+    #[inline(never)]
+    fn delimit_token(&self, atom: &ast::AtomicElement, child: Box<Expression>) -> Box<Expression> {
+        let ElementKind::Repeat(body) = &atom.kind else {
+            return child;
+        };
+        match body.alternatives.as_slice() {
+            [sequence]
+                if sequence.elements.len() == 1
+                    && self.repeats_token(&sequence.elements[0].element) =>
+            {
+                Box::new(Expression::Delimited(child))
+            }
+            _ => child,
+        }
     }
 
     #[inline(never)]
@@ -2089,7 +2116,14 @@ impl Lowering<'_> {
 
     fn repeated_atom(&self, atom: &ast::AtomicElement) -> Result<Expression> {
         let child = self.atomic(atom)?;
-        Ok(repeated_child(atom, child))
+        Ok(repeated_child(atom, child, self.repeats_token(atom)))
+    }
+
+    /// Whether repeated `atom` is one token whose items need the trivia of this rule (#1211).
+    fn repeats_token(&self, atom: &ast::AtomicElement) -> bool {
+        self.rule_trivia
+            && matches!(&atom.kind, ElementKind::RuleRef { name, .. }
+                if self.grammar.tokens.iter().any(|token| token.name == *name))
     }
 
     fn is_nullable(&self, expression: &Expression) -> bool {
@@ -3715,14 +3749,16 @@ fn rewrap(expression: &Expression, child: Box<Expression>) -> Expression {
 /// The child of a repeat, delimited or wrapped in a sequence. Kept out of the recursive
 /// `repeated_atom` frame (#1205).
 #[inline(never)]
-fn repeated_child(atom: &ast::AtomicElement, child: Expression) -> Expression {
-    if matches!(
-        child,
-        Expression::Choice(_)
-            | Expression::Literal(_)
-            | Expression::LexicalLiteral(_)
-            | Expression::EmptyWordToken
-    ) {
+fn repeated_child(atom: &ast::AtomicElement, child: Expression, token: bool) -> Expression {
+    if token
+        || matches!(
+            child,
+            Expression::Choice(_)
+                | Expression::Literal(_)
+                | Expression::LexicalLiteral(_)
+                | Expression::EmptyWordToken
+        )
+    {
         Expression::Delimited(Box::new(child))
     } else if matches!(atom.kind, ElementKind::RuleRef { .. })
         || matches!(child, Expression::Sequence(_))

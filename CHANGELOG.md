@@ -22,6 +22,7 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Fixed
 
+- くり返しの中身が宣言した token 1 つ（`{ T }`・`T*`・`T+`・`T{n,m}`、`@f` 付きも）のときも、要素の間の空白とコメントを読み飛ばす（#1211、Java・Rust）。リテラル・group のくり返しや `T T` と同じになった。**互換性の注意:** `{ SEP } NAME` が `; ; x` も受理するなど、今まで拒否していた入力を受理する。1 文字の token から語を作る `Word ::= LETTER+;` は `a b c` も 1 語として読む。語の中を原子的にするには、くり返しを token の中に書くか、rule に `@whitespace(none)` を付ける。空白を読み飛ばさない rule の結果と生成物は変わらない。反映には再生成が要る。[契約と移行](docs/rule-trivia.md#くり返しの要素の間1211)。
 - UBNF の VS Code 拡張で server が起動できないとき、通知を 1 つにした（#1116、Java・Rust の両 backend）。前は `vscode-languageclient` の通知と重なり、確かめる設定の名前が途中で切れていた。通知から出力を開ける。
 - 深い式に間違いがあり、試し直しで解析の深さの上限に達したとき、それまでに見つけた最遠の構文の失敗も返す（#1194、Java・Rust）。Java は `ParseLimitException` の `farthestFailureOffset()`・`farthestExpected()`、Rust は `resource_limit` の `ParseDiagnostic.farthest`。上限で止まることと、上限の位置・文言は変わらない。生成した mapper で使うには再生成する。[契約](docs/java-parser-limits.md#間違いのある深い式)。
 - Rust の debug build を rustc 1.100（stable）で作ると、深い入力・深い文法で上限のエラーの前に 2 MiB の thread stack を溢れて abort していたのを直した（#1205、Rust だけ）。再帰の経路にある runtime の `expression` と、generator の lowering・構造解析の関数の frame を小さくした。上限の値・診断・受理する入力は変わらない。1.85.0 と 1.100.1 で、上限に達するのに要る stack は最も深い形でも 2 MiB の約 71%。最新の stable で深さの試験を流す CI（`rust-stable-stack`）を足した。[約束する stack と計測](docs/java-parser-limits.md#rust-の-stack-の余裕と-rustc-の版1205)。

@@ -284,7 +284,8 @@ Java host の `RustBackend` の生成物で確かめた。3 つとも同じ形�
 | 本体が列 1 個の規則（要素 1 個でも） | `{G}LazyChain`：`T e1 T e2 T … en T` | `Expr::Sequence`：同じ |
 | 要素 2 個以上の選択肢、本体が列 1 個の group `( … )`（要素 1 個でも） | 匿名の `{G}LazyChain` / group helper：同じ | `Expr::Sequence`：同じ |
 | `e % sep` | `elem` と `ZeroOrMore(sep elem)` の 2 つの chain | 同じ |
-| 要素 1 個の選択肢、`[ ]` `{ }` `+` の本体が要素 1 個のとき | 素のまま（T なし） | 素のまま |
+| 要素 1 個の選択肢、`[ ]` の本体が要素 1 個のとき、`{ }` `+` `{n,m}` の本体が rule の参照 1 個のとき | 素のまま（T なし） | 素のまま |
+| `{ }` `+` `{n,m}` の本体が終端記号か token 1 個のとき（token は #1211 から） | 要素ごとに `T e T` | 同じ |
 | 選択肢が 2 個以上の規則の本体 | `LazyChoice`（T なし） | `Expr::Choice`（T なし） |
 
 T は javaStyle の trivia で、`(空白 | // … 行末 | /* … */)*` である。空白は Java の `SpaceParser` と

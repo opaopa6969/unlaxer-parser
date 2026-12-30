@@ -87,6 +87,8 @@ class ParserRuleEmitter {
         record Captured(ElementModel inner, List<String> bindings) implements ElementModel {}
         record Boundary(String kind, ElementModel inner) implements ElementModel {}
         record NestedItem(ElementModel item, String chainClass) implements ElementModel {}
+        /** One repeated token with the trivia of its rule around it (#1211). */
+        record RepeatedToken(ElementModel item, String chainClass) implements ElementModel {}
         record NestedSeparated(ElementModel item, ElementModel separator, String chainClass) implements ElementModel {}
         record OwnedCapture(String name, ElementModel inner) implements ElementModel {}
         record Replay(String name) implements ElementModel {}
@@ -1035,9 +1037,9 @@ class ParserRuleEmitter {
     /** {@code leaf} marks each scalar leaf of a mixed container alternative, else null. */
     private static ElementModel resolveNested(ParserGenerator.GenContext ctx,String ruleName,AtomicElement element,String leaf) {
         if (element instanceof OptionalElement e) return new ElementModel.Boundary("OPTIONAL",new ElementModel.OptionalOf(nestedBody(ctx,ruleName,e.body(),element,leaf)));
-        if (element instanceof RepeatElement e) return new ElementModel.Boundary("LIST",new ElementModel.ZeroOrMoreOf(nestedItem(ctx,ruleName,isSingleRuleRef(e.body()),nestedBody(ctx,ruleName,e.body(),element,leaf))));
-        if (element instanceof OneOrMoreElement e) return new ElementModel.Boundary("LIST",new ElementModel.OneOrMoreOf(nestedItem(ctx,ruleName,isSingleRuleRef(e.body()),resolveNested(ctx,ruleName,e.body(),leaf))));
-        if (element instanceof BoundedRepeatElement e) return new ElementModel.Boundary("LIST",new ElementModel.BoundedRepeatOf(nestedItem(ctx,ruleName,isSingleRuleRef(e.body()),resolveNested(ctx,ruleName,e.body(),leaf)),Integer.toString(e.min()),e.max()==BoundedRepeatElement.UNBOUNDED?"Integer.MAX_VALUE":Integer.toString(e.max())));
+        if (element instanceof RepeatElement e) return new ElementModel.Boundary("LIST",new ElementModel.ZeroOrMoreOf(nestedItem(ctx,ruleName,repeatsRule(ctx,e.body()),nestedBody(ctx,ruleName,e.body(),element,leaf))));
+        if (element instanceof OneOrMoreElement e) return new ElementModel.Boundary("LIST",new ElementModel.OneOrMoreOf(nestedItem(ctx,ruleName,repeatsRule(ctx,e.body()),resolveNested(ctx,ruleName,e.body(),leaf))));
+        if (element instanceof BoundedRepeatElement e) return new ElementModel.Boundary("LIST",new ElementModel.BoundedRepeatOf(nestedItem(ctx,ruleName,repeatsRule(ctx,e.body()),resolveNested(ctx,ruleName,e.body(),leaf)),Integer.toString(e.min()),e.max()==BoundedRepeatElement.UNBOUNDED?"Integer.MAX_VALUE":Integer.toString(e.max())));
         if (element instanceof TransparentElement e && !(element instanceof UBNFAST.CatchElement)) {
             var boundary=(ElementModel.Boundary)nestedBody(ctx,ruleName,e.body(),element,leaf);
             ElementModel child=boundary.inner();
@@ -1054,7 +1056,7 @@ class ParserRuleEmitter {
         if (plain instanceof ElementModel.Captured c) plain=c.inner();
         return nestedLeaf(plain,leaf);
     }
-    /** A repeated body other than one rule reference reads trivia between items, like its flat helper chain. */
+    /** A repeated body other than one reference to a rule reads trivia between items, like its flat helper chain. */
     private static ElementModel nestedItem(ParserGenerator.GenContext ctx,String ruleName,boolean reference,ElementModel item) {
         String chain=getChainClassName(ctx,ruleName);
         return reference || chain.equals(ctx.grammarName + "PlainLazyChain") ? item : new ElementModel.NestedItem(item,chain);
@@ -1062,6 +1064,23 @@ class ParserRuleEmitter {
     private static ElementModel nestedBody(ParserGenerator.GenContext ctx,String ruleName,RuleBody body,AtomicElement owner,String leaf) {
         if (isSingleAtomicElement(body)) return resolveNested(ctx,ruleName,getSingleAtomicElementFrom(body),leaf);
         return nestedLeaf(new ElementModel.ClassRef(ctx.helperName(ruleName,owner)+".class"),leaf);
+    }
+    /** A repeated reference: a rule reads trivia in its own chain, a token needs one around it (#1211). */
+    private static ElementModel resolveRepeated(ParserGenerator.GenContext ctx, String ruleName, AtomicElement reference) {
+        ElementModel item = resolveElement(ctx, ruleName, reference);
+        String chain = getChainClassName(ctx, ruleName);
+        return !isToken(ctx, reference) || chain.equals(ctx.grammarName + "PlainLazyChain")
+            ? item : new ElementModel.RepeatedToken(item, chain);
+    }
+    private static boolean repeatsRule(ParserGenerator.GenContext ctx, RuleBody body) {
+        return isSingleRuleRef(body) && !isToken(ctx, getSingleAtomicElementFrom(body));
+    }
+    private static boolean repeatsRule(ParserGenerator.GenContext ctx, AtomicElement element) {
+        return isSingleRuleRef(element) && !isToken(ctx, element);
+    }
+    private static boolean isToken(ParserGenerator.GenContext ctx, AtomicElement element) {
+        return element instanceof RuleRefElement reference && reference.namespace().isEmpty()
+            && ctx.grammar.tokens().stream().anyMatch(token -> token.name().equals(reference.name()));
     }
     private static ElementModel resolveFlatElement(ParserGenerator.GenContext ctx, String ruleName, AtomicElement element) {
         final ElementModel model;
@@ -1072,7 +1091,7 @@ class ParserRuleEmitter {
         } else if (element instanceof RepeatElement rep) {
             if (isSingleRuleRef(rep.body())) {
                 AtomicElement single = getSingleAtomicElementFrom(rep.body());
-                model = new ElementModel.ZeroOrMoreOf(resolveElement(ctx, ruleName, single));
+                model = new ElementModel.ZeroOrMoreOf(resolveRepeated(ctx, ruleName, single));
             } else {
                 String helperName = ctx.helperName(ruleName, element);
                 model = new ElementModel.ZeroOrMoreOf(new ElementModel.ClassRef(helperName + ".class"));
@@ -1093,7 +1112,7 @@ class ParserRuleEmitter {
         } else if (element instanceof OneOrMoreElement one) {
             if (isSingleRuleRef(one.body())) {
                 AtomicElement single = getSingleAtomicElementFrom(one.body());
-                model = new ElementModel.OneOrMoreOf(resolveElement(ctx, ruleName, single));
+                model = new ElementModel.OneOrMoreOf(resolveRepeated(ctx, ruleName, single));
             } else {
                 String helperName = ctx.helperName(ruleName, element);
                 model = new ElementModel.OneOrMoreOf(new ElementModel.ClassRef(helperName + ".class"));
@@ -1106,7 +1125,7 @@ class ParserRuleEmitter {
             if (isSingleRuleRef(bounded.body())) {
                 AtomicElement single = getSingleAtomicElementFrom(bounded.body());
                 model = new ElementModel.BoundedRepeatOf(
-                    resolveElement(ctx, ruleName, single), minStr, maxStr);
+                    resolveRepeated(ctx, ruleName, single), minStr, maxStr);
             } else {
                 String helperName = ctx.helperName(ruleName, element);
                 model = new ElementModel.BoundedRepeatOf(
@@ -1240,6 +1259,8 @@ class ParserRuleEmitter {
         }
         if (model instanceof ElementModel.NestedItem m)
             return "new __NestedItem"+m.chainClass()+"() { @Override public Parsers getLazyParsers() { return new Parsers("+renderElement(m.item(),adapterShadowsWordParser,tokenStream)+"); } }";
+        if (model instanceof ElementModel.RepeatedToken m)
+            return "new "+m.chainClass()+"() { @Override public Parsers getLazyParsers() { return new Parsers("+renderElement(m.item(),adapterShadowsWordParser,tokenStream)+"); } }";
         if (model instanceof ElementModel.NestedSeparated m) {
             String item=renderElement(m.item(),adapterShadowsWordParser,tokenStream);
             String separator=renderElement(m.separator(),adapterShadowsWordParser,tokenStream);

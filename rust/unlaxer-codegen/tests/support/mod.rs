@@ -105,7 +105,7 @@ pub fn fixture(name: &str) -> GrammarIr {
                     cap("type", IdentifierToken),
                     OptionalExpr(Box::new(cap("text", QuotedToken('\'')))),
                     Repeat {
-                        child: Box::new(cap("texts", QuotedToken('"'))),
+                        child: Box::new(Delimited(Box::new(cap("texts", QuotedToken('"'))))),
                         min: 0,
                         max: None,
                     },
