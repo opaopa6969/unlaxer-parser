@@ -5487,7 +5487,7 @@
           "generate": {
             "exit": 3,
             "stdout": "",
-            "lastError": "}"
+            "lastError": "UBNF パース失敗: 3:12: expected ' ' or ''' or '(' or ')' or ',' or '.' or '//' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' or '[' or ']' or '{' or '}' or AlphabetUnderScoreParser"
           },
           "inspect": {
             "exit": 3,
@@ -5499,7 +5499,7 @@
           "generate": {
             "exit": 3,
             "stdout": "",
-            "lastError": "}"
+            "lastError": "UBNF パース失敗: 3:12: expected ' ' or ''' or '(' or ')' or ',' or '.' or '//' or '@typeof' or 'CAPTURE' or 'CAPTURE_SCOPE' or 'CATCH' or 'COMMIT' or 'ERROR' or 'LABEL' or 'SAME_AS' or '[' or ']' or '{' or '}' or AlphabetUnderScoreParser"
           },
           "inspect": {
             "exit": 3,

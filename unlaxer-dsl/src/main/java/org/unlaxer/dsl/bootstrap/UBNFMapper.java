@@ -166,13 +166,15 @@ public class UBNFMapper {
         private final List<String> expectedTokens;
         private final int line;
         private final int column;
+        private final boolean baseParser;
 
-        private SyntaxException(String message, String source, int offset, List<String> expectedTokens) {
+        private SyntaxException(String message, String source, int offset, List<String> expectedTokens, boolean baseParser) {
             super(message);
             int total = source.codePointCount(0, source.length());
             int start = Math.max(0, Math.min(offset, total));
             this.span = new UBNFSourceSnapshot.Span(start, Math.min(start + 1, total));
             this.expectedTokens = List.copyOf(expectedTokens);
+            this.baseParser = baseParser;
             int row = 1, col = 1, previous = -1;
             int limit = source.offsetByCodePoints(0, start);
             for (int at = 0; at < limit;) {
@@ -200,17 +202,23 @@ public class UBNFMapper {
     public static SyntaxException syntaxFailure(String source, String message) {
         try (ParseContext context = new ParseContext(StringSource.createRootSource(source))) {
             Parsed parsed = UBNFParsers.getRootParser().parse(context);
-            return syntaxFailure(source, message, context, parsed);
+            return syntaxFailure(source, message, context, parsed, true);
         }
     }
 
-    private static SyntaxException syntaxFailure(String source, String message, ParseContext context, Parsed parsed) {
+    /** base parser の情報を既に保持する例外は再利用し、同じ入力の再解析を避ける。 */
+    public static SyntaxException syntaxFailure(String source, IllegalArgumentException error) {
+        if (error instanceof SyntaxException syntax && syntax.baseParser) return syntax;
+        return syntaxFailure(source, error.getMessage());
+    }
+
+    private static SyntaxException syntaxFailure(String source, String message, ParseContext context, Parsed parsed, boolean baseParser) {
         var failure = context.getParseFailureDiagnostics();
         int offset = parsed.isSucceeded() ? context.getConsumedPosition().value() : failure.getFarthestOffset();
         if (failure.hasFailureCandidate()) offset = Math.max(offset, failure.getFarthestOffset());
         var expected = failure.getExpectedTokens().stream()
             .filter(value -> value != null && !value.isBlank()).distinct().sorted().limit(20).toList();
-        return new SyntaxException(message, source, offset, expected);
+        return new SyntaxException(message, source, offset, expected, baseParser);
     }
 
     private UBNFFile parseInternal(String source, List<ParameterizedRules.Region> parameterized) {
@@ -223,13 +231,13 @@ public class UBNFMapper {
             Parser rootParser = UBNFParsers.getRootParser();
             Parsed parsed = rootParser.parse(context);
             if (false == parsed.isSucceeded()) {
-                throw syntaxFailure(source, "UBNF パース失敗: " + source.substring(0, Math.min(80, source.length())), context, parsed);
+                throw syntaxFailure(source, "UBNF パース失敗: " + source.substring(0, Math.min(80, source.length())), context, parsed, !ParameterizedRules.any(parameterized));
             }
             int consumed = consumedLength(parsed.getConsumed());
             if (consumed != source.length()) {
                 throw syntaxFailure(source, "UBNF パース失敗: " + positionOf(source, consumed)
                     + " に未消費の入力があります: "
-                    + source.substring(consumed, Math.min(consumed + 80, source.length())), context, parsed);
+                    + source.substring(consumed, Math.min(consumed + 80, source.length())), context, parsed, !ParameterizedRules.any(parameterized));
             }
             UBNFFile file = toUBNFFile(parsed.getRootToken());
             return sourceSnapshot == null ? file : ParameterizedRules.expand(file, ruleParams, calls, sourceSnapshot);

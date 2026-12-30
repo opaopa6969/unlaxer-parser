@@ -1,5 +1,5 @@
-//! LSP-only replay, called after the ordinary frontend has failed. It never
-//! changes that frontend's first-error contract or adds work to successful parses.
+//! authoring LSP と check が共有する失敗再生。通常の frontend が失敗した後だけ呼び、
+//! 成功時の解析や frontend の最初のエラーの契約は変えない。
 mod graph;
 mod lexical;
 mod mapper;

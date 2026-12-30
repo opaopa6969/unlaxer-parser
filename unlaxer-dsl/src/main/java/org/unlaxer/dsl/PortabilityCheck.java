@@ -48,7 +48,7 @@ public final class PortabilityCheck {
             return new Result(false, "unavailable", List.of(new Diagnostic(
                 error.code(), new Span(error.start(), error.end()), error.diagnostic())));
         } catch (IllegalArgumentException error) {
-            var syntax = UBNFMapper.syntaxFailure(source, error.getMessage());
+            var syntax = UBNFMapper.syntaxFailure(source, error);
             return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", syntax.span(),
                 "UBNF syntax", null, syntax.expectedTokens(), null)));
         }
@@ -74,7 +74,7 @@ public final class PortabilityCheck {
             return new Result(false, "unavailable", List.of(new Diagnostic(
                 error.code(), new Span(error.start(), error.end()), error.diagnostic())));
         } catch (IllegalArgumentException error) {
-            var syntax = UBNFMapper.syntaxFailure(source, error.getMessage());
+            var syntax = UBNFMapper.syntaxFailure(source, error);
             return new Result(false, "unavailable", List.of(new Diagnostic("P-SYNTAX", syntax.span(),
                 "UBNF syntax", null, syntax.expectedTokens(), null)));
         }
