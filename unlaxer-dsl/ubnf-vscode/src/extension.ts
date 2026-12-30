@@ -4,7 +4,16 @@ import { LanguageClient, LanguageClientOptions, ServerOptions } from "vscode-lan
 import { registerHelp } from "./help";
 import { registerPlayground } from "./playground";
 
-let client: LanguageClient | undefined;
+/** Until the server runs, only the message below is shown: a second one from the library hides which setting to check (#1116). */
+class AuthoringClient extends LanguageClient {
+  started = false;
+
+  error(message: string, data?: unknown, showNotification?: boolean | "force"): void {
+    super.error(message, data, this.started ? showNotification : false);
+  }
+}
+
+let client: AuthoringClient | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
 
 function getBundledJarPath(context: vscode.ExtensionContext): string {
@@ -45,7 +54,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     outputChannel
   };
 
-  client = new LanguageClient(
+  const starting = client = new AuthoringClient(
     "ubnfLanguageServer",
     "UBNF Language Server",
     serverOptions,
@@ -66,16 +75,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
   }));
 
-  client.start().then(
-    () => outputChannel?.appendLine("[ubnf-lsp] language server started"),
+  starting.start().then(
+    () => {
+      starting.started = true;
+      outputChannel?.appendLine("[ubnf-lsp] language server started");
+    },
     (error: unknown) => {
       outputChannel?.appendLine(`[ubnf-lsp] failed to start: ${String(error)}`);
       client = undefined; // A client that never ran cannot be stopped.
       void vscode.window.showErrorMessage(
         `UBNF language server failed to start (${backend}). ` +
         (backend === "rust" ? "Check ubnfLsp.server.rustPath. " : "Java 21+ is required. ") +
-        "See output channel 'UBNF LSP' for details."
-      );
+        "See output channel 'UBNF LSP' for details.",
+        "Go to output"
+      ).then(choice => { if (choice) outputChannel?.show(true); });
     }
   );
 

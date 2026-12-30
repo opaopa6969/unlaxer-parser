@@ -36,7 +36,7 @@ exports.run = async function () {
     "See output channel 'UBNF LSP' for details.";
   const deadline = Date.now() + 30000;
   while (!shown.includes(expected) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
-  assert.ok(shown.includes(expected), `launch failure is shown: ${JSON.stringify(shown)}`);
+  assert.deepEqual(shown, [expected], 'launch failure is shown once');
   assert.deepEqual(servers(), [], 'no server process, and no fallback to the other backend');
 
   // The document stays editable without a server.

@@ -90,8 +90,9 @@ test('a rustPath that cannot run is reported, starts nothing and never falls bac
   };
   for (const [name, rustPath] of Object.entries(cases)) await t.test(name, async () => {
     const {shown, output, spawned} = await activate(rustPath);
-    // The client library shows its own line first.
-    assert.deepEqual(shown, ["UBNF Language Server client: couldn't create connection to server.", EXPECTED]);
+    // One message: the client library's own line goes to the output only (#1116).
+    assert.deepEqual(shown, [EXPECTED]);
+    assert.ok(output.some(line => line.includes("couldn't create connection to server.")), JSON.stringify(output));
     assert.deepEqual(spawned.map(attempt => [attempt.command, attempt.pid]), [[rustPath, undefined]]);
     const cause = output.filter(line => line.startsWith('[ubnf-lsp] failed to start: '));
     assert.equal(cause.length, 1, JSON.stringify(output));
