@@ -25,8 +25,8 @@
   },
   {
     "id": "multiple-grammars",
-    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= CHAR_RANGE('0','9')+;\n}\ngrammar Other { @root token ::= 'a'; }",
-    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= CHAR_RANGE('0','9')+;\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n}\ngrammar Other { @root token ::= 'a'; }",
+    "source": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n token NUM ::= CHAR_RANGE('0','9')+;\n}\ngrammar Other { @root @mapping(Other, params=[value]) token ::= 'a' @value; }",
+    "grouped": "grammar Order {\n @package: example.order\n @ubnf: v2\n @whitespace: none\n token NUM ::= CHAR_RANGE('0','9')+;\n @root @mapping(Doc, params=[value]) Doc ::= NUM @value;\n}\ngrammar Other { @root @mapping(Other, params=[value]) token ::= 'a' @value; }",
     "expected": []
   }
 ]
