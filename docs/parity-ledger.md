@@ -262,7 +262,6 @@ header のない `jdk*-legacy-delta.tsv` は4列を検査し、JDK比較列を `
 
 | issue | 理由 |
 |---|---|
-| [#1216](https://github.com/opaopa6969/unlaxer-parser/issues/1216) | #1216 の差（Rust の型付き AST から文字の capture の位置を取れない）は、生成 mapper の map_with_source_map で解消した。共通 corpus は spec-corpus/text-capture-spans。統合ブランチの merge のあとで issue を閉じるまで open なので、台帳の外に置く。閉じたらこの除外を消す。 |
 
 ## 検査と更新
 
