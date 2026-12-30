@@ -168,7 +168,9 @@ public final class PortabilityCheck {
         }
         Object origin = grammar;
         String subject = grammar.name();
-        for (RuleDecl rule : grammar.rules()) if (rule.name().equals(name)) { origin = rule; subject = name; break; }
+        // 同名の規則があっても、token 固有の原因は token 宣言へ位置を付ける。
+        boolean tokenCause = Set.of("E-CI-EMPTY", "E-CI-SCALAR", "E-TOKEN-RANGE-SURROGATE").contains(code);
+        for (RuleDecl rule : grammar.rules()) if (!tokenCause && rule.name().equals(name)) { origin = rule; subject = name; break; }
         if (origin == grammar) for (TokenDecl token : grammar.tokens())
             if (token.name().equals(name)) { origin = token; subject = name; break; }
         var imported = snapshot.importedOriginOf(origin);

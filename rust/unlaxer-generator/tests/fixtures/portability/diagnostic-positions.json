@@ -510,8 +510,8 @@
     }
   },
   {
-    "name": "空の CI token",
-    "source": "// 😀\ngrammar Demo {\n token EMPTY = CI('')\n @root @mapping(Root, params=[value]) Doc ::= EMPTY @value;\n}\n",
+    "name": "同名の規則がある空の CI token",
+    "source": "// 😀\ngrammar Demo {\n token EMPTY = CI('')\n @root @mapping(Root, params=[value]) EMPTY ::= 'a' @value;\n}\n",
     "expected": {
       "LF": {
         "rust": {

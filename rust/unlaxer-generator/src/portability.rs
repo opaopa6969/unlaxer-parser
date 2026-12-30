@@ -489,11 +489,16 @@ impl Inventory {
                 })
                 .map(|token| token.name.clone());
         }
+        // 同名の規則より、原因が確定している token 宣言を優先する。
+        let token_cause = matches!(
+            code.as_str(),
+            "E-CI-EMPTY" | "E-CI-SCALAR" | "E-TOKEN-RANGE-SURROGATE"
+        );
         let origin = name.as_ref().and_then(|name| {
             grammar
                 .rules
                 .iter()
-                .find(|rule| rule.name == *name)
+                .find(|rule| !token_cause && rule.name == *name)
                 .map(|rule| (&rule.name, rule.span))
                 .or_else(|| {
                     grammar
