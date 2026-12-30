@@ -5,7 +5,7 @@ Rust の生成 mapper に `map_with_source_map` を足した。使わない人�
 - 比べたもの: 前 = `55e0480e`（master）の native 生成器と runtime、後 = #1216 のブランチ。
 - 文法: `spec-corpus/text-capture-spans/corpus.json` の `Shapes`（文字の capture が単独・list・optional・入れ子の container・mapped node の中にある）と `Pos`（issue の文法）。
 - 入力: `Shapes` は `"doc (" + "ab, "×3000 + ") : 😀 <abc> <> [ " + "x , "×3000 + "y ] " + "a = b ; c = ; "×3000`（約 15,000 個の文字の capture）。`Pos` は `  abc /* x */ = de`。
-- 計り方: `rustc -C opt-level=3`（1.99.1）。1 回解析した木を `map` で N 回写す probe を、`benchmarks/tools/instruction-count.c` で N=21 と N=1 で数え、差を 20 で割った。2 回計って差は 0.001% 以下。
+- 計り方: `rustc -C opt-level=3`（1.100.1）。1 回解析した木を `map` で N 回写す probe を、`benchmarks/tools/instruction-count.c` で N=21 と N=1 で数え、差を 20 で割った。2 回計って差は 0.001% 以下。
 
 ## `map` 1 回の命令数（Shapes）
 
