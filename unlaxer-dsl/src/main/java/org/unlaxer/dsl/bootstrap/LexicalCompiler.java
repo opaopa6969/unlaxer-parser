@@ -28,6 +28,23 @@ public final class LexicalCompiler {
         }
         return compiled;
     }
+    /** 新しい単純名だけを、宣言がないときに組込み字句へ解決する。 */
+    public static GrammarDecl resolveScalarBuiltins(GrammarDecl grammar) {
+        Set<String> declared = new HashSet<>();
+        grammar.tokens().forEach(t -> declared.add(t.name()));
+        grammar.rules().forEach(r -> declared.add(r.name()));
+        var tokens = grammar.tokens().stream().map(t -> t instanceof TokenDecl.Declarative d
+            ? (TokenDecl) new TokenDecl.Declarative(d.name(), resolveScalarBuiltin(d.expression(), declared)) : t).toList();
+        return new GrammarDecl(grammar.name(), grammar.imports(), grammar.settings(), tokens, grammar.rules());
+    }
+    private static LexicalExpression resolveScalarBuiltin(LexicalExpression e, Set<String> declared) {
+        if (e.op() == Op.REF && !declared.contains(e.text())
+                && (e.text().equals("XID_START") || e.text().equals("XID_CONTINUE"))) {
+            return LexicalExpression.leaf(Op.valueOf(e.text()), "");
+        }
+        return new LexicalExpression(e.op(), e.text(), e.min(), e.max(),
+            e.children().stream().map(c -> resolveScalarBuiltin(c, declared)).toList());
+    }
     private static void fail(String message) { throw new IllegalArgumentException("E-LEXICAL: " + message); }
     private static LexicalExpression expand(LexicalExpression expression, Map<String, LexicalExpression> definitions,
             Set<String> visiting, int depth, int[] nodes) {

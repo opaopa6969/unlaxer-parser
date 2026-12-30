@@ -10,6 +10,8 @@ Versions are published to Maven Central (`org.unlaxer:unlaxer-common`, `org.unla
 
 ### Added
 
+- 宣言的 token の式に `XID_START` / `XID_CONTINUE` を追加した（#1213、Java・Rust）。Unicode 17.0.0 の表を `XID_IDENTIFIER` と共有し、1 scalar だけを読む。`'if' NEGATIVE_LOOKAHEAD(XID_CONTINUE)` で数字・下線・非 BMP 文字を含む識別子の境界を検査できる。同名の宣言を優先し、authoring LSP の補完にも追加した。[境界の書き方](docs/declarative-tokens.md#unicode-識別子の境界1213)。
+
 - `@predictiveChoice` が候補をどれだけ省けたかを規則ごとに数える、既定で無効の計測を Java・Rust に追加した（#204）。`ParseContext.enablePredictiveChoiceMetrics()` / `enable_predictive_choice_metrics()`。[使い方](docs/predictive-choice-metrics.md)。
 
 - `DeclaresFirstSet`（Java）。独自の `parse` を持つ終端の parser が、先頭に来る文字を `FirstSets` に申告できる（#262）。

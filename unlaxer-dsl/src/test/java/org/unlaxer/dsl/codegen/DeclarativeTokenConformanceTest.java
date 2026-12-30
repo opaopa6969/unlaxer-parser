@@ -399,6 +399,12 @@ public class DeclarativeTokenConformanceTest {
             String name = fixture.get("name").getAsString();
             String source = Files.readString(fixtures.resolve("tokens.ubnf"))
                 .replace("Root ::= NUMBER @value;", "Root ::= " + fixture.get("body").getAsString() + ";");
+            if (fixture.has("omitScalarTokens")) source = source.lines()
+                .filter(line -> !line.contains("token XID_ONE_") && !line.contains("token XID_IF")
+                    && !line.contains("token XID_COMPOSED") && !line.contains("token XID_OFFSET"))
+                .collect(java.util.stream.Collectors.joining("\n"));
+            if (fixture.has("declarations")) source = source.replace("  @root @mapping(Value, params=[value])",
+                fixture.get("declarations").getAsString() + "\n  @root @mapping(Value, params=[value])");
             if (fixture.has("whitespace")) source = source.replace("@package: lexical.probe",
                 "@package: lexical.probe\n @whitespace: javaStyle");
             var portability = PortabilityCheck.check(source);

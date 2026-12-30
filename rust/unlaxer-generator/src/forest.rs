@@ -474,6 +474,8 @@ fn program(name: &str, syntax: &Syntax) -> Lowered<Program> {
         Op::LITERAL => ProgramOp::LITERAL,
         Op::ANY => ProgramOp::ANY,
         Op::XID_IDENTIFIER => ProgramOp::XID_IDENTIFIER,
+        Op::XID_START => ProgramOp::XID_START,
+        Op::XID_CONTINUE => ProgramOp::XID_CONTINUE,
         Op::EOF => ProgramOp::EOF,
         Op::BOF => ProgramOp::BOF,
         Op::BOL => ProgramOp::BOL,

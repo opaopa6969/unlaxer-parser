@@ -192,6 +192,7 @@ final class UbnfEditorIndex {
         while (matcher.find()) {
             String name = matcher.group().replaceAll("\\s", "");
             if (List.of("ANY", "EOF", "BOF", "BOL", "EOL").contains(name)) continue;
+            if (List.of("XID_START", "XID_CONTINUE").contains(name) && !expected.contains(name)) continue;
             String before = code.substring(begin, matcher.start());
             if (before.matches("(?s).*(?:CAPTURE|SAME_AS)\\s*\\(\\s*")) continue;
             int next = matcher.end(); while (next < b[1] && Character.isWhitespace(code.charAt(next))) next++;

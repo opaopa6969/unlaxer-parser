@@ -49,6 +49,8 @@
   {"id": "keyword-unassigned", "text": "ᲊgrammar", "at": 2, "word": "grammar"}
  ],
  "spellings": [
+    {"id": "xid-scalars", "source": "grammar G { @ubnf: v2 token T ::= XID_START XID_CONTINUE*; @root R ::= T; }", "codes": []},
+    {"id": "xid-scalars-shadow", "source": "grammar G { @ubnf: v2 token T ::= XID_START XID_CONTINUE; token XID_START ::= '!'; token XID_CONTINUE ::= '?'; @root R ::= T; }", "codes": []},
   {"id": "typeof-space", "source": "grammar G { @root @mapping(R, params=[a, b]) R ::= 'x' @a @ typeof(a) 'y' @b; }", "code": "ULX-PARSE-001", "at": "@ typeof"},
   {"id": "typeof-capture", "source": "grammar G { @root R ::= 'x' @ typeof ('y'); }"},
   {"id": "typeof", "source": "grammar G { @root @mapping(R, params=[a, b]) R ::= 'x' @a @typeof (a) 'x' @b; }"},

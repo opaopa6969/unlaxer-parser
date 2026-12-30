@@ -681,6 +681,12 @@ pub(crate) fn of_lexical(expression: &LexicalExpression, budget: usize) -> First
             .next()
             .map_or(FirstSet::EPSILON, FirstSet::of_char),
         Op::ANY => FirstSet::ANY,
+        Op::XID_CONTINUE => {
+            FirstSet::of_chars("_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                .with_non_ascii()
+        }
+        Op::XID_START => FirstSet::of_chars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+            .with_non_ascii(),
         Op::XID_IDENTIFIER => {
             FirstSet::of_chars("_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
                 .with_non_ascii()
@@ -1210,6 +1216,8 @@ mod lexical_tests {
             ("range-beyond-ascii", range('~', 'α')),
             ("range-non-ascii", range('α', 'ω')),
             ("xid", leaf(Op::XID_IDENTIFIER, "")),
+            ("xidStart", leaf(Op::XID_START, "")),
+            ("xidContinue", leaf(Op::XID_CONTINUE, "")),
             ("whitespace", node(Op::SCOPE, vec![repeat(blanks, 0, -1)])),
             (
                 "sequence-after-nullable",

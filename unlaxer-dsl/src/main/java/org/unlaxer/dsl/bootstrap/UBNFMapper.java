@@ -400,7 +400,10 @@ public class UBNFMapper {
             .map(this::toRuleDecl)
             .toList();
 
-        return new GrammarDecl(name, imports, settings, tokens, rules);
+        var grammar = LexicalCompiler.resolveScalarBuiltins(new GrammarDecl(name, imports, settings, tokens, rules));
+        var tokenSources = findDescendants(token, UBNFParsers.TokenDeclParser.class);
+        for (int i = 0; i < grammar.tokens().size(); i++) bind(grammar.tokens().get(i), tokenSources.get(i));
+        return grammar;
     }
 
     ImportDecl toImportDecl(Token token) {

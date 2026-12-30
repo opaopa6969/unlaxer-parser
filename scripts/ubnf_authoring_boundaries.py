@@ -64,6 +64,7 @@ def completed(items, kind, line, character, replaced):
     elif kind == 'lexical':
         assert labels[:2] == ['CHAR_RANGE', 'NEGATION'] and 'grammar' not in labels, labels
         assert 'TOK' in ranges and 'Item' not in ranges, ranges
+        assert 'XID_START' in labels and 'XID_CONTINUE' in labels, labels
     else:
         assert kind == 'rules' and 'grammar' in labels and 'mapped-rule' in labels, labels
         wanted = span(line, character - replaced, character)

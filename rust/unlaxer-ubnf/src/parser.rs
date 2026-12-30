@@ -341,14 +341,16 @@ impl Parser<'_> {
         }
         self.expect('}')?;
         self.rule_params.push(rule_params);
-        Ok(GrammarDecl {
+        let mut grammar = GrammarDecl {
             name,
             imports,
             settings,
             tokens,
             rules,
             span: self.span_from(start),
-        })
+        };
+        crate::lexical::resolve_scalar_builtins(&mut grammar);
+        Ok(grammar)
     }
     fn token_decl(&mut self, format_two: bool) -> Result<TokenDecl> {
         let start = self.current().span;

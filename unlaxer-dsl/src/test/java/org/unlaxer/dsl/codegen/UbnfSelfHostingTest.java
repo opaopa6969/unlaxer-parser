@@ -60,7 +60,7 @@ public class UbnfSelfHostingTest {
 
     @Test public void theGeneratedFrontendAgreesWithTheBootstrapFrontend() throws Exception {
         var cases = cases("valid");
-        assertEquals(5, cases.size());
+        assertEquals(8, cases.size());
         for (var fixture : cases) {
             String name = fixture.get("name").getAsString(), source = fixture.get("source").getAsString();
             var tree = read(source);
