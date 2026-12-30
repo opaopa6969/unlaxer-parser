@@ -974,7 +974,8 @@ TypeAnnotation ::=
 
 ```
 UBNFFile     ::= { '//' LINE_COMMENT } GrammarDecl+
-GrammarDecl  ::= 'grammar' IDENTIFIER '{' { GlobalSetting } { TokenDecl } { RuleDecl } '}'
+GrammarDecl  ::= 'grammar' IDENTIFIER '{' { ImportDecl } { GlobalSetting } { RuleDecl | TokenDecl } '}'
+ImportDecl   ::= '@import' IDENTIFIER 'from' STRING
 GlobalSetting::= '@' IDENTIFIER ':' SettingValue
 SettingValue ::= DottedIdentifier | '{' { IDENTIFIER ':' STRING } '}'
 

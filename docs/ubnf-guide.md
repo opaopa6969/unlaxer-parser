@@ -27,6 +27,11 @@ UBNF (Unlaxer BNF) is the grammar definition language for unlaxer-parser. It is 
 
 ## Grammar File Structure
 
+Within a grammar, declarations follow **imports → global settings → token and rule declarations**.
+Token and rule declarations may be interleaved: a token may appear after a rule.
+Each kind retains its declaration order. `token ::= 'a';` remains a rule named `token`.
+This allows tokens to stay near the rules that use them ([decision, Japanese](token-declaration-order.md)).
+
 A `.ubnf` file contains one or more `grammar` blocks:
 
 ```ubnf

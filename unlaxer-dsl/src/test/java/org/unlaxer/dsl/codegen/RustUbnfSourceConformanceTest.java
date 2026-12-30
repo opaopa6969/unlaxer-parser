@@ -46,6 +46,16 @@ public class RustUbnfSourceConformanceTest {
         inputs.add(repo.resolve("unlaxer-dsl/grammar/ubnf.ubnf"));
         inputs.add(repo.resolve("unlaxer-dsl/tinycalc-vscode/grammar/tinycalc.ubnf"));
         inputs.add(repo.resolve("unlaxer-dsl/src/test/resources/cardinality/Cardinality.ubnf"));
+        // #1215: 宣言を並べ替える前の位置を、共通入力の全ノードで比較する。
+        var declarationOrder = JsonParser.parseString(Files.readString(
+            repo.resolve("spec-corpus/token-declaration-order.json"))).getAsJsonArray();
+        assertEquals(5, declarationOrder.size());
+        for (var item : declarationOrder) {
+            var row = item.getAsJsonObject();
+            Path input = temporary.newFile(row.get("id").getAsString() + ".ubnf").toPath();
+            Files.writeString(input, row.get("source").getAsString());
+            inputs.add(input);
+        }
         for (int i = 0; i < 4; i++) {
             inputs.add(repo.resolve("unlaxer-dsl/src/test/resources/evolution/" + i + "/Evolution.ubnf"));
         }

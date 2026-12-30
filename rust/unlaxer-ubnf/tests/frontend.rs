@@ -347,7 +347,6 @@ fn malformed_or_unknown_constructs_are_explicit_errors() {
         "grammar G { token T=CHAR_RANGE('ab','z') R ::= T; }",
         "grammar G { token T=CHAR_RANGE('😀','😇') R ::= T; }",
         "grammar G { token T=CHAR_RANGE('z','a') R ::= T; }",
-        "grammar G { R ::= 'x'; token T=ANY }",
         "grammar G { R ::= 'x'; @import a from 'b' }",
     ] {
         let e = parse(source).expect_err(source);

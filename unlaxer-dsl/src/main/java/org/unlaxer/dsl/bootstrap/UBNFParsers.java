@@ -38,7 +38,7 @@ import org.unlaxer.util.cache.SupplierBoundCache;
  * Grammar (UBNF):
  *
  * UBNFFile      ::= GrammarDecl+
- * GrammarDecl   ::= 'grammar' IDENTIFIER '{' GlobalSetting* TokenDecl* RuleDecl* '}'
+ * GrammarDecl   ::= 'grammar' IDENTIFIER '{' ImportDecl* GlobalSetting* (TokenDecl | RuleDecl)* '}'
  * GlobalSetting ::= '@' IDENTIFIER ':' SettingValue
  * SettingValue  ::= StringSettingValue | BlockSettingValue
  * TokenDecl     ::= 'token' IDENTIFIER '=' CLASS_NAME
@@ -1920,7 +1920,7 @@ public class UBNFParsers {
     // =========================================================================
 
     /**
-     * GrammarDecl: 'grammar' IDENTIFIER '{' GlobalSetting* TokenDecl* RuleDecl* '}'
+     * GrammarDecl: 'grammar' IDENTIFIER '{' ImportDecl* GlobalSetting* (TokenDecl | RuleDecl)* '}'
      */
     /**
      * ImportDecl: '@import' IDENTIFIER 'from' STRING
@@ -1939,6 +1939,24 @@ public class UBNFParsers {
         }
     }
 
+    /** 宣言の振り分けは透過的に行い、既存の規則本体の深さ上限を保つ。 */
+    private static final class DeclarationChoice extends Choice {
+        private static final long serialVersionUID = 1L;
+
+        DeclarationChoice() {
+            super(Parser.get(RuleDeclParser.class), Parser.get(TokenDeclParser.class));
+        }
+
+        @Override
+        public org.unlaxer.Parsed parse(org.unlaxer.context.ParseContext context,
+                org.unlaxer.TokenKind kind, boolean invertMatch) {
+            // 両候補は失敗時に自分のトランザクションを巻き戻す。
+            var first = getChildren().get(0).parse(context, kind, invertMatch);
+            if (first.isSucceeded() || context.hasRaisedFailure()) return first;
+            return getChildren().get(1).parse(context, kind, invertMatch);
+        }
+    }
+
     public static class GrammarDeclParser extends UBNFLazyChain {
         private static final long serialVersionUID = 1L;
 
@@ -1950,8 +1968,9 @@ public class UBNFParsers {
                 Parser.get(LeftBraceParser.class),
                 new ZeroOrMore(Parser.get(ImportDeclParser.class)),
                 new ZeroOrMore(Parser.get(GlobalSettingParser.class)),
+                // 先頭の token 列は、空白なしの旧 tokenA ::= ... も従来どおり読む。
                 new ZeroOrMore(Parser.get(TokenDeclParser.class)),
-                new ZeroOrMore(Parser.get(RuleDeclParser.class)),
+                new ZeroOrMore(new DeclarationChoice()),
                 Parser.get(RightBraceParser.class)
             );
         }

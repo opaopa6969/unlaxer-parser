@@ -30,6 +30,11 @@ UBNF（Unlaxer BNF）は unlaxer-parser の文法定義言語です。認識セ�
 
 ## 文法ファイル構造
 
+grammar 内は **import → グローバル設定 → token 宣言・規則宣言** の順に置きます。
+token 宣言と規則宣言は交互に置いてよく、規則のあとにも token を宣言できます。
+各種類の宣言順は保たれます。`token ::= 'a';` は名前が `token` の規則です。
+規則の近くに token をまとめられるよう、この形を採用しています（[方針](token-declaration-order.md)）。
+
 `.ubnf` ファイルは1つ以上の `grammar` ブロックを含みます：
 
 ```ubnf

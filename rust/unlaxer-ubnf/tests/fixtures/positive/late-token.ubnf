@@ -1,0 +1,1 @@
+grammar G { R ::= 'x'; tokenized ::= 'y'; token T=ANY }
