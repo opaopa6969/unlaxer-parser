@@ -399,6 +399,18 @@ public class RustNativeGeneratorTest {
             "R0 ::= (M M) @x T H; T ::= 'n' T" + (mapped ? " M" : "") + " | 'a';");
     }
 
+    /** #1210: both hosts number and place the shared lexical definitions the same way. */
+    @Test public void sharedLexicalDefinitionsMatchNative() throws Exception {
+        assumeTrue("enable with -DrustConformance=true", Boolean.getBoolean("rustConformance"));
+        assertEquals(0, command(List.of("cargo", "build", "--locked", "--manifest-path",
+            repo.resolve("rust/Cargo.toml").toString(), "-p", "unlaxer-generator"), false).code());
+        Path binary = repo.resolve("rust/target/debug/unlaxer");
+        var report = new ArrayList<>(List.of("case\tfiles_identical\tpreferred_projection"));
+        for (String name : List.of("token", "whitespace", "token-stream"))
+            assertGeneratedBytes(binary, name, Files.readString(repo.resolve("spec-corpus/shared-lexical-definitions/" + name + ".ubnf")), report);
+        Files.write(Path.of("target/rust-shared-lexical-definitions.tsv"), report, StandardCharsets.UTF_8);
+    }
+
     private void assertGeneratedBytes(Path binary, String name, String source, List<String> report) throws Exception {
         assertGeneratedBytes(binary, name, source, true, report);
     }

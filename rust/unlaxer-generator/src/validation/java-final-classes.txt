@@ -654,6 +654,7 @@ org.unlaxer.dsl.codegen.rust.GrammarIR.TypeConstraint
 org.unlaxer.dsl.codegen.rust.GrammarIR.UniqueLongestChoice
 org.unlaxer.dsl.codegen.rust.GrammarIR.UntilToken
 org.unlaxer.dsl.codegen.rust.GrammarIR.ValueBoundary
+org.unlaxer.dsl.codegen.rust.LexicalDefinitions
 org.unlaxer.dsl.codegen.rust.NestedEmitter
 org.unlaxer.dsl.codegen.rust.PlaygroundGenerator
 org.unlaxer.dsl.codegen.rust.PreferredAstEmitter

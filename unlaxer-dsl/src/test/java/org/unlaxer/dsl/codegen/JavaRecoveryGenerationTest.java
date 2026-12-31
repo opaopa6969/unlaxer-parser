@@ -138,6 +138,55 @@ public class JavaRecoveryGenerationTest {
         assertThrows(IllegalArgumentException.class, () -> new ParserGenerator().generate(grammar));
     }
 
+    /** The native hosts read the same file in {@code recovery_sync.rs} (#1212). */
+    @Test public void blankSyncIsRejectedByEveryGeneratorAndCheck() throws Exception {
+        var cases = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
+            java.nio.file.Path.of("../spec-corpus/recovery/invalid.json"))).getAsJsonArray();
+        assertEquals(4, cases.size());
+        for (var element : cases) {
+            String id = element.getAsJsonObject().get("id").getAsString();
+            String source = element.getAsJsonObject().get("grammar").getAsString();
+            var grammar = UBNFMapper.parse(source).grammars().get(0);
+            for (org.junit.function.ThrowingRunnable generate : List.<org.junit.function.ThrowingRunnable>of(
+                    () -> GrammarValidator.validateOrThrow(grammar),
+                    () -> new ParserGenerator().generate(grammar),
+                    () -> new org.unlaxer.dsl.codegen.rust.RustBackend().generate(grammar))) {
+                var error = assertThrows(id, IllegalArgumentException.class, generate);
+                assertTrue(id + ": " + error.getMessage(), error.getMessage().contains("E-ANNOTATION-RECOVERY-SYNC"));
+            }
+            for (var target : org.unlaxer.dsl.PortabilityCheck.Target.values()) {
+                var result = org.unlaxer.dsl.PortabilityCheck.check(source, target);
+                assertEquals(id, "failed", result.structure());
+                assertEquals(id, 1, result.diagnostics().size());
+                var diagnostic = result.diagnostics().get(0);
+                assertTrue(id + ": " + diagnostic, List.of(diagnostic.code(), String.valueOf(diagnostic.causeCode()))
+                    .contains("E-ANNOTATION-RECOVERY-SYNC"));
+            }
+        }
+    }
+
+    /** Same table as Rust {@code recovery_tokens.rs}. */
+    @Test public void blankSyncEntryKeepsOnlyItsLineBreaks() {
+        var expected = new java.util.LinkedHashMap<String, List<String>>();
+        expected.put(" ; , } , ", List.of(";", "}"));
+        expected.put("", List.of());
+        expected.put(",,", List.of());
+        expected.put(" ,\\t", List.of());
+        expected.put("\\n", List.of("\n"));
+        expected.put("\\r", List.of("\r"));
+        expected.put(" \\t\\r\\n ", List.of("\r\n"));
+        expected.put("\\n \\n", List.of("\n \n"));
+        expected.put("\n", List.of("\n"));
+        expected.put("\\r\\n,\\n,\\r, ,;", List.of("\r\n", "\n", "\r", ";"));
+        expected.put("\\n;\\n", List.of(";"));
+        expected.forEach((list, tokens) -> {
+            var rule = UBNFMapper.parse("grammar G { @recovery(sync='" + list + "') R ::= 'x'; }")
+                .grammars().get(0).rules().get(0);
+            assertEquals(list, List.of(new org.unlaxer.dsl.bootstrap.UBNFAST.RecoveryAnnotation(
+                org.unlaxer.dsl.bootstrap.UBNFAST.RecoveryMode.SYNC, tokens)), rule.annotations());
+        });
+    }
+
     @Test public void mapperOmitsRecoveryWalkOnlyForClosedGeneratedGrammar() {
         GrammarDecl closed = UBNFMapper.parse("""
             grammar Closed { @package: org.example.recovery

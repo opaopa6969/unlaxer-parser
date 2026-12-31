@@ -1,0 +1,6 @@
+[
+  {"id":"empty","why":"何も書いていない","grammar":"grammar Bad {\n  @package: org.example.recovery\n  @root @mapping(Result, params=[value])\n  @recovery(sync='')\n  Root ::= 'ok' @value;\n}\n"},
+  {"id":"spaces","why":"空白だけ","grammar":"grammar Bad {\n  @package: org.example.recovery\n  @root @mapping(Result, params=[value])\n  @recovery(sync='  ')\n  Root ::= 'ok' @value;\n}\n"},
+  {"id":"tab","why":"タブだけ","grammar":"grammar Bad {\n  @package: org.example.recovery\n  @root @mapping(Result, params=[value])\n  @recovery(sync='\\t')\n  Root ::= 'ok' @value;\n}\n"},
+  {"id":"commas","why":"区切りの間もすべて空","grammar":"grammar Bad {\n  @package: org.example.recovery\n  @root @mapping(Result, params=[value])\n  @recovery(sync=', ,\\t,')\n  Root ::= 'ok' @value;\n}\n"}
+]

@@ -1,0 +1,12 @@
+grammar SharedWhitespace {
+  @package: example.sharedwhitespace
+  @ubnf: v2
+  @whitespace: GAP
+  token GAP ::= ( ' ' | '//' { NEGATION('\r\n') } )+;
+  token DOTS ::= '.'+;
+  @root @mapping(Doc, params=[items])
+  Doc ::= { Item @items };
+  Item ::= R0 | R1;
+  @mapping(N0, params=[word]) R0 ::= 'k0' 'a' @word ';';
+  @mapping(N1, params=[word]) @whitespace(DOTS) R1 ::= 'k1' 'a' @word ';';
+}

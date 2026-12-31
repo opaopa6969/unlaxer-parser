@@ -953,9 +953,7 @@ impl Parser<'_> {
                         let tokens = self
                             .quoted()?
                             .split(',')
-                            // UBNFMapper splits sync lists using Java String.trim(),
-                            // not Unicode whitespace (NBSP and EM SPACE are tokens).
-                            .map(|token| token.trim_matches(|ch| ch <= '\u{0020}'))
+                            .map(sync_token)
                             .filter(|s| !s.is_empty())
                             .map(str::to_owned)
                             .collect();
@@ -1376,6 +1374,16 @@ impl Parser<'_> {
             kind,
             span: self.span_from(start),
         })
+    }
+}
+/// One entry of a `sync='...'` list. An entry is trimmed like Java `String.trim()` (NBSP and EM
+/// SPACE stay), except that a blank entry keeps its line breaks: `'\n'` is a sync token (#1212).
+fn sync_token(entry: &str) -> &str {
+    let trimmed = entry.trim_matches(|ch| ch <= '\u{0020}');
+    if trimmed.is_empty() {
+        entry.trim_matches(|ch| !matches!(ch, '\n' | '\r'))
+    } else {
+        trimmed
     }
 }
 

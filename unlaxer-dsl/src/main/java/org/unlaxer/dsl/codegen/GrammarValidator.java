@@ -345,6 +345,7 @@ public final class GrammarValidator {
             "E-MAPPING-DUPLICATE-PARAM", "E-MAPPING-MISSING-CAPTURE", "E-MAPPING-UNLISTED-CAPTURE",
             "E-ASSOC-BOTH", "E-PRECEDENCE-DUPLICATE", "E-PRECEDENCE-NO-ASSOC",
             "E-ANNOTATION-INTERLEAVE-PROFILE", "E-ANNOTATION-SCOPETREE-MODE",
+            RecoverySupport.EMPTY_SYNC,
             "E-ASSOC-NO-PRECEDENCE", "E-RULE-UNDEFINED",
             "E-ANNOTATION-DUPLICATE-INTERLEAVE", "E-ANNOTATION-DUPLICATE-SCOPETREE",
             "E-ASSOC-NO-MAPPING", "E-RIGHTASSOC-NONCANONICAL", "E-LONGEST-CHOICE-SHAPE",
@@ -1136,6 +1137,12 @@ public final class GrammarValidator {
                     "Use @scopeTree(mode=lexical) or @scopeTree(mode=dynamic).",
                     "E-ANNOTATION-SCOPETREE-MODE");
             }
+        }
+        if (RecoverySupport.hasEmptySync(rule)) {
+            addRuleError(errors, rule.name(),
+                RecoverySupport.emptySyncMessage(rule.name()),
+                "Write at least one token, for example sync=';' or sync='\\n'. Spaces and tabs alone are not a token.",
+                RecoverySupport.EMPTY_SYNC);
         }
     }
 

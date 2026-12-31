@@ -49,7 +49,28 @@ capture、scope、登録された利用者状態を巻き戻し、試行開始�
 ## 同期tokenとUnicode
 
 UBNF `sync=';,}'`はカンマ区切りlistとして解釈し、各片をJava `String.trim()`相当でtrimする。
-空片を除いたlistが空なら`;`を使う。カンマそのものをこの構文で指定するescapeはない。
+空片は捨てる。カンマそのものをこの構文で指定するescapeはない。
+
+空白だけの片は、改行（LF・CR）を含むときだけ同期tokenになる。
+片の両端から改行以外の空白を除いた残りがtokenである（#1212）。`sync='\n'`は、誤りのある行を飛ばして次の行から続ける。
+
+| 書き方 | 同期token |
+|---|---|
+| `sync='\n'` | LF |
+| `sync='\n,;'` | LFまたは`;` |
+| `sync='\r\n,\n,\r'` | CRLF・LF・CRのどれでも1つの改行として読む |
+| `sync='\n;'` | `;`だけ。ほかの文字と同じ片の両端にある改行は、従来どおり除く |
+| `sync=''`、`sync=' '`、`sync='\t,'` | なし。生成と`check`が`E-ANNOTATION-RECOVERY-SYNC`で拒否する |
+
+改行は正規化しない。
+
+- `'\n'`だけでも、CRLFの行は末尾のLFまで回復範囲に入る（CRは飛ばした範囲に含まれる）。CRだけの改行では止まらない。
+- `'\r'`だけを書くと、CRLFの行ではCRの直後から再開し、LFが次の要素の先頭に残る。CRも扱うなら、`'\r\n'`を一緒に書く。
+  同じ位置では最長のtokenを選ぶので、CRLFは1つの改行になる。
+- 回復しない行のCRLFは、文法の側で受理する必要がある（例: `token NL ::= '\r\n' | '\n' | '\r'`）。
+
+書いた値がすべて空のとき、以前は黙って`;`にしていた。`;`で同期する意図なら`sync=';'`と書く。
+`auto`で後続候補がないときの既定`;`は変わらない。宣言したtokenの名前を渡す形（`sync=NL`）はない。
 NBSP/EM SPACEはJavaの`trim()`では除去されないため同期tokenとして残す。native frontendも揃える。
 
 正規化後の重複tokenと、低水準APIで直接与えた空文字tokenは拒否する。
@@ -140,7 +161,8 @@ Partial Program [0,10)
 
 ## 検証と互換性
 
-[共通corpus](../spec-corpus/recovery/README.md)は18文法43入力 × 6設定と、部分ASTの5文法24入力 × 6設定。
+[共通corpus](../spec-corpus/recovery/README.md)は20文法52入力 × 6設定と、部分ASTの6文法29入力 × 6設定。
+空の`sync`の拒否は`invalid.json`の4文法で、両hostの生成と`check`（`java` / `rust`）を比べる。
 両hostの全5生成file一致、javac/rustc実行、JVM-free生成・実行、両cursor・全回復span/message、
 scope状態、正常AST/span、回復時mapping拒否を比較する。
 runtime単体では利用者状態、capture、lookahead、外側rollback、longest choice、snapshotも検証する。

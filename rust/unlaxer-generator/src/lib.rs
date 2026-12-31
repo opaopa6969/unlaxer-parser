@@ -200,10 +200,9 @@ pub fn generate_grammar(
         .content
         .push_str(&mapper);
     if token_stream::enabled(grammar) {
-        let api = unlaxer_codegen::lexing_api_with_profile(
+        let api = unlaxer_codegen::lexing_api_for_grammar(
+            &ir,
             &token_stream::terminals(grammar)?,
-            ir.root,
-            ir.java_whitespace,
             token_stream::named_trivia(grammar)?.as_ref(),
             lexical_contexts::enabled(grammar),
         );

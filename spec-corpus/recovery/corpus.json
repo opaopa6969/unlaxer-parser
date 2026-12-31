@@ -36,9 +36,32 @@
     "cases":[{"id":"supplementary-sync-token","input":"a😀;tail","prefix":[true,3,3],"recoveries":[[0,3]]}]
   },
   {
-    "name":"EmptySyncDefault",
-    "grammar":"grammar EmptySyncDefault { @package: org.example.recovery @root @mapping(Result) @recovery(sync='') Root ::= 'ok'; }",
-    "cases":[{"id":"empty-list-default","input":"bad;","prefix":[true,4,4],"recoveries":[[0,4]]}]
+    "name":"LineFeedSync",
+    "grammar":"grammar LineFeedSync { @package: org.example.recovery @root @mapping(Result) @recovery(sync='\\n') Root ::= 'ok'; }",
+    "cases":[
+      {"id":"line-feed","input":"bad\ntail","prefix":[true,4,4],"recoveries":[[0,4]]},
+      {"id":"crlf-is-consumed-whole","input":"bad\r\ntail","prefix":[true,5,5],"recoveries":[[0,5]]},
+      {"id":"lone-cr-is-not-line-feed","input":"bad\rtail","prefix":[false,0,0],"recoveries":[]},
+      {"id":"not-semicolon","input":"bad;","prefix":[false,0,0],"recoveries":[]}
+    ]
+  },
+  {
+    "name":"LineBreakSync",
+    "grammar":"grammar LineBreakSync { @package: org.example.recovery @root @mapping(Result) @recovery(sync=' \\r\\n , \\n , \\r , ; ') Root ::= 'ok'; }",
+    "cases":[
+      {"id":"line-feed","input":"bad\ntail","prefix":[true,4,4],"recoveries":[[0,4]]},
+      {"id":"crlf-longest","input":"bad\r\ntail","prefix":[true,5,5],"recoveries":[[0,5]]},
+      {"id":"lone-cr","input":"bad\rtail","prefix":[true,4,4],"recoveries":[[0,4]]},
+      {"id":"nearest-semicolon","input":"bad;\ntail","prefix":[true,4,4],"recoveries":[[0,4]]}
+    ]
+  },
+  {
+    "name":"BlankEntryIgnored",
+    "grammar":"grammar BlankEntryIgnored { @package: org.example.recovery @root @mapping(Result) @recovery(sync=' ,;,\\t') Root ::= 'ok'; }",
+    "cases":[
+      {"id":"semicolon","input":"a \tb;tail","prefix":[true,5,5],"recoveries":[[0,5]]},
+      {"id":"blank-is-not-a-token","input":"a \tb","prefix":[false,0,0],"recoveries":[]}
+    ]
   },
   {
     "name":"NbspSync",

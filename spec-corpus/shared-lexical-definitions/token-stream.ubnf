@@ -1,0 +1,11 @@
+grammar SharedTokenStream {
+  @package: example.sharedtokenstream
+  @ubnf: v2
+  @tokenStream: enabled
+  @whitespace: GAP
+  token GAP ::= '#'+;
+  token ID ::= 'alpha' | 'beta';
+  @root @mapping(Doc, params=[first, second]) @lexicalContext(tokens=['ID'])
+  Doc ::= ID @first ID @second [ Bang ];
+  Bang ::= '!';
+}

@@ -140,6 +140,7 @@ overflow した level は `E-PRECEDENCE-ORDER` / `E-PRECEDENCE-MIXED-ASSOC` の�
 | `E-ANNOTATION-DUPLICATE-INTERLEAVE` / `-BACKREF` / `-SCOPETREE` / `-DECLARES` | 該当アノテーションが1つのルールに複数回宣言されている |
 | `E-ANNOTATION-INTERLEAVE-PROFILE` | `@interleave` の `profile` が不正な値 |
 | `E-ANNOTATION-SCOPETREE-MODE` | `@scopeTree` の `mode` が不正な値 |
+| `E-ANNOTATION-RECOVERY-SYNC` | `@recovery(sync='...')` に書いた値がすべて空（空文字列・空白・タブだけ） |
 | `E-ANNOTATION-DECLARES-CAPTURE` | `@declares(symbol=...)` の対象captureが同じルール本体に存在しない |
 | `E-ANNOTATION-BACKREF-CAPTURE` | scopeの有無によらず`@backref(name=...)` の対象captureが同じルール本体に存在しない |
 | `W-ANNOTATION-IGNORED`（WARNING） | 生成器が使わない Simple annotation（`@nestedCaptures` / `@autoCommit` 以外）。生成は続ける。`GrammarValidator` ではなく、CLI の検証報告が生成の警告（`GenerationWarnings`）から位置付きで載せる（[契約](../../docs/simple-annotations.md)、#715） |

@@ -435,6 +435,15 @@ pub(super) fn collect(grammar: &GrammarDecl, out: &mut Vec<Issue>) {
                 }
             }
         }
+        if super::empty_recovery_sync(rule) {
+            push(
+                out,
+                rule,
+                "E-ANNOTATION-RECOVERY-SYNC",
+                format!("rule {name} uses @recovery(sync=...) without a sync token"),
+                "Write at least one token, for example sync=';' or sync='\\n'. Spaces and tabs alone are not a token.",
+            );
+        }
         if count(|a| matches!(a, AnnotationKind::Declares { .. })) > 1 {
             push(
                 out,

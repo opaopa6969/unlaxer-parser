@@ -19,8 +19,9 @@ public final class RustBackend {
     public List<GeneratedFile> generate(GrammarDecl grammar) {
         GrammarIR ir = RustGrammarLowering.lower(grammar);
         String astSource = ast(ir) + CommonFieldEmitter.emit(grammar, ir);
-        String parserSource = parser(ir);
-        var preferred = PreferredAstEmitter.emit(grammar, ir, this, parserSource, astSource);
+        var definitions = new LexicalDefinitions();
+        String parserSource = parser(ir, definitions);
+        var preferred = PreferredAstEmitter.emit(grammar, ir, this, parserSource, astSource, definitions);
         return List.of(
             new GeneratedFile("mod.rs", HEADER + """
                 pub mod ast;
@@ -29,7 +30,7 @@ public final class RustBackend {
                 pub mod evaluator;
                 """),
             new GeneratedFile("ast.rs", astSource),
-            new GeneratedFile("parser.rs", parserSource + preferred.parser() + lexingApi(grammar, ir) + org.unlaxer.dsl.codegen.EmbeddedGrammarEmitter.rustApi(grammar, ir.rules().stream().map(Rule::name).toList(), ir.javaWhitespace())),
+            new GeneratedFile("parser.rs", parserSource + preferred.parser() + lexingApi(grammar, ir, definitions) + org.unlaxer.dsl.codegen.EmbeddedGrammarEmitter.rustApi(grammar, ir.rules().stream().map(Rule::name).toList(), ir.javaWhitespace())),
             new GeneratedFile("mapper.rs", mapper(ir) + preferred.mapper()),
             new GeneratedFile("evaluator.rs", RustEvalEmitter.apply(grammar, ir, evaluator(ir))));
     }
@@ -142,20 +143,20 @@ public final class RustBackend {
         else if (expression instanceof Separated v) { collectLspKeywords(v.child(), keywords); collectLspKeywords(v.separator(), keywords); }
     }
 
-    private String lexingApi(GrammarDecl grammar, GrammarIR ir) {
+    private String lexingApi(GrammarDecl grammar, GrammarIR ir, LexicalDefinitions definitions) {
         if (!org.unlaxer.dsl.codegen.TokenStreamGrammar.enabled(grammar)) return "";
         var out = new StringBuilder("\npub fn lexical_terminals() -> &'static std::sync::Arc<[unlaxer_runtime::lexing::Terminal]> {\n    static TERMINALS: OnceLock<std::sync::Arc<[unlaxer_runtime::lexing::Terminal]>> = OnceLock::new();\n    TERMINALS.get_or_init(|| vec![\n");
         for (var terminal : org.unlaxer.dsl.codegen.TokenStreamGrammar.terminals(grammar)) {
             out.append("        unlaxer_runtime::lexing::Terminal { name: ").append(quote(terminal.name()))
                 .append(", literal: ").append(terminal.literal()).append(", expression: ")
-                .append(lexicalExpression(terminal.expression())).append(" },\n");
+                .append(definitions.referenceOrInline(terminal.expression())).append(" },\n");
         }
         var trivia = org.unlaxer.dsl.codegen.TokenStreamGrammar.namedTrivia(grammar);
         out.append("    ].into())\n}\n\npub fn parse_with_lexing(source: &str, options: unlaxer_runtime::lexing::Options) -> Result<unlaxer_runtime::lexing::Outcome<'_>, String> {\n    unlaxer_runtime::lexing::")
             .append(org.unlaxer.dsl.codegen.LexicalContexts.enabled(grammar) ? (trivia == null ? "parse_contextual" : "parse_contextual_with_trivia") : (trivia == null ? "parse" : "parse_with_trivia")).append("(grammar(), ")
             .append(ir.root()).append(", ").append(ir.javaWhitespace())
             .append(", source, options, std::sync::Arc::clone(lexical_terminals())");
-        if (trivia != null) out.append(", Some(").append(lexicalExpression(trivia)).append(")");
+        if (trivia != null) out.append(", Some(").append(definitions.referenceOrInline(trivia)).append(")");
         return out.append(")\n}\n").toString();
     }
 
@@ -284,6 +285,10 @@ public final class RustBackend {
     }
 
     String parser(GrammarIR ir) {
+        return parser(ir, new LexicalDefinitions());
+    }
+
+    String parser(GrammarIR ir, LexicalDefinitions definitions) {
         StringBuilder out = new StringBuilder(HEADER);
         out.append("""
             use std::sync::OnceLock;
@@ -324,8 +329,8 @@ public final class RustBackend {
                     vec![
             """);
         for (Rule rule : ir.rules()) out.append("            Rule { name: ").append(quote(rule.name()))
-            .append(", expression: ").append(expression(rule.body())).append(" },\n");
-        out.append("        ].into()\n    })\n}\n\n/// Test-only evidence for the process-wide `OnceLock` construction contract.\n#[cfg(test)]\n#[doc(hidden)]\npub fn grammar_initialization_count() -> usize {\n    GRAMMAR_INITIALIZATIONS.load(Ordering::Relaxed)\n}\n\npub fn parse_context(context: &mut ParseContext<'_>) -> ParseResult {\n    context.parse_shared_grammar(grammar(), ")
+            .append(", expression: ").append(expression(rule.body(), definitions)).append(" },\n");
+        out.append("        ].into()\n    })\n}\n").append(definitions.functions()).append("\n/// Test-only evidence for the process-wide `OnceLock` construction contract.\n#[cfg(test)]\n#[doc(hidden)]\npub fn grammar_initialization_count() -> usize {\n    GRAMMAR_INITIALIZATIONS.load(Ordering::Relaxed)\n}\n\npub fn parse_context(context: &mut ParseContext<'_>) -> ParseResult {\n    context.parse_shared_grammar(grammar(), ")
             .append(ir.root()).append(", ").append(ir.javaWhitespace()).append(")\n}\n");
         out.append("\npub fn parse_tree_detailed(source: &str) -> Result<Tree, ParseDiagnostic> {\n    parse_tree_detailed_with_options(source, ParseOptions::default())\n}\n")
             .append("\npub fn parse_tree_detailed_with_options(source: &str, options: ParseOptions) -> Result<Tree, ParseDiagnostic> {\n    unlaxer_runtime::parse_detailed_shared_with_options(grammar(), ")
@@ -425,22 +430,22 @@ public final class RustBackend {
         return out.toString();
     }
 
-    private String lexicalExpression(org.unlaxer.dsl.runtime.LexicalExpression e) {
+    static String lexicalExpression(org.unlaxer.dsl.runtime.LexicalExpression e) {
         return "unlaxer_runtime::lexical::LexicalExpression { op: unlaxer_runtime::lexical::Op::" + e.op()
             + ", text: " + quote(e.text()) + ", min: " + e.min() + ", max: " + e.max()
-            + ", children: vec![" + e.children().stream().map(this::lexicalExpression)
+            + ", children: vec![" + e.children().stream().map(RustBackend::lexicalExpression)
                 .collect(java.util.stream.Collectors.joining(", ")) + "] }";
     }
 
-    private String expression(Expression expression) {
-        if (expression instanceof SemanticPredicate predicate) return "Expr::SemanticPredicate { child: Box::new(" + expression(predicate.child()) + "), name: " + quote(predicate.name()) + " }";
-        if (expression instanceof SemanticPredicateScope scope) return "Expr::SemanticPredicateScope { child: Box::new(" + expression(scope.child()) + "), requirements: vec![" + scope.requirements().stream().map(RustBackend::quote).collect(java.util.stream.Collectors.joining(", ")) + "] }";
-        if(expression instanceof NamePredicate predicate) return "Expr::NamePredicate { child: Box::new("+expression(predicate.child())+"), snapshot: "+quote(predicate.snapshot())+", version: "+quote(predicate.version())+", capture: "+quote(predicate.capture())+", kind: "+quote(predicate.kind())+" }";
-        if(expression instanceof NameResolutionScope scope) return "Expr::NameResolutionScope { child: Box::new("+expression(scope.child())+"), requirements: vec!["+scope.requirements().stream().map(requirement->"unlaxer_runtime::names::Requirement::new("+quote(requirement.id())+", "+quote(requirement.version())+").expect(\"validated name requirement\")").collect(java.util.stream.Collectors.joining(", "))+"] }";
+    private String expression(Expression expression, LexicalDefinitions definitions) {
+        if (expression instanceof SemanticPredicate predicate) return "Expr::SemanticPredicate { child: Box::new(" + expression(predicate.child(), definitions) + "), name: " + quote(predicate.name()) + " }";
+        if (expression instanceof SemanticPredicateScope scope) return "Expr::SemanticPredicateScope { child: Box::new(" + expression(scope.child(), definitions) + "), requirements: vec![" + scope.requirements().stream().map(RustBackend::quote).collect(java.util.stream.Collectors.joining(", ")) + "] }";
+        if(expression instanceof NamePredicate predicate) return "Expr::NamePredicate { child: Box::new("+expression(predicate.child(), definitions)+"), snapshot: "+quote(predicate.snapshot())+", version: "+quote(predicate.version())+", capture: "+quote(predicate.capture())+", kind: "+quote(predicate.kind())+" }";
+        if(expression instanceof NameResolutionScope scope) return "Expr::NameResolutionScope { child: Box::new("+expression(scope.child(), definitions)+"), requirements: vec!["+scope.requirements().stream().map(requirement->"unlaxer_runtime::names::Requirement::new("+quote(requirement.id())+", "+quote(requirement.version())+").expect(\"validated name requirement\")").collect(java.util.stream.Collectors.joining(", "))+"] }";
         if (expression instanceof Recovery recovery) {
             String tokens = recovery.tokens().stream().map(RustBackend::quote)
                 .collect(java.util.stream.Collectors.joining(", "));
-            return "Expr::Recovery { child: Box::new(" + expression(recovery.child())
+            return "Expr::Recovery { child: Box::new(" + expression(recovery.child(), definitions)
                 + "), mode: unlaxer_runtime::RecoveryMode::" + switch (recovery.mode()) {
                     case SYNC -> "Sync";
                     case BEFORE_SYNC -> "BeforeSync";
@@ -448,10 +453,10 @@ public final class RustBackend {
                 } + ", tokens: vec![" + tokens + "], message: " + quote(recovery.message()) + " }";
         }
         if (expression instanceof CaptureEquality equality) {
-            return "Expr::compare_captures(" + quote(equality.name()) + ", " + expression(equality.child()) + ")";
+            return "Expr::compare_captures(" + quote(equality.name()) + ", " + expression(equality.child(), definitions) + ")";
         }
         if (expression instanceof RuleEffects scope) {
-            return expression(scope.child()) + ".rule_effects(" + effects(scope.effects()) + ")";
+            return expression(scope.child(), definitions) + ".rule_effects(" + effects(scope.effects()) + ")";
         }
         if (expression instanceof LexicalLiteral literal) return "Expr::JavaLiteral(" + quote(literal.text()) + ")";
         if (expression instanceof Literal literal) {
@@ -483,7 +488,7 @@ public final class RustBackend {
             return "Expr::LongCodeBlock";
         }
         if (expression instanceof LexicalToken token) {
-            return "Expr::Lexical(" + quote(token.name()) + ", " + lexicalExpression(token.expression()) + ")";
+            return "Expr::Lexical(" + quote(token.name()) + ", " + definitions.reference(token.expression()) + ")";
         }
         if (expression instanceof CustomToken custom) {
             return "Expr::Custom(" + custom.functionPath() + ")";
@@ -528,68 +533,68 @@ public final class RustBackend {
             return "Expr::Rule(" + reference.rule() + ")";
         }
         if (expression instanceof Sequence sequence) {
-            return "Expr::Sequence(vec![" + expressions(sequence.elements()) + "])";
+            return "Expr::Sequence(vec![" + expressions(sequence.elements(), definitions) + "])";
         }
         if (expression instanceof Delimited delimited) {
-            return "Expr::Sequence(vec![" + expression(delimited.child()) + "])";
+            return "Expr::Sequence(vec![" + expression(delimited.child(), definitions) + "])";
         }
         if (expression instanceof Choice choice) {
-            return "Expr::Choice(vec![" + expressions(choice.alternatives()) + "])";
+            return "Expr::Choice(vec![" + expressions(choice.alternatives(), definitions) + "])";
         }
         if (expression instanceof UniqueLongestChoice choice) {
-            return "Expr::UniqueLongestChoice(vec![" + expressions(choice.alternatives()) + "])";
+            return "Expr::UniqueLongestChoice(vec![" + expressions(choice.alternatives(), definitions) + "])";
         }
         if (expression instanceof LongestChoice choice) {
-            return "Expr::LongestChoice(vec![" + expressions(choice.alternatives()) + "])";
+            return "Expr::LongestChoice(vec![" + expressions(choice.alternatives(), definitions) + "])";
         }
         if (expression instanceof PredictiveChoice choice) {
             return "Expr::PredictiveChoice { alternatives: vec!["
-                + expressions(choice.alternatives()) + "], predictors: vec!["
+                + expressions(choice.alternatives(), definitions) + "], predictors: vec!["
                 + choice.predictors().stream().map(this::predictor).collect(java.util.stream.Collectors.joining(", "))
                 + "] }";
         }
         if (expression instanceof OwnedCapture capture) {
-            return "Expr::OwnedCapture(" + quote(capture.name()) + ", Box::new(" + expression(capture.child()) + "))";
+            return "Expr::OwnedCapture(" + quote(capture.name()) + ", Box::new(" + expression(capture.child(), definitions) + "))";
         }
         if (expression instanceof Replay replay) return "Expr::Replay(" + quote(replay.name()) + ")";
-        if (expression instanceof CaptureScope scope) return "Expr::CaptureScope(Box::new(" + expression(scope.child()) + "))";
+        if (expression instanceof CaptureScope scope) return "Expr::CaptureScope(Box::new(" + expression(scope.child(), definitions) + "))";
         if (expression instanceof Commit commit) {
-            return expression(commit.child()) + (commit.message() == null ? ".commit()" : ".commit_with(" + quote(commit.message()) + ")");
+            return expression(commit.child(), definitions) + (commit.message() == null ? ".commit()" : ".commit_with(" + quote(commit.message()) + ")");
         }
-        if (expression instanceof Label label) return expression(label.child()) + ".label(" + quote(label.label()) + ")";
+        if (expression instanceof Label label) return expression(label.child(), definitions) + ".label(" + quote(label.label()) + ")";
         if (expression instanceof CatchLabels caught) {
-            return expression(caught.child()) + ".catch_labels(" + expression(caught.alternative()) + ", ["
+            return expression(caught.child(), definitions) + ".catch_labels(" + expression(caught.alternative(), definitions) + ", ["
                 + caught.labels().stream().map(RustBackend::quote).collect(java.util.stream.Collectors.joining(", ")) + "])";
         }
         if (expression instanceof Capture capture) {
             // Reserved synthetic names are classified at generation time, never on the parse hot path.
-            return "Expr::" + (capture.name().startsWith("#preferred-") ? "MetadataCapture" : "Capture") + "(" + quote(capture.name()) + ", Box::new(" + expression(capture.expression()) + "))";
+            return "Expr::" + (capture.name().startsWith("#preferred-") ? "MetadataCapture" : "Capture") + "(" + quote(capture.name()) + ", Box::new(" + expression(capture.expression(), definitions) + "))";
         }
         if (expression instanceof TextValue text) {
-            return expression(text.child()) + ".text_value()";
+            return expression(text.child(), definitions) + ".text_value()";
         }
-        if (expression instanceof CaptureBoundary b) return "Expr::"+(b.kind()==BoundaryKind.SEPARATOR?"CaptureBoundary":"InputCaptureBoundary")+"(unlaxer_runtime::capture_tree::Kind::"+switch(b.kind()){case VALUE->"Value";case OPTIONAL->"Optional";case LIST->"List";case SEPARATOR->"Separator";}+", Box::new("+expression(b.child())+"))";
+        if (expression instanceof CaptureBoundary b) return "Expr::"+(b.kind()==BoundaryKind.SEPARATOR?"CaptureBoundary":"InputCaptureBoundary")+"(unlaxer_runtime::capture_tree::Kind::"+switch(b.kind()){case VALUE->"Value";case OPTIONAL->"Optional";case LIST->"List";case SEPARATOR->"Separator";}+", Box::new("+expression(b.child(), definitions)+"))";
         if (expression instanceof ValueBoundary boundary) {
-            return expression(boundary.child()) + ".value_boundary()";
+            return expression(boundary.child(), definitions) + ".value_boundary()";
         }
-        if (expression instanceof LexicalContextScope scope) return expression(scope.child()) + ".lexical_context_scope(vec![" + scope.terminals().stream().map(terminal ->
-            "unlaxer_runtime::lexing::Terminal { name: " + quote(terminal.name()) + ", literal: " + terminal.literal() + ", expression: " + lexicalExpression(terminal.expression()) + " }")
+        if (expression instanceof LexicalContextScope scope) return expression(scope.child(), definitions) + ".lexical_context_scope(vec![" + scope.terminals().stream().map(terminal ->
+            "unlaxer_runtime::lexing::Terminal { name: " + quote(terminal.name()) + ", literal: " + terminal.literal() + ", expression: " + definitions.reference(terminal.expression()) + " }")
             .collect(java.util.stream.Collectors.joining(", ")) + "])";
-        if (expression instanceof IndentationScope scope) return expression(scope.child()) + ".indentation_scope()";
-        if (expression instanceof LexicalTriviaScope scope) return expression(scope.child()) + ".lexical_trivia_scope(" + lexicalExpression(scope.definition()) + ")";
+        if (expression instanceof IndentationScope scope) return expression(scope.child(), definitions) + ".indentation_scope()";
+        if (expression instanceof LexicalTriviaScope scope) return expression(scope.child(), definitions) + ".lexical_trivia_scope(" + definitions.reference(scope.definition()) + ")";
         if (expression instanceof TriviaScope scope) {
-            if (scope.lineComments()) return expression(scope.child()) + ".line_comment_scope()";
-            return expression(scope.child()) + ".trivia_scope(" + scope.javaWhitespace() + ")";
+            if (scope.lineComments()) return expression(scope.child(), definitions) + ".line_comment_scope()";
+            return expression(scope.child(), definitions) + ".trivia_scope(" + scope.javaWhitespace() + ")";
         }
         if (expression instanceof OptionalExpr optional) {
-            return expression(optional.child()) + ".optional_java()";
+            return expression(optional.child(), definitions) + ".optional_java()";
         }
         if (expression instanceof Repeat repeat) {
-            return expression(repeat.child()) + ".repeat_java(" + repeat.min() + ", "
+            return expression(repeat.child(), definitions) + ".repeat_java(" + repeat.min() + ", "
                 + (repeat.max() == null ? "None" : "Some(" + repeat.max() + ")") + ")";
         }
         if (expression instanceof Separated separated) {
-            String child = expression(separated.child()), separator = expression(separated.separator());
+            String child = expression(separated.child(), definitions), separator = expression(separated.separator(), definitions);
             if (PreferredAstEmitter.containsDepth(separated.child()))
                 return "Expr::sequence([" + child + ", Expr::sequence([" + separator + ", Expr::MetadataCapture(\"#preferred-extra:2\", Box::new(" + child + "))]).repeat_java(0, None)])";
             return child + ".separated_by_java(" + separator + ")";
@@ -636,8 +641,8 @@ public final class RustBackend {
         return value == null ? "None" : "Some(" + quote(value) + ")";
     }
 
-    private String expressions(List<Expression> expressions) {
-        return expressions.stream().map(this::expression).collect(Collectors.joining(", "));
+    private String expressions(List<Expression> expressions, LexicalDefinitions definitions) {
+        return expressions.stream().map(item -> expression(item, definitions)).collect(Collectors.joining(", "));
     }
 
     /** Same text as the native generator's {@code SOURCE_MAP_DOC} (#1216). */

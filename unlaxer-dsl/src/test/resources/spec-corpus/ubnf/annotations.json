@@ -357,6 +357,33 @@
       }
     },
     {
+      "id": "annotation/recovery-newline-sync",
+      "scope": "parse",
+      "citation": {
+        "file": "docs/error-recovery.md",
+        "heading": "## 同期tokenとUnicode",
+        "sentence": "空白だけの片は、改行（LF・CR）を含むときだけ同期tokenになる。"
+      },
+      "input": "grammar G { @recovery(sync='\\n') R ::= 'x'; }",
+      "expectation": {
+        "verdict": "accept"
+      }
+    },
+    {
+      "id": "annotation/recovery-blank-sync",
+      "scope": "validate",
+      "citation": {
+        "file": "unlaxer-dsl/specs/validation.md",
+        "heading": "### ANNOTATION エラー",
+        "sentence": "| `E-ANNOTATION-RECOVERY-SYNC` | `@recovery(sync='...')` に書いた値がすべて空（空文字列・空白・タブだけ） |"
+      },
+      "input": "grammar G { @recovery(sync=' ,\\t') R ::= 'x'; }",
+      "expectation": {
+        "verdict": "diagnostic",
+        "code": "E-ANNOTATION-RECOVERY-SYNC"
+      }
+    },
+    {
       "id": "annotation/doc-string",
       "scope": "parse",
       "citation": {
